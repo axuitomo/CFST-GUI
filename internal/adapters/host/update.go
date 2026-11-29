@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/github/githubdownload"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/updatecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
@@ -23,14 +22,14 @@ const (
 	releasePageURL         = ReleasePageURL
 	updateManifestName     = updatecore.UpdateManifestName
 	updateMetadataTimeout  = 8 * time.Second
-	updateDownloadTimeout  = 8 * time.Second
+	updateDownloadTimeout  = 10 * time.Minute
 )
 
 var httpClientForUpdates = httpclient.NewClient(httpclient.Options{
 	DisableProxy: true,
 	Protocol:     httpclient.ProtocolTCP,
 	Profile:      httpcfg.Resolve("", "", "", "", false),
-	Timeout:      30 * time.Second,
+	Timeout:      0,
 })
 
 func closeUpdateIdleConnections() {
@@ -102,10 +101,14 @@ func resolveGitHubReleaseUpdateWithInstallMode(ctx context.Context, installMode 
 	if err != nil {
 		return info, err
 	}
+	sha256Hex, err := updatecore.ParseSHA256Digest(asset.SHA256)
+	if err != nil {
+		return info, err
+	}
 	info.AssetName = asset.Name
 	info.DownloadURL = asset.DownloadURL
 	info.DockerImage = asset.DockerImage
-	info.SHA256 = asset.SHA256
+	info.SHA256 = sha256Hex
 	info.InstallMode = FirstNonEmpty(asset.InstallMode, info.InstallMode)
 	return info, nil
 }
@@ -125,19 +128,50 @@ func updateInfoFromReleaseWithInstallMode(release githubRelease, installMode str
 	return updatecore.UpdateInfoFromRelease(release, AppVersion(), ReleasePageURL, runtime.GOOS+"/"+runtime.GOARCH, installMode)
 }
 
-func fetchLatestGitHubRelease(ctx context.Context) (githubRelease, error) {
+func doOfficialMetadataRequest(ctx context.Context, rawURL, accept string) (*http.Response, context.CancelFunc, error) {
+	if !updatecore.IsOfficialMetadataURL(rawURL) {
+		return nil, nil, fmt.Errorf("拒绝非官方更新元数据地址: %s", rawURL)
+	}
 	requestCtx, cancel := context.WithTimeout(ctx, updateMetadataTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, githubLatestReleaseAPI, nil)
+	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return githubRelease{}, err
+		cancel()
+		return nil, nil, err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
+	if strings.TrimSpace(accept) != "" {
+		req.Header.Set("Accept", accept)
+	}
 	req.Header.Set("User-Agent", "CFST-GUI/"+appVersion())
-	res, err := httpClientForUpdates.Do(req)
+	var transport http.RoundTripper
+	if httpClientForUpdates != nil {
+		transport = httpClientForUpdates.Transport
+	}
+	metadataClient := &http.Client{
+		Transport: transport,
+		CheckRedirect: func(nextReq *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("更新元数据重定向次数过多")
+			}
+			if !updatecore.IsOfficialMetadataURL(nextReq.URL.String()) {
+				return fmt.Errorf("拒绝重定向到非官方更新地址: %s", nextReq.URL.String())
+			}
+			return nil
+		},
+	}
+	res, err := metadataClient.Do(req)
+	if err != nil {
+		cancel()
+		return nil, nil, err
+	}
+	return res, cancel, nil
+}
+
+func fetchLatestGitHubRelease(ctx context.Context) (githubRelease, error) {
+	res, cancel, err := doOfficialMetadataRequest(ctx, githubLatestReleaseAPI, "application/vnd.github+json")
 	if err != nil {
 		return githubRelease{}, err
 	}
+	defer cancel()
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return githubRelease{}, fmt.Errorf("GitHub Releases 返回状态 %s", res.Status)
@@ -170,6 +204,11 @@ func selectReleaseAssetWithInstallMode(ctx context.Context, release githubReleas
 			return updateManifestAsset{}, err
 		}
 		if selected, ok := MatchManifestAssetForTargetWithInstallMode(manifest, runtime.GOOS, runtime.GOARCH, installMode); ok {
+			safeName, err := updatecore.ValidateAssetFileName(selected.Name)
+			if err != nil {
+				return updateManifestAsset{}, err
+			}
+			selected.Name = safeName
 			selected.DockerImage = strings.TrimSpace(manifest.DockerImage)
 			if selected.DownloadURL == "" {
 				if releaseAsset, exists := assetMap[selected.Name]; exists {
@@ -179,13 +218,30 @@ func selectReleaseAssetWithInstallMode(ctx context.Context, release githubReleas
 			if selected.DownloadURL == "" {
 				selected.DownloadURL = latestAssetDownloadURL(selected.Name)
 			}
+			if !updatecore.IsOfficialMetadataURL(selected.DownloadURL) {
+				return updateManifestAsset{}, fmt.Errorf("更新包下载地址不受信任: %s", selected.DownloadURL)
+			}
+			sha256Hex, err := updatecore.ParseSHA256Digest(selected.SHA256)
+			if err != nil {
+				if releaseAsset, exists := assetMap[selected.Name]; exists {
+					sha256Hex, err = updatecore.ParseSHA256Digest(releaseAsset.Digest)
+				}
+			}
+			if err != nil {
+				return updateManifestAsset{}, fmt.Errorf("更新资产 %s 缺少有效的官方 SHA256 校验值: %w", selected.Name, err)
+			}
+			selected.SHA256 = sha256Hex
 			return selected, nil
 		}
 		return updateManifestAsset{}, fmt.Errorf("更新 manifest 没有匹配当前平台 %s/%s 的资产", runtime.GOOS, runtime.GOARCH)
 	}
 
-	name := defaultReleaseAssetName(runtime.GOOS, runtime.GOARCH)
-	asset, ok := assetMap[name]
+	rawName := defaultReleaseAssetName(runtime.GOOS, runtime.GOARCH)
+	asset, ok := assetMap[rawName]
+	name, err := updatecore.ValidateAssetFileName(FirstNonEmpty(asset.Name, rawName))
+	if err != nil {
+		return updateManifestAsset{}, err
+	}
 	downloadURL := ""
 	if ok {
 		downloadURL = strings.TrimSpace(asset.BrowserDownloadURL)
@@ -193,52 +249,36 @@ func selectReleaseAssetWithInstallMode(ctx context.Context, release githubReleas
 	if downloadURL == "" {
 		downloadURL = latestAssetDownloadURL(name)
 	}
+	if !updatecore.IsOfficialMetadataURL(downloadURL) {
+		return updateManifestAsset{}, fmt.Errorf("更新包下载地址不受信任: %s", downloadURL)
+	}
+	sha256Hex, _ := updatecore.ParseSHA256Digest(asset.Digest)
 	return updateManifestAsset{
 		DownloadURL: downloadURL,
 		GoArch:      runtime.GOARCH,
 		GoOS:        runtime.GOOS,
 		InstallMode: installMode,
-		Name:        FirstNonEmpty(asset.Name, name),
+		Name:        name,
 		Platform:    runtime.GOOS + "/" + runtime.GOARCH,
+		SHA256:      sha256Hex,
 	}, nil
 }
 
 func fetchUpdateManifest(ctx context.Context, manifestURL string) (updateManifest, error) {
-	var lastErr error
-	for _, candidate := range githubdownload.Candidates(manifestURL) {
-		requestCtx, cancel := context.WithTimeout(ctx, updateMetadataTimeout)
-		req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, candidate, nil)
-		if err != nil {
-			cancel()
-			lastErr = err
-			continue
-		}
-		req.Header.Set("User-Agent", "CFST-GUI/"+appVersion())
-		res, err := httpClientForUpdates.Do(req)
-		if err != nil {
-			cancel()
-			lastErr = err
-			continue
-		}
-		var manifest updateManifest
-		func() {
-			defer cancel()
-			defer res.Body.Close()
-			if res.StatusCode < 200 || res.StatusCode >= 300 {
-				lastErr = fmt.Errorf("更新 manifest 返回状态 %s (%s)", res.Status, candidate)
-				return
-			}
-			if err := json.NewDecoder(res.Body).Decode(&manifest); err != nil {
-				lastErr = err
-				return
-			}
-			lastErr = nil
-		}()
-		if lastErr == nil {
-			return manifest, nil
-		}
+	res, cancel, err := doOfficialMetadataRequest(ctx, manifestURL, "application/json")
+	if err != nil {
+		return updateManifest{}, err
 	}
-	return updateManifest{}, lastErr
+	defer cancel()
+	defer res.Body.Close()
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		return updateManifest{}, fmt.Errorf("更新 manifest 返回状态 %s (%s)", res.Status, manifestURL)
+	}
+	var manifest updateManifest
+	if err := json.NewDecoder(res.Body).Decode(&manifest); err != nil {
+		return updateManifest{}, err
+	}
+	return manifest, nil
 }
 
 func matchManifestAsset(manifest updateManifest) (updateManifestAsset, bool) {

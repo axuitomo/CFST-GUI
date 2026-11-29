@@ -13,26 +13,41 @@ import (
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/github/githubdownload"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/updatecore"
 )
 
 func downloadAndInstallUpdate(ctx context.Context, info UpdateInfo, downloadDir string) (UpdateInstallResult, error) {
 	result := UpdateInstallResult{UpdateInfo: info}
+	safeName, err := updatecore.ValidateAssetFileName(info.AssetName)
+	if err != nil {
+		return result, err
+	}
+	normalizedSHA, err := updatecore.ParseSHA256Digest(info.SHA256)
+	if err != nil {
+		return result, err
+	}
+	if !updatecore.IsOfficialMetadataURL(info.DownloadURL) {
+		return result, fmt.Errorf("拒绝非官方更新包下载地址: %s", info.DownloadURL)
+	}
 	downloadDir = strings.TrimSpace(downloadDir)
 	if downloadDir == "" {
 		downloadDir = filepath.Join(storageRoot(), "updates")
 	}
-	if err := os.MkdirAll(downloadDir, 0o755); err != nil {
+	cleanDownloadDir := filepath.Clean(downloadDir)
+	if err := os.MkdirAll(cleanDownloadDir, 0o755); err != nil {
 		return result, err
 	}
-	targetPath := filepath.Join(downloadDir, info.AssetName)
-	if err := downloadFile(ctx, info.DownloadURL, targetPath, info.SHA256); err != nil {
+	targetPath := filepath.Join(cleanDownloadDir, safeName)
+	relPath, err := filepath.Rel(cleanDownloadDir, targetPath)
+	if err != nil || !filepath.IsLocal(relPath) {
+		return result, fmt.Errorf("更新包目标路径越界: %s", info.AssetName)
+	}
+	if err := downloadFile(ctx, info.DownloadURL, targetPath, normalizedSHA); err != nil {
 		return result, err
 	}
 	result.DownloadedPath = targetPath
-	if strings.TrimSpace(info.SHA256) != "" {
-		if err := verifySHA256(targetPath, info.SHA256); err != nil {
-			return result, err
-		}
+	if err := verifySHA256(targetPath, normalizedSHA); err != nil {
+		return result, err
 	}
 	nextAction, err := startInstallStrategy(info.InstallMode, targetPath)
 	if err != nil {
@@ -44,6 +59,14 @@ func downloadAndInstallUpdate(ctx context.Context, info UpdateInfo, downloadDir 
 }
 
 func downloadFile(ctx context.Context, sourceURL, targetPath, expectedSHA256 string) error {
+	normalizedSHA, err := updatecore.ParseSHA256Digest(expectedSHA256)
+	if err != nil {
+		return err
+	}
+	if !updatecore.IsOfficialMetadataURL(sourceURL) {
+		return fmt.Errorf("拒绝非官方更新包下载地址: %s", sourceURL)
+	}
+	expectedSHA256 = normalizedSHA
 	candidates := githubdownload.Candidates(sourceURL)
 	if len(candidates) == 0 {
 		return errors.New("缺少更新包下载地址")
@@ -121,20 +144,19 @@ func downloadCandidateFile(ctx context.Context, candidate, tempPath, expectedSHA
 		_ = os.Remove(tempPath)
 		return fmt.Errorf("%s: %w", candidate, closeErr)
 	}
-	if strings.TrimSpace(expectedSHA256) != "" {
-		if err := verifySHA256(tempPath, expectedSHA256); err != nil {
-			_ = os.Remove(tempPath)
-			return fmt.Errorf("%s: %w", candidate, err)
-		}
+	if err := verifySHA256(tempPath, expectedSHA256); err != nil {
+		_ = os.Remove(tempPath)
+		return fmt.Errorf("%s: %w", candidate, err)
 	}
 	return nil
 }
 
 func verifySHA256(path, expected string) error {
-	expected = strings.ToLower(strings.TrimSpace(expected))
-	if expected == "" {
-		return nil
+	normalizedExpected, err := updatecore.ParseSHA256Digest(expected)
+	if err != nil {
+		return err
 	}
+	expected = normalizedExpected
 	file, err := os.Open(path)
 	if err != nil {
 		return err

@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -503,18 +505,28 @@ func newH3OnlyTransport(opts Options) *schemeGuardTransport {
 				MaxIdleTimeout:       30 * time.Second,
 			},
 			Dial: func(ctx context.Context, address string, tlsCfg *tls.Config, cfg *quic.Config) (*quic.Conn, error) {
-				if dialAddress == "" {
+				if dialAddress == "" && !opts.BlockLinkLocal && opts.Resolver == nil {
 					return quic.DialAddrEarly(ctx, address, tlsCfg, cfg)
 				}
-				udpAddr, err := net.ResolveUDPAddr("udp", dialAddress)
+				target := dialAddress
+				if target == "" {
+					target = address
+				}
+				udpAddr, err := resolveH3UDPAddr(ctx, target, opts)
 				if err != nil {
 					return nil, err
+				}
+				tlsConf := tlsCfg.Clone()
+				if tlsConf.ServerName == "" {
+					if origHost, _, splitErr := net.SplitHostPort(address); splitErr == nil {
+						tlsConf.ServerName = origHost
+					}
 				}
 				conn, err := net.ListenUDP("udp", nil)
 				if err != nil {
 					return nil, err
 				}
-				quicConn, err := quic.DialEarly(ctx, conn, udpAddr, tlsCfg, cfg)
+				quicConn, err := quic.DialEarly(ctx, conn, udpAddr, tlsConf, cfg)
 				if err != nil {
 					_ = conn.Close()
 					return nil, err
@@ -523,6 +535,45 @@ func newH3OnlyTransport(opts Options) *schemeGuardTransport {
 			},
 		},
 	}
+}
+
+func resolveH3UDPAddr(ctx context.Context, target string, opts Options) (*net.UDPAddr, error) {
+	host, portStr, err := net.SplitHostPort(target)
+	if err != nil {
+		return nil, err
+	}
+	if opts.BlockLinkLocal && IsDisallowedEndpointHost(host) {
+		return nil, fmt.Errorf("拒绝访问受限或链路本地地址：%s", host)
+	}
+	port, err := net.LookupPort("udp", portStr)
+	if err != nil {
+		return nil, err
+	}
+	if parsed, parseErr := netip.ParseAddr(host); parseErr == nil {
+		unmapped := parsed.WithZone("").Unmap()
+		ip := net.IP(unmapped.AsSlice())
+		if opts.BlockLinkLocal && IsDisallowedEndpointIP(ip) {
+			return nil, fmt.Errorf("拒绝访问受限或链路本地地址：%s", host)
+		}
+		return &net.UDPAddr{IP: ip, Port: port, Zone: parsed.Zone()}, nil
+	}
+	lookup := opts.Resolver
+	if lookup == nil {
+		lookup = net.DefaultResolver.LookupIPAddr
+	}
+	addrs, err := lookup(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	if len(addrs) == 0 {
+		return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+	}
+	for _, addr := range addrs {
+		if opts.BlockLinkLocal && IsDisallowedEndpointIP(addr.IP) {
+			return nil, fmt.Errorf("拒绝访问受限或链路本地地址：%s", addr.IP.String())
+		}
+	}
+	return &net.UDPAddr{IP: addrs[0].IP, Port: port, Zone: addrs[0].Zone}, nil
 }
 
 type schemeGuardTransport struct {
@@ -587,7 +638,7 @@ func dialContextForOptions(opts Options) func(ctx context.Context, network, addr
 func resolverDialContext(next func(ctx context.Context, network, address string) (net.Conn, error), lookup func(ctx context.Context, host string) ([]net.IPAddr, error)) func(ctx context.Context, network, address string) (net.Conn, error) {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)
-		if err != nil || net.ParseIP(host) != nil {
+		if err != nil || parseEndpointIP(host) != nil {
 			return next(ctx, network, address)
 		}
 		addrs, err := lookup(ctx, host)

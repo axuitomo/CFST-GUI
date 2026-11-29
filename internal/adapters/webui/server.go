@@ -161,6 +161,10 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 		writeWebUIError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := validateWebUICommandPayloadPaths(raw); err != nil {
+		writeWebUIJSON(w, http.StatusForbidden, appcore.NewCommandResult("WEBUI_PATH_FORBIDDEN", nil, err.Error(), false, nil, nil))
+		return
+	}
 	result := a.Invoke(command, string(raw))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
@@ -282,6 +286,10 @@ func (a *App) handleWebUIPlatformCommand(w http.ResponseWriter, r *http.Request)
 	case "CheckForUpdates":
 		result = a.CheckForUpdates(payload)
 	case "DownloadAndInstallUpdate":
+		if err := validateWebUIMapPaths(payload); err != nil {
+			writeWebUIJSON(w, http.StatusForbidden, appcore.NewCommandResult("WEBUI_PATH_FORBIDDEN", nil, err.Error(), false, nil, nil))
+			return
+		}
 		result = a.DownloadAndInstallUpdate(payload)
 	case "OpenReleasePage":
 		result = appcore.NewCommandResult("RELEASE_OPENED", map[string]any{"release_url": host.ReleasePageURL}, "已准备打开发行页。", true, nil, nil)

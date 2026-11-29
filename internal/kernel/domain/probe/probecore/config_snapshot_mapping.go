@@ -134,15 +134,19 @@ func ExportPath(exportCfg map[string]any, fileName string, fallbackTargetDir str
 	if targetDir == "" {
 		targetDir = fallbackTargetDir
 	}
-	if targetDir == "" {
-		return fileName
+	safeName := SanitizeTemplateFileName(filepath.Base(strings.TrimSpace(fileName)))
+	if safeName == "" {
+		safeName = "result.csv"
 	}
-	return filepath.Join(targetDir, fileName)
+	if targetDir == "" {
+		return safeName
+	}
+	return filepath.Join(targetDir, safeName)
 }
 
 func SanitizeTemplateFileName(value string) string {
 	value = strings.TrimSpace(value)
-	if value == "" {
+	if value == "" || value == "." || value == ".." {
 		return ""
 	}
 	replacer := strings.NewReplacer("\\", "_", "/", "_", ":", "_", "*", "_", "?", "_", "\"", "_", "<", "_", ">", "_", "|", "_")
@@ -150,6 +154,9 @@ func SanitizeTemplateFileName(value string) string {
 	value = strings.TrimSpace(value)
 	for strings.Contains(value, "__") {
 		value = strings.ReplaceAll(value, "__", "_")
+	}
+	if value == "." || value == ".." {
+		return ""
 	}
 	return value
 }

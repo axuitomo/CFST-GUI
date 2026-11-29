@@ -1,0 +1,218 @@
+package webui
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var webUITopLevelPathKeys = []string{
+	"path",
+	"target_path",
+	"targetPath",
+	"target_dir",
+	"targetDir",
+	"temp_file_path",
+	"tempFilePath",
+	"source_path",
+	"sourcePath",
+	"export_path",
+	"exportPath",
+	"download_dir",
+	"downloadDir",
+}
+
+func validateWebUICommandPayloadPaths(raw []byte) error {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return nil
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &payload); err != nil || payload == nil {
+		return nil
+	}
+	return validateWebUIMapPaths(payload)
+}
+
+func validateWebUIMapPaths(payload map[string]any) error {
+	if len(payload) == 0 {
+		return nil
+	}
+	roots := webUIAllowedRoots()
+	for _, key := range webUITopLevelPathKeys {
+		if value, ok := payload[key].(string); ok {
+			if err := validateWebUIAllowedPath(value, roots); err != nil {
+				return err
+			}
+		}
+	}
+	if err := validateWebUISource(payload["source"], roots); err != nil {
+		return err
+	}
+	if err := validateWebUISourceList(payload["sources"], roots); err != nil {
+		return err
+	}
+	for _, key := range []string{"profile", "source_profile", "sourceProfile"} {
+		if m, ok := payload[key].(map[string]any); ok {
+			if err := validateWebUISourceList(m["sources"], roots); err != nil {
+				return err
+			}
+		}
+	}
+	for _, key := range []string{"source_profiles", "sourceProfiles", "store", "profiles"} {
+		if err := validateWebUIProfileCollection(payload[key], roots); err != nil {
+			return err
+		}
+	}
+	if err := validateWebUIConfigSnapshot(payload, roots); err != nil {
+		return err
+	}
+	for _, key := range []string{"config", "config_snapshot", "configSnapshot", "snapshot", "draft", "current_config_snapshot", "currentConfigSnapshot", "backup_config_snapshot", "backupConfigSnapshot"} {
+		if snapshot, ok := payload[key].(map[string]any); ok {
+			if err := validateWebUIConfigSnapshot(snapshot, roots); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func validateWebUIConfigSnapshot(snapshot map[string]any, roots []string) error {
+	if len(snapshot) == 0 {
+		return nil
+	}
+	if exportCfg, ok := snapshot["export"].(map[string]any); ok {
+		for _, key := range []string{"target_dir", "targetDir", "target_path", "targetPath", "path"} {
+			if value, ok := exportCfg[key].(string); ok {
+				if err := validateWebUIAllowedPath(value, roots); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if probeCfg, ok := snapshot["probe"].(map[string]any); ok {
+		for _, key := range []string{"output_file", "outputFile"} {
+			if value, ok := probeCfg[key].(string); ok {
+				trimmed := strings.TrimSpace(value)
+				if trimmed != "" && (trimmed == "." || trimmed == ".." || strings.ContainsAny(trimmed, "/\\:")) {
+					if err := validateWebUIAllowedPath(trimmed, roots); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return validateWebUISourceList(snapshot["sources"], roots)
+}
+
+func validateWebUIProfileCollection(value any, roots []string) error {
+	switch typed := value.(type) {
+	case []any:
+		for _, item := range typed {
+			if m, ok := item.(map[string]any); ok {
+				if err := validateWebUISourceList(m["sources"], roots); err != nil {
+					return err
+				}
+			}
+		}
+	case map[string]any:
+		if err := validateWebUIProfileCollection(typed["profiles"], roots); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateWebUISourceList(value any, roots []string) error {
+	items, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	for _, item := range items {
+		if err := validateWebUISource(item, roots); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateWebUISource(value any, roots []string) error {
+	sourceMap, ok := value.(map[string]any)
+	if !ok {
+		return nil
+	}
+	if sourcePath, ok := sourceMap["path"].(string); ok {
+		return validateWebUIAllowedPath(sourcePath, roots)
+	}
+	return nil
+}
+
+func validateWebUIAllowedPath(rawPath string, roots []string) error {
+	trimmed := strings.TrimSpace(rawPath)
+	if trimmed == "" {
+		return nil
+	}
+	if strings.HasPrefix(strings.ToLower(trimmed), "content://") {
+		return fmt.Errorf("路径不在 WebUI 允许访问范围内: %s", rawPath)
+	}
+	if len(roots) == 0 {
+		return errors.New("未配置 WebUI 可访问目录")
+	}
+	absTarget, err := filepath.Abs(filepath.Clean(trimmed))
+	if err != nil {
+		return err
+	}
+	resolvedTarget, err := resolvePathThroughExistingAncestor(absTarget)
+	if err != nil {
+		return err
+	}
+	for _, root := range roots {
+		resolvedRoot, rootErr := resolvePathThroughExistingAncestor(root)
+		if rootErr != nil {
+			continue
+		}
+		if isWithinWebUIRoot(resolvedRoot, resolvedTarget) {
+			return nil
+		}
+	}
+	return fmt.Errorf("路径不在 WebUI 允许访问范围内: %s", rawPath)
+}
+
+func isWithinWebUIRoot(root, target string) bool {
+	rel, err := filepath.Rel(root, target)
+	if err != nil {
+		return false
+	}
+	return rel == "." || filepath.IsLocal(rel)
+}
+
+func resolvePathThroughExistingAncestor(target string) (string, error) {
+	clean := filepath.Clean(target)
+	var suffix []string
+	curr := clean
+	for {
+		_, err := os.Lstat(curr)
+		if err == nil {
+			resolved, evalErr := filepath.EvalSymlinks(curr)
+			if evalErr != nil {
+				return "", evalErr
+			}
+			for i := len(suffix) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, suffix[i])
+			}
+			return resolved, nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		parent := filepath.Dir(curr)
+		if parent == curr {
+			return clean, nil
+		}
+		suffix = append(suffix, filepath.Base(curr))
+		curr = parent
+	}
+}

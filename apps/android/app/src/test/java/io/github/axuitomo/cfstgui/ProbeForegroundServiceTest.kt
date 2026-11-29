@@ -2,11 +2,18 @@ package io.github.axuitomo.cfstgui
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -91,6 +98,106 @@ class ProbeForegroundServiceTest {
         } finally {
             controller.destroy()
         }
+    }
+
+    @Test
+    fun overlappingStartsDoNotClobberTaskOrStopActiveForegroundService() {
+        val context = RuntimeEnvironment.getApplication()
+        val firstStarted = CountDownLatch(1)
+        val allowFinish = CountDownLatch(1)
+        val firstDone = CountDownLatch(1)
+        val executor = Executors.newSingleThreadExecutor()
+        val invokedCommands = CopyOnWriteArrayList<Pair<String, String>>()
+        val rearmedCount = CopyOnWriteArrayList<String>()
+
+        ProbeForegroundService.serviceRuntime = object : ProbeForegroundService.ServiceRuntime {
+            override fun hasRunningOrPausedTask(): Boolean = false
+
+            override fun executor(): Executor = executor
+
+            override fun invoke(command: String, payloadJSON: String): String {
+                invokedCommands.add(command to payloadJSON)
+                if (command == "probe.run") {
+                    firstStarted.countDown()
+                    assertTrue(allowFinish.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    return """{"ok":true,"task_id":"task-1",""" +
+                        """"data":{"android_export_status":"written","results":[]}}"""
+                }
+                return """{"ok":true}"""
+            }
+
+            override fun copyProbeExportToURI(
+                context: Context,
+                responseJSON: String,
+                exportURI: String,
+            ): String = responseJSON
+
+            override fun emitSyntheticProbeEvent(taskId: String?, event: String, payload: JSONObject?) = Unit
+
+            override fun scheduleFromStatus(context: Context, statusResponse: String) {
+                rearmedCount.add(statusResponse)
+            }
+        }
+
+        val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
+        val service = controller.get()
+        try {
+            assertTrue(ProbeForegroundService.markStartQueuedIfIdle())
+            service.onStartCommand(
+                ProbeForegroundService.startIntent(
+                    context,
+                    """{"task_id":"task-1"}""",
+                    "content://tree/primary/export",
+                ),
+                0,
+                1,
+            )
+            assertTrue(firstStarted.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            emit("task-1", "probe.progress", progressPayload("stage1_tcp"))
+            val liveTextBeforeOverlap = lastText()
+            assertTrue(ProbeForegroundService.isForegroundRunning())
+
+            // Overlapping manual/scheduled starts must be ignored without stopping foreground.
+            assertFalse(ProbeForegroundService.markStartQueuedIfIdle())
+            service.onStartCommand(
+                ProbeForegroundService.startIntent(context, """{"task_id":"task-2"}""", ""),
+                0,
+                2,
+            )
+            service.onStartCommand(
+                ProbeForegroundService.startScheduledIntent(context),
+                0,
+                SCHEDULED_OVERLAP_START_ID,
+            )
+
+            assertTrue(ProbeForegroundService.isForegroundRunning())
+            assertFalse(shadowOf(service).isStoppedBySelf)
+            assertFalse(shadowOf(service).isForegroundStopped)
+            assertEquals(liveTextBeforeOverlap, lastText())
+            assertEquals(1, invokedCommands.count { it.first == "probe.run" })
+            assertEquals(0, invokedCommands.count { it.first == "scheduler.run" })
+            assertEquals(1, rearmedCount.size)
+
+            allowFinish.countDown()
+            executor.submit { firstDone.countDown() }
+            assertTrue(firstDone.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+            assertFalse(ProbeForegroundService.isForegroundRunning())
+            assertTrue(shadowOf(service).isStoppedBySelf)
+            val recordExport = invokedCommands.firstOrNull { it.first == "probe.record_export" }
+                ?: error("expected probe.record_export to be invoked")
+            assertEquals("task-1", JSONObject(recordExport.second).getString("task_id"))
+        } finally {
+            allowFinish.countDown()
+            executor.shutdownNow()
+            controller.destroy()
+            ProbeForegroundService.serviceRuntime = ProbeForegroundService.defaultRuntime
+        }
+    }
+
+    private companion object {
+        private const val TEST_TIMEOUT_SECONDS = 5L
+        private const val SCHEDULED_OVERLAP_START_ID = 3
     }
 
     private fun emit(taskId: String, event: String, payload: JSONObject) {

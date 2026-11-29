@@ -202,7 +202,7 @@ Linux bundle 内新增 `run-local.sh`，默认会设置：
 | `CFST_APPLE_APP_PASSWORD` | 空 | 本地 macOS 构建 | Apple ID app-specific password。 |
 | `CFST_APPLE_TEAM_ID` | 空 | 本地 macOS 构建 | Apple Developer Team ID。 |
 
-更新联网策略：桌面端与 Android 端检查 GitHub Releases 时直连 GitHub API；读取 manifest 和下载更新包时会直连并发尝试 GitHub 加速候选链（`ghproxy.vip`、`gh.3w.pm`、`gh.ddlc.top` 和原始 GitHub Release 下载地址），全程不读取环境代理，优先使用最先完整下载且通过 SHA256 校验的结果。
+更新联网策略：桌面端与 Android 端检查 GitHub Releases 及读取 `cfst-gui-update-manifest.json`（含其重定向）时仅直连 GitHub 官方 HTTPS 地址，不走第三方镜像、不读取环境代理；下载更新包时会直连并发尝试 GitHub 加速候选链（`ghproxy.vip`、`gh.3w.pm`、`gh.ddlc.top` 和原始 GitHub Release 下载地址），并强制校验官方提供的 64 位 SHA256 摘要（缺失或校验失败均拒绝自动安装）。
 
 `scripts/build/build-release.sh linux` 会一次生成 `amd64` 和 `arm64` 两种 Linux WebUI bundle；`linux-amd64` 与 `linux-arm64` 可按架构单独构建。脚本会用 `CFST_VERSION` 写入每个 bundle 的 `.env.example`，并生成 Docker context 与 `run-local.sh`。
 

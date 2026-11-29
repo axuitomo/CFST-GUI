@@ -1,8 +1,10 @@
 package updatecore
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"strings"
 )
 
@@ -37,6 +39,7 @@ type Release struct {
 
 type ReleaseAsset struct {
 	BrowserDownloadURL string `json:"browser_download_url"`
+	Digest             string `json:"digest"`
 	Name               string `json:"name"`
 }
 
@@ -196,6 +199,64 @@ func leadingDigits(value string) string {
 		builder.WriteRune(char)
 	}
 	return builder.String()
+}
+
+func ValidateAssetFileName(name string) (string, error) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || trimmed == "." || trimmed == ".." {
+		return "", errors.New("更新资产文件名无效")
+	}
+	if strings.ContainsAny(trimmed, "/\\:\x00") {
+		return "", fmt.Errorf("更新资产文件名包含非法路径字符: %q", trimmed)
+	}
+	for _, r := range trimmed {
+		if r < 0x20 || r == 0x7f {
+			return "", fmt.Errorf("更新资产文件名包含控制字符: %q", trimmed)
+		}
+	}
+	if filepath.Base(trimmed) != trimmed || !filepath.IsLocal(trimmed) {
+		return "", fmt.Errorf("更新资产文件名不安全: %q", trimmed)
+	}
+	return trimmed, nil
+}
+
+func ParseSHA256Digest(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if len(s) >= 7 && strings.EqualFold(s[:7], "sha256:") {
+		s = strings.TrimSpace(s[7:])
+	}
+	s = strings.ToLower(s)
+	if len(s) != 64 {
+		return "", errors.New("更新包缺少有效的 64 位 SHA256 校验值")
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return "", errors.New("更新包 SHA256 校验值格式无效")
+		}
+	}
+	return s, nil
+}
+
+func IsOfficialMetadataURL(rawURL string) bool {
+	trimmed := strings.TrimSpace(rawURL)
+	if trimmed == "" {
+		return false
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.User != nil {
+		return false
+	}
+	port := parsed.Port()
+	if port != "" && port != "443" {
+		return false
+	}
+	switch strings.ToLower(parsed.Hostname()) {
+	case "github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com":
+		return true
+	default:
+		return false
+	}
 }
 
 func firstNonEmpty(values ...string) string {

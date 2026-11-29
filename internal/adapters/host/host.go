@@ -26,13 +26,22 @@ type Host struct {
 	Core           *appcore.Service
 	DroppedSources DroppedSourcesState
 
-	runMu           sync.Mutex
-	schedulerMu     sync.Mutex
-	schedulerCancel context.CancelFunc
-	options         Options
+	runMu                sync.Mutex
+	schedulerMu          sync.Mutex
+	schedulerCfg         appcore.SchedulerConfig
+	schedulerHasNext     bool
+	schedulerGen         uint64
+	schedulerRunning     bool
+	schedulerWakeCh      chan struct{}
+	schedulerStopCh      chan struct{}
+	schedulerDoneCh      chan struct{}
+	schedulerRunCancel   context.CancelFunc
+	scheduledProbeRunner func(context.Context) appcore.CommandResult
+	options              Options
 }
 
 type Options struct {
+	DefaultExportDir  string
 	InstallMode       func() string
 	OnEmitEvent       func(appcore.ProbeEvent)
 	OnQuitAfterUpdate func()
@@ -50,6 +59,10 @@ type HealthResult struct {
 
 func NewHost(opts Options) *Host {
 	probeOptions := probecore.DesktopConfigSnapshotOptions()
+	exportDir := strings.TrimSpace(opts.DefaultExportDir)
+	if exportDir == "" {
+		exportDir = defaultExportDir()
+	}
 	host := &Host{
 		Core: appcore.NewService(appcore.ServiceOptions{
 			AppVersion:          version,
@@ -62,7 +75,7 @@ func NewHost(opts Options) *Host {
 				PostRunSourceProfileAction: defaultSchedulerSourceProfileAction,
 			},
 			ColoPaths:        desktopColoDictionaryPaths(),
-			DefaultExportDir: defaultExportDir(),
+			DefaultExportDir: exportDir,
 			Storage: appcore.StorageLayout{
 				Root:               storageRoot(),
 				ConfigFileName:     "desktop-config.json",

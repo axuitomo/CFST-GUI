@@ -1,6 +1,9 @@
 package updatecore
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCompareVersions(t *testing.T) {
 	cases := []struct {
@@ -48,5 +51,53 @@ func TestUpdateInfoFromRelease(t *testing.T) {
 	}
 	if info.Platform != "linux/amd64" || info.InstallMode != "replace_binary" {
 		t.Fatalf("platform metadata was not preserved: %#v", info)
+	}
+}
+
+func TestIsOfficialMetadataURL(t *testing.T) {
+	valid := []string{
+		"https://api.github.com/repos/axuitomo/CFST-GUI/releases/latest",
+		"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/cfst-gui-update-manifest.json",
+		"https://objects.githubusercontent.com/github-production-release-asset/foo",
+		"https://release-assets.githubusercontent.com/foo?token=bar",
+	}
+	for _, raw := range valid {
+		if !IsOfficialMetadataURL(raw) {
+			t.Errorf("IsOfficialMetadataURL(%q) = false, want true", raw)
+		}
+	}
+	invalid := []string{
+		"",
+		"http://github.com/axuitomo/CFST-GUI/releases/latest",
+		"https://user:pass@github.com/axuitomo/CFST-GUI/releases/latest",
+		"https://github.com:8443/axuitomo/CFST-GUI/releases/latest",
+		"https://ghproxy.vip/https://github.com/axuitomo/CFST-GUI/releases/latest",
+		"https://evil.github.com/cfst",
+	}
+	for _, raw := range invalid {
+		if IsOfficialMetadataURL(raw) {
+			t.Errorf("IsOfficialMetadataURL(%q) = true, want false", raw)
+		}
+	}
+}
+
+func TestValidateAssetFileNameAndParseSHA256(t *testing.T) {
+	if got, err := ValidateAssetFileName("cfst-gui-windows-amd64.exe"); err != nil || got != "cfst-gui-windows-amd64.exe" {
+		t.Fatalf("unexpected valid filename result: %q, %v", got, err)
+	}
+	for _, bad := range []string{"", ".", "..", "../evil.exe", "dir/evil.exe", `dir\evil.exe`, "C:evil.exe"} {
+		if _, err := ValidateAssetFileName(bad); err == nil {
+			t.Errorf("ValidateAssetFileName(%q) expected error", bad)
+		}
+	}
+	hex64 := strings.Repeat("aB01", 16)
+	got, err := ParseSHA256Digest("SHA256:" + hex64)
+	if err != nil || got != strings.ToLower(hex64) {
+		t.Fatalf("ParseSHA256Digest failed: got=%q err=%v", got, err)
+	}
+	for _, bad := range []string{"", "abc", strings.Repeat("z", 64)} {
+		if _, err := ParseSHA256Digest(bad); err == nil {
+			t.Errorf("ParseSHA256Digest(%q) expected error", bad)
+		}
 	}
 }

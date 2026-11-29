@@ -1,7 +1,7 @@
 // 文件导出/导入域（重构计划 §4.2）：路径选择、日志/诊断包/配置压缩包导出与配置导入。
 // 从 App.vue 原样迁出；跨域回调经 deps 注入。
 import { ref, type Ref } from "vue";
-import { exportConfigArchive, exportDebugLog, exportDiagnosticPackage, importConfigArchive, normalizeConfigSnapshot, openLogDirectory, openPath, selectPath, type PathSelectionPayload, type StorageStatus, type TaskTone } from "../lib/bridge";
+import { currentBridgeMode, exportConfigArchive, exportDebugLog, exportDiagnosticPackage, importConfigArchive, normalizeConfigSnapshot, openLogDirectory, openPath, selectPath, type PathSelectionPayload, type StorageStatus, type TaskTone } from "../lib/bridge";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ToastTone, ViewName } from "../lib/app/types";
@@ -201,7 +201,7 @@ export function useFileExport(deps: FileExportDeps) {
   }
 
   async function exportCurrentDebugLog() {
-    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfip-log.txt", "选择日志导出目录") : "";
+    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfip-log.txt", "选择日志导出目录") : currentBridgeMode() === "webui" ? "browser-download:cfip-log.txt" : "";
     if (isAndroidApp() && !targetUri) {
       return;
     }
@@ -229,7 +229,7 @@ export function useFileExport(deps: FileExportDeps) {
   }
 
   async function exportCurrentDiagnosticPackage() {
-    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfst-diagnostics.zip", "选择诊断包导出目录") : "";
+    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfst-diagnostics.zip", "选择诊断包导出目录") : currentBridgeMode() === "webui" ? "browser-download:cfst-diagnostics.zip" : "";
     if (isAndroidApp() && !targetUri) {
       return;
     }

@@ -119,4 +119,20 @@ describe("useFileExport", () => {
     await api.exportConfigToFile();
     expect(mocks.selectPath).not.toHaveBeenCalled();
   });
+
+  it("exportCurrentDebugLog 与 exportCurrentDiagnosticPackage：WebUI 模式传 browser-download，桌面模式不传", async () => {
+    const { deps } = makeDeps();
+    const api = useFileExport(deps);
+    await api.exportCurrentDebugLog();
+    expect(mocks.exportDebugLog).toHaveBeenCalledWith(expect.objectContaining({ target_uri: "browser-download:cfip-log.txt" }));
+    await api.exportCurrentDiagnosticPackage();
+    expect(mocks.exportDiagnosticPackage).toHaveBeenCalledWith(expect.objectContaining({ target_uri: "browser-download:cfst-diagnostics.zip" }));
+
+    vi.clearAllMocks();
+    vi.stubGlobal("window", { confirm: () => true, _wails: { environment: {} } });
+    await api.exportCurrentDebugLog();
+    expect(mocks.exportDebugLog.mock.calls[0][0]).not.toHaveProperty("target_uri");
+    await api.exportCurrentDiagnosticPackage();
+    expect(mocks.exportDiagnosticPackage.mock.calls[0][0]).not.toHaveProperty("target_uri");
+  });
 });

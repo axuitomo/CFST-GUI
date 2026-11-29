@@ -15,47 +15,175 @@ func (h *Host) ReloadSchedulerFromDisk() {
 	loaded, err := h.Core.LoadConfig()
 	if err != nil {
 		h.StopScheduler()
-		status, _ := h.Core.CurrentSchedulerStatus()
-		status.Enabled = false
-		status.NextRunAt = ""
-		status.LastMessage = fmt.Sprintf("读取定时任务配置失败：%v", err)
-		status.WorkflowStage = "load_config_failed"
-		status.ConfigSource = "saved"
-		status.LastSourceProfileAction = ""
-		_ = h.Core.SaveSchedulerStatus(status)
+		_, _ = h.Core.UpdateSchedulerStatus(func(status *appcore.SchedulerStatus) error {
+			status.Enabled = false
+			status.NextRunAt = ""
+			status.LastMessage = fmt.Sprintf("读取定时任务配置失败：%v", err)
+			status.WorkflowStage = "load_config_failed"
+			status.ConfigSource = "saved"
+			status.LastSourceProfileAction = ""
+			return nil
+		})
 		return
 	}
 	h.ReloadSchedulerFromSnapshot(loaded.Snapshot)
 }
 
 func (h *Host) ReloadSchedulerFromSnapshot(snapshot map[string]any) {
-	h.StopScheduler()
 	cfg := h.Core.SchedulerConfig(snapshot)
 	status, err := h.Core.RefreshSchedulerStatus(snapshot)
-	if err != nil || !cfg.Enabled || status.NextRunAt == "" {
+	shouldRun := err == nil && cfg.Enabled && status.NextRunAt != ""
+
+	for {
+		h.schedulerMu.Lock()
+		if h.schedulerRunning && h.schedulerStopCh == nil {
+			// A StopScheduler() is currently winding down the previous loop; wait for it to finish
+			// before starting or signaling a replacement loop.
+			doneCh := h.schedulerDoneCh
+			h.schedulerMu.Unlock()
+			if doneCh != nil {
+				<-doneCh
+			}
+			continue
+		}
+		h.schedulerCfg = cfg
+		h.schedulerHasNext = shouldRun
+		h.schedulerGen++
+		if h.schedulerWakeCh == nil {
+			h.schedulerWakeCh = make(chan struct{}, 1)
+		}
+		if h.schedulerRunning {
+			select {
+			case h.schedulerWakeCh <- struct{}{}:
+			default:
+			}
+			h.schedulerMu.Unlock()
+			return
+		}
+		if !shouldRun {
+			h.schedulerMu.Unlock()
+			return
+		}
+		stopCh := make(chan struct{})
+		doneCh := make(chan struct{})
+		wakeCh := h.schedulerWakeCh
+		runCtx, runCancel := context.WithCancel(context.Background())
+		h.schedulerStopCh = stopCh
+		h.schedulerDoneCh = doneCh
+		h.schedulerRunCancel = runCancel
+		h.schedulerRunning = true
+		h.schedulerMu.Unlock()
+
+		go h.schedulerLoop(stopCh, wakeCh, runCtx, doneCh)
 		return
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	h.schedulerMu.Lock()
-	h.schedulerCancel = cancel
-	h.schedulerMu.Unlock()
-	go h.schedulerLoop(ctx, cfg)
 }
 
 func (h *Host) StopScheduler() {
 	h.schedulerMu.Lock()
-	cancel := h.schedulerCancel
-	h.schedulerCancel = nil
+	stopCh := h.schedulerStopCh
+	doneCh := h.schedulerDoneCh
+	runCancel := h.schedulerRunCancel
+	h.schedulerStopCh = nil
+	h.schedulerRunCancel = nil
+	h.schedulerCfg = appcore.SchedulerConfig{}
+	h.schedulerHasNext = false
+	h.schedulerGen++
 	h.schedulerMu.Unlock()
-	if cancel != nil {
-		cancel()
+
+	if stopCh != nil {
+		close(stopCh)
+	}
+	if runCancel != nil {
+		runCancel()
+	}
+	if doneCh != nil {
+		<-doneCh
 	}
 }
 
-func (h *Host) schedulerLoop(ctx context.Context, cfg appcore.SchedulerConfig) {
+func (h *Host) runScheduledProbe(ctx context.Context) appcore.CommandResult {
+	h.schedulerMu.Lock()
+	runner := h.scheduledProbeRunner
+	h.schedulerMu.Unlock()
+	if runner != nil {
+		return runner(ctx)
+	}
+	return h.Core.RunScheduledProbe(ctx, appcore.SchedulerRunRequest{})
+}
+
+func (h *Host) exitSchedulerLoop(stopCh chan struct{}) {
+	h.schedulerMu.Lock()
+	if h.schedulerStopCh == stopCh {
+		h.schedulerStopCh = nil
+	}
+	if h.schedulerRunCancel != nil {
+		runCancel := h.schedulerRunCancel
+		h.schedulerRunCancel = nil
+		h.schedulerRunning = false
+		h.schedulerDoneCh = nil
+		h.schedulerMu.Unlock()
+		runCancel()
+		return
+	}
+	h.schedulerRunning = false
+	h.schedulerDoneCh = nil
+	h.schedulerMu.Unlock()
+}
+
+func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Context, doneCh chan struct{}) {
+	defer close(doneCh)
 	for {
+		select {
+		case <-wakeCh:
+		default:
+		}
+		select {
+		case <-stopCh:
+			h.exitSchedulerLoop(stopCh)
+			return
+		default:
+		}
+
+		h.schedulerMu.Lock()
+		cfg := h.schedulerCfg
+		shouldRun := h.schedulerHasNext && cfg.Enabled
+		gen := h.schedulerGen
+		if !shouldRun {
+			select {
+			case <-wakeCh:
+				h.schedulerMu.Unlock()
+				continue
+			default:
+			}
+			if h.schedulerStopCh == stopCh {
+				h.schedulerStopCh = nil
+			}
+			runCancel := h.schedulerRunCancel
+			h.schedulerRunCancel = nil
+			h.schedulerRunning = false
+			h.schedulerDoneCh = nil
+			h.schedulerMu.Unlock()
+			if runCancel != nil {
+				runCancel()
+			}
+			_, _ = h.Core.UpdateSchedulerStatus(func(status *appcore.SchedulerStatus) error {
+				h.schedulerMu.Lock()
+				stillDisabled := h.schedulerGen == gen && !h.schedulerCfg.Enabled
+				h.schedulerMu.Unlock()
+				if stillDisabled {
+					status.Enabled = false
+					status.NextRunAt = ""
+				}
+				return nil
+			})
+			return
+		}
+		h.schedulerMu.Unlock()
+
 		status, err := h.Core.CurrentSchedulerStatus()
 		if err != nil {
+			h.exitSchedulerLoop(stopCh)
 			return
 		}
 		next := appcore.NextSchedulerRun(time.Now(), parseSchedulerTimestamp(status.LastRunAt), appcore.SchedulerTimingConfig{
@@ -64,31 +192,73 @@ func (h *Host) schedulerLoop(ctx context.Context, cfg appcore.SchedulerConfig) {
 			DailyTimes:      cfg.DailyTimes,
 		})
 		if next.IsZero() {
-			status.NextRunAt = ""
-			status.LastMessage = "定时任务没有下一次运行时间。"
-			_ = h.Core.SaveSchedulerStatus(status)
-			return
+			_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
+				h.schedulerMu.Lock()
+				unchanged := h.schedulerGen == gen
+				h.schedulerMu.Unlock()
+				if unchanged {
+					st.NextRunAt = ""
+					if !appcore.SchedulerStageActive(st.WorkflowStage) {
+						st.LastMessage = "定时任务没有下一次运行时间。"
+					}
+				}
+				return nil
+			})
+			h.schedulerMu.Lock()
+			unchanged := h.schedulerGen == gen
+			if unchanged {
+				if h.schedulerStopCh == stopCh {
+					h.schedulerStopCh = nil
+				}
+				runCancel := h.schedulerRunCancel
+				h.schedulerRunCancel = nil
+				h.schedulerRunning = false
+				h.schedulerDoneCh = nil
+				h.schedulerMu.Unlock()
+				if runCancel != nil {
+					runCancel()
+				}
+				return
+			}
+			h.schedulerMu.Unlock()
+			continue
 		}
-		status.Enabled = cfg.Enabled
-		status.NextRunAt = next.Format(time.RFC3339)
-		_ = h.Core.SaveSchedulerStatus(status)
+		_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
+			h.schedulerMu.Lock()
+			unchanged := h.schedulerGen == gen
+			h.schedulerMu.Unlock()
+			if unchanged {
+				st.Enabled = cfg.Enabled
+				st.NextRunAt = next.Format(time.RFC3339)
+			}
+			return nil
+		})
 		timer := time.NewTimer(time.Until(next))
 		select {
-		case <-ctx.Done():
-			if !timer.Stop() {
-				select {
-				case <-timer.C:
-				default:
-				}
-			}
+		case <-stopCh:
+			drainTimer(timer)
+			h.exitSchedulerLoop(stopCh)
 			return
+		case <-wakeCh:
+			drainTimer(timer)
+			continue
 		case <-timer.C:
-			result := h.Core.RunScheduledProbe(ctx, appcore.SchedulerRunRequest{})
+			result := h.runScheduledProbe(runCtx)
 			if !result.OK && strings.TrimSpace(result.Message) != "" {
-				status, _ := h.Core.CurrentSchedulerStatus()
-				status.LastMessage = result.Message
-				_ = h.Core.SaveSchedulerStatus(status)
+				_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
+					st.LastMessage = result.Message
+					return nil
+				})
 			}
+		}
+	}
+}
+
+func drainTimer(timer *time.Timer) {
+	if !timer.Stop() {
+		select {
+		case <-timer.C:
+		default:
 		}
 	}
 }

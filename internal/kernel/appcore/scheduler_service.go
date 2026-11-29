@@ -75,27 +75,32 @@ func (s *Service) CurrentSchedulerStatus() (SchedulerStatus, error) {
 
 func (s *Service) RefreshSchedulerStatus(snapshot map[string]any) (SchedulerStatus, error) {
 	cfg := s.SchedulerConfig(snapshot)
-	status, err := s.CurrentSchedulerStatus()
-	if err != nil {
-		return status, err
-	}
-	status.Enabled = cfg.Enabled
-	status.ConfigSource = cfg.ConfigSource
-	if !cfg.Enabled {
-		status.NextRunAt = ""
-		status.LastMessage = "定时任务未启用。"
-		return status, s.SaveSchedulerStatus(status)
-	}
-	next := NextSchedulerRun(s.now(), parseSchedulerTimestamp(status.LastRunAt), schedulerTiming(cfg))
-	if next.IsZero() {
-		status.Enabled = false
-		status.NextRunAt = ""
-		status.LastMessage = "定时任务已启用，但没有可用的间隔或每日时间规则。"
-		return status, s.SaveSchedulerStatus(status)
-	}
-	status.NextRunAt = next.Format(time.RFC3339)
-	status.LastMessage = "定时任务已启用。"
-	return status, s.SaveSchedulerStatus(status)
+	return s.UpdateSchedulerStatus(func(status *SchedulerStatus) error {
+		activeRun := SchedulerStageActive(status.WorkflowStage)
+		status.Enabled = cfg.Enabled
+		status.ConfigSource = cfg.ConfigSource
+		if !cfg.Enabled {
+			status.NextRunAt = ""
+			if !activeRun {
+				status.LastMessage = "定时任务未启用。"
+			}
+			return nil
+		}
+		next := NextSchedulerRun(s.now(), parseSchedulerTimestamp(status.LastRunAt), schedulerTiming(cfg))
+		if next.IsZero() {
+			status.Enabled = false
+			status.NextRunAt = ""
+			if !activeRun {
+				status.LastMessage = "定时任务已启用，但没有可用的间隔或每日时间规则。"
+			}
+			return nil
+		}
+		status.NextRunAt = next.Format(time.RFC3339)
+		if !activeRun {
+			status.LastMessage = "定时任务已启用。"
+		}
+		return nil
+	})
 }
 
 func (s *Service) SchedulerConfig(snapshot map[string]any) SchedulerConfig {

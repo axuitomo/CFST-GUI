@@ -2,6 +2,7 @@ package webui
 
 import (
 	"context"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -22,8 +23,9 @@ func NewApp() *App {
 		eventHub: newWebUIEventHub(),
 	}
 	app.host = host.NewHost(host.Options{
-		InstallMode: currentInstallMode,
-		OnEmitEvent: app.emitProbeEvent,
+		DefaultExportDir: filepath.Join(host.StorageRoot(), "exports"),
+		InstallMode:      currentInstallMode,
+		OnEmitEvent:      app.emitProbeEvent,
 	})
 	return app
 }

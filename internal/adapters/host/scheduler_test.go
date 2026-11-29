@@ -1,0 +1,144 @@
+package host
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
+)
+
+func TestReloadSchedulerFromSnapshotDoesNotCancelActiveRunOrOverlapLoops(t *testing.T) {
+	_ = isolateStorageForTest(t)
+	application := NewHost(Options{})
+	t.Cleanup(application.Shutdown)
+
+	started := make(chan struct{}, 1)
+	releaseRun := make(chan struct{})
+	var activeRuns atomic.Int32
+	var maxConcurrentRuns atomic.Int32
+	var canceledDuringSave atomic.Bool
+
+	application.schedulerMu.Lock()
+	application.scheduledProbeRunner = func(ctx context.Context) appcore.CommandResult {
+		cur := activeRuns.Add(1)
+		for {
+			prev := maxConcurrentRuns.Load()
+			if cur <= prev || maxConcurrentRuns.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		defer activeRuns.Add(-1)
+
+		_ = application.Core.SaveSchedulerStatus(appcore.SchedulerStatus{
+			Enabled:       true,
+			LastRunAt:     time.Now().Format(time.RFC3339),
+			WorkflowStage: "dns",
+			LastMessage:   "正在推送 DNS 记录",
+		})
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+		select {
+		case <-releaseRun:
+		case <-ctx.Done():
+			canceledDuringSave.Store(true)
+			return appcore.NewCommandResult("SCHEDULER_RUN_ABORTED", nil, ctx.Err().Error(), false, nil, nil)
+		}
+		_ = application.Core.SaveSchedulerStatus(appcore.SchedulerStatus{
+			Enabled:       true,
+			LastRunAt:     time.Now().Add(time.Minute).Format(time.RFC3339),
+			WorkflowStage: "completed",
+			LastMessage:   "已完成上传",
+		})
+		return appcore.NewCommandResult("SCHEDULER_RUN_OK", nil, "完成", true, nil, nil)
+	}
+	application.schedulerMu.Unlock()
+
+	triggerAt := time.Now().Truncate(time.Second).Add(2 * time.Second).Format("15:04:05")
+	initialSnapshot := map[string]any{
+		"scheduler": map[string]any{
+			"enabled":     true,
+			"daily_times": []string{triggerAt},
+		},
+	}
+	application.ReloadSchedulerFromSnapshot(initialSnapshot)
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for scheduled probe run to start")
+	}
+
+	// Simulate frontend auto-saving config multiple times while RunScheduledProbe is in-flight.
+	updatedSnapshot := map[string]any{
+		"scheduler": map[string]any{
+			"enabled":          true,
+			"interval_minutes": 45,
+		},
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := application.Core.SaveConfig(updatedSnapshot); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if canceledDuringSave.Load() {
+		t.Fatal("config.save canceled in-flight scheduled probe context")
+	}
+	midRunStatus := application.CurrentSchedulerStatus()
+	if midRunStatus.WorkflowStage != "dns" || midRunStatus.LastMessage != "正在推送 DNS 记录" {
+		t.Fatalf("config.save clobbered active run status: %#v", midRunStatus)
+	}
+
+	close(releaseRun)
+	deadline := time.Now().Add(5 * time.Second)
+	for activeRuns.Load() > 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if maxConcurrentRuns.Load() != 1 {
+		t.Fatalf("max concurrent scheduled runs = %d, want 1", maxConcurrentRuns.Load())
+	}
+	if canceledDuringSave.Load() {
+		t.Fatal("scheduled run context was canceled before completion")
+	}
+}
+
+func TestStopSchedulerCancelsActiveRunAndWaits(t *testing.T) {
+	_ = isolateStorageForTest(t)
+	application := NewHost(Options{})
+
+	started := make(chan struct{}, 1)
+	canceled := make(chan struct{})
+	application.schedulerMu.Lock()
+	application.scheduledProbeRunner = func(ctx context.Context) appcore.CommandResult {
+		close(started)
+		<-ctx.Done()
+		close(canceled)
+		return appcore.NewCommandResult("SCHEDULER_RUN_ABORTED", nil, ctx.Err().Error(), false, nil, nil)
+	}
+	application.schedulerMu.Unlock()
+
+	triggerAt := time.Now().Truncate(time.Second).Add(2 * time.Second).Format("15:04:05")
+	application.ReloadSchedulerFromSnapshot(map[string]any{
+		"scheduler": map[string]any{
+			"enabled":     true,
+			"daily_times": []string{triggerAt},
+		},
+	})
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for scheduled run to start")
+	}
+
+	application.StopScheduler()
+	select {
+	case <-canceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("StopScheduler should cancel active run context")
+	}
+}

@@ -160,7 +160,7 @@ WebUI 鉴权支持 `Authorization: Bearer <token>`，SSE 和下载场景也兼�
 
 平台能力通过 `/api/platform/{command}` 单独处理。未知业务命令返回 HTTP 200 的 `COMMAND_UNKNOWN`；未知平台命令返回 HTTP 404 的 `PLATFORM_COMMAND_UNKNOWN`。
 
-文件 API 的允许根目录来自 `/data`、当前 `storageRoot()` 和 `CFST_WEBUI_ALLOWED_ROOTS`。路径转为绝对路径后，通过 Go `os.OpenInRoot` 在允许根内打开；文件列表和下载均使用该受限句柄，拒绝软链接、junction 等指向根外的路径。
+文件 API、`/api/command/*` 以及 `/api/platform/DownloadAndInstallUpdate` 的允许根目录来自 `/data`、当前 `storageRoot()` 和 `CFST_WEBUI_ALLOWED_ROOTS`。文件列表和下载将路径转为绝对路径后通过 Go `os.OpenInRoot` 在允许根内打开；命令载荷中的服务端路径与导出目标目录同样强制校验必须位于允许根目录且经过解析现存祖先的真实路径检查，拒绝越权或软链接逃逸路径。WebUI 页面上的日志、诊断包与未指定服务端目录的结果 CSV 导出默认使用 `browser-download:<filename>` 触发浏览器下载。
 
 ## 3. 前端 Bridge 接口
 

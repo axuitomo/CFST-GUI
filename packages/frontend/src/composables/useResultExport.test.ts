@@ -175,4 +175,24 @@ describe("useResultExport", () => {
     const api = useResultExport(deps);
     expect(api.dnsPushTargets.value[0]).toEqual({ id: "cf-1", label: "Cloudflare · probe.example.com", recordTarget: true });
   });
+
+  it("CSV 导出：WebUI 无服务端目录时使用 browser-download，有目录或桌面模式不注入", async () => {
+    const { deps, settings } = makeDeps();
+    const api = useResultExport(deps);
+    await api.exportCurrentResultsCSV();
+    expect(mocks.exportResultsCSV.mock.calls[0][0]).toMatchObject({ target_uri: "browser-download:result.csv" });
+
+    vi.clearAllMocks();
+    settings.exportTargetDir = "/data/exports";
+    await api.exportCurrentResultsCSV();
+    expect(mocks.exportResultsCSV.mock.calls[0][0]).toMatchObject({ target_dir: "/data/exports" });
+    expect(mocks.exportResultsCSV.mock.calls[0][0]).not.toHaveProperty("target_uri");
+
+    vi.clearAllMocks();
+    settings.exportTargetDir = "";
+    const wailsWindow = Object.assign({}, globalThis.window, { _wails: { environment: {} } });
+    vi.stubGlobal("window", wailsWindow);
+    await api.exportCurrentResultsCSV();
+    expect(mocks.exportResultsCSV.mock.calls[0][0]).not.toHaveProperty("target_uri");
+  });
 });

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -255,4 +257,139 @@ func TestWebUIHealthSelfReportsService(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWebUICommandPathSandbox(t *testing.T) {
+	storageRoot := t.TempDir()
+	outsideDir := t.TempDir()
+	t.Setenv("CFST_GUI_PORTABLE_ROOT", storageRoot)
+	t.Setenv("CFST_WEBUI_ALLOWED_ROOTS", "")
+
+	app := NewApp()
+	outsideLog := filepath.Join(outsideDir, "stolen-log.txt")
+	outsideCSVDir := filepath.Join(outsideDir, "csv-out")
+	outsideArchive := filepath.Join(outsideDir, "config.zip")
+	outsideSecret := filepath.Join(outsideDir, "secret.txt")
+	if err := os.WriteFile(outsideSecret, []byte("1.1.1.1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Prepare a debug log so allowed browser-download export succeeds end-to-end.
+	logDir := app.Host().Core.StorageLayout().LogsRoot()
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(app.Host().Core.StorageLayout().DebugLogPath(), []byte("debug line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rejectedCases := []struct {
+		name     string
+		endpoint string
+		body     string
+	}{
+		{
+			name:     "debug.export temp_file_path outside roots",
+			endpoint: "/api/command/debug.export",
+			body:     `{"temp_file_path":` + jsonString(outsideLog) + `}`,
+		},
+		{
+			name:     "diagnostics.export target_path outside roots",
+			endpoint: "/api/command/diagnostics.export",
+			body:     `{"target_path":` + jsonString(outsideArchive) + `}`,
+		},
+		{
+			name:     "results.export_csv target_dir outside roots",
+			endpoint: "/api/command/results.export_csv",
+			body:     `{"target_dir":` + jsonString(outsideCSVDir) + `,"results":[{"ip":"1.1.1.1"}]}`,
+		},
+		{
+			name:     "archive.export path outside roots",
+			endpoint: "/api/command/archive.export",
+			body:     `{"path":` + jsonString(outsideArchive) + `}`,
+		},
+		{
+			name:     "source.preview file source outside roots",
+			endpoint: "/api/command/source.preview",
+			body:     `{"source":{"type":"file","path":` + jsonString(outsideSecret) + `}}`,
+		},
+		{
+			name:     "config.save embedded outside source path and export target_dir",
+			endpoint: "/api/command/config.save",
+			body:     `{"config":{"sources":[{"type":"file","path":` + jsonString(outsideSecret) + `}],"export":{"target_dir":` + jsonString(outsideCSVDir) + `}}}`,
+		},
+		{
+			name:     "platform DownloadAndInstallUpdate download_dir outside roots",
+			endpoint: "/api/platform/DownloadAndInstallUpdate",
+			body:     `{"download_dir":` + jsonString(outsideDir) + `}`,
+		},
+		{
+			name:     "debug.export relative traversal outside roots",
+			endpoint: "/api/command/debug.export",
+			body:     `{"temp_file_path":"../../outside-escape.txt"}`,
+		},
+	}
+
+	for _, tc := range rejectedCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, tc.endpoint, strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			if strings.HasPrefix(tc.endpoint, "/api/platform/") {
+				app.handleWebUIPlatformCommand(rec, req)
+			} else {
+				app.handleWebUICommand(rec, req)
+			}
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want %d (body=%s)", rec.Code, http.StatusForbidden, rec.Body.String())
+			}
+			var res appcore.CommandResult
+			if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if res.OK || res.Code != "WEBUI_PATH_FORBIDDEN" {
+				t.Fatalf("unexpected result: %#v", res)
+			}
+		})
+	}
+
+	if _, err := os.Stat(outsideLog); !os.IsNotExist(err) {
+		t.Fatalf("outside log file should not be created, stat err = %v", err)
+	}
+	if _, err := os.Stat(outsideArchive); !os.IsNotExist(err) {
+		t.Fatalf("outside archive should not be created, stat err = %v", err)
+	}
+
+	t.Run("allows browser-download exports without writing outside roots", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/api/command/debug.export", strings.NewReader(`{"target_uri":"browser-download:cfip-log.txt"}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		app.handleWebUICommand(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+		}
+		var res appcore.CommandResult
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+			t.Fatalf("decode response: %v", err)
+		}
+		if !res.OK {
+			t.Fatalf("expected OK result for browser-download debug.export: %#v", res)
+		}
+	})
+
+	t.Run("allows explicit export path inside storageRoot", func(t *testing.T) {
+		allowedExport := filepath.Join(app.Host().Core.StorageLayout().Root, "exports", "out.csv")
+		req := httptest.NewRequest(http.MethodPost, "/api/command/results.export_csv", strings.NewReader(`{"target_path":`+jsonString(allowedExport)+`,"results":[{"ip":"1.1.1.1"}]}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		app.handleWebUICommand(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+		}
+	})
+}
+
+func jsonString(value string) string {
+	raw, _ := json.Marshal(value)
+	return string(raw)
 }

@@ -48,16 +48,19 @@ func TestLatestAssetDownloadURL(t *testing.T) {
 func TestSelectReleaseAssetFromManifest(t *testing.T) {
 	oldClient := httpClientForUpdates
 	defer func() { httpClientForUpdates = oldClient }()
+	validSHA := strings.Repeat("a1", 32)
+	requests := []string{}
 	httpClientForUpdates = &http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			requests = append(requests, req.URL.String())
 			return &http.Response{
 				StatusCode: http.StatusOK,
 				Status:     "200 OK",
 				Body: io.NopCloser(strings.NewReader(`{
 					"docker_image": "ghcr.io/axuitomo/cfst-gui:1.1.0",
 					"assets": [
-						{"goos":"plan9","goarch":"amd64","name":"skip","download_url":"https://example.invalid/skip","sha256":"bad"},
-						{"goos":"` + runtime.GOOS + `","goarch":"` + runtime.GOARCH + `","name":"matched","download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched","sha256":"abc","install_mode":"manual"}
+						{"goos":"plan9","goarch":"amd64","name":"skip","download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/skip","sha256":"bad"},
+						{"goos":"` + runtime.GOOS + `","goarch":"` + runtime.GOARCH + `","name":"matched","download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched","sha256":"` + validSHA + `","install_mode":"manual"}
 					]
 				}`)),
 				Header: make(http.Header),
@@ -65,21 +68,25 @@ func TestSelectReleaseAssetFromManifest(t *testing.T) {
 		}),
 	}
 
+	manifestURL := "https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/cfst-gui-update-manifest.json"
 	asset, err := selectReleaseAsset(t.Context(), githubRelease{
 		Assets: []githubReleaseAsset{
-			{Name: updateManifestName, BrowserDownloadURL: "https://example.invalid/manifest.json"},
-			{Name: "matched", BrowserDownloadURL: "https://example.invalid/fallback"},
+			{Name: updateManifestName, BrowserDownloadURL: manifestURL},
+			{Name: "matched", BrowserDownloadURL: "https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/fallback"},
 		},
 		TagName: "v1.1.0",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asset.Name != "matched" || asset.DownloadURL != "https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched" || asset.SHA256 != "abc" {
+	if asset.Name != "matched" || asset.DownloadURL != "https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched" || asset.SHA256 != validSHA {
 		t.Fatalf("unexpected asset: %#v", asset)
 	}
 	if asset.DockerImage != "ghcr.io/axuitomo/cfst-gui:1.1.0" {
 		t.Fatalf("manifest docker image was not preserved: %#v", asset)
+	}
+	if len(requests) != 1 || requests[0] != manifestURL {
+		t.Fatalf("manifest should only be fetched directly from official URL, got %#v", requests)
 	}
 }
 
@@ -98,7 +105,7 @@ func TestCheckGitHubReleaseForUpdate(t *testing.T) {
 			var body string
 			switch req.URL.Path {
 			case "/repos/axuitomo/CFST-GUI/releases/latest":
-				body = `{"tag_name":"v1.1.0","name":"CFST-GUI 1.1.0","html_url":"https://example.invalid/release","assets":[{"name":"cfst-gui-update-manifest.json","browser_download_url":"https://api.example.invalid/manifest.json"},{"name":"matched","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched"}]}`
+				body = `{"tag_name":"v1.1.0","name":"CFST-GUI 1.1.0","html_url":"https://github.com/axuitomo/CFST-GUI/releases/tag/v1.1.0","assets":[{"name":"cfst-gui-update-manifest.json","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/cfst-gui-update-manifest.json"},{"name":"matched","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched"}]}`
 			default:
 				t.Fatalf("unexpected URL: %s", req.URL.String())
 			}
@@ -134,14 +141,15 @@ func TestResolveGitHubReleaseUpdate(t *testing.T) {
 		version = oldVersion
 	}()
 	version = "1.0"
+	validSHA := strings.Repeat("b2", 32)
 	httpClientForUpdates = &http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			var body string
 			switch req.URL.Path {
 			case "/repos/axuitomo/CFST-GUI/releases/latest":
-				body = `{"tag_name":"v1.1.0","name":"CFST-GUI 1.1.0","html_url":"https://example.invalid/release","assets":[{"name":"cfst-gui-update-manifest.json","browser_download_url":"https://api.example.invalid/manifest.json"},{"name":"matched","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched"}]}`
-			case "/manifest.json":
-				body = `{"docker_image":"ghcr.io/axuitomo/cfst-gui:1.1.0","assets":[{"goos":"` + runtime.GOOS + `","goarch":"` + runtime.GOARCH + `","name":"matched","sha256":"abc","install_mode":"manual"}]}`
+				body = `{"tag_name":"v1.1.0","name":"CFST-GUI 1.1.0","html_url":"https://github.com/axuitomo/CFST-GUI/releases/tag/v1.1.0","assets":[{"name":"cfst-gui-update-manifest.json","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/cfst-gui-update-manifest.json"},{"name":"matched","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched"}]}`
+			case "/axuitomo/CFST-GUI/releases/download/v1.1.0/cfst-gui-update-manifest.json":
+				body = `{"docker_image":"ghcr.io/axuitomo/cfst-gui:1.1.0","assets":[{"goos":"` + runtime.GOOS + `","goarch":"` + runtime.GOARCH + `","name":"matched","sha256":"` + validSHA + `","install_mode":"manual"}]}`
 			default:
 				t.Fatalf("unexpected URL: %s", req.URL.String())
 			}
@@ -164,9 +172,132 @@ func TestResolveGitHubReleaseUpdate(t *testing.T) {
 	if info.DownloadURL != "https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/matched" {
 		t.Fatalf("manifest asset should inherit release download URL, got %q", info.DownloadURL)
 	}
+	if info.SHA256 != validSHA {
+		t.Fatalf("unexpected sha256: got %q, want %q", info.SHA256, validSHA)
+	}
 	if info.DockerImage != "ghcr.io/axuitomo/cfst-gui:1.1.0" {
 		t.Fatalf("manifest docker image should be returned, got %q", info.DockerImage)
 	}
+}
+
+func TestResolveGitHubReleaseUpdateRejectsUntrustedManifestAndEmptySHA(t *testing.T) {
+	oldClient := httpClientForUpdates
+	oldVersion := version
+	defer func() {
+		httpClientForUpdates = oldClient
+		version = oldVersion
+	}()
+	version = "1.0"
+
+	t.Run("rejects third-party manifest URL without contacting mirrors", func(t *testing.T) {
+		httpClientForUpdates = &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Host != "api.github.com" {
+					t.Fatalf("should not contact non-official host %s", req.URL.String())
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Status:     "200 OK",
+					Body:       io.NopCloser(strings.NewReader(`{"tag_name":"v1.1.0","assets":[{"name":"cfst-gui-update-manifest.json","browser_download_url":"https://ghproxy.vip/manifest.json"}]}`)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		}
+		if _, err := resolveGitHubReleaseUpdate(t.Context()); err == nil {
+			t.Fatal("expected error for non-official manifest URL")
+		}
+	})
+
+	t.Run("rejects redirect to non-official manifest host", func(t *testing.T) {
+		httpClientForUpdates = &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Host == "api.github.com" {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Status:     "200 OK",
+						Body:       io.NopCloser(strings.NewReader(`{"tag_name":"v1.1.0","assets":[{"name":"cfst-gui-update-manifest.json","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/cfst-gui-update-manifest.json"}]}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				if req.URL.Host == "github.com" {
+					header := make(http.Header)
+					header.Set("Location", "https://evil.example/manifest.json")
+					return &http.Response{
+						StatusCode: http.StatusFound,
+						Status:     "302 Found",
+						Body:       io.NopCloser(strings.NewReader("")),
+						Header:     header,
+					}, nil
+				}
+				t.Fatalf("unexpected redirected request to %s", req.URL.String())
+				return nil, nil
+			}),
+		}
+		if _, err := resolveGitHubReleaseUpdate(t.Context()); err == nil {
+			t.Fatal("expected error when manifest redirects to non-official host")
+		}
+	})
+
+	t.Run("falls back to official asset digest and rejects empty digest", func(t *testing.T) {
+		validSHA := strings.Repeat("c3", 32)
+		assetName := defaultReleaseAssetName(runtime.GOOS, runtime.GOARCH)
+		httpClientForUpdates = &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Status:     "200 OK",
+					Body:       io.NopCloser(strings.NewReader(`{"tag_name":"v1.1.0","assets":[{"name":"` + assetName + `","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/` + assetName + `","digest":"sha256:` + validSHA + `"}]}`)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		}
+		info, err := resolveGitHubReleaseUpdate(t.Context())
+		if err != nil {
+			t.Fatalf("expected official release digest to satisfy SHA256: %v", err)
+		}
+		if info.SHA256 != validSHA {
+			t.Fatalf("SHA256 = %q, want %q", info.SHA256, validSHA)
+		}
+
+		httpClientForUpdates = &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Status:     "200 OK",
+					Body:       io.NopCloser(strings.NewReader(`{"tag_name":"v1.1.0","assets":[]}`)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		}
+		if _, err := resolveGitHubReleaseUpdate(t.Context()); err == nil {
+			t.Fatal("expected resolveGitHubReleaseUpdate to fail without official SHA256")
+		}
+	})
+
+	t.Run("rejects unsafe manifest asset name", func(t *testing.T) {
+		validSHA := strings.Repeat("d4", 32)
+		httpClientForUpdates = &http.Client{
+			Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if req.URL.Host == "api.github.com" {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Status:     "200 OK",
+						Body:       io.NopCloser(strings.NewReader(`{"tag_name":"v1.1.0","assets":[{"name":"cfst-gui-update-manifest.json","browser_download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/cfst-gui-update-manifest.json"}]}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Status:     "200 OK",
+					Body:       io.NopCloser(strings.NewReader(`{"assets":[{"goos":"` + runtime.GOOS + `","goarch":"` + runtime.GOARCH + `","name":"../evil.exe","download_url":"https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/evil.exe","sha256":"` + validSHA + `"}]}`)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		}
+		if _, err := resolveGitHubReleaseUpdate(t.Context()); err == nil {
+			t.Fatal("expected unsafe asset name to be rejected")
+		}
+	})
 }
 
 func TestUpdateMetadataRequestsUseShortTimeout(t *testing.T) {
@@ -192,7 +323,7 @@ func TestUpdateMetadataRequestsUseShortTimeout(t *testing.T) {
 				return &http.Response{
 					StatusCode: http.StatusOK,
 					Status:     "200 OK",
-					Body:       io.NopCloser(strings.NewReader(`{"tag_name":"v1.0.0","html_url":"https://example.invalid/release"}`)),
+					Body:       io.NopCloser(strings.NewReader(`{"tag_name":"v1.0.0","html_url":"https://github.com/axuitomo/CFST-GUI/releases/tag/v1.0.0"}`)),
 					Header:     make(http.Header),
 				}, nil
 			}),
@@ -214,7 +345,7 @@ func TestUpdateMetadataRequestsUseShortTimeout(t *testing.T) {
 				}, nil
 			}),
 		}
-		if _, err := fetchUpdateManifest(t.Context(), "https://example.invalid/manifest.json"); err != nil {
+		if _, err := fetchUpdateManifest(t.Context(), "https://github.com/axuitomo/CFST-GUI/releases/download/v1.0.0/cfst-gui-update-manifest.json"); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -341,13 +472,55 @@ func TestDownloadFileAllFailuresCleansTempFiles(t *testing.T) {
 	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "asset.bin")
-	if err := downloadFile(t.Context(), "https://github.com/axuitomo/CFST-GUI/releases/download/v1.7.1/asset.bin", path, ""); err == nil {
+	if err := downloadFile(t.Context(), "https://github.com/axuitomo/CFST-GUI/releases/download/v1.7.1/asset.bin", path, strings.Repeat("a", 64)); err == nil {
 		t.Fatal("expected download failure")
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("target path exists after failure: %v", err)
 	}
 	assertNoUpdatePartFiles(t, dir)
+}
+
+func TestDownloadAndInstallUpdateRejectsMissingSHAOrUnsafePath(t *testing.T) {
+	oldClient := httpClientForUpdates
+	defer func() { httpClientForUpdates = oldClient }()
+	called := false
+	httpClientForUpdates = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			called = true
+			return nil, errors.New("should not perform network request")
+		}),
+	}
+	validInfo := UpdateInfo{
+		AppInfo:     AppInfo{InstallMode: "manual"},
+		AssetName:   "asset.bin",
+		DownloadURL: "https://github.com/axuitomo/CFST-GUI/releases/download/v1.7.1/asset.bin",
+		SHA256:      strings.Repeat("e", 64),
+	}
+
+	noSHA := validInfo
+	noSHA.SHA256 = ""
+	if _, err := downloadAndInstallUpdate(t.Context(), noSHA, t.TempDir()); err == nil {
+		t.Fatal("expected empty SHA256 to be rejected")
+	}
+
+	badName := validInfo
+	badName.AssetName = "../../evil.exe"
+	if _, err := downloadAndInstallUpdate(t.Context(), badName, t.TempDir()); err == nil {
+		t.Fatal("expected unsafe AssetName to be rejected")
+	}
+
+	badURL := validInfo
+	badURL.DownloadURL = "https://evil.example/asset.bin"
+	if _, err := downloadAndInstallUpdate(t.Context(), badURL, t.TempDir()); err == nil {
+		t.Fatal("expected untrusted DownloadURL to be rejected")
+	}
+	if called {
+		t.Fatal("network request should not start when update metadata fails validation")
+	}
+	if updateDownloadTimeout < 5*time.Minute {
+		t.Fatalf("updateDownloadTimeout = %s, want >= 5m", updateDownloadTimeout)
+	}
 }
 
 func assertNoUpdatePartFiles(t *testing.T, dir string) {
@@ -470,6 +643,9 @@ func TestVerifySHA256(t *testing.T) {
 	}
 	if err := verifySHA256(path, strings.Repeat("0", 64)); err == nil {
 		t.Fatal("expected checksum mismatch")
+	}
+	if err := verifySHA256(path, ""); err == nil {
+		t.Fatal("expected empty checksum to fail verification")
 	}
 }
 

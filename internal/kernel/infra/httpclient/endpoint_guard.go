@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"strings"
 	"syscall"
@@ -60,7 +61,7 @@ func IsDisallowedEndpointHost(host string) bool {
 	case "metadata.google.internal", "metadata.goog", "metadata.azure.internal", "instance-data":
 		return true
 	}
-	if ip := net.ParseIP(trimmed); ip != nil {
+	if ip := parseEndpointIP(trimmed); ip != nil {
 		return IsDisallowedEndpointIP(ip)
 	}
 	return false
@@ -79,6 +80,18 @@ func IsDisallowedEndpointIP(ip net.IP) bool {
 	return awsIPv6MetadataIP != nil && ip.Equal(awsIPv6MetadataIP)
 }
 
+func parseEndpointIP(raw string) net.IP {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	if addr, err := netip.ParseAddr(trimmed); err == nil {
+		unmapped := addr.WithZone("").Unmap()
+		return net.IP(unmapped.AsSlice())
+	}
+	return net.ParseIP(trimmed)
+}
+
 func hasControlOrWhitespace(value string) bool {
 	for _, r := range value {
 		if r <= 0x20 || r == 0x7f {
@@ -93,7 +106,7 @@ func blockDisallowedEndpointControl(_ string, address string, _ syscall.RawConn)
 	if err != nil {
 		host = address
 	}
-	if ip := net.ParseIP(host); ip != nil && IsDisallowedEndpointIP(ip) {
+	if ip := parseEndpointIP(host); ip != nil && IsDisallowedEndpointIP(ip) {
 		return fmt.Errorf("拒绝访问受限或链路本地地址：%s", host)
 	}
 	return nil

@@ -9,7 +9,8 @@
 | 用途 | 方法 | 地址 | 调用位置 |
 | --- | --- | --- | --- |
 | 版本检查 | `GET` | `https://api.github.com/repos/axuitomo/CFST-GUI/releases/latest`，直连 GitHub API，不使用环境代理 | `internal/adapters/host/host.go`、`internal/adapters/host/update.go` |
-| 更新 manifest / 更新包下载 | `GET` | GitHub Release manifest 与 asset 下载地址；直连并发尝试 GitHub 加速候选链，不使用环境代理 | `internal/adapters/host/update.go` |
+| 更新 manifest | `GET` | 仅直连 GitHub 官方 HTTPS 地址（`github.com` / `api.github.com` / `*.githubusercontent.com`）与同系列官方重定向，不使用加速镜像和环境代理 | `internal/adapters/host/update.go`、`apps/android/app/src/main/java/io/github/axuitomo/cfstgui/AndroidUpdateRelease.kt` |
+| 更新包下载 | `GET` | GitHub Release 资产下载地址；直连并发尝试 GitHub 加速候选链，不使用环境代理，强制校验官方 64 位 SHA256 | `internal/adapters/host/update_download.go` |
 | 输入源 URL 读取 | `GET` | 用户配置的输入源 URL；GitHub Raw 可兜底到 `https://cdn.jsdelivr.net/gh/...`；预览、抓取和测速任务准备阶段属于 IP 池阶段，读取时跟随系统代理（Windows Internet 设置中的手动代理与绕过列表，未配置时回退 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量），并固定走 TCP（不尝试 HTTP/3） | `internal/kernel/appcore/sources/source_content.go`、`internal/kernel/appcore/probe_sources.go` |
 | 输入源 DNS 解析 | `POST` / `GET` | 默认把 A/AAAA 查询发给 `probe.doh_url`（默认 `https://dns.alidns.com/dns-query`，RFC 8484，`application/dns-message`）；直连、固定 TCP、不使用环境代理；端点失败时回退系统 DNS。同一端点还查询 HTTPS RR（类型 65），把 `ech` 参数用于来源 HTTPS 请求的 ECH（RFC 9849）：先查来源主机自己的记录，没有时查 `probe.ech_domain`（默认 `cloudflare-ech.com`，每次任务一次）；手填 `probe.ech_config` 时改用该配置、不发这些 HTTPS RR 查询，期间不额外连接第三方 | `internal/kernel/domain/dns/doh/`、`internal/kernel/appcore/sources/source_http.go`、`internal/kernel/infra/httpclient/client.go` |
 | 阶段 2 追踪探测 | `GET` | 默认从文件测速URL派生 `/cdn-cgi/trace`，可由 `trace_url` 覆盖；`trace_url` 也可指向自建探针（[`apps/probe-worker`](../../apps/probe-worker/README.md)）的 `/trace`，只依赖其中的 `colo=` 行 | `internal/kernel/domain/probe/task/head.go`、`colo.go` |

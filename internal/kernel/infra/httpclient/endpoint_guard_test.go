@@ -35,6 +35,11 @@ func TestValidateEndpointURL(t *testing.T) {
 		{"https://api.telegram.org@evil.example/bot", true},
 		{"https://169.254.169.254/latest/meta-data/", true},
 		{"http://[fe80::1]/meta", true},
+		{"http://[fe80::1%25eth0]/meta", true},
+		{"http://[fe80::1%eth0]/meta", true},
+		{"https://[fd00:ec2::254%25en0]/latest/meta-data/", true},
+		{"http://[::ffff:169.254.169.254]/meta", true},
+		{"http://[::ffff:169.254.169.254%25eth0]/meta", true},
 		{"http://[fd00:ec2::254]/latest/meta-data/", true},
 		{"http://0.0.0.0:8080/", true},
 		{"http://metadata.google.internal/computeMetadata/v1/", true},
@@ -50,10 +55,15 @@ func TestValidateEndpointURL(t *testing.T) {
 }
 
 func TestBlockLinkLocalRejectsDisallowedTargetBeforeDial(t *testing.T) {
+	dialCalled := false
 	client := NewClient(Options{
 		Protocol:       ProtocolTCP,
 		DisableProxy:   true,
 		BlockLinkLocal: true,
+		DialContext: func(context.Context, string, string) (net.Conn, error) {
+			dialCalled = true
+			return nil, context.DeadlineExceeded
+		},
 		Resolver: func(context.Context, string) ([]net.IPAddr, error) {
 			return []net.IPAddr{{IP: net.ParseIP("169.254.169.254")}}, nil
 		},
@@ -66,4 +76,57 @@ func TestBlockLinkLocalRejectsDisallowedTargetBeforeDial(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "拒绝访问") {
 		t.Fatalf("Do() error = %v, want link-local block error", err)
 	}
+
+	reqZone, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://[fe80::1%25eth0]:8080/meta", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.Do(reqZone)
+	if err == nil || !strings.Contains(err.Error(), "拒绝访问") {
+		t.Fatalf("IPv6 zone literal Do() error = %v, want link-local block error", err)
+	}
+	if err := blockDisallowedEndpointControl("tcp6", "[fe80::1%eth0]:8080", nil); err == nil {
+		t.Fatal("blockDisallowedEndpointControl should reject IPv6 link-local with zone ID")
+	}
+	if dialCalled {
+		t.Fatal("DialContext should not be called for disallowed targets")
+	}
+}
+
+func TestBlockLinkLocalRejectsH3DisallowedTargets(t *testing.T) {
+	t.Run("resolved disallowed IP", func(t *testing.T) {
+		client := NewClient(Options{
+			Protocol:       ProtocolH3,
+			DisableProxy:   true,
+			BlockLinkLocal: true,
+			Resolver: func(context.Context, string) ([]net.IPAddr, error) {
+				return []net.IPAddr{{IP: net.ParseIP("169.254.169.254")}}, nil
+			},
+		})
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://rebind.example/dns-query", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = client.Do(req)
+		if err == nil || !strings.Contains(err.Error(), "拒绝访问") {
+			t.Fatalf("H3 resolved link-local Do() error = %v, want block error", err)
+		}
+	})
+
+	t.Run("literal IPv6 zone target and DialAddress", func(t *testing.T) {
+		client := NewClient(Options{
+			Protocol:       ProtocolH3,
+			DisableProxy:   true,
+			BlockLinkLocal: true,
+			DialAddress:    "[fe80::1%eth0]:443",
+		})
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://dns.example/dns-query", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = client.Do(req)
+		if err == nil || !strings.Contains(err.Error(), "拒绝访问") {
+			t.Fatalf("H3 DialAddress link-local Do() error = %v, want block error", err)
+		}
+	})
 }

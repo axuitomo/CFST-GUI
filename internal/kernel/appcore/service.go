@@ -75,9 +75,10 @@ type Service struct {
 	publishMu        sync.Mutex
 	snapshotWriteMu  sync.Mutex
 	snapshotWriteAt  map[string]time.Time
-	runtimeCleanupMu sync.Mutex
-	schedulerRunMu   sync.Mutex
-	dnsSelfTestMu    sync.Mutex
+	runtimeCleanupMu  sync.Mutex
+	schedulerRunMu    sync.Mutex
+	schedulerStatusMu sync.Mutex
+	dnsSelfTestMu     sync.Mutex
 	resultHistoryMu  sync.Mutex
 	cleaner          *runtimecleanup.Cleaner
 	maintenanceState *storageMaintenance

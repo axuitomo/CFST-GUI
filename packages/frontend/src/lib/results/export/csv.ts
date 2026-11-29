@@ -1,6 +1,6 @@
 // 当前测速结果 CSV 导出（含 Android SAF 目标与文件名回退）。
 import type { Ref } from "vue";
-import { exportResultsCSV, type ProbeResult, type TaskTone } from "../../bridge";
+import { currentBridgeMode, exportResultsCSV, type ProbeResult, type TaskTone } from "../../bridge";
 import type { SettingsForm } from "../../config/settingsForm";
 import { asCount, asRecord, asString } from "../../app/valueCoerce";
 import type { ToastTone, ViewName } from "../../app/types";
@@ -38,12 +38,13 @@ export async function exportCurrentResultsCSV(options: CsvExportOptions) {
   csvExporting.value = true;
   try {
     const defaultFileName = defaultResultsCSVFileName(options);
-    const targetUri = settings.exportTargetUri.trim();
+    const configuredTargetUri = settings.exportTargetUri.trim();
     const targetDir = settings.exportTargetDir.trim();
-    if (isAndroidApp() && !targetUri) {
+    if (isAndroidApp() && !configuredTargetUri) {
       showToast("请先选择 Android SAF 导出目录", "error");
       return;
     }
+    const targetUri = configuredTargetUri || (!isAndroidApp() && !targetDir && currentBridgeMode() === "webui" ? `browser-download:${defaultFileName}` : "");
 
     const result = await exportResultsCSV({
       config: buildConfigSnapshot(),

@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import java.util.concurrent.Executor
 
 class ProbeForegroundService : Service() {
     private val notificationListener = CfstRuntime.ProbeEventListener { eventJSON ->
@@ -29,6 +30,12 @@ class ProbeForegroundService : Service() {
     @Volatile
     private var lastStageSummary = ""
 
+    private data class StartReservation(
+        val accepted: Boolean,
+        val keepExistingForeground: Boolean,
+        val generation: Long,
+    )
+
     override fun onCreate() {
         super.onCreate()
         ensureNotificationChannel()
@@ -36,7 +43,13 @@ class ProbeForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        foregroundRunning = false
+        synchronized(startLock) {
+            foregroundRunning = false
+            executionActive = false
+            pendingStart = false
+            latestStartId = 0
+            executionGeneration += 1
+        }
         CfstRuntime.unregisterAuxiliaryListener(notificationListener)
         super.onDestroy()
     }
@@ -44,23 +57,89 @@ class ProbeForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action.orEmpty()
         if (action != ACTION_START && action != ACTION_START_SCHEDULED) {
-            clearQueuedStart()
-            stopSelf(startId)
-            return START_NOT_STICKY
+            return handleInvalidStartAction(startId)
         }
-        currentTaskId = if (action == ACTION_START) {
+        val reservation = reserveExecutionLocked(action, startId)
+        if (!reservation.accepted) {
+            return handleRejectedStart(action, startId, reservation)
+        }
+        val taskIdForRun = if (action == ACTION_START) {
             extractTaskId(intent?.getStringExtra(EXTRA_PAYLOAD))
         } else {
             ""
         }
-        lastStageSummary = ""
-        try {
-            startForegroundCompat()
-            foregroundRunning = true
+        if (!promoteToForeground(action, taskIdForRun, startId, reservation.generation)) {
+            return START_NOT_STICKY
+        }
+        if (action == ACTION_START) {
+            executeManualForegroundRun(
+                intent?.getStringExtra(EXTRA_PAYLOAD),
+                intent?.getStringExtra(EXTRA_EXPORT_URI),
+                taskIdForRun,
+                startId,
+                reservation.generation,
+            )
+        } else {
+            executeScheduledForegroundRun(taskIdForRun, startId, reservation.generation)
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun handleInvalidStartAction(startId: Int): Int {
+        val keepRunning = synchronized(startLock) {
+            if (executionActive || foregroundRunning) {
+                latestStartId = startId
+                true
+            } else {
+                pendingStart = false
+                false
+            }
+        }
+        if (!keepRunning) {
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun handleRejectedStart(action: String, startId: Int, reservation: StartReservation): Int {
+        val logMessage = if (action == ACTION_START_SCHEDULED) {
+            "Ignored scheduled background task because another task start is already queued or active."
+        } else {
+            "Ignored duplicated background task start request because another task is already queued or active."
+        }
+        Log.w(TAG, logMessage)
+        if (action == ACTION_START_SCHEDULED) {
+            rearmSchedulerSafely()
+        }
+        if (!reservation.keepExistingForeground) {
+            try {
+                startForegroundCompat()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } catch (_: SecurityException) {
+                // Service could not enter foreground; still stop cleanly.
+            }
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun promoteToForeground(
+        action: String,
+        taskIdForRun: String,
+        startId: Int,
+        generation: Long,
+    ): Boolean {
+        return try {
+            synchronized(startLock) {
+                currentTaskId = taskIdForRun
+                lastStageSummary = ""
+                startForegroundCompat()
+                foregroundRunning = true
+            }
+            true
         } catch (error: SecurityException) {
             Log.e(TAG, "Failed to promote probe service to foreground", error)
-            foregroundRunning = false
-            clearQueuedStart()
+            val stopTargetId = releaseExecutionLocked(generation)
             val payload = JSONObject()
             try {
                 payload.put("message", "Android 前台服务启动失败，请检查应用通知/前台服务权限后重试。")
@@ -68,95 +147,116 @@ class ProbeForegroundService : Service() {
             } catch (_: Exception) {
                 // Ignore JSON fallback failure and still stop the service safely.
             }
-            CfstRuntime.emitSyntheticProbeEvent(currentTaskId, "probe.failed", payload)
+            serviceRuntime.emitSyntheticProbeEvent(taskIdForRun, "probe.failed", payload)
             if (action == ACTION_START_SCHEDULED) {
-                try {
-                    SchedulerWorker.scheduleFromStatus(applicationContext, CfstRuntime.service().invoke("scheduler.refresh", "{}"))
-                } catch (_: Exception) {
-                    // Scheduler can be rearmed on next app start or config save.
-                }
+                rearmSchedulerSafely()
             }
-            stopSelf(startId)
-            return START_NOT_STICKY
+            stopSelf(if (stopTargetId > 0) stopTargetId else startId)
+            false
+        }
+    }
+
+    private fun executeManualForegroundRun(
+        payload: String?,
+        exportURI: String?,
+        taskIdForRun: String,
+        startId: Int,
+        generation: Long,
+    ) {
+        serviceRuntime.executor().execute {
+            try {
+                var response = serviceRuntime.invoke("probe.run", payload ?: "{}")
+                if (!exportURI.isNullOrBlank()) {
+                    response = serviceRuntime.copyProbeExportToURI(
+                        applicationContext,
+                        response.orEmpty(),
+                        exportURI,
+                    )
+                    recordAndroidExportResult(taskIdForRun, response, exportURI)
+                }
+                if (response.isNullOrBlank()) {
+                    Log.w(TAG, "Foreground task finished without command response.")
+                }
+            } catch (error: Exception) {
+                Log.e(TAG, "Foreground task execution failed", error)
+                emitForegroundTaskFailure(taskIdForRun, error)
+            } finally {
+                finishForegroundExecution(generation, startId)
+            }
+        }
+    }
+
+    private fun executeScheduledForegroundRun(taskIdForRun: String, startId: Int, generation: Long) {
+        serviceRuntime.executor().execute {
+            try {
+                val response = serviceRuntime.invoke("scheduler.run", "{}")
+                if (response.isNullOrBlank()) {
+                    Log.w(TAG, "Scheduled foreground task finished without command response.")
+                    rearmSchedulerSafely()
+                } else {
+                    serviceRuntime.scheduleFromStatus(applicationContext, response)
+                }
+            } catch (error: Exception) {
+                Log.e(TAG, "Scheduled foreground task execution failed", error)
+                emitForegroundTaskFailure(taskIdForRun, error)
+                rearmSchedulerSafely()
+            } finally {
+                finishForegroundExecution(generation, startId)
+            }
+        }
+    }
+
+    private fun rearmSchedulerSafely() {
+        try {
+            val refreshed = serviceRuntime.invoke("scheduler.refresh", "{}").orEmpty()
+            serviceRuntime.scheduleFromStatus(applicationContext, refreshed)
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to rearm scheduler after foreground task", error)
+        }
+    }
+
+    private fun reserveExecutionLocked(action: String, startId: Int): StartReservation = synchronized(startLock) {
+        if (executionActive) {
+            latestStartId = startId
+            return StartReservation(accepted = false, keepExistingForeground = true, generation = 0L)
+        }
+        if (action == ACTION_START_SCHEDULED && pendingStart) {
+            latestStartId = startId
+            return StartReservation(accepted = false, keepExistingForeground = foregroundRunning, generation = 0L)
+        }
+        if ((action == ACTION_START_SCHEDULED || !pendingStart) && serviceRuntime.hasRunningOrPausedTask()) {
+            return StartReservation(accepted = false, keepExistingForeground = foregroundRunning, generation = 0L)
         }
         if (action == ACTION_START) {
-            val payload = intent?.getStringExtra(EXTRA_PAYLOAD)
-            val exportURI = intent?.getStringExtra(EXTRA_EXPORT_URI)
-            synchronized(startLock) {
-                if (!startQueued && CfstRuntime.hasRunningOrPausedTask()) {
-                    Log.w(TAG, "Ignored duplicated background task start request because another task is already queued or active.")
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf(startId)
-                    return START_NOT_STICKY
-                }
-                startQueued = true
-            }
-            CfstRuntime.executor().execute {
-                val taskIdForFailure = currentTaskId
-                try {
-                    var response = CfstRuntime.service().invoke("probe.run", payload ?: "{}")
-                    if (!exportURI.isNullOrBlank()) {
-                        response = AndroidStorageBridge.copyProbeExportToURI(applicationContext, response, exportURI)
-                        recordAndroidExportResult(currentTaskId, response, exportURI)
-                    }
-                    if (response.isNullOrBlank()) {
-                        Log.w(TAG, "Foreground task finished without command response.")
-                    }
-                } catch (error: Exception) {
-                    Log.e(TAG, "Foreground task execution failed", error)
-                    emitForegroundTaskFailure(taskIdForFailure, error)
-                } finally {
-                    clearQueuedStart()
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf(startId)
-                }
-            }
-        } else if (action == ACTION_START_SCHEDULED) {
-            val scheduledStartAlreadyQueued = synchronized(startLock) {
-                if (startQueued) {
-                    true
-                } else {
-                    startQueued = true
-                    false
-                }
-            }
-            if (scheduledStartAlreadyQueued) {
-                Log.w(TAG, "Ignored scheduled background task because another task start is already queued or active.")
-                try {
-                    SchedulerWorker.scheduleFromStatus(applicationContext, CfstRuntime.service().invoke("scheduler.refresh", "{}"))
-                } catch (_: Exception) {
-                    // Scheduler can be rearmed on next app start or config save.
-                }
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf(startId)
-                return START_NOT_STICKY
-            }
-            CfstRuntime.executor().execute {
-                val taskIdForFailure = currentTaskId
-                try {
-                    val response = CfstRuntime.service().invoke("scheduler.run", "{}")
-                    if (response.isNullOrBlank()) {
-                        Log.w(TAG, "Scheduled foreground task finished without command response.")
-                        SchedulerWorker.scheduleFromStatus(applicationContext, CfstRuntime.service().invoke("scheduler.refresh", "{}"))
-                    } else {
-                        SchedulerWorker.scheduleFromStatus(applicationContext, response)
-                    }
-                } catch (error: Exception) {
-                    Log.e(TAG, "Scheduled foreground task execution failed", error)
-                    emitForegroundTaskFailure(taskIdForFailure, error)
-                    try {
-                        SchedulerWorker.scheduleFromStatus(applicationContext, CfstRuntime.service().invoke("scheduler.refresh", "{}"))
-                    } catch (_: Exception) {
-                        // Scheduler can be rearmed on next app start or config save.
-                    }
-                } finally {
-                    clearQueuedStart()
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf(startId)
-                }
-            }
+            pendingStart = false
         }
-        return START_NOT_STICKY
+        executionActive = true
+        latestStartId = startId
+        executionGeneration += 1
+        StartReservation(accepted = true, keepExistingForeground = foregroundRunning, generation = executionGeneration)
+    }
+
+    private fun releaseExecutionLocked(generation: Long): Int = synchronized(startLock) {
+        if (generation != executionGeneration) {
+            return 0
+        }
+        val stopTargetId = latestStartId
+        executionActive = false
+        foregroundRunning = false
+        stopTargetId
+    }
+
+    private fun finishForegroundExecution(generation: Long, fallbackStartId: Int) {
+        synchronized(startLock) {
+            if (generation != executionGeneration) {
+                return
+            }
+            val stopTargetId = if (latestStartId > 0) latestStartId else fallbackStartId
+            executionActive = false
+            foregroundRunning = false
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(stopTargetId)
+        }
     }
 
     private fun recordAndroidExportResult(fallbackTaskId: String?, responseJSON: String?, exportURI: String?) {
@@ -183,7 +283,7 @@ class ProbeForegroundService : Service() {
             payload.put("target_uri", targetURI)
             payload.put("task_id", firstNonEmpty(command.optString("task_id", ""), fallbackTaskId))
             payload.put("written", exportedCountFromProbeData(data))
-            CfstRuntime.service().invoke("probe.record_export", payload.toString())
+            serviceRuntime.invoke("probe.record_export", payload.toString())
         } catch (error: Exception) {
             Log.e(TAG, "Failed to record Android export result", error)
             emitAndroidExportFailure(fallbackTaskId, exportURI, error.message)
@@ -209,7 +309,7 @@ class ProbeForegroundService : Service() {
             payload.put("recoverable", true)
             payload.put("stage", "export")
             payload.put("target_path", exportURI?.trim().orEmpty())
-            CfstRuntime.emitSyntheticProbeEvent(taskId, "probe.export_failed", payload)
+            serviceRuntime.emitSyntheticProbeEvent(taskId, "probe.export_failed", payload)
         } catch (_: Exception) {
             // Synthetic event fallback should never crash foreground cleanup.
         }
@@ -224,7 +324,7 @@ class ProbeForegroundService : Service() {
             }
             payload.put("message", message)
             payload.put("recoverable", false)
-            CfstRuntime.emitSyntheticProbeEvent(taskId, "probe.failed", payload)
+            serviceRuntime.emitSyntheticProbeEvent(taskId, "probe.failed", payload)
         } catch (_: Exception) {
             // Synthetic event fallback should never crash foreground cleanup.
         }
@@ -424,6 +524,15 @@ class ProbeForegroundService : Service() {
         }
     }
 
+    internal interface ServiceRuntime {
+        fun hasRunningOrPausedTask(): Boolean
+        fun executor(): Executor
+        fun invoke(command: String, payloadJSON: String): String?
+        fun copyProbeExportToURI(context: Context, responseJSON: String, exportURI: String): String?
+        fun emitSyntheticProbeEvent(taskId: String?, event: String, payload: JSONObject?)
+        fun scheduleFromStatus(context: Context, statusResponse: String)
+    }
+
     companion object {
         private const val ACTION_START = "io.github.axuitomo.cfstgui.action.START_PROBE"
         private const val ACTION_START_SCHEDULED = "io.github.axuitomo.cfstgui.action.START_SCHEDULED_PROBE"
@@ -434,18 +543,51 @@ class ProbeForegroundService : Service() {
         private const val TAG = "ProbeFgService"
         private val startLock = Any()
 
+        internal val defaultRuntime: ServiceRuntime = object : ServiceRuntime {
+            override fun hasRunningOrPausedTask(): Boolean = CfstRuntime.hasRunningOrPausedTask()
+
+            override fun executor(): Executor = CfstRuntime.executor()
+
+            override fun invoke(command: String, payloadJSON: String): String? =
+                CfstRuntime.service().invoke(command, payloadJSON)
+
+            override fun copyProbeExportToURI(
+                context: Context,
+                responseJSON: String,
+                exportURI: String,
+            ): String? = AndroidStorageBridge.copyProbeExportToURI(context, responseJSON, exportURI)
+
+            override fun emitSyntheticProbeEvent(
+                taskId: String?,
+                event: String,
+                payload: JSONObject?,
+            ) = CfstRuntime.emitSyntheticProbeEvent(taskId, event, payload)
+
+            override fun scheduleFromStatus(context: Context, statusResponse: String) =
+                SchedulerWorker.scheduleFromStatus(context, statusResponse)
+        }
+
         @Volatile
-        private var startQueued = false
+        internal var serviceRuntime: ServiceRuntime = defaultRuntime
+
+        @Volatile
+        private var pendingStart = false
+
+        @Volatile
+        private var executionActive = false
 
         @Volatile
         private var foregroundRunning = false
 
+        private var latestStartId = 0
+        private var executionGeneration = 0L
+
         @JvmStatic
         fun markStartQueuedIfIdle(): Boolean = synchronized(startLock) {
-            if (startQueued || CfstRuntime.hasRunningOrPausedTask()) {
+            if (pendingStart || executionActive || serviceRuntime.hasRunningOrPausedTask()) {
                 false
             } else {
-                startQueued = true
+                pendingStart = true
                 true
             }
         }
@@ -453,7 +595,7 @@ class ProbeForegroundService : Service() {
         @JvmStatic
         fun clearQueuedStart() {
             synchronized(startLock) {
-                startQueued = false
+                pendingStart = false
             }
         }
 
