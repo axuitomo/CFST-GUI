@@ -40,7 +40,7 @@ const iconMap: Record<ViewName, Component> = {
 
 <template>
   <div class="theme-shell app-screen flex flex-col overflow-hidden lg:hidden">
-    <header class="theme-header mobile-header fixed inset-x-0 top-0 z-40 flex flex-col justify-center gap-2 border-b px-4 shadow-sm">
+    <header class="theme-header mobile-header z-40 flex shrink-0 flex-col justify-center gap-2 border-b px-4 shadow-sm">
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 items-center">
           <img src="/favicon.png" alt="" class="mr-2 h-6 w-6 shrink-0 rounded-md" />
@@ -58,7 +58,7 @@ const iconMap: Record<ViewName, Component> = {
       </div>
     </main>
 
-    <nav class="theme-nav pb-safe fixed inset-x-0 bottom-0 z-50 flex min-h-16 items-center justify-around border-t">
+    <nav class="theme-nav pb-safe z-50 flex min-h-16 shrink-0 items-center justify-around border-t">
       <button v-for="view in views" :key="view.id" :class="selectedView === view.id ? 'text-primary' : 'text-slate-400'" class="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 py-2 transition" type="button" @click="emit('change-view', view.id)">
         <component :is="iconMap[view.id]" size="24" :weight="selectedView === view.id ? 'fill' : 'regular'" />
         <span class="text-[11px] font-medium">{{ view.shortLabel }}</span>

@@ -526,10 +526,15 @@ class ProbeForegroundService : Service() {
 
     internal interface ServiceRuntime {
         fun hasRunningOrPausedTask(): Boolean
+
         fun executor(): Executor
+
         fun invoke(command: String, payloadJSON: String): String?
+
         fun copyProbeExportToURI(context: Context, responseJSON: String, exportURI: String): String?
+
         fun emitSyntheticProbeEvent(taskId: String?, event: String, payload: JSONObject?)
+
         fun scheduleFromStatus(context: Context, statusResponse: String)
     }
 

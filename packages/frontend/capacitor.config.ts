@@ -7,6 +7,15 @@ const config: CapacitorConfig = {
   android: {
     path: "../../apps/android",
   },
+  plugins: {
+    Keyboard: {
+      resize: "none",
+      resizeOnFullScreen: false,
+    },
+    SystemBars: {
+      insetsHandling: "disable",
+    },
+  },
 };
 
 export default config;

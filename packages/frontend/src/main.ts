@@ -24,7 +24,10 @@ function dismissBootScreen(): void {
 
 void resolveBridgeMode()
   .catch(() => undefined)
-  .then(() => {
+  .then((mode) => {
+    if (mode === "native") {
+      document.documentElement.dataset.cfstAndroid = "true";
+    }
     createVaporApp(App).use(vaporInteropPlugin).mount("#app");
     dismissBootScreen();
   });

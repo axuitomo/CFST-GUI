@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { useAndroidSelectPicker } from "./useAndroidSelectPicker";
 
 let cleanup: (() => void) | undefined;
@@ -141,4 +141,55 @@ test("uninstall 清理 dataset 与监听，面板不再响应", () => {
   expect(picker.androidSelectPicker.open).toBe(false);
   cleanup = undefined;
   host.replaceChildren();
+});
+
+test("pointercancel 与 touchcancel 会中止未完成的手势并关闭仿真面板", () => {
+  const picker = setup();
+  const select = makeSelect([{ label: "全部", value: "all" }], "all");
+  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  expect(picker.androidSelectPicker.open).toBe(true);
+
+  document.dispatchEvent(new Event("pointercancel", { bubbles: true }));
+  expect(picker.androidSelectPicker.open).toBe(false);
+
+  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  expect(picker.androidSelectPicker.open).toBe(true);
+  document.dispatchEvent(new Event("touchcancel", { bubbles: true }));
+  expect(picker.androidSelectPicker.open).toBe(false);
+});
+
+test("输入框聚焦后在视口稳定时按需无动画滚入可视区，未被遮挡时不冗余滚动", () => {
+  vi.useFakeTimers();
+  try {
+    setup();
+    const container = document.createElement("main");
+    container.className = "mobile-main";
+    container.getBoundingClientRect = () => new DOMRect(0, 64, 390, 420);
+
+    const obscuredInput = document.createElement("input");
+    obscuredInput.type = "text";
+    obscuredInput.getBoundingClientRect = () => new DOMRect(16, 470, 358, 44);
+    const obscuredScrollSpy = vi.fn();
+    obscuredInput.scrollIntoView = obscuredScrollSpy;
+
+    const visibleInput = document.createElement("input");
+    visibleInput.type = "text";
+    visibleInput.getBoundingClientRect = () => new DOMRect(16, 180, 358, 44);
+    const visibleScrollSpy = vi.fn();
+    visibleInput.scrollIntoView = visibleScrollSpy;
+
+    container.append(obscuredInput, visibleInput);
+    host.append(container);
+
+    obscuredInput.focus();
+    window.dispatchEvent(new Event("resize"));
+    vi.advanceTimersByTime(80);
+    expect(obscuredScrollSpy).toHaveBeenCalledWith({ behavior: "auto", block: "center", inline: "nearest" });
+
+    visibleInput.focus();
+    vi.advanceTimersByTime(180);
+    expect(visibleScrollSpy).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

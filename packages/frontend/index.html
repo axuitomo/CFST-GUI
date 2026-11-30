@@ -12,6 +12,9 @@
         if (window.localStorage.getItem("cfst.surface-theme") === "dark") {
           document.documentElement.dataset.theme = "dark";
         }
+        if (window.Capacitor && typeof window.Capacitor.getPlatform === "function" && window.Capacitor.getPlatform() === "android") {
+          document.documentElement.dataset.cfstAndroid = "true";
+        }
       } catch {
         // 存储不可用（隐私模式等）时保持默认浅色启动画面。
       }
@@ -31,6 +34,8 @@
         --boot-rail-bar: rgba(148, 163, 184, 0.32);
         --boot-border: oklab(0.9287613 -0.0031578 -0.0122172);
         --boot-hint: oklab(0.7106716 -0.0080257 -0.0341849);
+        --cfst-boot-safe-top: env(safe-area-inset-top, 0px);
+        --cfst-boot-safe-bottom: env(safe-area-inset-bottom, 0px);
         position: fixed;
         inset: 0;
         z-index: 9999;
@@ -40,6 +45,10 @@
         background: var(--boot-bg);
         /* 淡出只需盖住「骨架 → 真实界面」的切换，0.12s 即可；更长的过渡只是在拖慢冷启动的收尾。 */
         transition: opacity 0.12s ease;
+      }
+      html[data-cfst-android="true"] #cfst-boot {
+        --cfst-boot-safe-top: 0px;
+        --cfst-boot-safe-bottom: 0px;
       }
       html[data-theme="dark"] #cfst-boot {
         --boot-bg: oklab(0.1407653 0.0011959 -0.0042197);
@@ -97,7 +106,7 @@
         padding: 0 1rem;
         border-bottom: 1px solid var(--boot-border);
         background: var(--boot-header);
-        padding-top: env(safe-area-inset-top);
+        padding-top: var(--cfst-boot-safe-top);
         box-sizing: content-box;
       }
       #cfst-boot .boot-header img {
@@ -145,7 +154,7 @@
         justify-content: space-around;
         border-top: 1px solid var(--boot-border);
         background: var(--boot-tabs);
-        padding-bottom: env(safe-area-inset-bottom);
+        padding-bottom: var(--cfst-boot-safe-bottom);
         box-sizing: content-box;
       }
       @keyframes boot-pulse {

@@ -1,17 +1,21 @@
 package io.github.axuitomo.cfstgui
 
 import android.content.pm.ApplicationInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.view.WindowManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.getcapacitor.BridgeActivity
@@ -21,11 +25,18 @@ import java.io.File
 class MainActivity : BridgeActivity() {
     private var rendererGone = false
     private var resumed = false
+    private val windowInsetsState = AndroidWindowInsetsState()
+    private var insetHost: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         // 主题必须在 super.onCreate 之前确定；真实主题来自前端配置，原生只读缓存值。
-        setTheme(launchThemeRes())
+        val launchTheme = if (AndroidSurfaceTheme.dark(this)) {
+            R.style.AppTheme_NoActionBarLaunch_Dark
+        } else {
+            R.style.AppTheme_NoActionBarLaunch
+        }
+        setTheme(launchTheme)
         registerPlugin(CfstPlugin::class.java)
         val webViewDebuggingEnabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         WebView.setWebContentsDebuggingEnabled(webViewDebuggingEnabled)
@@ -46,16 +57,20 @@ class MainActivity : BridgeActivity() {
         if (webViewDebuggingEnabled) {
             WebViewDevToolsRelay.start()
         }
-        cleanupExportCache()
-        applyAndroidWindowInsets()
-        applyWebViewColorPolicy()
-        applyWebViewRendererPolicy()
+        File(cacheDir, "export").listFiles()?.forEach { it.delete() }
+        configureEdgeToEdgeAndInsets()
+        applyWebViewPolicies()
+        // Capacitor 内置 SystemBars.load() 会向主线程投递一次 setStyle()，
+        // 这里在下一帧同步表面色与图标明暗。
+        insetHost?.post { refreshSurfaceColors() }
     }
 
     override fun onResume() {
         super.onResume()
         resumed = true
         rebuildWebViewIfNeeded()
+        refreshSurfaceColors()
+        requestWindowInsetsSync()
     }
 
     override fun onPause() {
@@ -66,8 +81,14 @@ class MainActivity : BridgeActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            applyAndroidWindowInsets()
+            requestWindowInsetsSync()
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshSurfaceColors()
+        requestWindowInsetsSync()
     }
 
     private fun rebuildWebViewIfNeeded() {
@@ -80,38 +101,85 @@ class MainActivity : BridgeActivity() {
         recreate()
     }
 
-    private fun applyAndroidWindowInsets() {
+    @Suppress("DEPRECATION")
+    private fun configureEdgeToEdgeAndInsets() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = true
-        controller.isAppearanceLightNavigationBars = true
         controller.show(WindowInsetsCompat.Type.systemBars())
+
+        val host = (bridge?.webView?.parent as? View) ?: findViewById(android.R.id.content) ?: return
+        insetHost = host
+        val legacyMinDeltaPx = AndroidWindowInsetsState.defaultLegacyImeMinDeltaPx(resources.displayMetrics.density)
+        ViewCompat.setOnApplyWindowInsetsListener(host) { target, insets ->
+            applyHostWindowInsets(target, insets, legacyMinDeltaPx)
+        }
+        ViewCompat.requestApplyInsets(host)
+    }
+
+    private fun applyHostWindowInsets(
+        target: View,
+        insets: WindowInsetsCompat,
+        legacyMinDeltaPx: Int,
+    ): WindowInsetsCompat {
+        val systemBarTypes = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        val stableSystemBars = insets.getInsetsIgnoringVisibility(systemBarTypes)
+        val visibleSystemBars = insets.getInsets(systemBarTypes)
+        val rawIme = insets.getInsets(WindowInsetsCompat.Type.ime())
+        val resolvedIme = AndroidWindowInsetsState.resolveImeInsets(
+            ImeInsetsInput(
+                sdkInt = Build.VERSION.SDK_INT,
+                imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()),
+                imeBottom = rawIme.bottom,
+                visibleSystemBottom = visibleSystemBars.bottom,
+                stableSystemBottom = stableSystemBars.bottom,
+                legacyMinDeltaPx = legacyMinDeltaPx,
+            ),
+        )
+        val update = windowInsetsState.update(
+            WindowInsetsInput(
+                systemBarsLeft = stableSystemBars.left,
+                systemBarsTop = stableSystemBars.top,
+                systemBarsRight = stableSystemBars.right,
+                systemBarsBottom = stableSystemBars.bottom,
+                imeBottom = resolvedIme.bottom,
+                imeVisible = resolvedIme.visible,
+                hasWindowFocus = window.decorView.hasWindowFocus(),
+                isInMultiWindowMode = isInMultiWindowMode,
+            ),
+        )
+        if (update.changed) {
+            target.setPadding(update.padding.left, update.padding.top, update.padding.right, update.padding.bottom)
+        }
+        // 父容器已完成物理避让，向 WebView 下发归零后的 insets（保留分发链路，
+        // 避免返回 CONSUMED 破坏 Chromium 状态），防止 WebView 再次缩容或双重留白。
+        return WindowInsetsCompat.Builder(insets)
+            .setInsets(systemBarTypes, Insets.NONE)
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+            .setVisible(WindowInsetsCompat.Type.ime(), false)
+            .build()
+    }
+
+    private fun requestWindowInsetsSync() {
+        val host = insetHost ?: return
+        host.post { ViewCompat.requestApplyInsets(host) }
     }
 
     /**
-     * 后台让位：WebView 不可见时把 renderer 交还给系统的回收优先级。
-     *
-     * 这个应用的形态是「前台服务常驻 + 随时可能切到后台继续测速」。renderer 若一直按
-     * IMPORTANT 记权，系统内存吃紧时它会和前台应用抢配额，也更容易被整进程 low-memory
-     * kill 掉。waivedWhenNotVisible 只改不可见时的回收优先级，不暂停 JS：探测进度、
-     * 通知照常；renderer 真被回收时由 onRenderProcessGone 重建 WebView。
+     * 配置 WebView 颜色与后台让位策略：禁用系统强制深色，并在不可见时让渡 renderer 优先级。
      */
-    private fun applyWebViewRendererPolicy() {
-        bridge?.webView?.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
-    }
-
     @Suppress("DEPRECATION")
-    private fun applyWebViewColorPolicy() {
+    private fun applyWebViewPolicies() {
         val webView = bridge?.webView ?: return
-        // Match the app background (res/values/colors.xml) so the frames before
-        // index.html paints are not Chromium's default white.
         refreshSurfaceColors()
         val webSettings = webView.settings
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -120,28 +188,23 @@ class MainActivity : BridgeActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             webSettings.isAlgorithmicDarkeningAllowed = false
         }
+        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
     }
 
-    /** 启动窗口主题：与缓存主题一致，避免深色主题下冷启动/relaunch 先闪一帧白色窗口。 */
-    private fun launchThemeRes(): Int {
-        return if (AndroidSurfaceTheme.dark(this)) {
-            R.style.AppTheme_NoActionBarLaunch_Dark
-        } else {
-            R.style.AppTheme_NoActionBarLaunch
-        }
-    }
-
-    /** 刷新窗口与 WebView 底色；启动流程和前端主题切换都会调用。 */
+    /** 刷新窗口、decorView、insetHost 与 WebView 底色及系统栏图标明暗；启动、恢复与前端主题切换都会调用。 */
     fun refreshSurfaceColors() {
-        val colorRes = if (AndroidSurfaceTheme.dark(this)) R.color.app_background_dark else R.color.app_background
-        val background = ContextCompat.getColor(this, colorRes)
-        window.setBackgroundDrawable(ColorDrawable(background))
-        bridge?.webView?.setBackgroundColor(background)
-    }
-
-    private fun cleanupExportCache() {
-        val exportDir = File(cacheDir, "export")
-        exportDir.listFiles()?.forEach { it.delete() }
+        runOnUiThread {
+            val dark = AndroidSurfaceTheme.dark(this)
+            val colorRes = if (dark) R.color.app_background_dark else R.color.app_background
+            val background = ContextCompat.getColor(this, colorRes)
+            window.setBackgroundDrawable(ColorDrawable(background))
+            window.decorView.setBackgroundColor(background)
+            insetHost?.setBackgroundColor(background)
+            bridge?.webView?.setBackgroundColor(background)
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
     }
 
     companion object {

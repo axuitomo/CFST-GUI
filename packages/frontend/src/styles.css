@@ -16,9 +16,12 @@
   /* 让 height/block-size 的 auto 可参与过渡，折叠动效靠它把内容平滑推开。 */
   interpolate-size: allow-keywords;
 
-  --cfst-keyboard-inset-bottom: 0px;
+  --cfst-safe-top: env(safe-area-inset-top, 0px);
+  --cfst-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --cfst-safe-left: env(safe-area-inset-left, 0px);
+  --cfst-safe-right: env(safe-area-inset-right, 0px);
   --cfst-mobile-header-content-height: 4rem;
-  --cfst-mobile-header-height: calc(var(--cfst-mobile-header-content-height) + env(safe-area-inset-top));
+  --cfst-mobile-header-height: calc(var(--cfst-mobile-header-content-height) + var(--cfst-safe-top));
   --app-bg: oklab(0.9760407 -0.0001771 -0.0069879);
   --app-gradient-start: rgba(79, 70, 229, 0.1);
   --app-gradient-end: oklab(0.9491301 -0.0002916 -0.0182946);
@@ -188,8 +191,7 @@ html[data-theme="dark"] {
 html,
 body,
 #app {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100%;
 }
 
 html {
@@ -740,11 +742,12 @@ pre {
 
   .mobile-header {
     min-height: var(--cfst-mobile-header-height);
-    padding-top: env(safe-area-inset-top);
+    padding-top: var(--cfst-safe-top);
   }
 
   .mobile-main {
-    padding-top: var(--cfst-mobile-header-height);
+    overscroll-behavior-y: contain;
+    scroll-padding-block: 1rem;
   }
 
   .theme-sidebar {
@@ -939,8 +942,7 @@ details.ui-collapse[open]::details-content {
 
 @layer utilities {
   .app-screen {
-    height: 100vh;
-    height: 100dvh;
+    height: 100%;
   }
 
   .app-content {
@@ -999,21 +1001,15 @@ details.ui-collapse[open]::details-content {
   }
 
   .touch-bottom-buffer {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
-  }
-
-  html[data-cfst-android="true"] .touch-bottom-buffer {
-    scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom) + var(--cfst-keyboard-inset-bottom));
+    padding-bottom: 1rem;
   }
 
   html[data-cfst-android="true"] {
+    --cfst-safe-top: 0px;
+    --cfst-safe-bottom: 0px;
+    --cfst-safe-left: 0px;
+    --cfst-safe-right: 0px;
     --cfst-mobile-header-content-height: 4rem;
-  }
-
-  html[data-cfst-android="true"] .theme-nav {
-    transition:
-      opacity 0.16s ease,
-      transform 0.16s ease;
   }
 
   html[data-cfst-android="true"] select.ui-field,
@@ -1022,20 +1018,14 @@ details.ui-collapse[open]::details-content {
   }
 
   html[data-cfst-android-keyboard="open"] .theme-nav {
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(calc(100% + env(safe-area-inset-bottom)));
-  }
-
-  /* 键盘弹出时窗口被键盘压缩（manifest 用 adjustResize，横屏实测只剩 124px 高），
-     固定标题栏加底部导航就占满了整条视口，内容区一片空白。键盘态下把标题栏也收起，
-     并补回 .mobile-main 为它预留的 padding，输入中的字段才有地方显示。 */
-  html[data-cfst-android-keyboard="open"] .mobile-header {
     display: none;
   }
 
-  html[data-cfst-android-keyboard="open"] .mobile-main {
-    padding-top: 0;
+  /* 横屏或极矮窗口下软键盘弹出时，保留内容滚动区作为唯一可用视口，瞬时隐藏顶栏，避免布局过渡。 */
+  @media (max-height: 360px) {
+    html[data-cfst-android-keyboard="open"] .mobile-header {
+      display: none;
+    }
   }
 
   .overflow-safe {
@@ -1052,13 +1042,15 @@ details.ui-collapse[open]::details-content {
   align-items: flex-end;
   justify-content: center;
   padding: 1rem;
-  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(1rem + var(--cfst-safe-bottom));
   background: rgba(15, 23, 42, 0.4);
 }
 
 .android-select-sheet {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 32rem);
-  max-height: min(72vh, 34rem);
+  max-height: min(72%, 34rem);
   overflow: hidden;
   border: 1px solid var(--border-default);
   border-radius: 1.25rem;
@@ -1092,7 +1084,8 @@ details.ui-collapse[open]::details-content {
 }
 
 .android-select-options {
-  max-height: calc(min(72vh, 34rem) - 3.75rem);
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -1372,5 +1365,5 @@ details.ui-collapse[open]::details-content {
 }
 
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--cfst-safe-bottom);
 }

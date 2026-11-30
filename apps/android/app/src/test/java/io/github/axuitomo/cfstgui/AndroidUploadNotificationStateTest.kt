@@ -93,6 +93,7 @@ class AndroidUploadNotificationStateTest {
             assertTrue(AndroidUploadNotificationState.notificationText(context).endsWith("$expected 完成 1条"))
         }
     }
+
     // aborted（任务被终止/熔断）必须和 skipped（没有可上传结果）分开显示，
     // 否则常驻通知会把「链路没跑完」说成「跳过」。
     @Test

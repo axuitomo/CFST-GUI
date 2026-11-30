@@ -6,7 +6,7 @@
 Android 页面切换不使用整页快照过渡，以减少 WebView 绘制负担；桌面端的页面过渡保持不变。
 展开/收起不做过渡：容器高度瞬时到位，内容不淡入也不位移。淡入（`opacity`）与位移会跟同一帧的布局变化叠成一次闪烁，比硬跳更刺眼；逐帧改高度的过渡又会触发布局、不进合成层。所以折叠面板接受一次瞬时位移，换取不闪。
 设置页不再区分普通/高级模式：所有分区默认展示，折叠的分区首次展开时才构建表单内容。配置中的 `ui.settings_mode` 仍写入 `advanced`，旧配置的 `basic` 值读取时忽略。
-软键盘弹出时窗口被键盘直接压缩（`AndroidManifest.xml` 的 `windowSoftInputMode="adjustResize"`）：横屏 914×411 的视口只剩约 124 CSS px，而固定标题栏（`4rem` + 安全区，实测 104 px）加底部导航（65 px）就占满整条视口，内容区一片空白；竖屏下聚焦的字段则被标题栏盖住。因此键盘态不能用 `innerHeight - visualViewport.height` 判定（窗口与 `visualViewport` 同步缩小，差值恒为 0），而要和无键盘时的视口高度基线比较，基线只在焦点不在文本控件时刷新（`packages/frontend/src/lib/app/androidViewport.ts`）。判定为打开时 `html[data-cfst-android-keyboard="open"]` 生效：收起底部导航与固定标题栏，并把 `.mobile-main` 为标题栏预留的 `padding-top` 归零，输入中的字段才可见。
+软键盘弹出时窗口由 Native `insetHost` 父容器（`MainActivity` 对 `WebView` 的父容器设 `padding`，严禁直接对 `bridge.webView` 设 `padding`）统一承担系统栏安全区与 IME 的物理避让；Capacitor 内置 `SystemBars` 插件配置为 `insetsHandling: "disable"`、`Keyboard` 配置为 `resize: "none"` 且 `resizeOnFullScreen: false`，前端 `html[data-cfst-android="true"]` 将 `--cfst-safe-*` 归零并通过 Flex `height: 100%` 占据安全可用视口，彻底消除双重留白与双重缩容。横屏 914×411 视口弹出键盘时剩余高度仅约 124 CSS px，因此仍需在判定为键盘打开时通过 `html[data-cfst-android-keyboard="open"]` 收起底部导航（并在极矮横屏高度下收起移动标题栏），并在视口尺寸稳定后通过 `getBoundingClientRect()` 按需执行无动画 `scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" })`（`packages/frontend/src/lib/app/androidViewport.ts` 与 `packages/frontend/src/composables/useAndroidSelectPicker.ts`），保证输入中的字段可见且不引入逐帧布局重排或触摸取消后的假死。
 WebView 的 renderer 优先级由 `MainActivity.applyWebViewRendererPolicy()` 在启动时设置为 `RENDERER_PRIORITY_IMPORTANT` + `waivedWhenNotVisible`：可见时保持正常优先级，切到后台后把回收优先级让给系统的内存压力判断，减少被整进程 low-memory kill 的概率。它只影响不可见时的回收顺序，不暂停 JS，探测进度与通知照常；renderer 真被回收时仍走 `onRenderProcessGone` 的 WebView 重建路径。
 
 Android 原生层已从单体 Java plugin 迁移为 Kotlin。Capacitor 入口仍是 `CfstPlugin.kt`，但 SAF、导入导出、存储迁移、更新下载、通知权限、前台任务和调度等职责拆分到同目录下的 `Android*` Kotlin 文件，并配套迁移为 Kotlin 单元测试。
@@ -163,9 +163,9 @@ Android plugin 位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui
 
 ## Mobile WebView UX
 
-Android WebView 使用 `viewport-fit=cover` 和 safe-area padding 适配状态栏、刘海屏/打孔屏等异形屏、底部安全区与移动端固定导航。Activity 保持 edge-to-edge WebView 布局，但不隐藏 Android 状态栏或导航栏；Android P+ 会启用短边 cutout 布局，系统栏保持可见并由前端 safe-area padding 避让。
+Android 端采用「Native 容器单一事实源」方案适配状态栏、刘海屏/打孔屏、导航栏与软键盘：Activity 启用 edge-to-edge 布局（`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`）并保持状态栏与导航栏可见，由 `MainActivity` 结合 `AndroidWindowInsetsState` 在 `WebView` 的父容器（`insetHost`）上通过 `getInsetsIgnoringVisibility(Type.systemBars() or Type.displayCutout())` 与 `max(navBottom, imeBottom)` 施加离散终态 `padding`（含非多窗口失焦冻结保护、像素级 Diff 去重、API < 30 IME 兜底，以及 `onResume`/`onWindowFocusChanged(true)` 的 `requestApplyInsets` 终态校准），并向 WebView 下发归零后的 `WindowInsetsCompat`；前端只负责在 Android 作用域清零 `--cfst-safe-*`、使用 Flex `height: 100%` 布局与视口稳定后的按需无动画聚焦补偿。
 
-Activity 使用 `adjustResize`；前端只通过 `visualViewport` 计算键盘 inset 和键盘开闭状态，并在软键盘打开时隐藏底部导航，避免输入框被遮挡。Android viewport 状态不再驱动 app 根容器高度，也不在输入框聚焦时强制居中滚动，避免键盘动画、浏览器自动滚动和前端布局更新互相拉扯导致画面抖动。
+`MainActivity.refreshSurfaceColors()` 会在冷启动、恢复、配置变化与前端主题切换时同步刷新 `window`、`window.decorView`、`insetHost` 与 `WebView` 的背景色及状态栏/导航栏图标明暗（`isAppearanceLightStatusBars` / `isAppearanceLightNavigationBars`），避免键盘收起或下拉通知栏露出白/黑闪条。Android viewport 状态不直接写入像素高度到 `body`/`#app`，也不使用 `WindowInsetsAnimationCompat` 逐帧驱动布局。
 
 Android 原生层会关闭 theme force dark、WebView `FORCE_DARK_OFF` 和 Android 13+ algorithmic darkening，避免 WebView 或系统深色策略把按钮背景自动变淡、把按钮文字改成低对比颜色。
 
