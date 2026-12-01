@@ -41,6 +41,8 @@ type StageInfo struct {
 	Failed     int
 	Input      int
 	Passed     int
+	Processed  int
+	Skipped    int
 	Stage      string
 	Total      int
 }
@@ -49,6 +51,7 @@ type StageWorkflowAdapter struct {
 	AfterStage         func(StageInfo) error
 	BeforeStage        func(StageInfo) error
 	ConfigureProgress  func(StageInfo)
+	DownloadStageStats func() (processed, passed, failed, skipped int, ok bool)
 	EmitEvent          func(event string, fields map[string]any)
 	EstimateTraceTotal func(int) int
 	Now                func() time.Time
@@ -121,18 +124,20 @@ func RunProbeStages(req StageWorkflowRequest, adapter StageWorkflowAdapter) (Sta
 
 	resultData := []utils.CloudflareIPData(traceData)
 	summaryTotal := req.Source.CandidateCount
+	var stage3Result *StageInfo
 	if !req.Config.DisableDownload {
 		downloadInput := SortAndLimitHeadDelaySet(traceData, req.Config.Stage3Limit)
 		adapter.emitStageTruncation(StageDownload, "stage3_limit", len(traceData), len(downloadInput), req.Config.Stage3Limit)
 		downloadTotal := EstimateDownloadProbeCount(len(downloadInput))
 		stage3 := StageInfo{Stage: StageDownload, Input: len(downloadInput), Total: downloadTotal}
-		speedData, err := runDownloadStage(stage3, downloadInput, adapter, now)
+		speedData, completedStage3, err := runDownloadStage(stage3, downloadInput, adapter, now)
 		if err != nil {
 			return failedStageWorkflowResult(req, warnings, completedStages, StageDownload), err
 		}
 		completedStages = append(completedStages, StageDownload)
 		resultData = []utils.CloudflareIPData(speedData)
 		summaryTotal = downloadTotal
+		stage3Result = &completedStage3
 	}
 
 	if !req.Config.DisableResultLimit {
@@ -157,12 +162,22 @@ func RunProbeStages(req StageWorkflowRequest, adapter StageWorkflowAdapter) (Sta
 		taskContext.CurrentTestPort = req.Config.TCPPort
 	}
 
+	summary := SummarizeProbeRows(rows, summaryTotal)
+	if stage3Result != nil {
+		// 阶段 3 的失败数只统计实际测速失败的候选；达到成功上限跳过或 PrintNum 截断的 IP 不计入失败。
+		summary.Failed = stage3Result.Failed
+		summary.Processed = stage3Result.Processed
+		summary.Skipped = stage3Result.Skipped
+	} else {
+		summary.Processed = summaryTotal
+	}
+
 	return StageWorkflowResult{
 		CompletedStages: completedStages,
 		CurrentStage:    lastStage(completedStages),
 		RawResults:      append([]utils.CloudflareIPData(nil), resultData...),
 		Results:         rows,
-		Summary:         SummarizeProbeRows(rows, summaryTotal),
+		Summary:         summary,
 		TaskContext:     taskContext,
 		Warnings:        DedupeStrings(warnings),
 	}, nil
@@ -189,7 +204,8 @@ func RunDownloadStage(info StageInfo, input utils.PingDelaySet, adapter StageWor
 	if adapter.Now != nil {
 		now = adapter.Now
 	}
-	return runDownloadStage(info, input, adapter, now)
+	speedData, _, err := runDownloadStage(info, input, adapter, now)
+	return speedData, err
 }
 
 func runTCPStage(info StageInfo, adapter StageWorkflowAdapter, now func() time.Time) (utils.PingDelaySet, error) {
@@ -203,6 +219,7 @@ func runTCPStage(info StageInfo, adapter StageWorkflowAdapter, now func() time.T
 		return nil, err
 	}
 	info.DurationMS = now().Sub(stageStart).Milliseconds()
+	info.Processed = info.Total
 	info.Passed = len(tcpData)
 	info.Failed = StageFailedCount(info.Total, info.Passed)
 	adapter.emitStageMetrics(info.Stage, "ms", pingDelayValues(tcpData, false), samplePingRows(tcpData, stageSampleLimit))
@@ -216,26 +233,47 @@ func runTraceStage(info StageInfo, tcpData utils.PingDelaySet, adapter StageWork
 	stageStart := now()
 	traceData := adapter.RunTrace(tcpData)
 	info.DurationMS = now().Sub(stageStart).Milliseconds()
+	info.Processed = info.Total
 	info.Passed = len(traceData)
 	info.Failed = StageFailedCount(info.Total, info.Passed)
 	adapter.emitStageMetrics(info.Stage, "ms", pingDelayValues(traceData, true), samplePingRows(traceData, stageSampleLimit))
 	return traceData, afterStage(info, adapter)
 }
 
-func runDownloadStage(info StageInfo, downloadInput utils.PingDelaySet, adapter StageWorkflowAdapter, now func() time.Time) (utils.DownloadSpeedSet, error) {
+func runDownloadStage(info StageInfo, downloadInput utils.PingDelaySet, adapter StageWorkflowAdapter, now func() time.Time) (utils.DownloadSpeedSet, StageInfo, error) {
 	if adapter.RunDownload == nil {
-		return utils.DownloadSpeedSet(downloadInput), nil
+		info.Processed = info.Total
+		info.Passed = len(downloadInput)
+		info.Failed = StageFailedCount(info.Total, info.Passed)
+		return utils.DownloadSpeedSet(downloadInput), info, nil
 	}
 	if err := beforeStage(info, adapter); err != nil {
-		return nil, err
+		return nil, info, err
 	}
 	stageStart := now()
 	speedData := adapter.RunDownload(downloadInput)
 	info.DurationMS = now().Sub(stageStart).Milliseconds()
 	info.Passed = len(speedData)
-	info.Failed = StageFailedCount(info.Total, info.Passed)
+	if adapter.DownloadStageStats != nil {
+		if processed, _, _, _, ok := adapter.DownloadStageStats(); ok {
+			if processed < info.Passed {
+				processed = info.Passed
+			}
+			info.Processed = processed
+			info.Failed = max(0, processed-info.Passed)
+			info.Skipped = max(0, info.Total-processed)
+		} else {
+			info.Processed = info.Total
+			info.Failed = StageFailedCount(info.Total, info.Passed)
+			info.Skipped = 0
+		}
+	} else {
+		info.Processed = info.Total
+		info.Failed = StageFailedCount(info.Total, info.Passed)
+		info.Skipped = 0
+	}
 	adapter.emitStageMetrics(info.Stage, "mb_per_s", downloadSpeedValues(speedData), sampleSpeedRows(speedData, stageSampleLimit))
-	return speedData, afterStage(info, adapter)
+	return speedData, info, afterStage(info, adapter)
 }
 
 func beforeStage(info StageInfo, adapter StageWorkflowAdapter) error {

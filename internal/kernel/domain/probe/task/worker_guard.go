@@ -17,6 +17,10 @@ func (e *Engine) recoverWorkerPanic(stage, ip, reason string) {
 	if recovered == nil {
 		return
 	}
+	e.recordWorkerPanic(stage, ip, reason, recovered)
+}
+
+func (e *Engine) recordWorkerPanic(stage, ip, reason string, recovered any) {
 	e.noteStageProbeOutcome(stage, ip, probeSystemicFailed)
 	e.workerPanics.Add(1)
 	e.debugEvent("probe.failed", map[string]any{

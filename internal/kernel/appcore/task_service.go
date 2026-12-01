@@ -467,12 +467,16 @@ func (s *Service) PersistCompletedProbe(taskID string, result contracts.ProbeRun
 		"completed_at":    s.now().Format(time.RFC3339),
 		"current_stage":   "completed",
 		"exported":        len(result.Results),
+		"failed":          result.Summary.Failed,
 		"failure_summary": map[string]any{},
 		"passed":          result.Summary.Passed,
+		"processed":       result.Summary.Processed,
 		"result_count":    len(result.Results),
+		"skipped":         result.Summary.Skipped,
 		"started_at":      result.StartedAt,
 		"target_path":     result.OutputFile,
 		"task_context":    structToMap(result.TaskContext),
+		"total":           result.Summary.Total,
 	}
 	snapshot := MergeTaskSnapshots(TaskSnapshot{}, TaskSnapshotFromEvent(taskID, "probe.completed", payload, s.now()))
 	return s.writeTaskSnapshot(snapshot)

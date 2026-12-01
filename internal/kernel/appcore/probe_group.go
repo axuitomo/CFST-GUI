@@ -117,6 +117,13 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 		ConfigureProgress: func(info probecore.StageInfo) {
 			s.configureStageProgress(engine, baseHooks, request.TaskID, info, cfg.DownloadSuccessLimit)
 		},
+		DownloadStageStats: func() (int, int, int, int, bool) {
+			stats, ok := engine.LastDownloadStageSummary()
+			if !ok {
+				return 0, 0, 0, 0, false
+			}
+			return stats.Processed, stats.Passed, stats.Failed, stats.Skipped, true
+		},
 		EmitEvent:          s.DebugLogger().Event,
 		EstimateTraceTotal: engine.EstimateTraceProbeCount,
 		BeforeStage: func(info probecore.StageInfo) error {
@@ -312,7 +319,8 @@ func (s *Service) configureStageProgress(engine *task.Engine, base task.Hooks, t
 		}
 	case probecore.StageDownload:
 		hooks.DownloadProgress = func(processed, qualified, _ int) {
-			s.emitProbeProgress(taskID, info.Stage, processed, qualified, processed-qualified, info.Total, qualifiedTarget)
+			failed := max(0, processed-qualified)
+			s.emitProbeProgress(taskID, info.Stage, processed, qualified, failed, info.Total, qualifiedTarget)
 		}
 		hooks.DownloadSpeedSample = func(sample task.DownloadSpeedSample) { s.emitProbeSpeed(taskID, sample) }
 	}
@@ -332,9 +340,17 @@ func (s *Service) beforeProbeStage(engine *task.Engine, cfg probecore.ProbeConfi
 }
 
 func (s *Service) afterProbeStage(engine *task.Engine, cfg probecore.ProbeConfig, taskID string, info probecore.StageInfo) {
-	s.DebugLogger().Event("stage.complete", map[string]any{"counts": debugStageCounts(info.Total, info.Passed, info.Failed), "duration_ms": info.DurationMS, "message": "探测阶段完成。", "stage": info.Stage, "task_id": taskID})
+	stageCounts := debugStageCounts(info.Total, info.Passed, info.Failed)
+	summaryCounts := map[string]any{"failed": info.Failed, "input": info.Input, "passed": info.Passed, "total": info.Total}
+	if info.Stage == probecore.StageDownload || info.Processed > 0 || info.Skipped > 0 {
+		stageCounts["processed"] = info.Processed
+		stageCounts["skipped"] = info.Skipped
+		summaryCounts["processed"] = info.Processed
+		summaryCounts["skipped"] = info.Skipped
+	}
+	s.DebugLogger().Event("stage.complete", map[string]any{"counts": stageCounts, "duration_ms": info.DurationMS, "message": "探测阶段完成。", "stage": info.Stage, "task_id": taskID})
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.stage_summary", TaskID: taskID, Payload: map[string]any{
-		"counts":      map[string]any{"failed": info.Failed, "input": info.Input, "passed": info.Passed, "total": info.Total},
+		"counts":      summaryCounts,
 		"duration_ms": info.DurationMS,
 		"reasons":     stageRejectReasonEntries(engine.TakeStageRejectCounts(info.Stage)),
 		"stage":       info.Stage,

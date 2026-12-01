@@ -15,6 +15,7 @@ type TaskProgressSnapshot struct {
 	Passed          int    `json:"passed"`
 	Processed       int    `json:"processed"`
 	QualifiedTarget int    `json:"qualified_target,omitempty"`
+	Skipped         int    `json:"skipped,omitempty"`
 	Stage           string `json:"stage"`
 	Total           int    `json:"total,omitempty"`
 }
@@ -163,6 +164,10 @@ func MergeTaskSnapshots(base, next TaskSnapshot) TaskSnapshot {
 	}
 	if next.Progress == nil {
 		next.Progress = base.Progress
+	} else if base.Progress != nil && next.Progress.QualifiedTarget == 0 && (next.Progress.Stage == base.Progress.Stage || next.Progress.Stage == "completed") {
+		merged := *next.Progress
+		merged.QualifiedTarget = base.Progress.QualifiedTarget
+		next.Progress = &merged
 	}
 	if next.MCISProgress == nil {
 		next.MCISProgress = base.MCISProgress
@@ -253,6 +258,41 @@ func taskProgressSnapshotFromEvent(event string, payload map[string]any) *TaskPr
 			Processed: taskSnapshotInt(payload["processed"], 0), Stage: strings.TrimSpace(taskSnapshotString(payload["stage"])),
 			QualifiedTarget: taskSnapshotInt(payload["qualified_target"], 0),
 			Total:           taskSnapshotInt(payload["total"], 0),
+		}
+	case "probe.stage_summary":
+		counts, ok := payload["counts"].(map[string]any)
+		if !ok || len(counts) == 0 {
+			return nil
+		}
+		total := taskSnapshotInt(taskSnapshotFirst(counts["total"], counts["input"]), 0)
+		processed := taskSnapshotInt(counts["processed"], total)
+		passed := taskSnapshotInt(counts["passed"], 0)
+		failed := taskSnapshotInt(counts["failed"], max(0, processed-passed))
+		skipped := taskSnapshotInt(counts["skipped"], max(0, total-processed))
+		return &TaskProgressSnapshot{
+			Failed:    failed,
+			Passed:    passed,
+			Processed: processed,
+			Skipped:   skipped,
+			Stage:     strings.TrimSpace(taskSnapshotString(payload["stage"])),
+			Total:     total,
+		}
+	case "probe.completed":
+		if payload["total"] == nil && payload["processed"] == nil && payload["failed"] == nil {
+			return nil
+		}
+		total := taskSnapshotInt(payload["total"], 0)
+		processed := taskSnapshotInt(payload["processed"], total)
+		passed := taskSnapshotInt(taskSnapshotFirst(payload["passed"], payload["result_count"], payload["exported"]), 0)
+		failed := taskSnapshotInt(payload["failed"], max(0, processed-passed))
+		skipped := taskSnapshotInt(payload["skipped"], max(0, total-processed))
+		return &TaskProgressSnapshot{
+			Failed:    failed,
+			Passed:    passed,
+			Processed: processed,
+			Skipped:   skipped,
+			Stage:     "completed",
+			Total:     total,
 		}
 	default:
 		return nil

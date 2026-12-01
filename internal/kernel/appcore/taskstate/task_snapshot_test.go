@@ -44,3 +44,27 @@ func TestTaskSnapshotPersistsMCISProgressSeparately(t *testing.T) {
 		t.Fatalf("merged snapshot = %#v", merged)
 	}
 }
+
+func TestTaskSnapshotUpdatesProgressFromStageSummaryAndCompleted(t *testing.T) {
+	base := MergeTaskSnapshots(
+		TaskSnapshot{},
+		TaskSnapshotFromEvent("task-1", "probe.progress", map[string]any{
+			"stage": "stage3_get", "processed": 10, "passed": 8, "failed": 2, "total": 100, "qualified_target": 15,
+		}, time.Unix(1, 0)),
+	)
+	afterSummary := MergeTaskSnapshots(base, TaskSnapshotFromEvent("task-1", "probe.stage_summary", map[string]any{
+		"stage": "stage3_get",
+		"counts": map[string]any{
+			"input": 100, "total": 100, "processed": 20, "passed": 15, "failed": 5, "skipped": 80,
+		},
+	}, time.Unix(2, 0)))
+	if afterSummary.Progress == nil || afterSummary.Progress.Processed != 20 || afterSummary.Progress.Passed != 15 || afterSummary.Progress.Failed != 5 || afterSummary.Progress.Skipped != 80 || afterSummary.Progress.QualifiedTarget != 15 {
+		t.Fatalf("afterSummary.Progress = %#v", afterSummary.Progress)
+	}
+	afterCompleted := MergeTaskSnapshots(afterSummary, TaskSnapshotFromEvent("task-1", "probe.completed", map[string]any{
+		"passed": 15, "failed": 5, "processed": 20, "skipped": 80, "total": 100, "result_count": 15,
+	}, time.Unix(3, 0)))
+	if afterCompleted.Progress == nil || afterCompleted.Progress.Processed != 20 || afterCompleted.Progress.Passed != 15 || afterCompleted.Progress.Failed != 5 || afterCompleted.Progress.Skipped != 80 {
+		t.Fatalf("afterCompleted.Progress = %#v", afterCompleted.Progress)
+	}
+}

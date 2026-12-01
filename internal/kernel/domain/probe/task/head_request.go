@@ -276,7 +276,7 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 			Reason:  downloadReasonEdgeRestricted,
 			Ignored: true,
 		}
-		e.debugEvent("stage.reject", edgeRejectFields(endpoint.url, rejection))
+		e.debugRejectLogOnly(edgeRejectFields(endpoint.url, rejection))
 		e.noteEdgeRejected(rejection)
 		e.emitTraceDiagnostic(TraceDiagnostic{
 			IP:         ip.String(),

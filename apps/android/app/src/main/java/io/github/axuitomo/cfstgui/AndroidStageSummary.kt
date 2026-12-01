@@ -23,13 +23,19 @@ object AndroidStageSummary {
         val total = counts.positiveInt("total")
         val input = counts.positiveInt("input").takeIf { it > 0 } ?: total
         val passed = counts.positiveInt("passed")
-        val failed = counts.positiveInt("failed").takeIf { it > 0 } ?: (total - passed).coerceAtLeast(0)
+        val failed = if (counts != null && counts.has("failed")) {
+            counts.positiveInt("failed")
+        } else {
+            (total - passed).coerceAtLeast(0)
+        }
+        val skipped = counts.positiveInt("skipped")
+        val skippedSuffix = if (skipped > 0) " / 未测 $skipped" else ""
         val reasonText = reasonText(payload.optJSONArray("reasons"))
         val reasonSuffix = if (reasonText.isEmpty()) "" else "（" + reasonText + "）"
         val durationMS = payload.optLong("duration_ms", payload.optLong("durationMS", 0L))
         val durationSuffix = if (durationMS > 0) "，耗时 " + duration(durationMS) else ""
 
-        return "输入 $input → 通过 $passed / 淘汰 $failed$reasonSuffix$durationSuffix。"
+        return "输入 $input → 通过 $passed / 淘汰 $failed$skippedSuffix$reasonSuffix$durationSuffix。"
     }
 
     // 阶段汇总是「刚结束那一段」的结论:挂在后续进度通知的第二行,

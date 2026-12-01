@@ -1,5 +1,5 @@
 <script setup vapor lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { PhArrowsClockwise, PhCloud, PhCopy, PhFileCsv, PhGlobeHemisphereWest, PhRocketLaunch, PhTable } from "@phosphor-icons/vue";
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, TaskSnapshot } from "../lib/bridge";
 import { formatColoCountry, readColoCountryFormat, saveColoCountryFormat, type ColoCountryFormat } from "../lib/results/coloCountry";
@@ -261,6 +261,7 @@ function taskCurrentPortLabel(snapshot: TaskSnapshot | null) {
 }
 
 // 桌面表格窗口化：历史范围一次可能上万行，全量进 DOM 会锁死 WebView；只渲染滚动窗口内的行，用上下占位行撑起滚动高度。
+// 数据量不超过窗口行数时不启用内部纵向裁剪，让少量 IP 在外层空间足够时完整展开。
 const DESKTOP_ROW_HEIGHT_FALLBACK = 57;
 const DESKTOP_WINDOW_ROWS = 40;
 const DESKTOP_OVERSCAN = 8;
@@ -268,23 +269,24 @@ const desktopScrollContainer = useTemplateRef<HTMLDivElement>("desktopScrollCont
 const desktopScrollTop = ref(0);
 const desktopHeaderHeight = ref(0);
 const desktopRowHeight = ref(DESKTOP_ROW_HEIGHT_FALLBACK);
+const isDesktopVirtualized = computed(() => props.resultRows.length > DESKTOP_WINDOW_ROWS);
 const desktopWindow = computed(() =>
   computeTableWindow({
     headerHeight: desktopHeaderHeight.value,
     overscan: DESKTOP_OVERSCAN,
     rowHeight: desktopRowHeight.value,
-    scrollTop: desktopScrollTop.value,
+    scrollTop: isDesktopVirtualized.value ? desktopScrollTop.value : 0,
     total: props.resultRows.length,
     windowRows: DESKTOP_WINDOW_ROWS,
   }),
 );
-const visibleDesktopRows = computed(() => props.resultRows.slice(desktopWindow.value.start, desktopWindow.value.start + DESKTOP_WINDOW_ROWS));
+const visibleDesktopRows = computed(() => (isDesktopVirtualized.value ? props.resultRows.slice(desktopWindow.value.start, desktopWindow.value.start + DESKTOP_WINDOW_ROWS) : props.resultRows));
 
 function onDesktopScroll(event: Event) {
   desktopScrollTop.value = (event.currentTarget as HTMLDivElement).scrollTop || 0;
 }
 
-// 列内容都是 nowrap，行高一致，量一次真实行高即可；量不到时退回固定值。
+// 列内容都是 nowrap，行高一致，量一次真实行高即可；容器尺寸或数据量变化时重新测量。
 function measureDesktopTable() {
   const container = desktopScrollContainer.value;
   if (!container) {
@@ -300,48 +302,101 @@ function measureDesktopTable() {
   }
 }
 
-onMounted(() => {
-  void nextTick().then(measureDesktopTable);
-});
-
-watch(
-  () => [props.platform, props.resultRows.length] as const,
-  async () => {
-    if (props.platform !== "desktop") {
-      return;
-    }
-    await nextTick();
-    measureDesktopTable();
-  },
-);
-
-const MOBILE_ROW_HEIGHT = 188;
+const MOBILE_ROW_HEIGHT_FALLBACK = 336;
+const MOBILE_CARD_GAP = 12;
+const MOBILE_WINDOW_BASE_ROWS = 12;
 const MOBILE_OVERSCAN = 6;
+const MOBILE_WINDOW_ROWS = MOBILE_WINDOW_BASE_ROWS + MOBILE_OVERSCAN * 2;
 const mobileScrollContainer = useTemplateRef<HTMLDivElement>("mobileScrollContainer");
 const mobileScrollTop = ref(0);
+const mobileRowHeight = ref(MOBILE_ROW_HEIGHT_FALLBACK);
+const isMobileVirtualized = computed(() => props.platform === "mobile" && props.resultRows.length > MOBILE_WINDOW_ROWS);
 
 const visibleMobileRows = computed(() => {
-  if (props.platform !== "mobile") {
+  if (!isMobileVirtualized.value) {
     return props.resultRows.map((row, index) => ({ row, index }));
   }
-  const start = Math.max(0, Math.floor(mobileScrollTop.value / MOBILE_ROW_HEIGHT) - MOBILE_OVERSCAN);
-  const windowSize = 12 + MOBILE_OVERSCAN * 2;
-  return props.resultRows.slice(start, start + windowSize).map((row, index) => ({ row, index: start + index }));
+  const stepHeight = Math.max(1, mobileRowHeight.value);
+  const start = Math.max(0, Math.floor(mobileScrollTop.value / stepHeight) - MOBILE_OVERSCAN);
+  return props.resultRows.slice(start, start + MOBILE_WINDOW_ROWS).map((row, index) => ({ row, index: start + index }));
 });
 
 const mobileWindowOffset = computed(() => {
-  if (props.platform !== "mobile") {
+  if (!isMobileVirtualized.value) {
     return 0;
   }
-  return Math.max(0, Math.floor(mobileScrollTop.value / MOBILE_ROW_HEIGHT) - MOBILE_OVERSCAN) * MOBILE_ROW_HEIGHT;
+  const stepHeight = Math.max(1, mobileRowHeight.value);
+  return Math.max(0, Math.floor(mobileScrollTop.value / stepHeight) - MOBILE_OVERSCAN) * stepHeight;
 });
 
-const mobileTotalHeight = computed(() => props.resultRows.length * MOBILE_ROW_HEIGHT);
+const mobileTotalHeight = computed(() => props.resultRows.length * Math.max(1, mobileRowHeight.value));
 const showRecoveringState = computed(() => props.platform === "mobile" && props.resultRows.length === 0 && props.resultsLoading && ["completed", "cooling", "no_results"].includes(props.taskSnapshot?.status || props.task.stage));
 
 function onMobileScroll(event: Event) {
   mobileScrollTop.value = (event.currentTarget as HTMLDivElement).scrollTop || 0;
 }
+
+function measureMobileList() {
+  const container = mobileScrollContainer.value;
+  if (!container) {
+    return;
+  }
+  const cardHeight = container.querySelector<HTMLElement>("article.ui-card")?.getBoundingClientRect().height ?? 0;
+  if (cardHeight > 0) {
+    mobileRowHeight.value = Math.round(cardHeight + MOBILE_CARD_GAP);
+  }
+}
+
+let tableResizeObserver: ResizeObserver | null = null;
+function syncTableResizeObserver() {
+  if (typeof ResizeObserver === "undefined") {
+    return;
+  }
+  tableResizeObserver?.disconnect();
+  tableResizeObserver = new ResizeObserver(() => {
+    if (props.platform === "desktop") {
+      measureDesktopTable();
+    } else {
+      measureMobileList();
+    }
+  });
+  if (desktopScrollContainer.value) {
+    tableResizeObserver.observe(desktopScrollContainer.value);
+    const table = desktopScrollContainer.value.querySelector("table");
+    if (table) {
+      tableResizeObserver.observe(table);
+    }
+  }
+  if (mobileScrollContainer.value) {
+    tableResizeObserver.observe(mobileScrollContainer.value);
+  }
+}
+
+onMounted(() => {
+  void nextTick().then(() => {
+    measureDesktopTable();
+    measureMobileList();
+    syncTableResizeObserver();
+  });
+});
+
+onBeforeUnmount(() => {
+  tableResizeObserver?.disconnect();
+  tableResizeObserver = null;
+});
+
+watch(
+  () => [props.platform, props.resultRows.length, isDesktopVirtualized.value, isMobileVirtualized.value] as const,
+  async () => {
+    await nextTick();
+    if (props.platform === "desktop") {
+      measureDesktopTable();
+    } else {
+      measureMobileList();
+    }
+    syncTableResizeObserver();
+  },
+);
 
 // 结果行的 key 必须是复合键：同一 IP 会按输入源端口/实际测速端口出现在不同分组里，
 // 只用 address 会在桌面表格里撞 key（Vue 复用错行、切换排序后行内容错位）。
@@ -349,14 +404,19 @@ function resultRowKey(row: ResultDisplayRow, index: number) {
   return [row.address, row.source_port ?? "", row.test_port ?? "", row.stage_status || "", index].join("|");
 }
 
-function mobileRowsSignature() {
+function rowsSignature() {
   const first = props.resultRows[0];
   const last = props.resultRows[props.resultRows.length - 1];
   return [props.task.taskId, props.resultIpFilter, props.resultSortBy, props.resultOrder, props.resultTimeRange, props.mergeDuplicateIps, props.resultCountryFilter, props.resultRows.length, first ? resultRowKey(first, 0) : "", last ? resultRowKey(last, props.resultRows.length - 1) : ""].join("::");
 }
 
-watch(mobileRowsSignature, async () => {
-  if (props.platform !== "mobile") {
+watch(rowsSignature, async () => {
+  if (props.platform === "desktop") {
+    desktopScrollTop.value = 0;
+    await nextTick();
+    if (desktopScrollContainer.value) {
+      desktopScrollContainer.value.scrollTop = 0;
+    }
     return;
   }
   mobileScrollTop.value = 0;
@@ -367,6 +427,31 @@ watch(mobileRowsSignature, async () => {
 });
 
 watch(
+  () => [props.platform, props.resultRows.length, desktopRowHeight.value, desktopHeaderHeight.value] as const,
+  async () => {
+    if (props.platform !== "desktop") {
+      return;
+    }
+    await nextTick();
+    const container = desktopScrollContainer.value;
+    if (!container) {
+      return;
+    }
+    if (!isDesktopVirtualized.value) {
+      desktopScrollTop.value = 0;
+      container.scrollTop = 0;
+      return;
+    }
+    const desktopTotalHeight = desktopHeaderHeight.value + props.resultRows.length * desktopRowHeight.value;
+    const maxScrollTop = Math.max(0, desktopTotalHeight - container.clientHeight);
+    if (desktopScrollTop.value > maxScrollTop) {
+      desktopScrollTop.value = maxScrollTop;
+      container.scrollTop = maxScrollTop;
+    }
+  },
+);
+
+watch(
   () => [props.platform, props.resultRows.length, mobileTotalHeight.value] as const,
   async () => {
     if (props.platform !== "mobile") {
@@ -375,6 +460,11 @@ watch(
     await nextTick();
     const container = mobileScrollContainer.value;
     if (!container) {
+      return;
+    }
+    if (!isMobileVirtualized.value) {
+      mobileScrollTop.value = 0;
+      container.scrollTop = 0;
       return;
     }
     const maxScrollTop = Math.max(0, mobileTotalHeight.value - container.clientHeight);
@@ -498,7 +588,7 @@ watch(
         </details>
       </div>
 
-      <div ref="desktopScrollContainer" class="table-scroll desktop-data-table-scroll max-h-[70vh] overflow-y-auto" @scroll="onDesktopScroll">
+      <div ref="desktopScrollContainer" :class="['table-scroll desktop-data-table-scroll', isDesktopVirtualized ? 'max-h-[70vh] overflow-y-auto' : '']" @scroll="onDesktopScroll">
         <table class="desktop-data-table desktop-results-table text-sm">
           <thead class="sticky top-0 z-10 text-left text-slate-500">
             <tr>
@@ -527,7 +617,7 @@ watch(
             <tr v-if="desktopWindow.topSpacer > 0" aria-hidden="true">
               <td colspan="11" :style="{ borderWidth: 0, height: `${desktopWindow.topSpacer}px`, padding: 0 }"></td>
             </tr>
-            <tr v-for="(row, index) in visibleDesktopRows" :key="resultRowKey(row, index)" class="desktop-data-row">
+            <tr v-for="(row, index) in visibleDesktopRows" :key="resultRowKey(row, desktopWindow.start + index)" class="desktop-data-row">
               <td class="max-w-[11rem] px-4 py-3 font-mono text-xs text-slate-700">
                 <span class="block truncate">{{ row.address }}</span>
                 <span class="mt-0.5 block truncate font-sans text-[11px] text-slate-400" :title="resultRowNote(row)">{{ resultRowNote(row) }}</span>
@@ -685,9 +775,9 @@ watch(
     </div>
 
     <div v-else class="space-y-3">
-      <div ref="mobileScrollContainer" class="max-h-[68vh] overflow-y-auto" @scroll="onMobileScroll">
-        <div :style="{ height: `${mobileTotalHeight}px`, position: 'relative' }">
-          <div :style="{ transform: `translateY(${mobileWindowOffset}px)` }" class="space-y-3">
+      <div ref="mobileScrollContainer" :class="isMobileVirtualized ? 'max-h-[68vh] overflow-y-auto' : ''" @scroll="onMobileScroll">
+        <div :style="isMobileVirtualized ? { height: `${mobileTotalHeight}px`, position: 'relative' } : undefined">
+          <div :style="isMobileVirtualized ? { transform: `translateY(${mobileWindowOffset}px)` } : undefined" class="space-y-3">
             <article v-for="item in visibleMobileRows" :key="resultRowKey(item.row, item.index)" class="ui-card p-4">
               <div class="flex items-start justify-between gap-3">
                 <div class="overflow-safe">

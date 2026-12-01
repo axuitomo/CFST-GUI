@@ -29,5 +29,6 @@ describe("computeTableWindow", () => {
 
   it("内容少于窗口行数时没有下方占位", () => {
     expect(computeTableWindow({ ...base, scrollTop: 0, total: 10 })).toEqual({ bottomSpacer: 0, start: 0, topSpacer: 0 });
+    expect(computeTableWindow({ ...base, scrollTop: 5000, total: 10 })).toEqual({ bottomSpacer: 0, start: 0, topSpacer: 0 });
   });
 });

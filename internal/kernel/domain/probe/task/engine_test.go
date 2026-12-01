@@ -217,3 +217,62 @@ func TestEdgeRejectedCountsTowardStageSummary(t *testing.T) {
 		t.Fatalf("stage3 counts = %#v, want both edge reasons", counts)
 	}
 }
+
+// 阶段 3 命中 DownloadSuccessLimit 提前结束时：实测失败数与淘汰原因总数必须严格一致，未测 IP 记入 Skipped。
+func TestDownloadSuccessLimitSummaryMatchesExecutedRejects(t *testing.T) {
+	config := DefaultConfig()
+	config.Disable = false
+	config.DownloadRoutines = 1
+	config.DownloadSuccessLimit = 2
+	config.MinSpeed = 5
+	engine := newEngineWithDownloadProbes(config, Hooks{}, nil, func(ip *net.IPAddr) downloadResult {
+		switch ip.String() {
+		case "1.1.1.1":
+			return invalidDownloadResult("get_error", false)
+		case "1.1.1.2", "1.1.1.3":
+			return validDownloadResult(10*1024*1024, 10*1024*1024, "HKG", 1024, 1024, time.Second)
+		default:
+			t.Fatalf("unexpected download probe for skipped IP %s", ip.String())
+			return downloadResult{}
+		}
+	})
+
+	result := engine.TestDownloadSpeed(makeProbeSetWithIPs("1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4", "1.1.1.5"))
+	if len(result) != 2 {
+		t.Fatalf("result len = %d, want 2", len(result))
+	}
+	stats, ok := engine.LastDownloadStageSummary()
+	if !ok {
+		t.Fatal("LastDownloadStageSummary() ok = false, want true")
+	}
+	if stats.Total != 5 || stats.Processed != 3 || stats.Passed != 2 || stats.Failed != 1 || stats.Skipped != 2 {
+		t.Fatalf("stats = %#v, want total=5 processed=3 passed=2 failed=1 skipped=2", stats)
+	}
+	reasons := engine.TakeStageRejectCounts("stage3_get")
+	if reasons["get_error"] != 1 || len(reasons) != 1 {
+		t.Fatalf("reject reasons = %#v, want single get_error=1", reasons)
+	}
+}
+
+// debugRejectLogOnly 用于调试日志输出，不应再次累加 rejectCounts（包括 403/1034）。
+func TestDebugRejectLogOnlyDoesNotDoubleCountEdgeRejection(t *testing.T) {
+	var debugEvents int
+	engine := NewEngine(DefaultConfig(), Hooks{
+		DebugEvent: func(event string, _ map[string]any) {
+			if event == "stage.reject" {
+				debugEvents++
+			}
+		},
+	})
+	rejection := EdgeRejection{IP: "1.1.1.1", Note: "1034", Reason: downloadReasonEdgeRestricted, Stage: "stage3_get", Ignored: true}
+	engine.debugRejectLogOnly(edgeRejectFields("https://speed.cloudflare.com/__down", rejection))
+	engine.noteEdgeRejected(rejection)
+
+	if debugEvents != 1 {
+		t.Fatalf("debugEvents = %d, want 1", debugEvents)
+	}
+	counts := engine.TakeStageRejectCounts("stage3_get")
+	if counts[downloadReasonEdgeRestricted] != 1 || len(counts) != 1 {
+		t.Fatalf("counts = %#v, want edge_ip_restricted=1 without double count", counts)
+	}
+}

@@ -138,6 +138,10 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 	combinedRows := make([]ProbeRow, 0, req.Source.Summary.ValidCount)
 	warnings := append([]string(nil), lifecycle.Warnings...)
 	summaryTotal := 0
+	summaryFailed := 0
+	summaryProcessed := 0
+	summarySkipped := 0
+	hasGroupProcessed := false
 	debugLogPath := lifecycle.DebugLogPath
 
 	for _, group := range groups {
@@ -163,6 +167,14 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 		}
 		if groupResult.Summary.Total > 0 {
 			summaryTotal += groupResult.Summary.Total
+			summaryFailed += groupResult.Summary.Failed
+			if groupResult.Summary.Processed > 0 || groupResult.Summary.Skipped > 0 {
+				hasGroupProcessed = true
+				summaryProcessed += groupResult.Summary.Processed
+				summarySkipped += groupResult.Summary.Skipped
+			} else {
+				summaryProcessed += groupResult.Summary.Total
+			}
 		}
 		for _, item := range groupResult.RawResults {
 			combinedRaw = append(combinedRaw, item)
@@ -191,6 +203,16 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 		if summaryTotal == 0 {
 			summaryTotal = req.Source.Summary.ValidCount
 		}
+		summaryProcessed = summaryTotal
+		summaryFailed = max(0, summaryTotal-len(selectedRows))
+	}
+	summary := SummarizeProbeRows(selectedRows, summaryTotal)
+	if hasGroupProcessed {
+		summary.Failed = summaryFailed
+		summary.Processed = summaryProcessed
+		summary.Skipped = summarySkipped
+	} else {
+		summary.Processed = summaryTotal
 	}
 
 	taskContext := req.TaskContext
@@ -204,7 +226,7 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 		Results:      selectedRows,
 		Source:       req.Source.Summary,
 		StartedAt:    lifecycle.StartedAt.Format(time.RFC3339),
-		Summary:      SummarizeProbeRows(selectedRows, summaryTotal),
+		Summary:      summary,
 		TaskContext:  taskContext,
 		Warnings:     DedupeStrings(append(warnings, req.Source.Warnings...)),
 	}, nil

@@ -180,9 +180,12 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 		},
 		"failure_stage":     result.FailureStage,
 		"passed":            result.Summary.Passed,
+		"processed":         result.Summary.Processed,
 		"result_count":      len(result.Results),
+		"skipped":           result.Summary.Skipped,
 		"task_context":      result.TaskContext,
 		"target_path":       result.OutputFile,
+		"total":             result.Summary.Total,
 		"trace_diagnostics": result.TraceDiagnostics,
 		"warnings":          result.Warnings,
 	}, result.DebugLogPath)

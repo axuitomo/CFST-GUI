@@ -12,7 +12,13 @@ export function handleCompleted(ctx: ProbeEventContext, deps: ProbeEventApplyDep
   task.completedAt = event.ts;
   resetDownloadSpeedState();
   summary.exported = asCount(event.payload.exported, summary.exported);
-  summary.failed = Math.max(summary.failed, asCount(event.payload.failed, summary.failed));
+  summary.failed = event.payload.failed !== undefined && event.payload.failed !== null ? asCount(event.payload.failed, summary.failed) : summary.failed;
+  if (event.payload.total !== undefined && event.payload.total !== null) {
+    summary.total = asCount(event.payload.total, summary.total);
+  }
+  if (event.payload.processed !== undefined && event.payload.processed !== null) {
+    summary.processed = asCount(event.payload.processed, summary.processed);
+  }
   const resultCount = Math.max(asCount(event.payload.result_count, 0), asCount(event.payload.passed, 0), summary.passed, summary.exported, resultRows.value.length);
   summary.passed = Math.max(summary.passed, resultCount);
   taskResultCSVPath.value = asString(event.payload.source_path || taskResultCSVPath.value).trim();

@@ -68,6 +68,7 @@ type downloadResult struct {
 	colo             string
 	validMeasurement bool
 	ignored          bool
+	rejectCounted    bool
 	retryable        bool
 	reason           string
 	retryAfter       time.Duration
@@ -117,11 +118,13 @@ func validDownloadResult(speed, maxSpeed float64, colo string, bytesRead, measur
 }
 
 func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.DownloadSpeedSet) {
+	e.clearDownloadStageSummary()
 	config := e.config
 	if config.Disable {
 		return utils.DownloadSpeedSet(ipSet)
 	}
 	if len(ipSet) <= 0 { // IP 数组长度(IP数量) 大于 0 时才会继续下载测速
+		e.setDownloadStageSummary(DownloadStageSummary{})
 		utils.Yellow.Println("[信息] 延迟测速结果 IP 数量为 0，跳过下载测速。")
 		return
 	}
@@ -161,7 +164,18 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 
 			item := ipSet[index]
 			ipText := item.IP.String()
-			defer e.recoverWorkerPanic("stage3_get", ipText, "download_worker_panic")
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					e.recordWorkerPanic("stage3_get", ipText, "download_worker_panic", recovered)
+					e.noteStageReject("stage3_get", "download_worker_panic")
+					processed := processedCount.Add(1)
+					currentQualified := qualifiedCount.Load()
+					bar.Grow(1, strconv.Itoa(int(currentQualified)))
+					if e.hooks.DownloadProgress != nil {
+						e.hooks.DownloadProgress(int(processed), int(currentQualified), testNum)
+					}
+				}
+			}()
 			setWorkerLabels("stage3_get", ipText)
 			e.checkPause("stage3_get", ipText)
 			if e.isCanceled("stage3_get", ipText) {
@@ -181,7 +195,7 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 			if !isQualified {
 				// 阶段汇总的淘汰原因按候选项计一次：重试链的中间原因不算，这颗 IP 若走
 				// 403/1034 分支会由 noteEdgeRejected 记账，这里跳过避免重复计数。
-				if !result.ignored {
+				if !result.ignored && !result.rejectCounted {
 					e.noteStageReject("stage3_get", downloadResultReason(result, false))
 				}
 			}
@@ -240,6 +254,20 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 	}
 	// 按速度排序
 	sort.Sort(speedSet)
+	passed := len(speedSet)
+	processed := int(processedCount.Load())
+	if processed < passed {
+		processed = passed
+	}
+	failed := max(0, processed-passed)
+	skipped := max(0, testNum-processed)
+	e.setDownloadStageSummary(DownloadStageSummary{
+		Total:     testNum,
+		Processed: processed,
+		Passed:    passed,
+		Failed:    failed,
+		Skipped:   skipped,
+	})
 	return
 }
 

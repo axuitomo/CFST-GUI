@@ -50,6 +50,27 @@ class AndroidStageSummaryTest {
     }
 
     @Test
+    fun preservesZeroFailedAndShowsSkippedWhenEarlyStopped() {
+        val payload = JSONObject()
+            .put("stage", "stage3_get")
+            .put(
+                "counts",
+                JSONObject()
+                    .put("input", 100)
+                    .put("total", 100)
+                    .put("processed", 15)
+                    .put("passed", 15)
+                    .put("failed", 0)
+                    .put("skipped", 85),
+            )
+
+        assertEquals(
+            "输入 100 → 通过 15 / 淘汰 0 / 未测 85。",
+            AndroidStageSummary.formatContent(payload),
+        )
+    }
+
+    @Test
     fun suffixOnlyAppearsAfterASummary() {
         assertEquals("", AndroidStageSummary.formatSuffix(""))
         assertEquals("", AndroidStageSummary.formatSuffix("   "))

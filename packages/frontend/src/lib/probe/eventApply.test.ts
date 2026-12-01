@@ -147,6 +147,48 @@ describe("applyProbeEventFrom 特征测试", () => {
     );
   });
 
+  it("probe.stage_summary：阶段 3 达到成功上限提前结束时保留 0 失败与未测数，且 probe.completed 对账不回退", () => {
+    const h = makeHarness();
+    applyProbeEventFrom(
+      mk(
+        "probe.stage_summary",
+        {
+          counts: { failed: 0, input: 100, passed: 15, processed: 15, skipped: 85, total: 100 },
+          duration_ms: 4200,
+          stage: "stage3_get",
+        },
+        1,
+      ),
+      h.deps,
+    );
+    expect(h.summary).toMatchObject({ failed: 0, passed: 15, processed: 15, total: 100 });
+    expect(h.deps.pushProcessTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        detail: "输入 100 → 通过 15 / 淘汰 0 / 未测 85，耗时 4 秒",
+        stage: "stage3_get",
+        tone: "success",
+      }),
+    );
+
+    applyProbeEventFrom(
+      mk(
+        "probe.completed",
+        {
+          exported: 15,
+          failed: 0,
+          passed: 15,
+          processed: 15,
+          result_count: 15,
+          skipped: 85,
+          total: 100,
+        },
+        2,
+      ),
+      h.deps,
+    );
+    expect(h.summary).toMatchObject({ exported: 15, failed: 0, passed: 15, processed: 15, total: 100 });
+  });
+
   it("probe.speed 初始空采样：提前返回，不推进面板与动态", () => {
     const h = makeHarness();
     applyProbeEventFrom(mk("probe.speed", { ip: "1.1.1.1", elapsed_ms: 0, bytes_read: 0, current_ready: false, average_ready: false, current_speed_mb_s: 0, average_speed_mb_s: 0 }), h.deps);

@@ -41,6 +41,8 @@ type ProbeSummary struct {
 	BestSpeedMB    float64 `json:"bestSpeedMb"`
 	Failed         int     `json:"failed"`
 	Passed         int     `json:"passed"`
+	Processed      int     `json:"processed,omitempty"`
+	Skipped        int     `json:"skipped,omitempty"`
 	Total          int     `json:"total"`
 }
 

@@ -139,7 +139,9 @@ export function stageSummaryDetail(payload: Record<string, unknown>) {
   const total = summaryCount(counts, "total") || summaryCount(counts, "input");
   const input = summaryCount(counts, "input") || total;
   const passed = summaryCount(counts, "passed");
-  const failed = summaryCount(counts, "failed") || Math.max(0, total - passed);
+  const hasFailed = counts.failed !== undefined && counts.failed !== null && Number.isFinite(Number(counts.failed));
+  const failed = hasFailed ? summaryCount(counts, "failed") : Math.max(0, total - passed);
+  const skipped = summaryCount(counts, "skipped");
   const reasons = Array.isArray(payload.reasons) ? payload.reasons : [];
   const reasonEntries = reasons
     .map((entry) => {
@@ -154,6 +156,9 @@ export function stageSummaryDetail(payload: Record<string, unknown>) {
   const durationMS = Number(payload.duration_ms ?? payload.durationMS);
 
   let line = `输入 ${input || "-"} → 通过 ${passed} / 淘汰 ${failed}`;
+  if (skipped > 0) {
+    line += ` / 未测 ${skipped}`;
+  }
   if (reasonText) {
     line += `（${reasonText}）`;
   }

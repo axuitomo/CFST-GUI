@@ -133,6 +133,16 @@ type EdgeRejection struct {
 	Ignored bool   // true 表示按配置屏蔽：跳过该 IP，不重试也不计入连续失败冷却
 }
 
+// DownloadStageSummary 记录阶段 3 实际执行结束时的统计口径，
+// 区分“实测通过 / 实测失败 / 配额或取消导致的未测跳过”，避免把未测 IP 算进失败数。
+type DownloadStageSummary struct {
+	Total     int
+	Processed int
+	Passed    int
+	Failed    int
+	Skipped   int
+}
+
 type Engine struct {
 	config Config
 	hooks  Hooks
@@ -149,6 +159,9 @@ type Engine struct {
 	// 由上层取走拼成一条「阶段汇总」，这样关掉调试日志也能看到漏斗为什么变窄。
 	rejectMu     sync.Mutex
 	rejectCounts map[string]map[string]int
+
+	downloadStatsMu      sync.Mutex
+	downloadStageSummary *DownloadStageSummary
 
 	traceProbe            func(*Engine, *netIPAddr) traceProbeResult
 	downloadHandler       func(*Engine, *netIPAddr) (float64, string)
@@ -244,16 +257,56 @@ func (e *Engine) debugEnabled() bool {
 }
 
 func (e *Engine) debugEvent(event string, payload map[string]any) {
+	e.emitDebugEvent(event, payload, true)
+}
+
+func (e *Engine) debugRejectLogOnly(payload map[string]any) {
+	e.emitDebugEvent("stage.reject", payload, false)
+}
+
+func (e *Engine) emitDebugEvent(event string, payload map[string]any, countReject bool) {
 	if e == nil {
 		return
 	}
 	// 淘汰事件同时进阶段计数：调试日志可以关，但阶段汇总必须一直有数据。
-	if event == "stage.reject" {
+	if countReject && event == "stage.reject" {
 		e.noteStageReject(stringField(payload, "stage"), stringField(payload, "reason"))
 	}
 	if e.hooks.DebugEvent != nil {
 		e.hooks.DebugEvent(event, payload)
 	}
+}
+
+func (e *Engine) clearDownloadStageSummary() {
+	if e == nil {
+		return
+	}
+	e.downloadStatsMu.Lock()
+	e.downloadStageSummary = nil
+	e.downloadStatsMu.Unlock()
+}
+
+func (e *Engine) setDownloadStageSummary(summary DownloadStageSummary) {
+	if e == nil {
+		return
+	}
+	e.downloadStatsMu.Lock()
+	copySummary := summary
+	e.downloadStageSummary = &copySummary
+	e.downloadStatsMu.Unlock()
+}
+
+// LastDownloadStageSummary 返回最近一次 TestDownloadSpeed 的阶段执行统计。
+func (e *Engine) LastDownloadStageSummary() (DownloadStageSummary, bool) {
+	if e == nil {
+		return DownloadStageSummary{}, false
+	}
+	e.downloadStatsMu.Lock()
+	defer e.downloadStatsMu.Unlock()
+	if e.downloadStageSummary == nil {
+		return DownloadStageSummary{}, false
+	}
+	return *e.downloadStageSummary, true
 }
 
 func stringField(payload map[string]any, key string) string {

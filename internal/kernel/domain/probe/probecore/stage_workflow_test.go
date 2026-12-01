@@ -172,14 +172,64 @@ func TestRunProbeStagesFullAppliesStage3LimitAndPrintLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunProbeStages() error = %v", err)
 	}
-	if result.Summary.Total != 2 || result.Summary.Passed != 1 || result.Summary.Failed != 1 {
-		t.Fatalf("summary = %#v, want stage3 total 2 and print limited pass 1", result.Summary)
+	if result.Summary.Total != 2 || result.Summary.Passed != 1 || result.Summary.Failed != 0 || result.Summary.Processed != 2 || result.Summary.Skipped != 0 {
+		t.Fatalf("summary = %#v, want stage3 total 2, processed 2, print limited pass 1, failed 0", result.Summary)
 	}
 	if len(result.RawResults) != 1 || len(result.Results) != 1 {
 		t.Fatalf("raw/results count = %d/%d, want print limit 1/1", len(result.RawResults), len(result.Results))
 	}
 	if result.RawResults[0].IP.String() != result.Results[0].IP {
 		t.Fatalf("raw/result alignment = %s/%s", result.RawResults[0].IP.String(), result.Results[0].IP)
+	}
+}
+
+// 达到成功 IP 配额提前结束阶段 3 时，未测候选记入 Skipped，不能算作 Failed。
+func TestRunProbeStagesDownloadEarlyStopPreservesSkippedAndFailedCounts(t *testing.T) {
+	var stage3Info StageInfo
+	result, err := RunProbeStages(StageWorkflowRequest{
+		Config: StageWorkflowConfig{
+			DownloadSpeedMetric: utils.DownloadSpeedMetricAverage,
+			PrintNum:            15,
+			Stage3Limit:         100,
+			TCPPort:             443,
+		},
+		Source: SourceSummary{
+			CandidateCount: 10,
+			ValidCount:     10,
+		},
+	}, StageWorkflowAdapter{
+		AfterStage: func(info StageInfo) error {
+			if info.Stage == StageDownload {
+				stage3Info = info
+			}
+			return nil
+		},
+		DownloadStageStats: func() (int, int, int, int, bool) {
+			return 6, 4, 2, 4, true
+		},
+		RunTCP: func() (utils.PingDelaySet, error) {
+			return makeProbeSetForStageWorkflow(10), nil
+		},
+		RunTrace: func(input utils.PingDelaySet) utils.PingDelaySet {
+			return input
+		},
+		RunDownload: func(input utils.PingDelaySet) utils.DownloadSpeedSet {
+			return utils.DownloadSpeedSet{
+				probeCoreTestData("1.1.1.1", 10*time.Millisecond, 20),
+				probeCoreTestData("1.1.1.2", 15*time.Millisecond, 18),
+				probeCoreTestData("1.1.1.3", 20*time.Millisecond, 16),
+				probeCoreTestData("1.1.1.4", 25*time.Millisecond, 12),
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunProbeStages() error = %v", err)
+	}
+	if stage3Info.Total != 10 || stage3Info.Processed != 6 || stage3Info.Passed != 4 || stage3Info.Failed != 2 || stage3Info.Skipped != 4 {
+		t.Fatalf("stage3 info = %#v, want total=10 processed=6 passed=4 failed=2 skipped=4", stage3Info)
+	}
+	if result.Summary.Total != 10 || result.Summary.Processed != 6 || result.Summary.Passed != 4 || result.Summary.Failed != 2 || result.Summary.Skipped != 4 {
+		t.Fatalf("summary = %#v, want total=10 processed=6 passed=4 failed=2 skipped=4", result.Summary)
 	}
 }
 

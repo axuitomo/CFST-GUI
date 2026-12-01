@@ -19,6 +19,13 @@ export function computeTableWindow(input: TableWindowInput): TableWindow {
   const rowHeight = input.rowHeight > 0 ? input.rowHeight : 1;
   const total = Math.max(0, input.total);
   const windowRows = Math.max(1, input.windowRows);
+  if (total <= windowRows) {
+    return {
+      bottomSpacer: 0,
+      start: 0,
+      topSpacer: 0,
+    };
+  }
   const contentTop = Math.max(0, input.scrollTop - Math.max(0, input.headerHeight));
   const first = Math.floor(contentTop / rowHeight) - Math.max(0, input.overscan);
   const start = Math.min(Math.max(0, first), Math.max(0, total - 1));

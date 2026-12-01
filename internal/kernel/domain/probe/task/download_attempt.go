@@ -23,15 +23,15 @@ func (e *Engine) printDownloadDebugInfo(ip *net.IPAddr, err error, statusCode in
 	}
 	if url != finalURL { // 如果 URL 和最终地址不一致，说明有重定向，是该重定向后的地址引起的错误
 		if statusCode > 0 { // 如果状态码大于 0，说明是后续 HTTP 状态码引起的错误
-			e.debugEvent("stage.reject", downloadDebugFields(ip, nil, statusCode, url, finalURL, "status_mismatch", "文件测速状态码不匹配，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, nil, statusCode, url, finalURL, "status_mismatch", "文件测速状态码不匹配，淘汰该 IP。"))
 		} else {
-			e.debugEvent("stage.reject", downloadDebugFields(ip, err, statusCode, url, finalURL, "get_error", "文件测速请求失败，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, err, statusCode, url, finalURL, "get_error", "文件测速请求失败，淘汰该 IP。"))
 		}
 	} else { // 如果 URL 和最终地址一致，说明没有重定向
 		if statusCode > 0 { // 如果状态码大于 0，说明是后续 HTTP 状态码引起的错误
-			e.debugEvent("stage.reject", downloadDebugFields(ip, nil, statusCode, url, "", "status_mismatch", "文件测速状态码不匹配，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, nil, statusCode, url, "", "status_mismatch", "文件测速状态码不匹配，淘汰该 IP。"))
 		} else {
-			e.debugEvent("stage.reject", downloadDebugFields(ip, err, statusCode, url, "", "get_error", "文件测速请求失败，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, err, statusCode, url, "", "get_error", "文件测速请求失败，淘汰该 IP。"))
 		}
 	}
 }
@@ -176,7 +176,7 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 			profile.Apply(req)
 			httpclient.ApplyNoCache(req)
 			if len(via) > 10 { // 限制最多重定向 10 次
-				e.debugEvent("stage.reject", downloadDebugFields(ip, nil, 0, config.URL, req.URL.String(), "too_many_redirects", "文件测速重定向次数过多，淘汰该 IP。"))
+				e.debugRejectLogOnly(downloadDebugFields(ip, nil, 0, config.URL, req.URL.String(), "too_many_redirects", "文件测速重定向次数过多，淘汰该 IP。"))
 				return http.ErrUseLastResponse
 			}
 			if req.Header.Get("Referer") == defaultURL { // 当使用默认下载测速地址时，重定向不携带 Referer
@@ -211,11 +211,11 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 			return invalidDownloadResult("status_mismatch", true), nil
 		}
 		if contentErr := (downloadContentError{}); errors.As(probeErr, &contentErr) {
-			e.debugEvent("stage.reject", downloadDebugFields(ip, nil, contentErr.statusCode, config.URL, lastRedirectURL.get(), contentErr.reason, "文件测速响应内容异常，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, nil, contentErr.statusCode, config.URL, lastRedirectURL.get(), contentErr.reason, "文件测速响应内容异常，淘汰该 IP。"))
 			return invalidDownloadResult(contentErr.reason, true), nil
 		}
 		if requestErr := (downloadRequestCreateError{}); errors.As(probeErr, &requestErr) {
-			e.debugEvent("stage.reject", downloadDebugFields(ip, requestErr.err, 0, config.URL, "", "request_create_failed", "文件测速请求创建失败，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, requestErr.err, 0, config.URL, "", "request_create_failed", "文件测速请求创建失败，淘汰该 IP。"))
 			return invalidDownloadResult("request_create_failed", false), nil
 		}
 		if ctx.Err() != nil {
@@ -238,16 +238,21 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 
 	stopSampler()
 	if reason, ignored := measurement.rejectedOutcome(); reason != "" {
-		// 调试日志记详细字段，界面事件流同时收到一条不受 debug 开关约束的拒绝事件。
+		// 调试日志记详细字段，界面事件流同时收到一条不受 debug 开关约束的拒绝事件；
+		// 阶段汇总计数由 noteEdgeRejected 统一记账，避免 debugEvent 与 noteEdgeRejected 重复计数。
+		rejectCounted := false
 		if rejection, isEdge := newEdgeRejection("stage3_get", ip.String(), reason, ignored); isEdge {
-			e.debugEvent("stage.reject", edgeRejectFields(e.config.URL, rejection))
+			e.debugRejectLogOnly(edgeRejectFields(e.config.URL, rejection))
 			e.noteEdgeRejected(rejection)
+			rejectCounted = true
 		}
 		if ignored {
 			return ignoredDownloadResult(reason), nil
 		}
 		// 未屏蔽的 403/1034 按普通失败处理：可重试，并计入连续失败冷却。
-		return invalidDownloadResult(reason, true), nil
+		res := invalidDownloadResult(reason, true)
+		res.rejectCounted = rejectCounted
+		return res, nil
 	}
 	if retryAfter, rateLimited := measurement.rateLimitRetryAfter(); rateLimited && !measurement.hasValidMeasurement() {
 		return invalidDownloadResultWithRetryAfter("rate_limited", true, retryAfter), nil
