@@ -252,7 +252,13 @@ func selectReleaseAssetWithInstallMode(ctx context.Context, release githubReleas
 	if !updatecore.IsOfficialMetadataURL(downloadURL) {
 		return updateManifestAsset{}, fmt.Errorf("更新包下载地址不受信任: %s", downloadURL)
 	}
-	sha256Hex, _ := updatecore.ParseSHA256Digest(asset.Digest)
+	sha256Hex := ""
+	if strings.TrimSpace(asset.Digest) != "" {
+		sha256Hex, err = updatecore.ParseSHA256Digest(asset.Digest)
+		if err != nil {
+			return updateManifestAsset{}, fmt.Errorf("更新资产 %s 缺少有效的官方 SHA256 校验值: %w", name, err)
+		}
+	}
 	return updateManifestAsset{
 		DownloadURL: downloadURL,
 		GoArch:      runtime.GOARCH,

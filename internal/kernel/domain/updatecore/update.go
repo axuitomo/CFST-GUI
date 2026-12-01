@@ -231,7 +231,7 @@ func ParseSHA256Digest(raw string) (string, error) {
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
 			return "", errors.New("更新包 SHA256 校验值格式无效")
 		}
 	}

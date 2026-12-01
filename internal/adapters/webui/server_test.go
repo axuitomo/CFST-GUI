@@ -2,6 +2,7 @@ package webui
 
 import (
 	"compress/gzip"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/archivecore"
 )
 
 // TestWebUISPAHandlerServesAssets 回归测试：fs.FS 使用 "/" 分隔路径，
@@ -328,6 +330,27 @@ func TestWebUICommandPathSandbox(t *testing.T) {
 			endpoint: "/api/command/debug.export",
 			body:     `{"temp_file_path":"../../outside-escape.txt"}`,
 		},
+		{
+			name:     "source_profiles.save_store items file source outside roots",
+			endpoint: "/api/command/source_profiles.save_store",
+			body:     `{"source_profiles":{"active_profile_id":"p1","items":[{"id":"p1","name":"Outside","sources":[{"type":"file","path":` + jsonString(outsideSecret) + `}]}]}}`,
+		},
+		{
+			name:     "archive.import base64 zip with outside source path in profile items",
+			endpoint: "/api/command/archive.import",
+			body: func() string {
+				archiveRaw, err := archivecore.ZipSingleFile(archivecore.ConfigArchiveEntryName, []byte(`{"config_snapshot":{"sources":[]},"source_profiles":{"active_profile_id":"p1","items":[{"id":"p1","name":"Outside","sources":[{"type":"file","path":`+jsonString(outsideSecret)+`}]}]}}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return `{"content_base64":` + jsonString(base64.StdEncoding.EncodeToString(archiveRaw)) + `}`
+			}(),
+		},
+		{
+			name:     "archive.import json with outside source path in config_snapshot",
+			endpoint: "/api/command/archive.import",
+			body:     `{"content":` + jsonString(`{"config_snapshot":{"sources":[{"type":"file","path":`+jsonString(outsideSecret)+`}]}}`) + `}`,
+		},
 	}
 
 	for _, tc := range rejectedCases {
@@ -385,6 +408,31 @@ func TestWebUICommandPathSandbox(t *testing.T) {
 		app.handleWebUICommand(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("archive.import allows discarded foreign export target_dir with allowed sources", func(t *testing.T) {
+		allowedSource := filepath.Join(app.Host().Core.StorageLayout().Root, "imports", "allowed.txt")
+		if err := os.MkdirAll(filepath.Dir(allowedSource), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(allowedSource, []byte("1.1.1.1"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		archiveBody := `{"config_snapshot":{"export":{"target_dir":` + jsonString(outsideCSVDir) + `},"sources":[{"type":"file","path":` + jsonString(allowedSource) + `}]}}`
+		req := httptest.NewRequest(http.MethodPost, "/api/command/archive.import", strings.NewReader(`{"content":`+jsonString(archiveBody)+`}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		app.handleWebUICommand(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+		}
+		var res appcore.CommandResult
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+			t.Fatalf("decode response: %v", err)
+		}
+		if !res.OK || res.Code != "CONFIG_ARCHIVE_IMPORT_OK" {
+			t.Fatalf("unexpected import result: %#v", res)
 		}
 	})
 }

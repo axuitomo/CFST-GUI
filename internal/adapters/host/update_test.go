@@ -548,6 +548,23 @@ func TestSelectReleaseAssetFallsBackToLatestRedirect(t *testing.T) {
 	}
 }
 
+func TestSelectReleaseAssetRejectsMalformedFallbackDigest(t *testing.T) {
+	name := defaultReleaseAssetName(runtime.GOOS, runtime.GOARCH)
+	_, err := selectReleaseAsset(t.Context(), githubRelease{
+		Assets: []githubReleaseAsset{
+			{
+				Name:               name,
+				BrowserDownloadURL: "https://github.com/axuitomo/CFST-GUI/releases/download/v1.1.0/" + name,
+				Digest:             "sha256:bad",
+			},
+		},
+		TagName: "v1.1.0",
+	})
+	if err == nil {
+		t.Fatal("expected malformed fallback asset digest to fail")
+	}
+}
+
 func TestMatchManifestAssetForTargetLinuxArchitectures(t *testing.T) {
 	manifest := updateManifest{
 		Assets: []updateManifestAsset{

@@ -79,13 +79,6 @@ func (s *Service) importConfigArchive(payload map[string]any, successMessage str
 	} else {
 		current = s.sanitizeConfig(current)
 	}
-	backupPath := ""
-	if len(current) > 0 {
-		backupPath, err = s.writeLocalArchiveBackup(current, "pre-import")
-		if err != nil {
-			return NewCommandResult("CONFIG_ARCHIVE_IMPORT_BACKUP_FAILED", nil, err.Error(), false, nil, nil)
-		}
-	}
 	snapshot := mapValue(firstNonNil(body["config_snapshot"], body["configSnapshot"]))
 	if len(snapshot) == 0 {
 		snapshot = body
@@ -98,6 +91,21 @@ func (s *Service) importConfigArchive(payload map[string]any, successMessage str
 		func() map[string]any { return s.sanitizeConfig(nil) },
 		s.now().Format(timeRFC3339),
 	)
+	s.mu.RLock()
+	validateImport := s.options.ValidateArchiveImport
+	s.mu.RUnlock()
+	if validateImport != nil {
+		if err := validateImport(snapshot, profiles); err != nil {
+			return NewCommandResult("WEBUI_PATH_FORBIDDEN", nil, err.Error(), false, nil, nil)
+		}
+	}
+	backupPath := ""
+	if len(current) > 0 {
+		backupPath, err = s.writeLocalArchiveBackup(current, "pre-import")
+		if err != nil {
+			return NewCommandResult("CONFIG_ARCHIVE_IMPORT_BACKUP_FAILED", nil, err.Error(), false, nil, nil)
+		}
+	}
 	if restoredAt := strings.TrimSpace(stringValue(payload["restored_at"], "")); restoredAt != "" {
 		snapshot = archivecore.SetWebDAVTimestamp(snapshot, "last_restore_at", restoredAt)
 	}

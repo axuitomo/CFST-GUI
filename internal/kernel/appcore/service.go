@@ -60,28 +60,29 @@ type ServiceOptions struct {
 	Storage               StorageLayout
 	StorageCommands       StorageCommandHooks
 	TelegramAPIBaseURL    string
+	ValidateArchiveImport func(snapshot map[string]any, profiles contracts.SourceProfileStore) error
 }
 
 type Service struct {
-	mu               sync.RWMutex
-	options          ServiceOptions
-	runtime          *taskstate.ProbeRuntime
-	taskStore        *taskstate.TaskStore
-	probeMu          sync.Mutex
-	configMu         sync.Mutex
-	eventSeq         map[string]int
-	edgeRejections   taskstate.EdgeRejectionBatch
-	terminalEvents   map[string]string
-	publishMu        sync.Mutex
-	snapshotWriteMu  sync.Mutex
-	snapshotWriteAt  map[string]time.Time
+	mu                sync.RWMutex
+	options           ServiceOptions
+	runtime           *taskstate.ProbeRuntime
+	taskStore         *taskstate.TaskStore
+	probeMu           sync.Mutex
+	configMu          sync.Mutex
+	eventSeq          map[string]int
+	edgeRejections    taskstate.EdgeRejectionBatch
+	terminalEvents    map[string]string
+	publishMu         sync.Mutex
+	snapshotWriteMu   sync.Mutex
+	snapshotWriteAt   map[string]time.Time
 	runtimeCleanupMu  sync.Mutex
 	schedulerRunMu    sync.Mutex
 	schedulerStatusMu sync.Mutex
 	dnsSelfTestMu     sync.Mutex
-	resultHistoryMu  sync.Mutex
-	cleaner          *runtimecleanup.Cleaner
-	maintenanceState *storageMaintenance
+	resultHistoryMu   sync.Mutex
+	cleaner           *runtimecleanup.Cleaner
+	maintenanceState  *storageMaintenance
 
 	coloWarmupMu      sync.Mutex
 	coloWarmupArmed   bool

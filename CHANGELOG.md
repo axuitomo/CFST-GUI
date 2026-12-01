@@ -2,6 +2,18 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [2.2.1] - 2026-12-01
+
+本版聚焦测速精度、跨端界面稳定性与安全性加固：重命名下载速度阈值字段 `min_download_mb_s`、调整单 IP 下载并发默认值与 Stage 2/3 超时窗口、修复 Android WebView 系统栏与软键盘避让残留及少量 IP 虚拟表格高度塌陷，并修补 WebUI 路径沙箱与更新校验等缺陷。
+
+### 修复
+
+- Stage 2 追踪超时默认值调整为 `1200` ms，并修复主请求超时后回退请求复用已过期 `context` 导致立即超时及 `trace_soft_pass` 重复记录拒绝事件的问题。
+- Stage 3 单 IP GET 并发（`download_get_concurrency`）默认值调整为 `1`（保留用户已保存自定义值），拆分建连预算与有效测速计时窗口，修复高 RTT/慢首包链路下有效测量时长少算约 1 秒的问题并适配合适的读缓冲配置。
+- 将 `min_download_mbps` 统一重命名为 `min_download_mb_s`（保持 `MB/s` 语义与默认数值），旧配置与环境变量继续兼容回退读取，导出与保存仅写入新字段名。
+- 加固出站端点安全校验（阻断云元数据与链路本地地址、WebDAV 直连不跟随系统代理），修复 WebUI 路径白名单漏检 `source_profiles.save_store`（`items` 字段）及配置压缩包导入/WebDAV 还原内部路径的问题，并拒绝无 manifest 回退分支中的畸形官方 SHA-256 摘要。
+- 采用原生 `insetHost` 单一事实源重做 Android 系统栏与 IME 物理避让，消除软键盘收起残高；修复 Android 前台服务重入竞态与调度状态竞争，对齐 Stage 3 的 `processed`/`skipped`/`failed` 统计口径，并修复结果页少量结果下虚拟表格/卡片高度塌陷。
+
 ## [2.2.0] - 2026-11-27
 
 结果页新增本地历史、跨批 IP 去重、国家/地区筛选与 Top-N 复制；Telegram 通知支持自定义 API 地址；上传通知改成带图标的状态、测速漏斗、本地时间和总耗时，任务看板每个阶段结束给出淘汰原因汇总；同时完成核心包收拢至 `internal/kernel` 与前端 `bridge`/`adapters`/`client` 模块拆分。

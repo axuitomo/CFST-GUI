@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 )
@@ -41,11 +42,12 @@ type Host struct {
 }
 
 type Options struct {
-	DefaultExportDir  string
-	InstallMode       func() string
-	OnEmitEvent       func(appcore.ProbeEvent)
-	OnQuitAfterUpdate func()
-	StartupSources    []string
+	DefaultExportDir      string
+	InstallMode           func() string
+	OnEmitEvent           func(appcore.ProbeEvent)
+	OnQuitAfterUpdate     func()
+	StartupSources        []string
+	ValidateArchiveImport func(snapshot map[string]any, profiles contracts.SourceProfileStore) error
 }
 
 type HealthResult struct {
@@ -96,8 +98,9 @@ func NewHost(opts Options) *Host {
 					}, nil
 				},
 			},
-			ConfigPolicy:       appcore.NewConfigPolicy([]string{legacyDesktopSchemaVersion}, probeOptions),
-			ProbeConfigOptions: probeOptions,
+			ConfigPolicy:          appcore.NewConfigPolicy([]string{legacyDesktopSchemaVersion}, probeOptions),
+			ProbeConfigOptions:    probeOptions,
+			ValidateArchiveImport: opts.ValidateArchiveImport,
 		}),
 		options: opts,
 	}

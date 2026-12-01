@@ -23,9 +23,10 @@ func NewApp() *App {
 		eventHub: newWebUIEventHub(),
 	}
 	app.host = host.NewHost(host.Options{
-		DefaultExportDir: filepath.Join(host.StorageRoot(), "exports"),
-		InstallMode:      currentInstallMode,
-		OnEmitEvent:      app.emitProbeEvent,
+		DefaultExportDir:      filepath.Join(host.StorageRoot(), "exports"),
+		InstallMode:           currentInstallMode,
+		OnEmitEvent:           app.emitProbeEvent,
+		ValidateArchiveImport: validateWebUIArchiveImport,
 	})
 	return app
 }

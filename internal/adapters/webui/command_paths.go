@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 )
 
 var webUITopLevelPathKeys = []string{
@@ -108,6 +110,21 @@ func validateWebUIConfigSnapshot(snapshot map[string]any, roots []string) error 
 	return validateWebUISourceList(snapshot["sources"], roots)
 }
 
+func validateWebUIArchiveImport(snapshot map[string]any, profiles contracts.SourceProfileStore) error {
+	roots := webUIAllowedRoots()
+	if err := validateWebUIConfigSnapshot(snapshot, roots); err != nil {
+		return err
+	}
+	for _, item := range profiles.Items {
+		for _, source := range item.Sources {
+			if err := validateWebUIAllowedPath(source.Path, roots); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func validateWebUIProfileCollection(value any, roots []string) error {
 	switch typed := value.(type) {
 	case []any:
@@ -118,34 +135,57 @@ func validateWebUIProfileCollection(value any, roots []string) error {
 				}
 			}
 		}
+	case []map[string]any:
+		for _, item := range typed {
+			if err := validateWebUISourceList(item["sources"], roots); err != nil {
+				return err
+			}
+		}
 	case map[string]any:
-		if err := validateWebUIProfileCollection(typed["profiles"], roots); err != nil {
+		if err := validateWebUISourceList(typed["sources"], roots); err != nil {
 			return err
+		}
+		for _, key := range []string{"items", "profiles"} {
+			if err := validateWebUIProfileCollection(typed[key], roots); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
 func validateWebUISourceList(value any, roots []string) error {
-	items, ok := value.([]any)
-	if !ok {
-		return nil
-	}
-	for _, item := range items {
-		if err := validateWebUISource(item, roots); err != nil {
-			return err
+	switch items := value.(type) {
+	case []any:
+		for _, item := range items {
+			if err := validateWebUISource(item, roots); err != nil {
+				return err
+			}
+		}
+	case []map[string]any:
+		for _, item := range items {
+			if err := validateWebUISource(item, roots); err != nil {
+				return err
+			}
+		}
+	case []contracts.Source:
+		for _, item := range items {
+			if err := validateWebUIAllowedPath(item.Path, roots); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
 func validateWebUISource(value any, roots []string) error {
-	sourceMap, ok := value.(map[string]any)
-	if !ok {
-		return nil
-	}
-	if sourcePath, ok := sourceMap["path"].(string); ok {
-		return validateWebUIAllowedPath(sourcePath, roots)
+	switch source := value.(type) {
+	case map[string]any:
+		if sourcePath, ok := source["path"].(string); ok {
+			return validateWebUIAllowedPath(sourcePath, roots)
+		}
+	case contracts.Source:
+		return validateWebUIAllowedPath(source.Path, roots)
 	}
 	return nil
 }

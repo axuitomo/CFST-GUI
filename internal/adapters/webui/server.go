@@ -166,8 +166,15 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result := a.Invoke(command, string(raw))
+	status := http.StatusOK
+	var envelope struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal([]byte(result), &envelope); err == nil && envelope.Code == "WEBUI_PATH_FORBIDDEN" {
+		status = http.StatusForbidden
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(status)
 	_, _ = io.WriteString(w, result)
 }
 
