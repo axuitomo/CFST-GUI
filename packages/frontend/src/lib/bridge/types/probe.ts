@@ -18,5 +18,5 @@ export interface ProbeTimeouts {
 
 export interface ProbeThresholds {
   max_tcp_latency_ms: number | null;
-  min_download_mbps: number;
+  min_download_mb_s: number;
 }

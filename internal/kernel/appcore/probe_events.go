@@ -321,7 +321,7 @@ func debugProbeConfigSummary(cfg probecore.ProbeConfig) map[string]any {
 		"download_speed_metric": cfg.DownloadSpeedMetric, "download_speed_sample_interval_ms": cfg.DownloadSpeedSampleIntervalMS,
 		"download_time_seconds_per_ip": cfg.DownloadTimeSeconds, "download_warmup_seconds": cfg.DownloadWarmupSeconds,
 		"event_throttle_ms": cfg.EventThrottleMS, "max_loss_rate": cfg.MaxLossRate,
-		"max_tcp_latency_ms": cfg.MaxDelayMS, "min_delay_ms": cfg.MinDelayMS, "min_download_mbps": cfg.MinSpeedMB,
+		"max_tcp_latency_ms": cfg.MaxDelayMS, "min_delay_ms": cfg.MinDelayMS, "min_download_mb_s": cfg.MinSpeedMB,
 		"ping_times": cfg.PingTimes, "retry_backoff_ms": cfg.RetryBackoffMS, "retry_max_attempts": cfg.RetryMaxAttempts,
 		"routines": cfg.Routines, "skip_first_latency_sample": cfg.SkipFirstLatency, "stage3_limit": cfg.Stage3Limit,
 		"strategy": cfg.Strategy, "tcp_port": cfg.TCPPort, "trace_colo_mode": cfg.TraceColoMode,

@@ -135,7 +135,7 @@
 | `concurrency.stage2` | `HeadRoutines` | 追踪并发线程，归一化后最大为 30 |
 | `ping_times` | `PingTimes` | 单 IP 延迟测速次数，最少为 2 |
 | `timeouts.stage1_ms` | `Stage1TimeoutMS` | 阶段 1 单次 TCP 连接超时，单位毫秒 |
-| `timeouts.stage2_ms` | `Stage2TimeoutMS` | 阶段 2 单次追踪请求超时，单位毫秒 |
+| `timeouts.stage2_ms` | `Stage2TimeoutMS` | 阶段 2 单次追踪请求超时，单位毫秒，默认 1200 |
 | `retry_policy.max_attempts` | `RetryMaxAttempts` | TCP、追踪和下载探测失败后的额外重试次数；`0` 表示不额外重试 |
 | `retry_policy.backoff_ms` | `RetryBackoffMS` | 普通重试间隔；服务端 `Retry-After` 仍优先按限流退避处理 |
 | `cooldown_policy.consecutive_failures` | `CooldownFailures` | 同一阶段连续失败达到该次数后进入冷却；`0` 关闭冷却 |
@@ -149,7 +149,7 @@
 | `stage_limits.stage3` | `Stage3Limit` | 阶段 2 结果按追踪延迟 `HeadDelay` 升序后，限制进入文件测速的候选数；旧 `download_count` / `testCount` 仅作兼容读取 |
 | `download_time_seconds` | `DownloadTimeSeconds` | 单 IP 下载测速时长，单位秒，默认 4，不设置最大值 |
 | `download_warmup_seconds` | `DownloadWarmupSeconds` | 下载预热时间，单位秒，默认 1，最低 0 |
-| `download_get_concurrency` | `DownloadGetConcurrency` | 单 IP 内部 Range GET worker 数，默认 4，范围 1-32 |
+| `download_get_concurrency` | `DownloadGetConcurrency` | 单 IP 内部 Range GET worker 数，默认 1，范围 1-32 |
 | `download_buffer_kb` | `DownloadBufferKB` | 下载读取缓冲，默认 256 KiB，范围 64-4096 KiB |
 | `download_http_protocol` | `DownloadHTTPProtocol` | 下载协议，支持 `auto`、`tcp`、`h1`、`h2`、`h3`；`auto` 在 Linux ARM 和 Android 上回退到 `tcp` |
 | `tcp_port` | `TCPPort` | 测速端口 |
@@ -169,7 +169,7 @@
 | `thresholds.max_tcp_latency_ms` | `MaxDelayMS` | TCP 平均延迟上限 |
 | `min_delay_ms` | `MinDelayMS` | 平均延迟下限 |
 | `max_loss_rate` | `MaxLossRate` | 丢包率上限，默认 0.15，最大 1 |
-| `thresholds.min_download_mbps` | `MinSpeedMB` | 下载速度下限 |
+| `thresholds.min_download_mb_s` | `MinSpeedMB` | 下载速度下限（单位 MB/s；兼容旧键 `min_download_mbps`） |
 | `download_speed_metric` | `DownloadSpeedMetric` | 下载速率依据，`average` 或 `max`；影响最低下载速度阈值和最终 Top N 评分 |
 | `print_num` | `PrintNum` | 最终结果显示数量；0 不限制，正数按 30% 延迟 + 70% 下载速率的归一化加权评分筛选 Top N，速率依据同 `download_speed_metric` |
 | `debug` | `Debug` | 是否写调试日志 |

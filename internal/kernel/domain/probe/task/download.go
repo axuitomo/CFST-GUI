@@ -6,6 +6,7 @@ package task
 
 import (
 	"errors"
+	"math"
 	"net"
 	"sort"
 	"strconv"
@@ -22,7 +23,7 @@ const (
 	defaultTimeout                     = 4 * time.Second
 	defaultDisableDownload             = false
 	defaultDownloadRoutines            = 1
-	defaultDownloadGetConcurrency      = 4
+	defaultDownloadGetConcurrency      = 1
 	defaultDownloadBufferKB            = 256
 	defaultDownloadHTTPProtocol        = string(httpclient.ProtocolAuto)
 	defaultDownloadSpeedSampleInterval = time.Second
@@ -98,10 +99,10 @@ func invalidDownloadResultWithRetryAfter(reason string, retryable bool, retryAft
 }
 
 func validDownloadResult(speed, maxSpeed float64, colo string, bytesRead, measuredBytes int64, measuredElapsed time.Duration) downloadResult {
-	if speed < 0 {
+	if math.IsNaN(speed) || math.IsInf(speed, 0) || speed < 0 {
 		speed = 0
 	}
-	if maxSpeed < speed {
+	if math.IsNaN(maxSpeed) || math.IsInf(maxSpeed, 0) || maxSpeed < speed {
 		// 滑动窗口峰值可能低于整段平均值（例如窗口跨过预热边界），最高速率不应小于平均速率。
 		maxSpeed = speed
 	}

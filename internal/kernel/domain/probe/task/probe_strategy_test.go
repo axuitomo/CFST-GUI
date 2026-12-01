@@ -1,6 +1,7 @@
 package task
 
 import (
+	"context"
 	"crypto/md5"
 	"crypto/sha256"
 	"encoding/base64"
@@ -2280,8 +2281,8 @@ func TestTraceProbeTimeoutConsumesRetryBudget(t *testing.T) {
 	if result.reason != traceFailureRequest {
 		t.Fatalf("reason = %q, want %q", result.reason, traceFailureRequest)
 	}
-	if got := requests.Load(); got != 2 {
-		t.Fatalf("requests = %d, want 2 attempts bounded by retry budget", got)
+	if got := requests.Load(); got != 4 {
+		t.Fatalf("requests = %d, want 4 requests (2 retry attempts x 2 standard endpoints)", got)
 	}
 }
 
@@ -2317,6 +2318,331 @@ func TestDownloadHandlerTimeoutsStalledBodyRead(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("downloadHandler hung on a stalled response body")
+	}
+}
+
+func TestDefaultConfigDownloadConcurrencyAndHeadTimeout(t *testing.T) {
+	def := DefaultConfig()
+	if def.DownloadGetConcurrency != 1 {
+		t.Fatalf("DefaultConfig().DownloadGetConcurrency = %d, want 1", def.DownloadGetConcurrency)
+	}
+	if def.HeadTimeout != 1200*time.Millisecond {
+		t.Fatalf("DefaultConfig().HeadTimeout = %v, want 1200ms", def.HeadTimeout)
+	}
+}
+
+func TestDownloadHandlerHighLatencyTTFBPreservesMeasurementWindow(t *testing.T) {
+	chunk := []byte(strings.Repeat("d", 32*1024))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 模拟高 RTT 链路：每次请求首包前有 ~80ms TTFB（探测 + 主下载合计 ~160ms）。
+		time.Sleep(80 * time.Millisecond)
+		w.Header().Set("cf-ray", "8f00abcdef-LAX")
+		w.Header().Set("Content-Type", "application/octet-stream")
+		if r.Header.Get("Range") == "bytes=0-511" {
+			w.Header().Set("Content-Range", "bytes 0-511/10485760")
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(chunk[:512])
+			return
+		}
+		if r.Header.Get("Range") != "" {
+			w.Header().Set("Content-Range", "bytes 0-10485759/10485760")
+			w.WriteHeader(http.StatusPartialContent)
+		} else {
+			w.Header().Set("Content-Length", "10485760")
+			w.WriteHeader(http.StatusOK)
+		}
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			default:
+			}
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+			if flusher, ok := w.(http.Flusher); ok {
+				flusher.Flush()
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}))
+	defer server.Close()
+
+	ip, port, downloadURL := probeServerEndpoint(t, server.URL, "/download.bin")
+	config := downloadTestConfig(downloadURL, port)
+	config.DownloadGetConcurrency = 1
+	config.Timeout = 180 * time.Millisecond
+	config.DownloadWarmupDuration = 40 * time.Millisecond
+	config.DownloadSampleInterval = 40 * time.Millisecond
+	engine := NewEngine(config, Hooks{})
+
+	result := engine.downloadHandlerAttempt(ip)
+	if !result.validMeasurement || result.speed <= 0 {
+		t.Fatalf("result = %#v, want valid positive measurement despite slow TTFB", result)
+	}
+	if result.measuredElapsed < 100*time.Millisecond {
+		t.Fatalf("measuredElapsed = %v, want full post-warmup window (~140ms) not truncated by connect/TTFB", result.measuredElapsed)
+	}
+}
+
+func TestDownloadHandlerBoundaryWarmupZeroAndExceededAndZeroBytes(t *testing.T) {
+	t.Run("warmup >= duration", func(t *testing.T) {
+		chunk := []byte(strings.Repeat("w", 8*1024))
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Length", strconv.Itoa(len(chunk)*4))
+			for range 4 {
+				_, _ = w.Write(chunk)
+				if flusher, ok := w.(http.Flusher); ok {
+					flusher.Flush()
+				}
+				time.Sleep(15 * time.Millisecond)
+			}
+		}))
+		defer server.Close()
+
+		ip, port, downloadURL := probeServerEndpoint(t, server.URL, "/download.bin")
+		for _, warmup := range []time.Duration{40 * time.Millisecond, 80 * time.Millisecond} {
+			config := downloadTestConfig(downloadURL, port)
+			config.Timeout = 40 * time.Millisecond
+			config.DownloadWarmupDuration = warmup
+			config.DownloadSampleInterval = 10 * time.Millisecond
+			engine := NewEngine(config, Hooks{})
+
+			result := engine.downloadHandlerAttempt(ip)
+			if result.validMeasurement || result.speed != 0 || math.IsNaN(result.speed) || math.IsInf(result.speed, 0) {
+				t.Fatalf("warmup=%v result = %#v, want invalid zero speed without NaN/Inf", warmup, result)
+			}
+			if result.measuredElapsed < 0 {
+				t.Fatalf("warmup=%v measuredElapsed = %v, want non-negative", warmup, result.measuredElapsed)
+			}
+		}
+	})
+
+	t.Run("warmup zero keeps initial read start", func(t *testing.T) {
+		chunk := []byte(strings.Repeat("z", 8*1024))
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Length", strconv.Itoa(len(chunk)*2))
+			w.WriteHeader(http.StatusOK)
+			if flusher, ok := w.(http.Flusher); ok {
+				flusher.Flush()
+			}
+			time.Sleep(15 * time.Millisecond)
+			_, _ = w.Write(chunk)
+			if flusher, ok := w.(http.Flusher); ok {
+				flusher.Flush()
+			}
+			time.Sleep(25 * time.Millisecond)
+			_, _ = w.Write(chunk)
+		}))
+		defer server.Close()
+
+		ip, port, downloadURL := probeServerEndpoint(t, server.URL, "/download.bin")
+		config := downloadTestConfig(downloadURL, port)
+		config.Timeout = 60 * time.Millisecond
+		config.DownloadWarmupDuration = 0
+		config.DownloadSampleInterval = 10 * time.Millisecond
+		engine := NewEngine(config, Hooks{})
+
+		result := engine.downloadHandlerAttempt(ip)
+		if !result.validMeasurement || result.speed <= 0 || math.IsNaN(result.speed) || math.IsInf(result.speed, 0) {
+			t.Fatalf("warmup=0 result = %#v, want valid positive speed", result)
+		}
+		if result.measuredElapsed < 30*time.Millisecond {
+			t.Fatalf("warmup=0 measuredElapsed = %v, want start kept at 0ms (>=30ms)", result.measuredElapsed)
+		}
+	})
+
+	t.Run("zero bytes read", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Length", "0")
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		ip, port, downloadURL := probeServerEndpoint(t, server.URL, "/download.bin")
+		config := downloadTestConfig(downloadURL, port)
+		config.Timeout = 30 * time.Millisecond
+		config.DownloadWarmupDuration = 0
+		engine := NewEngine(config, Hooks{})
+
+		result := engine.downloadHandlerAttempt(ip)
+		if result.validMeasurement || result.speed != 0 || result.measuredElapsed != 0 {
+			t.Fatalf("0-byte result = %#v, want invalid zero measurement", result)
+		}
+	})
+}
+
+func TestDownloadHandlerParentCancelStopsImmediately(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	ip, port, downloadURL := probeServerEndpoint(t, server.URL, "/download.bin")
+	ctx, cancel := context.WithCancel(context.Background())
+	config := downloadTestConfig(downloadURL, port)
+	config.Timeout = 2 * time.Second
+	config.RetryMaxAttempts = 3
+	engine := NewEngine(config, Hooks{
+		ProbeContext: func() context.Context { return ctx },
+	})
+
+	go func() {
+		time.Sleep(25 * time.Millisecond)
+		cancel()
+	}()
+
+	started := time.Now()
+	result := engine.runDownloadHandlerWithRetry(ip)
+	elapsed := time.Since(started)
+	if result.validMeasurement {
+		t.Fatalf("canceled result = %#v, want invalid", result)
+	}
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("parent cancel took %v, want immediate stop", elapsed)
+	}
+}
+
+func TestTraceProbeFallbackUsesIndependentContextAfterPrimaryTimeout(t *testing.T) {
+	var requests atomic.Int32
+	var events []string
+	var eventsMu sync.Mutex
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqNo := requests.Add(1)
+		if reqNo == 1 {
+			// 主请求（IP 直连端点）超时，触发 context deadline exceeded。
+			select {
+			case <-r.Context().Done():
+			case <-time.After(200 * time.Millisecond):
+			}
+			return
+		}
+		_, _ = w.Write([]byte("colo=LAX\n"))
+	}))
+	defer server.Close()
+
+	ip, port, traceURL := probeServerEndpoint(t, server.URL, "/cdn-cgi/trace")
+	config := DefaultConfig()
+	config.HeadRoutines = 1
+	config.HeadTestCount = 1
+	config.TCPPort = port
+	config.TraceURL = traceURL
+	config.TraceColoMode = TraceColoModeStandard
+	config.HeadTimeout = 35 * time.Millisecond
+	config.RetryMaxAttempts = 0
+	engine := NewEngine(config, Hooks{
+		DebugEvent: func(event string, _ map[string]any) {
+			eventsMu.Lock()
+			events = append(events, event)
+			eventsMu.Unlock()
+		},
+	})
+
+	result := engine.TestTraceAvailability(makeProbeSetWithIPs(ip.String()))
+	if len(result) != 1 || result[0].Colo != "LAX" {
+		t.Fatalf("TestTraceAvailability = %#v, want fallback LAX after primary timeout", result)
+	}
+	if got := requests.Load(); got != 2 {
+		t.Fatalf("requests = %d, want 2 (fallback must run with independent context)", got)
+	}
+	eventsMu.Lock()
+	defer eventsMu.Unlock()
+	for _, ev := range events {
+		if ev == "stage.reject" {
+			t.Fatalf("unexpected stage.reject event when fallback succeeded: %#v", events)
+		}
+	}
+}
+
+func TestTraceProbeParentCancelStopsBeforeFallback(t *testing.T) {
+	var requests atomic.Int32
+	primaryEntered := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			close(primaryEntered)
+		}
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	ip, port, traceURL := probeServerEndpoint(t, server.URL, "/cdn-cgi/trace")
+	parentCtx, cancelParent := context.WithCancel(context.Background())
+	config := DefaultConfig()
+	config.TCPPort = port
+	config.TraceURL = traceURL
+	config.TraceColoMode = TraceColoModeStandard
+	config.HeadTimeout = 500 * time.Millisecond
+	engine := NewEngine(config, Hooks{
+		ProbeContext: func() context.Context { return parentCtx },
+	})
+
+	go func() {
+		<-primaryEntered
+		cancelParent()
+	}()
+
+	started := time.Now()
+	result := engine.traceProbeIP(ip)
+	elapsed := time.Since(started)
+	if result.reason != traceFailureInterrupted {
+		t.Fatalf("reason = %q, want %q", result.reason, traceFailureInterrupted)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("requests = %d, want 1 (must not call fallback after parent cancel)", got)
+	}
+	if elapsed > 250*time.Millisecond {
+		t.Fatalf("parent cancel took %v, want immediate abort", elapsed)
+	}
+}
+
+func TestTraceAvailabilitySoftPassAvoidsContradictoryRejectEvent(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	ip, port, traceURL := probeServerEndpoint(t, server.URL, "/cdn-cgi/trace")
+	config := DefaultConfig()
+	config.HeadRoutines = 1
+	config.HeadTestCount = 1
+	config.HeadMaxDelay = 0
+	config.TraceCFColo = ""
+	config.TCPPort = port
+	config.TraceURL = traceURL
+	config.TraceColoMode = TraceColoModeStandard
+	config.HeadTimeout = 25 * time.Millisecond
+	config.RetryMaxAttempts = 0
+
+	var rejectEvents int
+	var softPassEvents int
+	var mu sync.Mutex
+	engine := NewEngine(config, Hooks{
+		DebugEvent: func(event string, payload map[string]any) {
+			mu.Lock()
+			defer mu.Unlock()
+			if event == "stage.reject" {
+				rejectEvents++
+			}
+			if event == "stage.detail" && payload["reason"] == "trace_soft_pass" {
+				softPassEvents++
+			}
+		},
+	})
+
+	result := engine.TestTraceAvailability(makeProbeSetWithIPs(ip.String()))
+	if len(result) != 1 {
+		t.Fatalf("Trace result = %d, want 1 via trace_soft_pass", len(result))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if softPassEvents != 1 {
+		t.Fatalf("softPassEvents = %d, want 1", softPassEvents)
+	}
+	if rejectEvents != 0 {
+		t.Fatalf("rejectEvents = %d, want 0 when candidate enters trace_soft_pass", rejectEvents)
+	}
+	if counts := engine.TakeStageRejectCounts("stage2_trace"); len(counts) != 0 {
+		t.Fatalf("stage2_trace rejectCounts = %#v, want empty on soft pass", counts)
 	}
 }
 

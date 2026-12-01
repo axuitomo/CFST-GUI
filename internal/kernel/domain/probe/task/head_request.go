@@ -16,15 +16,17 @@ import (
 )
 
 type traceEndpointResult struct {
-	delay      time.Duration
-	errorText  string
-	colo       string
-	ok         bool
-	reason     traceFailureReason
-	retryAfter time.Duration
-	statusCode int
-	url        string
-	ignored    bool
+	delay         time.Duration
+	errorText     string
+	colo          string
+	ok            bool
+	reason        traceFailureReason
+	retryAfter    time.Duration
+	statusCode    int
+	url           string
+	ignored       bool
+	rejectPayload map[string]any
+	diagnostic    *TraceDiagnostic
 }
 
 type traceEndpoint struct {
@@ -33,12 +35,12 @@ type traceEndpoint struct {
 }
 
 func (e *Engine) traceProbeIP(ip *net.IPAddr) traceProbeResult {
-	ctx, cancel := context.WithTimeout(e.context(), e.config.HeadTimeout)
-	defer cancel()
+	probeCtx, cancelProbe := context.WithCancel(e.context())
+	defer cancelProbe()
 
 	var clearTraceInterrupt func()
 	if e.hooks.TraceInterrupt != nil {
-		clearTraceInterrupt = e.hooks.TraceInterrupt("stage2_trace", ip.String(), cancel)
+		clearTraceInterrupt = e.hooks.TraceInterrupt("stage2_trace", ip.String(), cancelProbe)
 	}
 	if clearTraceInterrupt != nil {
 		defer clearTraceInterrupt()
@@ -68,7 +70,7 @@ func (e *Engine) traceProbeIP(ip *net.IPAddr) traceProbeResult {
 	var hasFirstOK bool
 	var last traceEndpointResult
 	for _, endpoint := range endpoints {
-		result := e.requestTraceEndpoint(ctx, client, profile, ip, endpoint)
+		result := e.requestTraceEndpointWithTimeout(probeCtx, client, profile, ip, endpoint)
 		last = result
 		if result.reason == traceFailureInterrupted {
 			return traceProbeResult{
@@ -78,12 +80,16 @@ func (e *Engine) traceProbeIP(ip *net.IPAddr) traceProbeResult {
 			}
 		}
 		if result.reason == traceFailureRateLimited {
+			if result.diagnostic != nil {
+				e.emitTraceDiagnostic(*result.diagnostic)
+			}
 			return traceProbeResult{
-				errorText:  result.errorText,
-				reason:     result.reason,
-				retryAfter: result.retryAfter,
-				statusCode: result.statusCode,
-				url:        result.url,
+				errorText:     result.errorText,
+				reason:        result.reason,
+				retryAfter:    result.retryAfter,
+				statusCode:    result.statusCode,
+				url:           result.url,
+				rejectPayload: result.rejectPayload,
 			}
 		}
 		if result.reason == traceFailureEdgeRestricted {
@@ -141,15 +147,25 @@ func (e *Engine) traceProbeIP(ip *net.IPAddr) traceProbeResult {
 		return traceProbeResult{delay: firstOK.delay, ok: true, statusCode: firstOK.statusCode, url: firstOK.url}
 	}
 	if last.reason != "" {
+		if last.diagnostic != nil {
+			e.emitTraceDiagnostic(*last.diagnostic)
+		}
 		return traceProbeResult{
-			errorText:  last.errorText,
-			reason:     last.reason,
-			retryAfter: last.retryAfter,
-			statusCode: last.statusCode,
-			url:        last.url,
+			errorText:     last.errorText,
+			reason:        last.reason,
+			retryAfter:    last.retryAfter,
+			statusCode:    last.statusCode,
+			url:           last.url,
+			rejectPayload: last.rejectPayload,
 		}
 	}
 	return traceProbeResult{reason: traceFailureRequest}
+}
+
+func (e *Engine) requestTraceEndpointWithTimeout(parentCtx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, endpoint traceEndpoint) traceEndpointResult {
+	reqCtx, cancel := context.WithTimeout(parentCtx, e.config.HeadTimeout)
+	defer cancel()
+	return e.requestTraceEndpoint(reqCtx, client, profile, ip, endpoint)
 }
 
 func (e *Engine) traceEndpointsForIP(ip *net.IPAddr) []traceEndpoint {
@@ -178,23 +194,27 @@ func (e *Engine) traceIPLiteralURL(ip *net.IPAddr) string {
 func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, endpoint traceEndpoint) traceEndpointResult {
 	request, err := http.NewRequest(http.MethodGet, endpoint.url, nil)
 	if err != nil {
-		e.debugEvent("stage.reject", map[string]any{
-			"error":   err.Error(),
-			"ip":      ip.String(),
-			"message": "追踪请求创建失败，淘汰该 IP。",
-			"reason":  "request_create_failed",
-			"stage":   "stage2_trace",
-			"trace": map[string]any{
-				"url": endpoint.url,
+		return traceEndpointResult{
+			errorText: err.Error(),
+			reason:    traceFailureRequestCreate,
+			url:       endpoint.url,
+			rejectPayload: map[string]any{
+				"error":   err.Error(),
+				"ip":      ip.String(),
+				"message": "追踪请求创建失败，淘汰该 IP。",
+				"reason":  "request_create_failed",
+				"stage":   "stage2_trace",
+				"trace": map[string]any{
+					"url": endpoint.url,
+				},
 			},
-		})
-		e.emitTraceDiagnostic(TraceDiagnostic{
-			Error:  err.Error(),
-			IP:     ip.String(),
-			Reason: string(traceFailureRequestCreate),
-			URL:    endpoint.url,
-		})
-		return traceEndpointResult{errorText: err.Error(), reason: traceFailureRequestCreate, url: endpoint.url}
+			diagnostic: &TraceDiagnostic{
+				Error:  err.Error(),
+				IP:     ip.String(),
+				Reason: string(traceFailureRequestCreate),
+				URL:    endpoint.url,
+			},
+		}
 	}
 	request = request.WithContext(ctx)
 	profile.Apply(request)
@@ -211,23 +231,27 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 				url:       endpoint.url,
 			}
 		}
-		e.debugEvent("stage.reject", map[string]any{
-			"error":   err.Error(),
-			"ip":      ip.String(),
-			"message": "追踪请求失败，淘汰该 IP。",
-			"reason":  "trace_error",
-			"stage":   "stage2_trace",
-			"trace": map[string]any{
-				"url": endpoint.url,
+		return traceEndpointResult{
+			errorText: err.Error(),
+			reason:    traceFailureRequest,
+			url:       endpoint.url,
+			rejectPayload: map[string]any{
+				"error":   err.Error(),
+				"ip":      ip.String(),
+				"message": "追踪请求失败，淘汰该 IP。",
+				"reason":  "trace_error",
+				"stage":   "stage2_trace",
+				"trace": map[string]any{
+					"url": endpoint.url,
+				},
 			},
-		})
-		e.emitTraceDiagnostic(TraceDiagnostic{
-			Error:  err.Error(),
-			IP:     ip.String(),
-			Reason: string(traceFailureRequest),
-			URL:    endpoint.url,
-		})
-		return traceEndpointResult{errorText: err.Error(), reason: traceFailureRequest, url: endpoint.url}
+			diagnostic: &TraceDiagnostic{
+				Error:  err.Error(),
+				IP:     ip.String(),
+				Reason: string(traceFailureRequest),
+				URL:    endpoint.url,
+			},
+		}
 	}
 	defer response.Body.Close()
 
@@ -245,25 +269,30 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 				url:        endpoint.url,
 			}
 		}
-		e.debugEvent("stage.reject", map[string]any{
-			"error":   readErr.Error(),
-			"ip":      ip.String(),
-			"message": "追踪响应读取失败，淘汰该 IP。",
-			"reason":  "trace_read_error",
-			"stage":   "stage2_trace",
-			"trace": map[string]any{
-				"status_code": response.StatusCode,
-				"url":         endpoint.url,
+		return traceEndpointResult{
+			errorText:  readErr.Error(),
+			reason:     traceFailureRead,
+			statusCode: response.StatusCode,
+			url:        endpoint.url,
+			rejectPayload: map[string]any{
+				"error":   readErr.Error(),
+				"ip":      ip.String(),
+				"message": "追踪响应读取失败，淘汰该 IP。",
+				"reason":  "trace_read_error",
+				"stage":   "stage2_trace",
+				"trace": map[string]any{
+					"status_code": response.StatusCode,
+					"url":         endpoint.url,
+				},
 			},
-		})
-		e.emitTraceDiagnostic(TraceDiagnostic{
-			Error:      readErr.Error(),
-			IP:         ip.String(),
-			Reason:     string(traceFailureRead),
-			StatusCode: response.StatusCode,
-			URL:        endpoint.url,
-		})
-		return traceEndpointResult{errorText: readErr.Error(), reason: traceFailureRead, statusCode: response.StatusCode, url: endpoint.url}
+			diagnostic: &TraceDiagnostic{
+				Error:      readErr.Error(),
+				IP:         ip.String(),
+				Reason:     string(traceFailureRead),
+				StatusCode: response.StatusCode,
+				URL:        endpoint.url,
+			},
+		}
 	}
 	// 追踪阶段就认出 1034：CF 边缘 IP 受限是 403 + 正文标记（纯文本 "error code: 1034"，
 	// 或品牌错误页的 "Edge IP Restricted" / "errorCode: 1034"），与普通 403 只差正文，
@@ -293,25 +322,30 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 	}
 	if response.StatusCode == http.StatusTooManyRequests {
 		retryAfter := retryAfterDelay(response.Header.Get("Retry-After"), time.Now())
-		e.debugEvent("stage.reject", map[string]any{
-			"ip":      ip.String(),
-			"message": "追踪请求触发服务端限流，淘汰该 IP。",
-			"reason":  "rate_limited",
-			"stage":   "stage2_trace",
-			"trace": map[string]any{
-				"retry_after_ms": retryAfter.Milliseconds(),
-				"status_code":    response.StatusCode,
-				"url":            endpoint.url,
+		return traceEndpointResult{
+			reason:     traceFailureRateLimited,
+			retryAfter: retryAfter,
+			statusCode: response.StatusCode,
+			url:        endpoint.url,
+			rejectPayload: map[string]any{
+				"ip":      ip.String(),
+				"message": "追踪请求触发服务端限流，淘汰该 IP。",
+				"reason":  "rate_limited",
+				"stage":   "stage2_trace",
+				"trace": map[string]any{
+					"retry_after_ms": retryAfter.Milliseconds(),
+					"status_code":    response.StatusCode,
+					"url":            endpoint.url,
+				},
 			},
-		})
-		e.emitTraceDiagnostic(TraceDiagnostic{
-			IP:           ip.String(),
-			Reason:       string(traceFailureRateLimited),
-			RetryAfterMS: retryAfter.Milliseconds(),
-			StatusCode:   response.StatusCode,
-			URL:          endpoint.url,
-		})
-		return traceEndpointResult{reason: traceFailureRateLimited, retryAfter: retryAfter, statusCode: response.StatusCode, url: endpoint.url}
+			diagnostic: &TraceDiagnostic{
+				IP:           ip.String(),
+				Reason:       string(traceFailureRateLimited),
+				RetryAfterMS: retryAfter.Milliseconds(),
+				StatusCode:   response.StatusCode,
+				URL:          endpoint.url,
+			},
+		}
 	}
 
 	bodyColo := ExtractColoFromTraceBody(body)
@@ -323,24 +357,28 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 		return traceEndpointResult{delay: duration, colo: rayColo, ok: true, statusCode: response.StatusCode, url: endpoint.url}
 	}
 	if !e.isAcceptedTraceStatusCode(response.StatusCode) {
-		e.debugEvent("stage.reject", map[string]any{
-			"ip":      ip.String(),
-			"message": "追踪状态码不匹配，淘汰该 IP。",
-			"reason":  "status_mismatch",
-			"stage":   "stage2_trace",
-			"trace": map[string]any{
-				"accepted_status_code": e.config.TraceStatusCode,
-				"status_code":          response.StatusCode,
-				"url":                  endpoint.url,
+		return traceEndpointResult{
+			reason:     traceFailureStatus,
+			statusCode: response.StatusCode,
+			url:        endpoint.url,
+			rejectPayload: map[string]any{
+				"ip":      ip.String(),
+				"message": "追踪状态码不匹配，淘汰该 IP。",
+				"reason":  "status_mismatch",
+				"stage":   "stage2_trace",
+				"trace": map[string]any{
+					"accepted_status_code": e.config.TraceStatusCode,
+					"status_code":          response.StatusCode,
+					"url":                  endpoint.url,
+				},
 			},
-		})
-		e.emitTraceDiagnostic(TraceDiagnostic{
-			IP:         ip.String(),
-			Reason:     string(traceFailureStatus),
-			StatusCode: response.StatusCode,
-			URL:        endpoint.url,
-		})
-		return traceEndpointResult{reason: traceFailureStatus, statusCode: response.StatusCode, url: endpoint.url}
+			diagnostic: &TraceDiagnostic{
+				IP:         ip.String(),
+				Reason:     string(traceFailureStatus),
+				StatusCode: response.StatusCode,
+				URL:        endpoint.url,
+			},
+		}
 	}
 	if bodyColo != "" {
 		return traceEndpointResult{delay: duration, colo: bodyColo, ok: true, statusCode: response.StatusCode, url: endpoint.url}
@@ -354,13 +392,6 @@ func (e *Engine) traceResultForColo(ip *net.IPAddr, delay time.Duration, colo st
 		return traceProbeResult{delay: delay, ok: true, statusCode: statusCode, url: rawURL}
 	}
 	if !e.sourceAllowsColo(ip, colo) {
-		e.debugEvent("stage.reject", map[string]any{
-			"colo":    colo,
-			"ip":      ip.String(),
-			"message": "追踪地区码不匹配输入源 COLO 白名单，淘汰该 IP。",
-			"reason":  "source_colo_filter",
-			"stage":   "stage2_trace",
-		})
 		e.emitTraceDiagnostic(TraceDiagnostic{
 			Colo:       colo,
 			IP:         ip.String(),
@@ -368,20 +399,23 @@ func (e *Engine) traceResultForColo(ip *net.IPAddr, delay time.Duration, colo st
 			StatusCode: statusCode,
 			URL:        rawURL,
 		})
-		return traceProbeResult{delay: delay, colo: colo, reason: traceFailureSourceColoFilter, statusCode: statusCode, url: rawURL}
+		return traceProbeResult{
+			delay:      delay,
+			colo:       colo,
+			reason:     traceFailureSourceColoFilter,
+			statusCode: statusCode,
+			url:        rawURL,
+			rejectPayload: map[string]any{
+				"colo":    colo,
+				"ip":      ip.String(),
+				"message": "追踪地区码不匹配输入源 COLO 白名单，淘汰该 IP。",
+				"reason":  "source_colo_filter",
+				"stage":   "stage2_trace",
+			},
+		}
 	}
 	filteredColo, allowed := e.configuredColoAllowed(colo)
 	if !allowed {
-		e.debugEvent("stage.reject", map[string]any{
-			"colo":    colo,
-			"ip":      ip.String(),
-			"message": "追踪地区码不匹配，淘汰该 IP。",
-			"reason":  "colo_filter",
-			"stage":   "stage2_trace",
-			"trace": map[string]any{
-				"expected_colo": e.config.TraceCFColo,
-			},
-		})
 		e.emitTraceDiagnostic(TraceDiagnostic{
 			Colo:       colo,
 			IP:         ip.String(),
@@ -389,7 +423,23 @@ func (e *Engine) traceResultForColo(ip *net.IPAddr, delay time.Duration, colo st
 			StatusCode: statusCode,
 			URL:        rawURL,
 		})
-		return traceProbeResult{delay: delay, colo: colo, reason: traceFailureColoFilter, statusCode: statusCode, url: rawURL}
+		return traceProbeResult{
+			delay:      delay,
+			colo:       colo,
+			reason:     traceFailureColoFilter,
+			statusCode: statusCode,
+			url:        rawURL,
+			rejectPayload: map[string]any{
+				"colo":    colo,
+				"ip":      ip.String(),
+				"message": "追踪地区码不匹配，淘汰该 IP。",
+				"reason":  "colo_filter",
+				"stage":   "stage2_trace",
+				"trace": map[string]any{
+					"expected_colo": e.config.TraceCFColo,
+				},
+			},
+		}
 	}
 	return traceProbeResult{delay: delay, colo: filteredColo, ok: true, statusCode: statusCode, url: rawURL}
 }

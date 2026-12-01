@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -25,7 +26,7 @@ func TestBuildUploadSelectionAppliesSharedFilterAndTopN(t *testing.T) {
 				"enabled":            true,
 				"ip_version":         "ipv4",
 				"max_tcp_latency_ms": 20,
-				"min_download_mbps":  5,
+				"min_download_mb_s":  5,
 			},
 		},
 	}
@@ -95,6 +96,63 @@ func TestBuildUploadSelectionUsesRootProviderTopNBeforeLegacyUpload(t *testing.T
 	}
 	if got := []string{result.GitHubRows[0].IP}; !reflect.DeepEqual(got, []string{"203.0.113.2"}) {
 		t.Fatalf("GitHubRows = %#v, want root top_n=1", got)
+	}
+}
+
+func TestUploadSharedFilterMinDownloadMBsCompatAndSerialization(t *testing.T) {
+	rows := []probecore.ProbeRow{
+		{IP: "203.0.113.1", DownloadSpeedMB: 4},
+		{IP: "203.0.113.2", DownloadSpeedMB: 12},
+	}
+
+	// 仅旧字段 min_download_mbps 时自动回退读取。
+	legacySnapshot := map[string]any{
+		"upload": map[string]any{
+			"shared_filter": map[string]any{
+				"enabled":           true,
+				"min_download_mbps": 10,
+			},
+		},
+	}
+	legacyResult, err := BuildUploadSelection(legacySnapshot, rows, "average")
+	if err != nil {
+		t.Fatalf("BuildUploadSelection legacy error: %v", err)
+	}
+	if len(legacyResult.FilteredRows) != 1 || legacyResult.FilteredRows[0].IP != "203.0.113.2" {
+		t.Fatalf("legacy FilteredRows = %#v, want only 203.0.113.2", legacyResult.FilteredRows)
+	}
+
+	// 新旧字段共存时以 min_download_mb_s 为准（含显式 0）。
+	bothSnapshot := map[string]any{
+		"upload": map[string]any{
+			"shared_filter": map[string]any{
+				"enabled":           true,
+				"min_download_mb_s": 0,
+				"min_download_mbps": 10,
+			},
+		},
+	}
+	bothResult, err := BuildUploadSelection(bothSnapshot, rows, "average")
+	if err != nil {
+		t.Fatalf("BuildUploadSelection coexisting error: %v", err)
+	}
+	if len(bothResult.FilteredRows) != 2 {
+		t.Fatalf("coexisting FilteredRows = %d, want 2 when min_download_mb_s=0 overrides min_download_mbps=10", len(bothResult.FilteredRows))
+	}
+
+	raw, err := json.Marshal(UploadSharedFilterConfig{Enabled: true, MinDownloadMBs: 6.5})
+	if err != nil {
+		t.Fatalf("json.Marshal error: %v", err)
+	}
+	var encoded map[string]any
+	if err := json.Unmarshal(raw, &encoded); err != nil {
+		t.Fatalf("json.Unmarshal error: %v", err)
+	}
+	if _, hasOld := encoded["min_download_mbps"]; hasOld {
+		t.Fatalf("serialized UploadSharedFilterConfig contains min_download_mbps: %s", string(raw))
+	}
+	if encoded["min_download_mb_s"] != 6.5 {
+		t.Fatalf("serialized min_download_mb_s = %#v, want 6.5", encoded["min_download_mb_s"])
 	}
 }
 

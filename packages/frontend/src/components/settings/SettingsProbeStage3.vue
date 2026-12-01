@@ -11,7 +11,7 @@ const props = defineProps<{
 
 const PROBE_SPEED_PRESETS = [5, 15, 50] as const;
 const probeStage3TuningOpen = ref(false);
-const probeMinSpeedMbps = computed(() => Math.round(props.settings.minDownloadMbps * 8));
+const probeMinSpeedMbps = computed(() => Math.round(props.settings.minDownloadMBs * 8));
 
 const isAndroidApp = computed(() => props.appInfo.platform === "android");
 const isLinuxArmHost = computed(() => {
@@ -48,11 +48,11 @@ const downloadProtocolHint = computed(() => {
             <span class="ui-label">最低下载速度</span>
             <div class="flex flex-wrap items-center gap-2">
               <span class="ui-input-unit w-28">
-                <input v-model.number="settings.minDownloadMbps" min="0" step="0.1" type="number" class="ui-field" />
+                <input v-model.number="settings.minDownloadMBs" min="0" step="0.1" type="number" class="ui-field" />
                 <span class="ui-input-unit-label">MB/s</span>
               </span>
               <span class="text-xs text-slate-500">≈ {{ probeMinSpeedMbps }} Mbps</span>
-              <button v-for="preset in PROBE_SPEED_PRESETS" :key="preset" type="button" class="probe-chip" :class="settings.minDownloadMbps === preset ? 'probe-chip-active' : ''" @click="settings.minDownloadMbps = preset">
+              <button v-for="preset in PROBE_SPEED_PRESETS" :key="preset" type="button" class="probe-chip" :class="settings.minDownloadMBs === preset ? 'probe-chip-active' : ''" @click="settings.minDownloadMBs = preset">
                 {{ preset }}
               </button>
             </div>

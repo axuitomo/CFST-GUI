@@ -744,3 +744,97 @@ func TestConfigSnapshotCustomHostSNIFollowsConfiguredValues(t *testing.T) {
 		t.Fatalf("host_header = %#v, want cleared when the legacy switch was off", got)
 	}
 }
+
+func TestMinDownloadMBsCompatibilityAndDefaults(t *testing.T) {
+	defaults := DefaultConfigSnapshot(SharedConfigSnapshotOptions())
+	defaultProbe := testConfigMap(t, defaults["probe"])
+	if got := defaultProbe["download_get_concurrency"]; got != 1 {
+		t.Fatalf("default download_get_concurrency = %#v, want 1", got)
+	}
+	defaultTimeouts := testConfigMap(t, defaultProbe["timeouts"])
+	if got := defaultTimeouts["stage2_ms"]; got != 1200 {
+		t.Fatalf("default stage2_ms = %#v, want 1200", got)
+	}
+	defaultThresholds := testConfigMap(t, defaultProbe["thresholds"])
+	if _, hasOld := defaultThresholds["min_download_mbps"]; hasOld {
+		t.Fatalf("default thresholds unexpectedly contains min_download_mbps: %#v", defaultThresholds)
+	}
+	if got := defaultThresholds["min_download_mb_s"]; got != 0 {
+		t.Fatalf("default thresholds.min_download_mb_s = %#v, want 0", got)
+	}
+
+	// 仅提供旧字段 min_download_mbps 时应自动回退读取，且只输出 min_download_mb_s。
+	legacy := SanitizeConfigSnapshot(map[string]any{
+		"probe": map[string]any{
+			"strategy":                 "full",
+			"download_get_concurrency": 4,
+			"thresholds": map[string]any{
+				"min_download_mbps": 12.5,
+			},
+		},
+		"upload": map[string]any{
+			"shared_filter": map[string]any{
+				"min_download_mbps": 7.5,
+			},
+		},
+	}, SharedConfigSnapshotOptions())
+	legacyProbe := testConfigMap(t, legacy["probe"])
+	if got := legacyProbe["download_get_concurrency"]; got != 4 {
+		t.Fatalf("custom download_get_concurrency = %#v, want preserved 4", got)
+	}
+	legacyThresholds := testConfigMap(t, legacyProbe["thresholds"])
+	if got := legacyThresholds["min_download_mb_s"]; got != 12.5 {
+		t.Fatalf("migrated thresholds.min_download_mb_s = %#v, want 12.5", got)
+	}
+	if _, hasOld := legacyThresholds["min_download_mbps"]; hasOld {
+		t.Fatalf("serialized thresholds must not keep min_download_mbps: %#v", legacyThresholds)
+	}
+	legacyShared := testConfigMap(t, testConfigMap(t, legacy["upload"])["shared_filter"])
+	if got := legacyShared["min_download_mb_s"]; got != 7.5 {
+		t.Fatalf("migrated shared_filter.min_download_mb_s = %#v, want 7.5", got)
+	}
+	if _, hasOld := legacyShared["min_download_mbps"]; hasOld {
+		t.Fatalf("serialized shared_filter must not keep min_download_mbps: %#v", legacyShared)
+	}
+	cfg, _ := ConfigSnapshotToProbeConfig(legacy, SharedConfigSnapshotOptions())
+	if cfg.MinSpeedMB != 12.5 || cfg.DownloadGetConcurrency != 4 {
+		t.Fatalf("mapped cfg = MinSpeedMB %v DownloadGetConcurrency %d, want 12.5/4", cfg.MinSpeedMB, cfg.DownloadGetConcurrency)
+	}
+
+	// 新旧字段共存时以 min_download_mb_s 为准（即使新字段显式为 0）。
+	both := SanitizeConfigSnapshot(map[string]any{
+		"probe": map[string]any{
+			"strategy": "full",
+			"thresholds": map[string]any{
+				"min_download_mb_s": 0.0,
+				"min_download_mbps": 25.0,
+			},
+		},
+		"upload": map[string]any{
+			"shared_filter": map[string]any{
+				"min_download_mb_s": 3.0,
+				"min_download_mbps": 18.0,
+			},
+		},
+	}, SharedConfigSnapshotOptions())
+	bothThresholds := testConfigMap(t, testConfigMap(t, both["probe"])["thresholds"])
+	if got := bothThresholds["min_download_mb_s"]; got != 0.0 {
+		t.Fatalf("coexisting thresholds.min_download_mb_s = %#v, want 0", got)
+	}
+	bothShared := testConfigMap(t, testConfigMap(t, both["upload"])["shared_filter"])
+	if got := bothShared["min_download_mb_s"]; got != 3.0 {
+		t.Fatalf("coexisting shared_filter.min_download_mb_s = %#v, want 3.0", got)
+	}
+	directCfg, _ := ConfigSnapshotToProbeConfig(map[string]any{
+		"probe": map[string]any{
+			"strategy": "full",
+			"thresholds": map[string]any{
+				"min_download_mb_s": 0.0,
+				"min_download_mbps": 25.0,
+			},
+		},
+	}, SharedConfigSnapshotOptions())
+	if directCfg.MinSpeedMB != 0 {
+		t.Fatalf("direct ConfigSnapshotToProbeConfig MinSpeedMB = %v, want 0", directCfg.MinSpeedMB)
+	}
+}

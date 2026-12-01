@@ -111,7 +111,7 @@ func unexpectedDownloadContentReason(contentType string, prefix []byte) string {
 	return ""
 }
 
-func (e *Engine) runDownloadRangeWorkers(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, probe downloadRangeProbe) {
+func (e *Engine) runDownloadRangeWorkers(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, probe downloadRangeProbe, onTransferStart func()) {
 	workerCount := e.config.DownloadGetConcurrency
 	if workerCount <= 0 {
 		workerCount = defaultDownloadGetConcurrency
@@ -140,13 +140,13 @@ func (e *Engine) runDownloadRangeWorkers(ctx context.Context, client *http.Clien
 		wg.Add(1)
 		go func(segmentID int, start, end int64) {
 			defer wg.Done()
-			e.downloadRangeWorker(ctx, client, profile, ip, measurement, segmentID+1, start, end, probe.totalSize, bufferSize)
+			e.downloadRangeWorker(ctx, client, profile, ip, measurement, segmentID+1, start, end, probe.totalSize, bufferSize, onTransferStart)
 		}(workerID, rangeStart, rangeEnd)
 	}
 	wg.Wait()
 }
 
-func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, segmentID int, baseStart, baseEnd, totalSize int64, bufferSize int) {
+func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, segmentID int, baseStart, baseEnd, totalSize int64, bufferSize int, onTransferStart func()) {
 	buffer := make([]byte, bufferSize)
 	rangeStart, rangeEnd := baseStart, baseEnd
 	sequence := 0
@@ -199,6 +199,7 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 			}
 			integrity := newDownloadIntegrity(response, contentEnd-contentStart+1)
 			measurement.setColoFromHeader(response.Header)
+			measurement.markTransferStarted(onTransferStart)
 			nextOffset, reason := e.readDownloadBody(ctx, response.Body, buffer, measurement, offset, rangeEnd, integrity)
 			_ = response.Body.Close()
 			offset = nextOffset
@@ -228,7 +229,7 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 	}
 }
 
-func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement) {
+func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, onTransferStart func()) {
 	buffer := make([]byte, e.downloadBufferSize())
 	for segment := 1; ctx.Err() == nil && measurement.elapsed() < e.config.Timeout; segment++ {
 		req, err := e.newDownloadRequest(ctx, profile, e.downloadURLWithNonce("full-"+strconv.Itoa(segment)), "")
@@ -266,6 +267,7 @@ func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client,
 		measurement.setColoFromHeader(response.Header)
 		contentLength := response.ContentLength
 		integrity := newDownloadIntegrity(response, contentLength)
+		measurement.markTransferStarted(onTransferStart)
 		nextOffset, reason := e.readDownloadBody(ctx, response.Body, buffer, measurement, 0, contentLength-1, integrity)
 		_ = response.Body.Close()
 		if isDownloadIntegrityFailure(reason) {

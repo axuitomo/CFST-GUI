@@ -19,7 +19,7 @@ const (
 	MaxTraceRoutines     = MaxHeadRoutines
 	defaultHeadRoutines  = 6
 	defaultHeadTestCount = 512
-	defaultHeadTimeout   = time.Second
+	defaultHeadTimeout   = 1200 * time.Millisecond
 	defaultTraceURL      = "https://speed.cloudflare.com/cdn-cgi/trace"
 	maxTraceBodyBytes    = 64 * 1024
 
@@ -55,15 +55,16 @@ const (
 )
 
 type traceProbeResult struct {
-	delay      time.Duration
-	errorText  string
-	colo       string
-	ok         bool
-	reason     traceFailureReason
-	retryAfter time.Duration
-	statusCode int
-	url        string
-	ignored    bool
+	delay         time.Duration
+	errorText     string
+	colo          string
+	ok            bool
+	reason        traceFailureReason
+	retryAfter    time.Duration
+	statusCode    int
+	url           string
+	ignored       bool
+	rejectPayload map[string]any
 }
 
 // edgeIgnored 表示这颗 IP 在追踪阶段被 1034 拦下，且已按配置屏蔽（跳过、不重试、不计冷却）。
@@ -148,8 +149,10 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 			probeStartedAt := time.Now()
 			probe := e.runTraceProbeWithRetry(item.IP)
 			traceDelay, colo, ok := probe.delay, probe.colo, probe.ok
+			rejected := false
 			if ok && e.config.HeadMaxDelay > 0 && traceDelay > e.config.HeadMaxDelay {
 				ok = false
+				rejected = true
 				e.debugEvent("stage.reject", map[string]any{
 					"ip":      item.IP.String(),
 					"message": "追踪延迟超过阈值，淘汰该 IP。",
@@ -171,6 +174,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 				originalColo := colo
 				ok = e.sourceAllowsColo(item.IP, colo)
 				if !ok {
+					rejected = true
 					e.debugEvent("stage.reject", map[string]any{
 						"colo":    originalColo,
 						"ip":      item.IP.String(),
@@ -191,6 +195,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 				originalColo := colo
 				colo, ok = e.configuredColoAllowed(colo)
 				if !ok {
+					rejected = true
 					e.debugEvent("stage.reject", map[string]any{
 						"colo":    originalColo,
 						"ip":      item.IP.String(),
@@ -233,10 +238,15 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 						"url":            e.config.TraceURL,
 					},
 				})
-			} else if traceFallbackAllowedFor(probe.reason) {
-				fallbackResults[index] = item
-				fallbackPassed[index] = true
-				fallbackCount.Add(1)
+			} else {
+				if !rejected && !probe.edgeIgnored() && probe.rejectPayload != nil {
+					e.debugEvent("stage.reject", probe.rejectPayload)
+				}
+				if traceFallbackAllowedFor(probe.reason) {
+					fallbackResults[index] = item
+					fallbackPassed[index] = true
+					fallbackCount.Add(1)
+				}
 			}
 			// 被屏蔽的 1034 是明确跳过，不计入连续失败冷却；放行的按普通失败计账。
 			if !probe.edgeIgnored() {

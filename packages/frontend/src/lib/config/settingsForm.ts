@@ -84,7 +84,7 @@ export interface SettingsForm {
   uploadSharedFilterMaxLossRate: number | null;
   uploadSharedFilterMaxTcpLatencyMs: number | null;
   uploadSharedFilterMaxTraceLatencyMs: number | null;
-  uploadSharedFilterMinDownloadMbps: number;
+  uploadSharedFilterMinDownloadMBs: number;
   uploadSharedFilterStatus: "all" | "passed";
   exportFileName: string;
   exportFileNameTemplate: string;
@@ -106,7 +106,7 @@ export interface SettingsForm {
   exportTargetUri: string;
   maxTcpLatencyMs: number | null;
   maxLossRate: number;
-  minDownloadMbps: number;
+  minDownloadMBs: number;
   minDelayMs: number;
   probeDebug: boolean;
   probeDebugCaptureAddress: string;
@@ -259,7 +259,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     uploadSharedFilterMaxLossRate: null,
     uploadSharedFilterMaxTcpLatencyMs: null,
     uploadSharedFilterMaxTraceLatencyMs: null,
-    uploadSharedFilterMinDownloadMbps: 0,
+    uploadSharedFilterMinDownloadMBs: 0,
     uploadSharedFilterStatus: "passed",
     exportFileName: "",
     exportFileNameTemplate: "",
@@ -281,7 +281,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     exportTargetUri: "",
     maxTcpLatencyMs: null,
     maxLossRate: DEFAULT_MAX_LOSS_RATE,
-    minDownloadMbps: 0,
+    minDownloadMBs: 0,
     minDelayMs: 0,
     probeDebug: false,
     probeDebugCaptureAddress: "",
@@ -297,7 +297,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     probeCooldownMs: 250,
     probeDownloadBufferKB: 256,
     probeDownloadSuccessLimit: 0,
-    probeDownloadGetConcurrency: 4,
+    probeDownloadGetConcurrency: 1,
     probeDownloadHostHeader: "",
     probeDownloadHTTPProtocol: "auto",
     probeDownloadSNI: "",
@@ -326,7 +326,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     probeStrategy: "fast",
     probeTcpPort: 443,
     probeTimeoutStage1Ms: 1000,
-    probeTimeoutStage2Ms: 1000,
+    probeTimeoutStage2Ms: 1200,
     probeTraceColoMode: "standard",
     probeTraceURL: "",
     probeDoHURL: DEFAULT_DOH_URL,

@@ -66,7 +66,7 @@ var configSnapshotFieldAliases = map[string][]string{
 	"max_loss_rate":                     {"maxLossRate"},
 	"max_tcp_latency_ms":                {"maxTcpLatencyMs"},
 	"min_delay_ms":                      {"minDelayMs"},
-	"min_download_mbps":                 {"minDownloadMbps"},
+	"min_download_mb_s":                 {"minDownloadMBs", "minDownloadMbs", "min_download_mbps", "minDownloadMbps"},
 	"name":                              {"label"},
 	"ip_version":                        {"ipVersion"},
 	"path_template":                     {"pathTemplate"},
@@ -204,7 +204,7 @@ func applyConfigProbeCompat(snapshot map[string]any, probeSource map[string]any)
 	thresholds := configSnapshotMap(probe["thresholds"])
 	thresholdsSource := configSnapshotMap(firstExistingConfigSnapshotValue(probeSource, "thresholds"))
 	setConfigFieldFromLegacy(thresholds, "max_tcp_latency_ms", thresholdsSource, probeSource, "maxDelayMS", "maxDelayMs")
-	setConfigFieldFromLegacy(thresholds, "min_download_mbps", thresholdsSource, probeSource, "minSpeedMB", "minSpeedMb")
+	setConfigFieldFromLegacy(thresholds, "min_download_mb_s", thresholdsSource, probeSource, "minSpeedMB", "minSpeedMb", "min_download_mbps", "minDownloadMbps")
 	probe["thresholds"] = thresholds
 
 	retryPolicy := configSnapshotMap(probe["retry_policy"])
@@ -288,7 +288,7 @@ func applyConfigUploadCompat(snapshot map[string]any, snapshotSource map[string]
 	setConfigFieldFromLegacy(sharedFilter, "colo_deny", sharedFilterSource, uploadSource, "coloDeny")
 	setConfigFieldFromLegacy(sharedFilter, "max_tcp_latency_ms", sharedFilterSource, uploadSource, "maxTcpLatencyMs")
 	setConfigFieldFromLegacy(sharedFilter, "max_trace_latency_ms", sharedFilterSource, uploadSource, "maxTraceLatencyMs")
-	setConfigFieldFromLegacy(sharedFilter, "min_download_mbps", sharedFilterSource, uploadSource, "minDownloadMbps")
+	setConfigFieldFromLegacy(sharedFilter, "min_download_mb_s", sharedFilterSource, uploadSource, "minDownloadMBs", "minDownloadMbs", "min_download_mbps", "minDownloadMbps")
 	setConfigFieldFromLegacy(sharedFilter, "max_loss_rate", sharedFilterSource, uploadSource, "maxLossRate")
 	uploadConfig["shared_filter"] = sharedFilter
 

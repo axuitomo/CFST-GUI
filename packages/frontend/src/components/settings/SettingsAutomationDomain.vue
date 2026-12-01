@@ -332,7 +332,7 @@ const exportTargetDisplay = computed(() => {
           </label>
           <label>
             <span class="ui-label">最低下载速度 (MB/s)</span>
-            <input v-model.number="settings.uploadSharedFilterMinDownloadMbps" min="0" type="number" class="ui-field" />
+            <input v-model.number="settings.uploadSharedFilterMinDownloadMBs" min="0" type="number" class="ui-field" />
           </label>
           <label>
             <span class="ui-label">最大丢包率</span>

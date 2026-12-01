@@ -88,3 +88,34 @@ describe("normalizeConfigSnapshot probe concurrency", () => {
     expect(normalizeConfigSnapshot({ probe: { concurrency: { stage3: 99 } } }).probe.concurrency.stage3).toBe(16);
   });
 });
+
+describe("normalizeConfigSnapshot defaults and min_download_mb_s compat", () => {
+  it("uses 1 for download_get_concurrency and 1200 for stage2_ms while preserving custom values", () => {
+    const defaults = normalizeConfigSnapshot({});
+    expect(defaults.probe.download_get_concurrency).toBe(1);
+    expect(defaults.probe.timeouts.stage2_ms).toBe(1200);
+    expect(defaults.probe.thresholds.min_download_mb_s).toBe(0);
+    expect(defaults.upload.shared_filter.min_download_mb_s).toBe(0);
+
+    const custom = normalizeConfigSnapshot({ probe: { download_get_concurrency: 2 } });
+    expect(custom.probe.download_get_concurrency).toBe(2);
+  });
+
+  it("reads legacy min_download_mbps, prefers min_download_mb_s on coexistence, and emits only min_download_mb_s", () => {
+    const legacy = normalizeConfigSnapshot({
+      probe: { thresholds: { min_download_mbps: 12 } },
+      upload: { shared_filter: { min_download_mbps: 8 } },
+    });
+    expect(legacy.probe.thresholds.min_download_mb_s).toBe(12);
+    expect(legacy.upload.shared_filter.min_download_mb_s).toBe(8);
+    expect("min_download_mbps" in legacy.probe.thresholds).toBe(false);
+    expect("min_download_mbps" in legacy.upload.shared_filter).toBe(false);
+
+    const coexisting = normalizeConfigSnapshot({
+      probe: { thresholds: { min_download_mb_s: 0, min_download_mbps: 12 } },
+      upload: { shared_filter: { min_download_mb_s: 3, min_download_mbps: 8 } },
+    });
+    expect(coexisting.probe.thresholds.min_download_mb_s).toBe(0);
+    expect(coexisting.upload.shared_filter.min_download_mb_s).toBe(3);
+  });
+});

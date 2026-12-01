@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -169,5 +170,9 @@ func averageDownloadSpeed(bytesRead int64, elapsed time.Duration) float64 {
 	if bytesRead <= 0 || elapsed <= 0 {
 		return 0
 	}
-	return float64(bytesRead) / elapsed.Seconds()
+	speed := float64(bytesRead) / elapsed.Seconds()
+	if math.IsNaN(speed) || math.IsInf(speed, 0) || speed < 0 {
+		return 0
+	}
+	return speed
 }

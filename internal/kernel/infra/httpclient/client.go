@@ -69,6 +69,7 @@ type Options struct {
 	Timeout               time.Duration
 	ResponseHeaderTimeout time.Duration
 	TLSHandshakeTimeout   time.Duration
+	ReadBufferSize        int
 	DialContext           func(ctx context.Context, network, address string) (net.Conn, error)
 	// Resolver resolves hostnames when the transport dials by name. Nil uses
 	// the system resolver.
@@ -442,6 +443,7 @@ func newTCPTransport(opts Options, forceHTTP2 bool) *http.Transport {
 		TLSHandshakeTimeout:   durationOrDefault(opts.TLSHandshakeTimeout, 10*time.Second),
 		ResponseHeaderTimeout: opts.ResponseHeaderTimeout,
 		ExpectContinueTimeout: 1 * time.Second,
+		ReadBufferSize:        opts.ReadBufferSize,
 		TLSClientConfig:       tlsConfig,
 	}
 	switch {
@@ -489,6 +491,7 @@ func newH2Transport(opts Options) *schemeGuardTransport {
 			IdleConnTimeout:       30 * time.Second,
 			ResponseHeaderTimeout: opts.ResponseHeaderTimeout,
 			ExpectContinueTimeout: 1 * time.Second,
+			ReadBufferSize:        opts.ReadBufferSize,
 		},
 	}
 }

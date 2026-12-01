@@ -63,7 +63,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.uploadSharedFilterMaxLossRate = asNullableNumber(normalized.upload.shared_filter.max_loss_rate);
   settings.uploadSharedFilterMaxTcpLatencyMs = asNullableNumber(normalized.upload.shared_filter.max_tcp_latency_ms);
   settings.uploadSharedFilterMaxTraceLatencyMs = asNullableNumber(normalized.upload.shared_filter.max_trace_latency_ms);
-  settings.uploadSharedFilterMinDownloadMbps = asNumber(normalized.upload.shared_filter.min_download_mbps, 0);
+  settings.uploadSharedFilterMinDownloadMBs = asNumber(normalized.upload.shared_filter.min_download_mb_s, 0);
   settings.uploadSharedFilterStatus = normalized.upload.shared_filter.status;
   settings.exportFileName = normalized.export.file_name || "";
   settings.exportFileNameTemplate = normalized.export.file_name_template || "";
@@ -85,7 +85,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.exportTargetUri = normalized.export.target_uri || "";
   settings.maxTcpLatencyMs = asNullableNumber(normalized.probe.thresholds.max_tcp_latency_ms);
   settings.maxLossRate = asNumber(normalized.probe.max_loss_rate, DEFAULT_MAX_LOSS_RATE);
-  settings.minDownloadMbps = asNumber(normalized.probe.thresholds.min_download_mbps, 0);
+  settings.minDownloadMBs = asNumber(normalized.probe.thresholds.min_download_mb_s, 0);
   settings.minDelayMs = asCount(normalized.probe.min_delay_ms, 0);
   settings.probeDebug = Boolean(normalized.probe.debug);
   settings.probeDebugCaptureAddress = normalized.probe.debug_capture_address || "";

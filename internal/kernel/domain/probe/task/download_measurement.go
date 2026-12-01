@@ -22,10 +22,12 @@ type downloadMeasurement struct {
 	engine            *Engine
 	ip                *net.IPAddr
 	attempt           int
+	started           bool
 	startedAt         time.Time
 	mu                sync.Mutex
 	bytesRead         int64
 	measuredRead      int64
+	measuredStarted   bool
 	measuredStartedAt time.Duration
 	lastSampleRead    int64
 	lastSampleAt      time.Duration
@@ -39,6 +41,9 @@ type downloadMeasurement struct {
 	rejectedIgnored   bool
 	rateLimited       bool
 	rateLimitDelay    time.Duration
+	samplerStopped    bool
+	samplerDone       chan struct{}
+	samplerWg         sync.WaitGroup
 	// giveUp 由引擎注入，用来在确定达不到 MinSpeed 下限时提前收工（取消本次测量的 ctx）。
 	giveUp func()
 }
@@ -49,15 +54,38 @@ func (m *downloadMeasurement) probeEngine() *Engine {
 
 func (e *Engine) newDownloadMeasurement(ip *net.IPAddr, attempt int) *downloadMeasurement {
 	return &downloadMeasurement{
-		engine:    e,
-		ip:        ip,
-		attempt:   attempt,
-		startedAt: time.Now(),
+		engine:  e,
+		ip:      ip,
+		attempt: attempt,
 	}
 }
 
+// markTransferStarted 在首个有效下载响应头到达后启动计时窗口与采样器，
+// 避免探测请求与建连/TTFB 吞掉配置的单 IP 测速和预热时长。
+func (m *downloadMeasurement) markTransferStarted(onFirstStart func()) {
+	m.mu.Lock()
+	if m.started || m.samplerStopped {
+		m.mu.Unlock()
+		return
+	}
+	m.started = true
+	m.startedAt = time.Now()
+	m.mu.Unlock()
+	if onFirstStart != nil {
+		onFirstStart()
+	}
+	m.startSampler()
+}
+
 func (m *downloadMeasurement) elapsed() time.Duration {
-	elapsed := time.Since(m.startedAt)
+	m.mu.Lock()
+	started := m.started
+	startedAt := m.startedAt
+	m.mu.Unlock()
+	if !started || startedAt.IsZero() {
+		return 0
+	}
+	elapsed := time.Since(startedAt)
 	if elapsed < 0 {
 		return 0
 	}
@@ -76,7 +104,8 @@ func (m *downloadMeasurement) addBytes(n int, readStartedElapsed, readFinishedEl
 	m.bytesRead += int64(n)
 	m.transferComplete = false
 	if readFinishedElapsed >= m.probeEngine().config.DownloadWarmupDuration {
-		if m.measuredStartedAt <= 0 {
+		if !m.measuredStarted {
+			m.measuredStarted = true
 			m.measuredStartedAt = readStartedElapsed
 			if m.measuredStartedAt < m.probeEngine().config.DownloadWarmupDuration {
 				m.measuredStartedAt = m.probeEngine().config.DownloadWarmupDuration
@@ -184,11 +213,11 @@ func (m *downloadMeasurement) maxSampleSpeedSnapshot() float64 {
 }
 
 func (m *downloadMeasurement) measuredBytesLocked(elapsed time.Duration) (int64, time.Duration) {
-	if m.measuredRead <= 0 || elapsed < m.probeEngine().config.DownloadWarmupDuration {
+	if m.measuredRead <= 0 || !m.measuredStarted || elapsed < m.probeEngine().config.DownloadWarmupDuration {
 		return 0, 0
 	}
 	start := m.measuredStartedAt
-	if start <= 0 {
+	if start < m.probeEngine().config.DownloadWarmupDuration {
 		start = m.probeEngine().config.DownloadWarmupDuration
 	}
 	if elapsed <= start {
@@ -231,13 +260,19 @@ func (m *downloadMeasurement) hasValidMeasurement() bool {
 	return averageBytes > 0 && averageElapsed > 0
 }
 
-func (m *downloadMeasurement) startSampler() func() {
+func (m *downloadMeasurement) startSampler() {
+	m.mu.Lock()
+	if m.samplerStopped || m.samplerDone != nil {
+		m.mu.Unlock()
+		return
+	}
 	done := make(chan struct{})
-	var once sync.Once
-	var wg sync.WaitGroup
-	wg.Add(1)
+	m.samplerDone = done
+	m.samplerWg.Add(1)
+	m.mu.Unlock()
+
 	go func() {
-		defer wg.Done()
+		defer m.samplerWg.Done()
 		// 按滑动窗口节奏刷新：比窗口更密的采样只是重复同一个窗口值，读数更快反而更难看清。
 		ticker := time.NewTicker(m.rateWindow())
 		defer ticker.Stop()
@@ -250,12 +285,22 @@ func (m *downloadMeasurement) startSampler() func() {
 			}
 		}
 	}()
-	return func() {
-		once.Do(func() {
-			close(done)
-			wg.Wait()
-		})
+}
+
+func (m *downloadMeasurement) stopSampler() {
+	m.mu.Lock()
+	if m.samplerStopped {
+		m.mu.Unlock()
+		return
 	}
+	m.samplerStopped = true
+	done := m.samplerDone
+	m.samplerDone = nil
+	m.mu.Unlock()
+	if done != nil {
+		close(done)
+	}
+	m.samplerWg.Wait()
 }
 
 func (m *downloadMeasurement) emitSample(elapsed time.Duration, force bool) {

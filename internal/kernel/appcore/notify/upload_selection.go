@@ -36,7 +36,7 @@ type UploadSharedFilterConfig struct {
 	ColoDeny          []string `json:"colo_deny"`
 	MaxTCPLatencyMS   *float64 `json:"max_tcp_latency_ms"`
 	MaxTraceLatencyMS *float64 `json:"max_trace_latency_ms"`
-	MinDownloadMBPS   float64  `json:"min_download_mbps"`
+	MinDownloadMBs    float64  `json:"min_download_mb_s"`
 	MaxLossRate       *float64 `json:"max_loss_rate"`
 }
 
@@ -343,7 +343,7 @@ func uploadSelectionConfigFromSnapshot(snapshot map[string]any) UploadSelectionC
 			ColoDeny:          normalizeUploadFilterTokens(stringValue(firstNonNil(shared["colo_deny"], shared["coloDeny"]), "")),
 			MaxTCPLatencyMS:   uploadOptionalFloat(shared["max_tcp_latency_ms"]),
 			MaxTraceLatencyMS: uploadOptionalFloat(firstNonNil(shared["max_trace_latency_ms"], shared["maxTraceLatencyMs"])),
-			MinDownloadMBPS:   floatValue(firstNonNil(shared["min_download_mbps"], shared["minDownloadMbps"]), 0),
+			MinDownloadMBs:    floatValue(firstNonNil(shared["min_download_mb_s"], shared["minDownloadMBs"], shared["minDownloadMbs"], shared["min_download_mbps"], shared["minDownloadMbps"]), 0),
 			MaxLossRate:       uploadOptionalFloat(firstNonNil(shared["max_loss_rate"], shared["maxLossRate"])),
 		},
 		CloudflareTopN: max(0, intValue(firstNonNil(cloudflare["top_n"], cloudflare["topN"], legacyCloudflare["top_n"], legacyCloudflare["topN"]), probecore.DefaultCloudflareUploadTopN)),
@@ -417,7 +417,7 @@ func uploadRowMatchesSharedFilter(row probecore.ProbeRow, cfg UploadSharedFilter
 	if cfg.MaxTraceLatencyMS != nil && row.TraceDelayMS > *cfg.MaxTraceLatencyMS {
 		return false
 	}
-	if row.DownloadSpeedMB < cfg.MinDownloadMBPS {
+	if row.DownloadSpeedMB < cfg.MinDownloadMBs {
 		return false
 	}
 	if cfg.MaxLossRate != nil && row.LossRate > *cfg.MaxLossRate {

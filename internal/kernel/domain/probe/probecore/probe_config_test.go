@@ -382,3 +382,31 @@ func TestNormalizeProbeConfigFollowsNewDefaultForLegacyTestURLs(t *testing.T) {
 		t.Fatalf("URL = %q, want the custom URL kept", normalized.URL)
 	}
 }
+
+func TestDefaultProbeConfigDownloadConcurrencyAndStage2Timeout(t *testing.T) {
+	def := DefaultProbeConfig()
+	if def.DownloadGetConcurrency != 1 {
+		t.Fatalf("DefaultProbeConfig().DownloadGetConcurrency = %d, want 1", def.DownloadGetConcurrency)
+	}
+	if def.Stage2TimeoutMS != 1200 {
+		t.Fatalf("DefaultProbeConfig().Stage2TimeoutMS = %d, want 1200", def.Stage2TimeoutMS)
+	}
+
+	invalid := DefaultProbeConfig()
+	invalid.DownloadGetConcurrency = 0
+	invalid.Stage2TimeoutMS = 0
+	normalized, _ := NormalizeProbeConfig(invalid, ProbeConfigNormalizeOptions{})
+	if normalized.DownloadGetConcurrency != 1 {
+		t.Fatalf("invalid DownloadGetConcurrency fallback = %d, want 1", normalized.DownloadGetConcurrency)
+	}
+	if normalized.Stage2TimeoutMS != 1200 {
+		t.Fatalf("invalid Stage2TimeoutMS fallback = %d, want 1200", normalized.Stage2TimeoutMS)
+	}
+
+	custom := DefaultProbeConfig()
+	custom.DownloadGetConcurrency = 2
+	normalizedCustom, _ := NormalizeProbeConfig(custom, ProbeConfigNormalizeOptions{})
+	if normalizedCustom.DownloadGetConcurrency != 2 {
+		t.Fatalf("custom DownloadGetConcurrency = %d, want 2", normalizedCustom.DownloadGetConcurrency)
+	}
+}

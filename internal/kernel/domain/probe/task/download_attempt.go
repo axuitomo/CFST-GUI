@@ -140,15 +140,43 @@ func (r *downloadRedirectRecorder) get() string {
 	return r.url
 }
 
+func downloadConnectBudget(config Config) time.Duration {
+	if config.Timeout > 0 && config.Timeout < time.Second {
+		return config.Timeout
+	}
+	budget := tlsHandshakeTimeout(config.TCPConnectTimeout)
+	if budget < 2*time.Second {
+		budget = 2 * time.Second
+	}
+	return budget
+}
+
+func downloadTransportReadBufferSize(workerBufferBytes int) int {
+	if workerBufferBytes <= 0 {
+		return 0
+	}
+	const minTransportReadBuffer = 64 * 1024
+	const maxTransportReadBuffer = 256 * 1024
+	if workerBufferBytes < minTransportReadBuffer {
+		return minTransportReadBuffer
+	}
+	if workerBufferBytes > maxTransportReadBuffer {
+		return maxTransportReadBuffer
+	}
+	return workerBufferBytes
+}
+
 func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downloadResult, error) {
 	config := e.config
 	profile := e.downloadRequestProfile()
-	ctx, cancelTimeout := context.WithTimeout(e.context(), config.Timeout)
-	defer cancelTimeout()
+	parentCtx := e.context()
+	connectBudget := downloadConnectBudget(config)
+	attemptCtx, cancelAttempt := context.WithTimeout(parentCtx, connectBudget+config.Timeout)
+	defer cancelAttempt()
 	var interrupted atomic.Bool
 	interrupt := func() {
 		interrupted.Store(true)
-		cancelTimeout()
+		cancelAttempt()
 	}
 
 	var clearDownloadInterrupt func()
@@ -168,6 +196,7 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 		DisableProxy:          true,
 		ResponseHeaderTimeout: config.Timeout,
 		TLSHandshakeTimeout:   tlsHandshakeTimeout(config.TCPConnectTimeout),
+		ReadBufferSize:        downloadTransportReadBufferSize(e.downloadBufferSize()),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			lastRedirectURL.set(req.URL.String()) // 记录每次重定向的目标，以便在访问错误时输出
 			if !sameRequestOrigin(config.URL, req.URL.String()) {
@@ -188,16 +217,19 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 	defer httpclient.Close(client)
 
 	measurement := e.newDownloadMeasurement(ip, attempt)
-	measurement.giveUp = cancelTimeout
 	measurement.emitSample(0, true)
-	stopSampler := measurement.startSampler()
-	defer stopSampler()
+	defer measurement.stopSampler()
 
-	rangeProbe, probeErr := e.probeDownloadRange(ctx, client, profile)
+	probeCtx, cancelProbe := context.WithTimeout(attemptCtx, connectBudget)
+	defer cancelProbe()
+	rangeProbe, probeErr := e.probeDownloadRange(probeCtx, client, profile)
 	if probeErr != nil {
 		if errors.Is(probeErr, errDownloadInterrupted) {
 			if interrupted.Load() {
 				return invalidDownloadResult("download_interrupted", true), errDownloadInterrupted
+			}
+			if parentCtx.Err() != nil {
+				return invalidDownloadResult("download_interrupted", false), nil
 			}
 			return invalidDownloadResult("download_interrupted", true), nil
 		}
@@ -218,8 +250,14 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 			e.debugRejectLogOnly(downloadDebugFields(ip, requestErr.err, 0, config.URL, "", "request_create_failed", "文件测速请求创建失败，淘汰该 IP。"))
 			return invalidDownloadResult("request_create_failed", false), nil
 		}
-		if ctx.Err() != nil {
-			return invalidDownloadResult("download_interrupted", true), errDownloadInterrupted
+		if attemptCtx.Err() != nil {
+			if interrupted.Load() {
+				return invalidDownloadResult("download_interrupted", true), errDownloadInterrupted
+			}
+			if parentCtx.Err() != nil {
+				return invalidDownloadResult("download_interrupted", false), nil
+			}
+			return invalidDownloadResult("download_interrupted", true), nil
 		}
 		if config.Debug {
 			e.printDownloadDebugInfo(ip, probeErr, 0, config.URL, lastRedirectURL.get(), nil)
@@ -227,16 +265,51 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 		return invalidDownloadResult("get_error", true), nil
 	}
 
-	if rangeProbe.supported {
-		e.runDownloadRangeWorkers(ctx, client, profile, ip, measurement, rangeProbe)
-	} else {
-		e.runDownloadFullWorker(ctx, client, profile, ip, measurement)
+	measureCtx, cancelMeasure := context.WithCancel(attemptCtx)
+	defer cancelMeasure()
+	measurement.giveUp = cancelMeasure
+
+	var timerMu sync.Mutex
+	var measureStarted bool
+	var measureTimer *time.Timer
+	connectTimer := time.AfterFunc(connectBudget, cancelMeasure)
+	stopTimers := func() {
+		timerMu.Lock()
+		connectTimer.Stop()
+		if measureTimer != nil {
+			measureTimer.Stop()
+		}
+		timerMu.Unlock()
 	}
-	if ctx.Err() != nil && interrupted.Load() {
-		return invalidDownloadResult("download_interrupted", true), errDownloadInterrupted
+	defer stopTimers()
+
+	onTransferStart := func() {
+		timerMu.Lock()
+		defer timerMu.Unlock()
+		if measureStarted || attemptCtx.Err() != nil {
+			return
+		}
+		if !connectTimer.Stop() && measureCtx.Err() != nil {
+			return
+		}
+		measureStarted = true
+		measureTimer = time.AfterFunc(config.Timeout, cancelMeasure)
 	}
 
-	stopSampler()
+	if rangeProbe.supported {
+		e.runDownloadRangeWorkers(measureCtx, client, profile, ip, measurement, rangeProbe, onTransferStart)
+	} else {
+		e.runDownloadFullWorker(measureCtx, client, profile, ip, measurement, onTransferStart)
+	}
+	stopTimers()
+	if interrupted.Load() && attemptCtx.Err() != nil {
+		return invalidDownloadResult("download_interrupted", true), errDownloadInterrupted
+	}
+	if parentCtx.Err() != nil {
+		return invalidDownloadResult("download_interrupted", false), nil
+	}
+
+	measurement.stopSampler()
 	if reason, ignored := measurement.rejectedOutcome(); reason != "" {
 		// 调试日志记详细字段，界面事件流同时收到一条不受 debug 开关约束的拒绝事件；
 		// 阶段汇总计数由 noteEdgeRejected 统一记账，避免 debugEvent 与 noteEdgeRejected 重复计数。

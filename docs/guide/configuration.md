@@ -191,7 +191,7 @@ DNS 读取区可按所选平台读取 Cloudflare、DNSHE、阿里云 DNS 或 DNS
 | `shared_filter.colo_deny` | 空 | COLO 黑名单，逗号分隔。 |
 | `shared_filter.max_tcp_latency_ms` | `null` | 最大 TCP 延迟；空表示不限制。 |
 | `shared_filter.max_trace_latency_ms` | `null` | 最大追踪延迟；空表示不限制。 |
-| `shared_filter.min_download_mbps` | `0` | 最低下载速度；单位 MB/s。 |
+| `shared_filter.min_download_mb_s` | `0` | 最低下载速度；单位 MB/s（兼容旧键 `min_download_mbps`）。 |
 | `shared_filter.max_loss_rate` | `null` | 最大丢包率；空表示不限制。 |
 
 统一上传筛选会影响：
@@ -278,7 +278,7 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `download_success_limit` | `0`（关闭） | 仅用于文件下载测速；达到指定的合格 IP 数后停止提交剩余下载测速，进入结果整理。`0` 不限制。设了配额时，文件测速阶段的进度条按「已达标 IP / 配额」计算（进度事件带 `qualified_target`），`已处理 / 候选总数` 仍照实显示。 |
-| `download_get_concurrency` | `4` | 单 IP 下载 GET 并发，范围 `1` 到 `32`。 |
+| `download_get_concurrency` | `1` | 单 IP 下载 GET 并发，范围 `1` 到 `32`。 |
 | `download_buffer_kb` | `256` | 下载缓冲区，范围 `64` 到 `4096` KB。 |
 | `download_http_protocol` | `auto` | 下载 HTTP 协议，可用 `auto`、`tcp`、`h1`、`h2`、`h3`。`auto` 在 Linux ARM 和 Android 上会回退到 `tcp`，避免 H3/UDP 异常；其他平台仍先尝试 HTTP/3。 |
 | `download_speed_metric` | `average` | 下载速率依据，可用 `average` 或 `max`；仅影响最低下载速度阈值和结果显示数量 Top N 评分。 |
@@ -308,7 +308,7 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | `trace_cf_colo` | 空 | 追踪阶段的地区码过滤，白名单/黑名单由 `trace_cf_colo_mode` 决定。旧键 `httping_cf_colo` 仍兼容读取。 |
 | `trace_cf_colo_mode` | `allow` | 地区码过滤模式，可用 `allow`、`deny`。旧键 `httping_cf_colo_mode` 仍兼容读取。 |
 | `thresholds.max_tcp_latency_ms` | `null` | TCP 延迟上限；空时使用内部默认 `9999` ms。 |
-| `thresholds.min_download_mbps` | `0` | 下载速度下限，单位 MB/s；按 `download_speed_metric` 选择平均速率或最高速率判定。 |
+| `thresholds.min_download_mb_s` | `0` | 下载速度下限，单位 MB/s；按 `download_speed_metric` 选择平均速率或最高速率判定（兼容旧键 `min_download_mbps`）。 |
 | `min_delay_ms` | `0` | TCP 延迟下限。 |
 | `max_loss_rate` | `0.15` | 丢包率上限，最大 `1.00`。 |
 | `print_num` | `0` | 结果显示数量；`0` 表示不限制，正数按 30% 延迟 + 70% 下载速率的归一化加权评分筛选最终 Top N，速率依据同 `download_speed_metric`。 |
@@ -319,7 +319,7 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `timeouts.stage1_ms` | `1000` | TCP 阶段超时。追踪和文件测速的 TLS 握手另有独立预算：取该值的两倍且不低于 3 秒，不会随这个值一起被压到 1 秒。 |
-| `timeouts.stage2_ms` | `1000` | 追踪阶段超时。 |
+| `timeouts.stage2_ms` | `1200` | 追踪阶段超时。 |
 | `retry_policy.max_attempts` | `0` | 重试次数；`0` 表示不开启额外重试。 |
 | `retry_policy.backoff_ms` | `0` | 重试退避时间。 |
 | `cooldown_policy.consecutive_failures` | `3` | 连续失败冷却阈值。 |
