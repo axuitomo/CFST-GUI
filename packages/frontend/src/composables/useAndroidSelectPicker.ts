@@ -121,12 +121,14 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     androidSelectElement = selectElement;
     androidSelectPicker.title = androidSelectTitle(selectElement);
     androidSelectPicker.value = selectElement.value;
-    androidSelectPicker.options = Array.from(selectElement.options).map((option) => ({
-      disabled: option.disabled,
-      label: option.label || option.textContent?.trim() || option.value,
-      selected: option.selected,
-      value: option.value,
-    }));
+    androidSelectPicker.options = Array.from(selectElement.options)
+      .filter((option) => !(option.disabled && option.value === ""))
+      .map((option) => ({
+        disabled: option.disabled,
+        label: option.label || option.textContent?.trim() || option.value,
+        selected: option.selected,
+        value: option.value,
+      }));
     androidSelectPicker.open = true;
   }
 

@@ -17,7 +17,9 @@
     - heading "回归测试远程源" [level=3]
     - text: URL 列表
     - switch "停用输入源" [checked]
-    - group:
+    - button "展开":
+      - img
+    - button "回归测试远程源 更多操作":
       - img
   - combobox "添加输入源":
     - option "＋ 添加输入源…" [disabled] [selected]

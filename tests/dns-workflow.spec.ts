@@ -35,3 +35,92 @@ test("applies the DNS scope card from any blank area click", async ({ page }) =>
   await page.keyboard.press("Enter");
   await expect(configuredCard).toHaveClass(/border-primary/);
 });
+
+test("uses updated DNS settings labels, ALL routing default, capsule filter mode, and dynamic summaries", async ({
+  page,
+}) => {
+  await sourceBackend(page);
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "系统配置", exact: true }).click();
+
+  const providersSection = page.locator("details").filter({
+    has: page.getByRole("heading", { name: "域名解析平台配置", exact: true }),
+  });
+  const postPushSection = page.locator("details").filter({
+    has: page.getByRole("heading", { name: "DNS自动推送", exact: true }),
+  });
+  const githubSection = page.locator("details").filter({
+    has: page.getByRole("heading", { name: "GitHub 配置", exact: true }),
+  });
+
+  await expect(providersSection).toBeVisible();
+  await expect(postPushSection.locator("summary")).toContainText("已启用 DNS");
+  await expect(page.getByRole("heading", { name: "DNS推送策略", exact: true })).toHaveCount(0);
+  await expect(githubSection.locator("summary")).toContainText("配置未完整");
+
+  // 展开「DNS自动推送」并切换勾选，检查右侧概述实时变化。
+  await postPushSection.locator("summary").click();
+  const pushGithubCheckbox = postPushSection.getByLabel("测速完成后推送 GitHub");
+  const pushDnsCheckbox = postPushSection.getByLabel("测速完成后推送 DNS 记录");
+  await pushGithubCheckbox.check();
+  await expect(postPushSection.locator("summary")).toContainText("DNS + GitHub");
+  await pushDnsCheckbox.uncheck();
+  await expect(postPushSection.locator("summary")).toContainText("已启用 GitHub");
+  await pushGithubCheckbox.uncheck();
+  await expect(postPushSection.locator("summary")).toContainText("未启用");
+
+  // 展开「域名解析平台配置」并新增分流规则，校验默认记录类型为 ALL 及白名单/黑名单胶囊切换。
+  await providersSection.locator("summary").click();
+  await providersSection.getByRole("button", { name: /展开 Cloudflare/ }).click();
+  await providersSection.getByRole("button", { name: "新增规则", exact: true }).click();
+
+  const ruleCard = providersSection
+    .locator("div.rounded-xl.border div.rounded-xl.border")
+    .filter({ has: page.getByLabel("规则名称") })
+    .first();
+  await expect(ruleCard.getByRole("combobox", { name: "记录类型" })).toHaveValue("ALL");
+
+  const allowBtn = ruleCard.getByRole("button", { name: "白名单", exact: true });
+  const denyBtn = ruleCard.getByRole("button", { name: "黑名单", exact: true });
+  await expect(allowBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(denyBtn).toHaveAttribute("aria-pressed", "false");
+  await expect(ruleCard).toContainText("白名单：只上传匹配项");
+
+  await denyBtn.click();
+  await expect(denyBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(denyBtn).toHaveClass(/bg-white/);
+  await expect(allowBtn).toHaveAttribute("aria-pressed", "false");
+  await expect(ruleCard).toContainText("黑名单：排除匹配项");
+});
+
+test("renders Canary Ops panel on supported runtime and persists 3-tier settings", async ({ page }) => {
+  await sourceBackend(page);
+  await page.route("**/api/platform/GetAppInfo", async (route) => {
+    await route.fulfill({
+      json: {
+        ok: true,
+        code: "OK",
+        message: "",
+        warnings: [],
+        data: { current_version: "test", platform: "linux/amd64", install_mode: "docker_compose", release_url: "" },
+      },
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: "系统配置", exact: true }).click();
+
+  const canarySection = page.locator("details").filter({
+    has: page.getByRole("heading", { name: "金丝雀运维", exact: true }),
+  });
+  await expect(canarySection).toBeVisible();
+  await expect(canarySection.locator("summary")).toContainText("未启用");
+
+  await canarySection.locator("summary").click();
+  await expect(canarySection.getByText("1 级：轻量边缘巡检（仅第二阶段探测）")).toBeVisible();
+  await expect(canarySection.getByText("2 级：线上 IP 完整测速（含 1 级能力）")).toBeVisible();
+  await expect(canarySection.getByText("3 级：全量补货与定时任务")).toBeVisible();
+
+  await canarySection.getByRole("button", { name: /启用金丝雀运维/ }).click();
+  await expect(canarySection.locator("summary")).toContainText("已启用");
+});

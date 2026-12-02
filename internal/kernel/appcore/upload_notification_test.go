@@ -173,19 +173,27 @@ func TestProcessPostProbePushIncludesTopEntries(t *testing.T) {
 	}
 }
 
-func TestProcessPostProbePushReturnsSelectionFailureWarning(t *testing.T) {
+func TestProcessPostProbePushSkipsWhenNoMatchingRouteRows(t *testing.T) {
 	service := NewService(ServiceOptions{Storage: StorageLayout{Root: t.TempDir()}})
 	result := service.ProcessPostProbePush(context.Background(), contracts.ProbePayload{
 		Config: map[string]any{
-			"cloudflare":      map[string]any{"enabled": true, "api_token": "test-token", "record_name": "edge.example.com", "record_type": "A", "zone_id": "zone-123"},
+			"cloudflare": map[string]any{
+				"enabled":         true,
+				"api_token":       "test-token",
+				"record_type":     "A",
+				"routing_enabled": true,
+				"routing_rules": []map[string]any{
+					{"enabled": true, "name": "jp", "record_name": "jp.example.com", "record_type": "A", "filter_tokens": "JP"},
+				},
+				"zone_id": "zone-123",
+			},
 			"post_probe_push": map[string]any{"cloudflare_enabled": true},
-			"upload":          map[string]any{"shared_filter": map[string]any{"enabled": true, "colo_allow": "JP"}},
 		},
 		TaskID: "probe-task",
 	}, contracts.ProbeRunResult{Results: []probecore.ProbeRow{{IP: "1.1.1.1", Colo: "LAX", DownloadSpeedMB: 10}}})
 
-	if result.Notification != nil || len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], "post-probe upload selection failed") {
-		t.Fatalf("result = %#v, want selection failure warning", result)
+	if result.Notification == nil || len(result.Warnings) == 0 {
+		t.Fatalf("result = %#v, want skipped notification with route warning", result)
 	}
 }
 

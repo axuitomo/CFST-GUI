@@ -113,3 +113,36 @@ describe("saveSourcePageBeforeLeave", () => {
     expect(toasts).toHaveLength(0);
   });
 });
+
+describe("scheduleSourceAutoSave", () => {
+  it("marks pending immediately and saves after debounce delay", async () => {
+    vi.useFakeTimers();
+    try {
+      const states: string[] = [];
+      let unsaved = true;
+      const { deps, persistConfig } = makeDeps({
+        sourcePageHasUnsavedChanges: () => unsaved,
+        markPending: () => states.push("pending"),
+        markSaving: () => states.push("saving"),
+        markIdle: () => states.push("idle"),
+      });
+      persistConfig.mockImplementation(async () => {
+        unsaved = false;
+        return true;
+      });
+      const api = useSourceAutoSave(deps);
+      api.scheduleSourceAutoSave("input");
+      expect(states).toEqual(["pending"]);
+      expect(persistConfig).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(699);
+      expect(persistConfig).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(persistConfig).toHaveBeenCalledTimes(1);
+      expect(states).toEqual(["pending", "saving"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

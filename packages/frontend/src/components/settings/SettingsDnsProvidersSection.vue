@@ -45,7 +45,7 @@ function createCloudflareRoutingRule(provider: DnsProviderForm): CloudflareRouti
     id: `${provider.id}-route-${Date.now()}-${index}`,
     name: `分流规则 ${index}`,
     recordName: "",
-    recordType: "A",
+    recordType: "ALL",
     topN: 5,
   };
 }
@@ -178,7 +178,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
     <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
       <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
         <PhCloud class="mr-2 shrink-0 text-cf" size="20" weight="fill" />
-        DNS 推送平台
+        域名解析平台配置
       </h3>
       <div class="flex shrink-0 items-center gap-3">
         <span class="ui-pill ui-pill-subtle">{{ cloudflareConfigLabel }}</span>
@@ -302,7 +302,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
             <label>
               <span class="ui-label">Top N</span>
               <input v-model.number="entry.topN" min="0" type="number" class="ui-field" />
-              <p class="mt-2 text-xs text-slate-500">0 表示不限数量；共享上传筛选仍会先执行。</p>
+              <p class="mt-2 text-xs text-slate-500">0 表示不限数量；仅推送阶段测试通过的结果。</p>
             </label>
             <label class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 md:col-span-2">
               <input v-model="entry.allowCNAME" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
@@ -318,7 +318,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
               <input v-model="entry.routingEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
               <span class="min-w-0">
                 <span class="block text-sm font-semibold text-slate-800">启用分流设置</span>
-                <span class="text-xs text-slate-500">测速结果先经过共享上传筛选，再按国家/COLO 规则分别覆盖推送到指定 DNS 记录名。所有 DNS 平台都支持。</span>
+                <span class="text-xs text-slate-500">阶段测试通过的结果按国家/COLO 规则分别覆盖推送到指定 DNS 记录名。所有 DNS 平台都支持。</span>
               </span>
             </label>
             <p class="text-xs text-slate-500">国家/COLO 筛选词支持 JP,HKG,NRT,US,UK；国家码遵循 ISO 3166-1 alpha-2，UK 兼容为 GB。</p>
@@ -361,13 +361,30 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                       <option value="AAAA">AAAA / IPv6</option>
                     </select>
                   </label>
-                  <label>
+                  <div>
                     <span class="ui-label">白名单/黑名单</span>
-                    <select v-model="rule.filterMode" class="ui-field w-full max-w-[14rem]">
-                      <option value="allow">白名单：只上传匹配项</option>
-                      <option value="deny">黑名单：排除匹配项</option>
-                    </select>
-                  </label>
+                    <div class="inline-flex max-w-full flex-wrap rounded-full border border-slate-200 bg-slate-100 p-1" role="group" aria-label="白名单/黑名单">
+                      <button
+                        type="button"
+                        class="rounded-full px-4 py-2 text-sm font-semibold transition lg:px-3 lg:py-1.5 lg:text-xs"
+                        :class="rule.filterMode === 'allow' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+                        :aria-pressed="rule.filterMode === 'allow'"
+                        @click="rule.filterMode = 'allow'"
+                      >
+                        白名单
+                      </button>
+                      <button
+                        type="button"
+                        class="rounded-full px-4 py-2 text-sm font-semibold transition lg:px-3 lg:py-1.5 lg:text-xs"
+                        :class="rule.filterMode === 'deny' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+                        :aria-pressed="rule.filterMode === 'deny'"
+                        @click="rule.filterMode = 'deny'"
+                      >
+                        黑名单
+                      </button>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">{{ rule.filterMode === "deny" ? "黑名单：排除匹配项" : "白名单：只上传匹配项" }}</p>
+                  </div>
                   <label>
                     <span class="ui-label">国家/COLO 筛选词</span>
                     <input v-model="rule.filterTokens" type="text" class="ui-field font-mono" placeholder="JP,HKG,NRT,US,UK" />

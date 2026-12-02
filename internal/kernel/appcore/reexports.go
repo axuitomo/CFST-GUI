@@ -30,6 +30,8 @@ type (
 
 	TaskSnapshot = taskstate.TaskSnapshot
 
+	CanaryOpsConfig       = scheduler.CanaryOpsConfig
+	CanarySchedulePlan    = scheduler.CanarySchedulePlan
 	SchedulerConfig       = scheduler.SchedulerConfig
 	SchedulerStatus       = scheduler.SchedulerStatus
 	SchedulerTimingConfig = scheduler.SchedulerTimingConfig
@@ -44,8 +46,10 @@ var (
 	TaskSnapshotFromEvent = taskstate.TaskSnapshotFromEvent
 	MergeTaskSnapshots    = taskstate.MergeTaskSnapshots
 
-	SchedulerStageActive = scheduler.SchedulerStageActive
-	NextSchedulerRun     = scheduler.NextSchedulerRun
+	SchedulerStageActive  = scheduler.SchedulerStageActive
+	NextSchedulerRun      = scheduler.NextSchedulerRun
+	ComputeCanarySchedule = scheduler.ComputeCanarySchedule
+	ResolveDueCanaryLevel = scheduler.ResolveDueCanaryLevel
 
 	BuildUploadSelection = notify.BuildUploadSelection
 )

@@ -533,7 +533,7 @@ watch(
       <div v-if="cloudflarePanelOpen" class="cf-push-panel grid gap-4 border-b px-5 py-4 md:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] md:items-end">
         <div v-if="cloudflareRoutingActive" class="cf-push-routing md:col-span-3 rounded-lg border px-4 py-3 text-sm">
           <span class="cf-push-title block font-semibold">目标记录与分流推送</span>
-          <span class="cf-push-copy mt-1 block text-xs">会先推送设置页主记录，再按 {{ cloudflareRoutingRuleCount }} 条启用分流规则继续推送；共享上传筛选、平台 Top N 和规则 Top N 控制最终数量。</span>
+          <span class="cf-push-copy mt-1 block text-xs">会先推送设置页主记录，再按 {{ cloudflareRoutingRuleCount }} 条启用分流规则继续推送；阶段测试结果、平台 Top N 和规则 Top N 控制最终数量。</span>
         </div>
         <label v-if="dnsPushTargets.length > 1" class="md:col-span-4">
           <span class="ui-label">推送平台</span>

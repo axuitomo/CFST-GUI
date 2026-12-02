@@ -117,17 +117,6 @@ export interface ConfigSnapshot {
     github: {
       top_n: number;
     };
-    shared_filter: {
-      colo_allow: string;
-      colo_deny: string;
-      enabled: boolean;
-      ip_version: "any" | "ipv4" | "ipv6";
-      max_loss_rate: number | null;
-      max_tcp_latency_ms: number | null;
-      max_trace_latency_ms: number | null;
-      min_download_mb_s: number;
-      status: "all" | "passed";
-    };
   };
   export: {
     csv_encoding: CSVEncoding;
@@ -203,6 +192,24 @@ export interface ConfigSnapshot {
   };
   source_ip_mode: SourceIPMode | "";
   sources: SourceConfig[];
+  canary_ops: {
+    auto_dns_push: boolean;
+    auto_github_export: boolean;
+    config_source: string;
+    cooldown_minutes: number;
+    enabled: boolean;
+    level1_fail_threshold: number;
+    level1_interval_minutes: number;
+    level2_daily_times: string[];
+    level2_interval_minutes: number;
+    level2_min_download_mb_s: number;
+    level3_daily_times: string[];
+    level3_interval_minutes: number;
+    min_keep_ips: number;
+    post_run_source_profile_action: string;
+    provider_ids: string[];
+    skip_if_active: boolean;
+  };
   scheduler: {
     auto_dns_push: boolean;
     auto_github_export: boolean;
@@ -226,15 +233,30 @@ export interface ConfigSnapshot {
 export interface SchedulerStatus {
   config_source?: string;
   cloudflare_upload_count?: number;
+  cooldown_until?: string;
   enabled: boolean;
+  last_alert_at?: string;
+  last_alert_message?: string;
   last_dns_status: string;
   last_github_status: string;
+  last_inspected_count?: number;
   last_message: string;
   last_probe_status: string;
+  last_pruned_count?: number;
   last_run_at: string;
+  last_run_level?: string;
   last_source_profile_action?: string;
   last_task_id: string;
+  last_wakeup_triggered?: boolean;
+  level1_fail_counts?: Record<string, number>;
+  level1_last_run_at?: string;
+  level1_next_run_at?: string;
+  level2_last_run_at?: string;
+  level2_next_run_at?: string;
+  level3_last_run_at?: string;
+  level3_next_run_at?: string;
   next_run_at: string;
+  next_run_level?: string;
   github_upload_count?: number;
   upload_notification?: UploadNotification | null;
   upload_filtered_count?: number;

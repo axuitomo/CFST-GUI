@@ -122,9 +122,50 @@ test("挂载 AndroidSelectSheet 后真实点击 select 不会穿透触发遮罩�
 
   await userEvent.click(select);
   await expect.element(dialog).toBeVisible();
-  const overlay = sheetHost.querySelector(".android-select-overlay") as HTMLElement;
+  const overlay = document.body.querySelector(".android-select-overlay") as HTMLElement;
+  expect(overlay.parentElement).toBe(document.body);
   overlay.click();
   await expect.element(dialog).not.toBeInTheDocument();
+});
+
+test("过滤掉 disabled 且 value 为空的占位项，初始打开不高亮任何选项", async () => {
+  const picker = useAndroidSelectPicker({ isAndroidApp: () => true });
+  picker.installAndroidViewportTracking();
+  const sheetHost = document.createElement("div");
+  document.body.append(sheetHost);
+  const app = createVaporApp(AndroidSelectSheet, {
+    open: () => picker.androidSelectPicker.open,
+    options: () => picker.androidSelectPicker.options,
+    title: () => picker.androidSelectPicker.title,
+    value: () => picker.androidSelectPicker.value,
+    onChoose: () => picker.chooseAndroidSelectOption,
+    onClose: () => picker.closeAndroidSelectPicker,
+  }).use(vaporInteropPlugin);
+  app.mount(sheetHost);
+  cleanup = () => {
+    app.unmount();
+    sheetHost.remove();
+    picker.uninstallAndroidViewportTracking();
+    host.replaceChildren();
+  };
+
+  const select = makeSelect(
+    [
+      { disabled: true, label: "＋ 添加输入源…", value: "" },
+      { label: "手动输入 IP / CIDR / 域名", value: "inline" },
+      { label: "URL 列表", value: "url" },
+      { label: "本地文件", value: "file" },
+    ],
+    "",
+  );
+
+  await userEvent.click(select);
+  const dialog = page.getByRole("dialog", { name: "区域" });
+  await expect.element(dialog).toBeVisible();
+  expect(picker.androidSelectPicker.options.map((item) => item.value)).toEqual(["inline", "url", "file"]);
+  await expect.element(dialog.getByRole("option", { name: "＋ 添加输入源…" })).not.toBeInTheDocument();
+  expect(document.body.querySelectorAll(".android-select-check")).toHaveLength(0);
+  expect(document.body.querySelectorAll(".android-select-option-active")).toHaveLength(0);
 });
 
 test("禁用选项不写回，Escape 关闭面板", () => {

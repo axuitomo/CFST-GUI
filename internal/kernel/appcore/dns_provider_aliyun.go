@@ -30,6 +30,21 @@ var aliyunDNSProviderModule = dnsProviderModule{
 		}
 	},
 	ttlPair: aliyunTTLPair,
+	canaryClient: func(s *Service, provider DNSProviderConfig) canaryDNSClient {
+		client := s.newAliyunClient(provider)
+		lookupFallback := normalizeDNSRecordName(provider.RecordName)
+		return &zoneCanaryClient[alidnscore.Zone]{
+			primaryName: provider.RecordName,
+			resolveZone: func(ctx context.Context, recordName string) (alidnscore.Zone, error) {
+				if lookupFallback != "" {
+					return client.ResolveZone(ctx, lookupFallback)
+				}
+				return client.ResolveZone(ctx, recordName)
+			},
+			listAll:   client.ListRecords,
+			deleteRec: client.DeleteRecord,
+		}
+	},
 }
 
 func aliyunConfigProblem(provider DNSProviderConfig) string {

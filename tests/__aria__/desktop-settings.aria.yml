@@ -100,7 +100,7 @@
     - text: 极速模式
     - img
   - group:
-    - heading "DNS 推送平台" [level=3]:
+    - heading "域名解析平台配置" [level=3]:
       - img
       - text: ""
     - text: 0/1 个平台启用
@@ -109,7 +109,7 @@
     - heading "GitHub 配置" [level=3]:
       - img
       - text: ""
-    - text: GitHub 配置未完整
+    - text: 配置未完整
     - img
   - heading "自动化与导出 查看说明" [level=3]:
     - text: ""
@@ -122,16 +122,10 @@
     - text: 覆盖写出
     - img
   - group:
-    - heading "测速后自动推送列表" [level=3]:
+    - heading "DNS自动推送" [level=3]:
       - img
       - text: ""
-    - text: 按 provider 勾选
-    - img
-  - group:
-    - heading "共享上传策略" [level=3]:
-      - img
-      - text: ""
-    - text: 共享筛选未启用
+    - text: 已启用 DNS
     - img
   - heading "通知配置 查看说明" [level=3]:
     - text: ""

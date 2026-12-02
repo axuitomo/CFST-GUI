@@ -789,12 +789,8 @@ func TestMinDownloadMBsCompatibilityAndDefaults(t *testing.T) {
 	if _, hasOld := legacyThresholds["min_download_mbps"]; hasOld {
 		t.Fatalf("serialized thresholds must not keep min_download_mbps: %#v", legacyThresholds)
 	}
-	legacyShared := testConfigMap(t, testConfigMap(t, legacy["upload"])["shared_filter"])
-	if got := legacyShared["min_download_mb_s"]; got != 7.5 {
-		t.Fatalf("migrated shared_filter.min_download_mb_s = %#v, want 7.5", got)
-	}
-	if _, hasOld := legacyShared["min_download_mbps"]; hasOld {
-		t.Fatalf("serialized shared_filter must not keep min_download_mbps: %#v", legacyShared)
+	if _, hasShared := testConfigMap(t, legacy["upload"])["shared_filter"]; hasShared {
+		t.Fatalf("sanitized upload must drop legacy shared_filter: %#v", legacy["upload"])
 	}
 	cfg, _ := ConfigSnapshotToProbeConfig(legacy, SharedConfigSnapshotOptions())
 	if cfg.MinSpeedMB != 12.5 || cfg.DownloadGetConcurrency != 4 {
@@ -821,10 +817,6 @@ func TestMinDownloadMBsCompatibilityAndDefaults(t *testing.T) {
 	if got := bothThresholds["min_download_mb_s"]; got != 0.0 {
 		t.Fatalf("coexisting thresholds.min_download_mb_s = %#v, want 0", got)
 	}
-	bothShared := testConfigMap(t, testConfigMap(t, both["upload"])["shared_filter"])
-	if got := bothShared["min_download_mb_s"]; got != 3.0 {
-		t.Fatalf("coexisting shared_filter.min_download_mb_s = %#v, want 3.0", got)
-	}
 	directCfg, _ := ConfigSnapshotToProbeConfig(map[string]any{
 		"probe": map[string]any{
 			"strategy": "full",
@@ -836,5 +828,32 @@ func TestMinDownloadMBsCompatibilityAndDefaults(t *testing.T) {
 	}, SharedConfigSnapshotOptions())
 	if directCfg.MinSpeedMB != 0 {
 		t.Fatalf("direct ConfigSnapshotToProbeConfig MinSpeedMB = %v, want 0", directCfg.MinSpeedMB)
+	}
+}
+
+func TestSanitizeConfigSnapshotMigratesLegacySchedulerToCanaryOps(t *testing.T) {
+	migrated := SanitizeConfigSnapshot(map[string]any{
+		"scheduler": map[string]any{
+			"enabled":            true,
+			"interval_minutes":   45,
+			"daily_times":        []string{"08:30"},
+			"auto_dns_push":      false,
+			"auto_github_export": true,
+			"skip_if_active":     false,
+		},
+		"upload": map[string]any{
+			"shared_filter": map[string]any{"enabled": true, "colo_allow": "JP"},
+		},
+	}, DesktopConfigSnapshotOptions())
+
+	canary := testConfigMap(t, migrated["canary_ops"])
+	if canary["enabled"] != true || canary["level3_interval_minutes"] != 45 || canary["auto_dns_push"] != false || canary["skip_if_active"] != false {
+		t.Fatalf("migrated canary_ops = %#v", canary)
+	}
+	if times, ok := canary["level3_daily_times"].([]string); !ok || len(times) != 1 || times[0] != "08:30" {
+		t.Fatalf("migrated level3_daily_times = %#v", canary["level3_daily_times"])
+	}
+	if _, hasShared := testConfigMap(t, migrated["upload"])["shared_filter"]; hasShared {
+		t.Fatalf("legacy shared_filter was not cleaned: %#v", migrated["upload"])
 	}
 }

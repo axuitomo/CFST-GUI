@@ -18,7 +18,7 @@ interface RouteItem {
 const { currentVersion, routeTitle, saveState, selectedView, views } = defineProps<{
   currentVersion: string;
   routeTitle: string;
-  saveState: "error" | "idle" | "saved" | "saving";
+  saveState: "error" | "idle" | "pending" | "saved" | "saving";
   selectedView: ViewName;
   views: RouteItem[];
 }>();

@@ -196,3 +196,208 @@ test("ignores a preview response after its input changes", async ({ page }) => {
   await expect(page.getByText("内容已填写，尚未检查。", { exact: false })).toHaveCount(0);
   await expect(page.getByText("已读取 999", { exact: false })).toHaveCount(0);
 });
+
+test("keeps source header visible and avoids bounce when toggling cards and group panel", async ({
+  page,
+}) => {
+  await sourceBackend(page, [
+    normalizeSourceConfig({ id: "s1", name: "源一", kind: "url", url: "https://a.example/1.txt" }, 0),
+    normalizeSourceConfig({ id: "s2", name: "源二", kind: "url", url: "https://b.example/2.txt" }, 1),
+  ]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "输入源", exact: true }).click();
+
+  const card1 = page.locator("article[data-source-id='s1']");
+  const card2 = page.locator("article[data-source-id='s2']");
+  const heading1 = card1.getByRole("heading", { name: "源一" });
+
+  // P0-1: 连续快速展开/收起 5 次，头部标题栏全程可见且不塌缩
+  for (let i = 0; i < 5; i += 1) {
+    await card1.getByRole("button", { name: "展开", exact: true }).click();
+    await expect(heading1).toBeVisible();
+    await card1.getByRole("button", { name: "收起", exact: true }).click();
+    await expect(heading1).toBeVisible();
+  }
+
+  // 验证单次收起过程中下方卡片只单调上移，无先上跳再下弹或反向位移
+  await card1.getByRole("button", { name: "展开", exact: true }).click();
+  await expect(card1.getByPlaceholder("https://example.com/ips.txt 或 example.com/ips.txt")).toBeVisible();
+  await page.waitForTimeout(320);
+  await page.evaluate(() => {
+    const win = window as unknown as { __card2Ys?: number[]; __tracking?: boolean };
+    win.__card2Ys = [];
+    win.__tracking = true;
+    const sample = () => {
+      const el = document.querySelector("article[data-source-id='s2']");
+      if (el) win.__card2Ys!.push(el.getBoundingClientRect().top);
+      if (win.__tracking) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await card1.getByRole("button", { name: "收起", exact: true }).click();
+  await page.waitForTimeout(300);
+  const card2Ys = await page.evaluate(() => {
+    const win = window as unknown as { __card2Ys?: number[]; __tracking?: boolean };
+    win.__tracking = false;
+    return win.__card2Ys || [];
+  });
+  expect(card2Ys.length).toBeGreaterThan(1);
+  for (let i = 1; i < card2Ys.length; i += 1) {
+    expect(card2Ys[i]).toBeLessThanOrEqual(card2Ys[i - 1] + 0.5);
+  }
+  await expect(card2).toBeVisible();
+
+  // P0-2: 收起「输入组」面板时，下方第一张输入源卡片 Y 坐标单调向上移动
+  await page.getByRole("button", { name: "展开输入组设置" }).click();
+  await expect(page.getByRole("combobox", { name: "输入组 IP 模式" })).toBeVisible();
+  await page.evaluate(() => {
+    const win = window as unknown as { __card1Ys?: number[]; __trackingGroup?: boolean };
+    win.__card1Ys = [];
+    win.__trackingGroup = true;
+    const sample = () => {
+      const el = document.querySelector("article[data-source-id='s1']");
+      if (el) win.__card1Ys!.push(el.getBoundingClientRect().top);
+      if (win.__trackingGroup) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.getByRole("button", { name: "折叠输入组设置" }).click();
+  await page.waitForTimeout(150);
+  const card1Ys = await page.evaluate(() => {
+    const win = window as unknown as { __card1Ys?: number[]; __trackingGroup?: boolean };
+    win.__trackingGroup = false;
+    return win.__card1Ys || [];
+  });
+  expect(card1Ys.length).toBeGreaterThan(1);
+  for (let i = 1; i < card1Ys.length; i += 1) {
+    expect(card1Ys[i]).toBeLessThanOrEqual(card1Ys[i - 1] + 0.5);
+  }
+});
+
+test("closes the card action menu on outside click, Escape, group toggle, and scroll", async ({
+  page,
+}) => {
+  await sourceBackend(page, [
+    normalizeSourceConfig({ id: "m1", name: "菜单源一", kind: "url", url: "https://a.example/1.txt" }, 0),
+    normalizeSourceConfig({ id: "m2", name: "菜单源二", kind: "url", url: "https://b.example/2.txt" }, 1),
+    normalizeSourceConfig({ id: "m3", name: "菜单源三", kind: "url", url: "https://c.example/3.txt" }, 2),
+    normalizeSourceConfig({ id: "m4", name: "菜单源四", kind: "url", url: "https://d.example/4.txt" }, 3),
+    normalizeSourceConfig({ id: "m5", name: "菜单源五", kind: "url", url: "https://e.example/5.txt" }, 4),
+    normalizeSourceConfig({ id: "m6", name: "菜单源六", kind: "url", url: "https://f.example/6.txt" }, 5),
+  ]);
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "输入源", exact: true }).click();
+
+  await page.getByLabel("菜单源一 更多操作").click();
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+
+  // 打开另一个卡片菜单时前一个自动关闭
+  await page.getByLabel("菜单源二 更多操作").click();
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+
+  // Escape 关闭
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+
+  // 点击空白处关闭
+  await page.getByLabel("菜单源一 更多操作").click();
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await page.locator("header").click({ position: { x: 20, y: 20 } });
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+
+  // 展开输入组设置时关闭
+  await page.getByLabel("菜单源一 更多操作").click();
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "展开输入组设置" }).click();
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+
+  // 列表滚动时关闭
+  await page.getByLabel("菜单源一 更多操作").click();
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await page.locator(".desktop-content-scroll").evaluate((el) => {
+    el.scrollTop = 120;
+    el.dispatchEvent(new Event("scroll"));
+  });
+  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+});
+
+test("scrolls newly added source into view above mobile nav and avoids duplicate type badge", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await sourceBackend(page, [
+    normalizeSourceConfig({ id: "x1", name: "现有源一", kind: "url", url: "https://a.example/1.txt" }, 0),
+    normalizeSourceConfig({ id: "x2", name: "现有源二", kind: "url", url: "https://b.example/2.txt" }, 1),
+    normalizeSourceConfig({ id: "x3", name: "现有源三", kind: "url", url: "https://c.example/3.txt" }, 2),
+    normalizeSourceConfig({ id: "x4", name: "现有源四", kind: "url", url: "https://d.example/4.txt" }, 3),
+  ]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "来源", exact: true }).click();
+
+  // P2-6: 展开编辑态时类型标签在卡片内仅出现一次
+  await page.locator("article[data-source-id='x1']").getByRole("button", { name: "展开", exact: true }).click();
+  await expect(page.locator("article[data-source-id='x1'] .ui-pill").filter({ hasText: "URL 列表" })).toHaveCount(1);
+  await expect(page.locator("article[data-source-id='x1']").locator("p, span").filter({ hasText: /^URL 列表$/ })).toHaveCount(1);
+  await expect(page.locator("article[data-source-id='x1']").getByText("任务启动时参与读取", { exact: true })).toBeVisible();
+  await page.locator("article[data-source-id='x1']").getByRole("button", { name: "收起", exact: true }).click();
+
+  // P1-5: 移动端新增输入源后自动滚动，标题与输入框完整位于底部导航栏上方
+  await page.getByRole("combobox", { name: "添加输入源" }).first().selectOption("inline");
+  const textarea = page.locator("textarea");
+  await expect(textarea).toBeVisible();
+  await expect
+    .poll(async () => {
+      return await page.evaluate(() => {
+        const nav = document.querySelector("nav.theme-nav")?.getBoundingClientRect();
+        const ta = document.querySelector("textarea")?.getBoundingClientRect();
+        if (!nav || !ta) return false;
+        return ta.top >= 0 && ta.bottom <= nav.top;
+      });
+    })
+    .toBe(true);
+});
+
+test("shows immediate pending feedback and fast save status transitions on source edits", async ({
+  page,
+}) => {
+  await sourceBackend(page, [
+    normalizeSourceConfig({ id: "s-save", name: "保存测试源", kind: "inline", content: "1.1.1.1" }, 0),
+  ]);
+  let releaseSave: () => void = () => {};
+  let holdNextSave = false;
+  let saveReached = false;
+  await page.route("**/api/command/config.save", async (route) => {
+    if (holdNextSave) {
+      holdNextSave = false;
+      saveReached = true;
+      await new Promise<void>((resolve) => {
+        releaseSave = resolve;
+      });
+    }
+    const body = route.request().postDataJSON();
+    await route.fulfill({
+      json: { ok: true, code: "TEST_OK", data: { config_snapshot: body.config_snapshot } },
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "输入源", exact: true }).click();
+  await page.locator("article[data-source-id='s-save']").getByRole("button", { name: "展开", exact: true }).click();
+
+  holdNextSave = true;
+  saveReached = false;
+  const textarea = page.locator("textarea");
+  await textarea.fill("1.0.0.1");
+  // 防抖等待期内立即显示「待保存…」
+  await expect(page.getByText("待保存…", { exact: true })).toBeVisible();
+  // <1s 后进入「保存中…」，等待 config.save 请求到达后放行
+  await expect(page.getByText("保存中…", { exact: true })).toBeVisible({ timeout: 2000 });
+  await expect.poll(() => saveReached).toBe(true);
+  releaseSave();
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+
+  // 开关切换直接触发保存（无长达 2 秒的真空期）
+  await page.getByRole("switch", { name: "停用输入源" }).click();
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible({ timeout: 1000 });
+});

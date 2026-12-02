@@ -1,7 +1,6 @@
 package notify
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,7 +11,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 )
 
-func TestBuildUploadSelectionAppliesSharedFilterAndTopN(t *testing.T) {
+func TestBuildUploadSelectionPassesStageRowsAndAppliesTopN(t *testing.T) {
 	snapshot := map[string]any{
 		"upload": map[string]any{
 			"cloudflare": map[string]any{
@@ -22,11 +21,8 @@ func TestBuildUploadSelectionAppliesSharedFilterAndTopN(t *testing.T) {
 				"top_n": 2,
 			},
 			"shared_filter": map[string]any{
-				"colo_allow":         "HKG",
-				"enabled":            true,
-				"ip_version":         "ipv4",
-				"max_tcp_latency_ms": 20,
-				"min_download_mb_s":  5,
+				"colo_allow": "HKG",
+				"enabled":    true,
 			},
 		},
 	}
@@ -44,17 +40,11 @@ func TestBuildUploadSelectionAppliesSharedFilterAndTopN(t *testing.T) {
 	if got := len(result.InputRows); got != 4 {
 		t.Fatalf("InputRows = %d, want 4", got)
 	}
-	if got := len(result.FilteredRows); got != 2 {
-		t.Fatalf("FilteredRows = %d, want 2", got)
+	if got := len(result.FilteredRows); got != 4 {
+		t.Fatalf("FilteredRows = %d, want 4", got)
 	}
-	if got := []string{result.FilteredRows[0].IP, result.FilteredRows[1].IP}; !reflect.DeepEqual(got, []string{"203.0.113.1", "203.0.113.2"}) {
-		t.Fatalf("FilteredRows IPs = %#v", got)
-	}
-	if got := len(result.CloudflareRows); got != 1 {
-		t.Fatalf("CloudflareRows = %d, want 1", got)
-	}
-	if got := result.CloudflareRows[0].IP; got != "203.0.113.2" {
-		t.Fatalf("CloudflareRows[0].IP = %q, want 203.0.113.2", got)
+	if got := len(result.CloudflareRows); got != 1 || result.CloudflareRows[0].IP != "203.0.113.3" {
+		t.Fatalf("CloudflareRows = %#v, want fastest row 203.0.113.3", result.CloudflareRows)
 	}
 	if got := len(result.GitHubRows); got != 2 {
 		t.Fatalf("GitHubRows = %d, want 2", got)
@@ -99,63 +89,6 @@ func TestBuildUploadSelectionUsesRootProviderTopNBeforeLegacyUpload(t *testing.T
 	}
 }
 
-func TestUploadSharedFilterMinDownloadMBsCompatAndSerialization(t *testing.T) {
-	rows := []probecore.ProbeRow{
-		{IP: "203.0.113.1", DownloadSpeedMB: 4},
-		{IP: "203.0.113.2", DownloadSpeedMB: 12},
-	}
-
-	// 仅旧字段 min_download_mbps 时自动回退读取。
-	legacySnapshot := map[string]any{
-		"upload": map[string]any{
-			"shared_filter": map[string]any{
-				"enabled":           true,
-				"min_download_mbps": 10,
-			},
-		},
-	}
-	legacyResult, err := BuildUploadSelection(legacySnapshot, rows, "average")
-	if err != nil {
-		t.Fatalf("BuildUploadSelection legacy error: %v", err)
-	}
-	if len(legacyResult.FilteredRows) != 1 || legacyResult.FilteredRows[0].IP != "203.0.113.2" {
-		t.Fatalf("legacy FilteredRows = %#v, want only 203.0.113.2", legacyResult.FilteredRows)
-	}
-
-	// 新旧字段共存时以 min_download_mb_s 为准（含显式 0）。
-	bothSnapshot := map[string]any{
-		"upload": map[string]any{
-			"shared_filter": map[string]any{
-				"enabled":           true,
-				"min_download_mb_s": 0,
-				"min_download_mbps": 10,
-			},
-		},
-	}
-	bothResult, err := BuildUploadSelection(bothSnapshot, rows, "average")
-	if err != nil {
-		t.Fatalf("BuildUploadSelection coexisting error: %v", err)
-	}
-	if len(bothResult.FilteredRows) != 2 {
-		t.Fatalf("coexisting FilteredRows = %d, want 2 when min_download_mb_s=0 overrides min_download_mbps=10", len(bothResult.FilteredRows))
-	}
-
-	raw, err := json.Marshal(UploadSharedFilterConfig{Enabled: true, MinDownloadMBs: 6.5})
-	if err != nil {
-		t.Fatalf("json.Marshal error: %v", err)
-	}
-	var encoded map[string]any
-	if err := json.Unmarshal(raw, &encoded); err != nil {
-		t.Fatalf("json.Unmarshal error: %v", err)
-	}
-	if _, hasOld := encoded["min_download_mbps"]; hasOld {
-		t.Fatalf("serialized UploadSharedFilterConfig contains min_download_mbps: %s", string(raw))
-	}
-	if encoded["min_download_mb_s"] != 6.5 {
-		t.Fatalf("serialized min_download_mb_s = %#v, want 6.5", encoded["min_download_mb_s"])
-	}
-}
-
 func TestBuildUploadSelectionFallsBackToLegacyProviderTopN(t *testing.T) {
 	snapshot := map[string]any{
 		"upload": map[string]any{
@@ -182,88 +115,6 @@ func TestBuildUploadSelectionFallsBackToLegacyProviderTopN(t *testing.T) {
 	}
 	if got := []string{result.GitHubRows[0].IP, result.GitHubRows[1].IP}; !reflect.DeepEqual(got, []string{"203.0.113.2", "203.0.113.3"}) {
 		t.Fatalf("GitHubRows = %#v, want legacy top_n=2", got)
-	}
-}
-
-func TestBuildUploadSelectionWarnsWhenSharedFilterRemovesAllRows(t *testing.T) {
-	snapshot := map[string]any{
-		"upload": map[string]any{
-			"shared_filter": map[string]any{
-				"colo_allow": "LAX",
-				"enabled":    true,
-			},
-		},
-	}
-	rows := []probecore.ProbeRow{
-		{Colo: "HKG", IP: "203.0.113.1"},
-	}
-
-	result, err := BuildUploadSelection(snapshot, rows, "average")
-	if err != nil {
-		t.Fatalf("BuildUploadSelection returned error: %v", err)
-	}
-	if len(result.FilteredRows) != 0 {
-		t.Fatalf("FilteredRows = %#v, want empty", result.FilteredRows)
-	}
-	if !reflect.DeepEqual(result.Warnings, []string{"共享上传筛选后没有剩余结果。"}) {
-		t.Fatalf("Warnings = %#v", result.Warnings)
-	}
-}
-
-func TestBuildUploadSelectionSharedFilterMatchesCountryCodes(t *testing.T) {
-	dir := t.TempDir()
-	coloPath := filepath.Join(dir, "cloudflare-colos.csv")
-	if err := os.WriteFile(coloPath, []byte("ip_prefix,colo,country,region,city\n198.51.100.0/24,NRT,JP,,Tokyo\n203.0.113.0/24,KIX,JP,,Osaka\n192.0.2.0/24,LAX,US,CA,Los Angeles\n"), 0o600); err != nil {
-		t.Fatalf("write colo file: %v", err)
-	}
-	snapshot := map[string]any{
-		"upload": map[string]any{
-			"shared_filter": map[string]any{
-				"colo_allow": "JP",
-				"enabled":    true,
-			},
-		},
-	}
-	rows := []probecore.ProbeRow{
-		{DownloadSpeedMB: 30, IP: "198.51.100.10"},
-		{DownloadSpeedMB: 20, IP: "203.0.113.10"},
-		{DownloadSpeedMB: 40, IP: "192.0.2.10"},
-	}
-
-	result, err := BuildUploadSelectionWithColoPaths(snapshot, rows, "average", colodict.Paths{Colo: coloPath})
-	if err != nil {
-		t.Fatalf("BuildUploadSelectionWithColoPaths returned error: %v", err)
-	}
-	if got := []string{result.FilteredRows[0].IP, result.FilteredRows[1].IP}; !reflect.DeepEqual(got, []string{"198.51.100.10", "203.0.113.10"}) {
-		t.Fatalf("FilteredRows = %#v, want JP rows", got)
-	}
-}
-
-func TestBuildUploadSelectionSharedFilterDenyMatchesCountryCodes(t *testing.T) {
-	dir := t.TempDir()
-	coloPath := filepath.Join(dir, "cloudflare-colos.csv")
-	if err := os.WriteFile(coloPath, []byte("ip_prefix,colo,country,region,city\n198.51.100.0/24,NRT,JP,,Tokyo\n192.0.2.0/24,LAX,US,CA,Los Angeles\n"), 0o600); err != nil {
-		t.Fatalf("write colo file: %v", err)
-	}
-	snapshot := map[string]any{
-		"upload": map[string]any{
-			"shared_filter": map[string]any{
-				"colo_deny": "US",
-				"enabled":   true,
-			},
-		},
-	}
-	rows := []probecore.ProbeRow{
-		{DownloadSpeedMB: 30, IP: "198.51.100.10"},
-		{DownloadSpeedMB: 40, IP: "192.0.2.10"},
-	}
-
-	result, err := BuildUploadSelectionWithColoPaths(snapshot, rows, "average", colodict.Paths{Colo: coloPath})
-	if err != nil {
-		t.Fatalf("BuildUploadSelectionWithColoPaths returned error: %v", err)
-	}
-	if got := []string{result.FilteredRows[0].IP}; !reflect.DeepEqual(got, []string{"198.51.100.10"}) {
-		t.Fatalf("FilteredRows = %#v, want non-US rows", got)
 	}
 }
 

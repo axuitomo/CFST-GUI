@@ -53,7 +53,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   let lastDraftSnapshotSignature = "";
   let lastSavedSnapshotSignature = "";
   let lastSettingsAutoSaveSkippedSignature = "";
-  const saveState = ref<"error" | "idle" | "saved" | "saving">("idle");
+  const saveState = ref<"error" | "idle" | "pending" | "saved" | "saving">("idle");
   let saveStateTimer: number | undefined;
 
   function applyConfigSnapshot(snapshot: ConfigSnapshot) {
@@ -68,7 +68,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     });
   }
 
-  function markSaveState(state: "error" | "saved" | "saving") {
+  function markSaveState(state: "error" | "idle" | "pending" | "saved" | "saving") {
     if (saveStateTimer !== undefined) {
       window.clearTimeout(saveStateTimer);
       saveStateTimer = undefined;
@@ -238,6 +238,9 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     const requestedSignature = snapshotSignature(snapshot);
     const requestedSourceSignature = currentSourceSignature();
     if (options.skipIfUnchanged && requestedSignature === lastSavedSnapshotSignature) {
+      if (saveState.value === "pending") {
+        markSaveState("idle");
+      }
       return true;
     }
 
@@ -378,6 +381,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     currentSnapshotSignature,
     flushDraftSave,
     flushPendingSettingsSave,
+    markSaveState,
     maybeRestoreDraft,
     persistConfig,
     persistCurrentConfig,

@@ -52,6 +52,7 @@ type ServiceOptions struct {
 	Limits                RuntimeLimits
 	ProbeConfigOptions    probecore.ConfigSnapshotOptions
 	ProbeHooks            ProbeExecutionHooks
+	CanaryHooks           CanaryOpsHooks
 	RuntimeCleanupBusy    func() bool
 	RuntimeCleanupHook    func()
 	SchedulerDefaults     SchedulerConfig

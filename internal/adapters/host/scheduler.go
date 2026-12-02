@@ -30,7 +30,7 @@ func (h *Host) ReloadSchedulerFromDisk() {
 }
 
 func (h *Host) ReloadSchedulerFromSnapshot(snapshot map[string]any) {
-	cfg := h.Core.SchedulerConfig(snapshot)
+	cfg := h.Core.CanaryOpsConfig(snapshot)
 	status, err := h.Core.RefreshSchedulerStatus(snapshot)
 	shouldRun := err == nil && cfg.Enabled && status.NextRunAt != ""
 
@@ -86,7 +86,7 @@ func (h *Host) StopScheduler() {
 	runCancel := h.schedulerRunCancel
 	h.schedulerStopCh = nil
 	h.schedulerRunCancel = nil
-	h.schedulerCfg = appcore.SchedulerConfig{}
+	h.schedulerCfg = appcore.CanaryOpsConfig{}
 	h.schedulerHasNext = false
 	h.schedulerGen++
 	h.schedulerMu.Unlock()
@@ -186,11 +186,8 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 			h.exitSchedulerLoop(stopCh)
 			return
 		}
-		next := appcore.NextSchedulerRun(time.Now(), parseSchedulerTimestamp(status.LastRunAt), appcore.SchedulerTimingConfig{
-			Enabled:         cfg.Enabled,
-			IntervalMinutes: cfg.IntervalMinutes,
-			DailyTimes:      cfg.DailyTimes,
-		})
+		plan := h.Core.NextCanaryRunFromStatus(time.Now(), status, cfg)
+		next := plan.NextRunAt
 		if next.IsZero() {
 			_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
 				h.schedulerMu.Lock()
@@ -198,8 +195,9 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				h.schedulerMu.Unlock()
 				if unchanged {
 					st.NextRunAt = ""
+					st.NextRunLevel = ""
 					if !appcore.SchedulerStageActive(st.WorkflowStage) {
-						st.LastMessage = "定时任务没有下一次运行时间。"
+						st.LastMessage = "金丝雀运维没有下一次运行时间。"
 					}
 				}
 				return nil
@@ -230,6 +228,22 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 			if unchanged {
 				st.Enabled = cfg.Enabled
 				st.NextRunAt = next.Format(time.RFC3339)
+				st.NextRunLevel = plan.NextRunLevel
+				if !plan.Level1NextRunAt.IsZero() {
+					st.Level1NextRunAt = plan.Level1NextRunAt.Format(time.RFC3339)
+				} else {
+					st.Level1NextRunAt = ""
+				}
+				if !plan.Level2NextRunAt.IsZero() {
+					st.Level2NextRunAt = plan.Level2NextRunAt.Format(time.RFC3339)
+				} else {
+					st.Level2NextRunAt = ""
+				}
+				if !plan.Level3NextRunAt.IsZero() {
+					st.Level3NextRunAt = plan.Level3NextRunAt.Format(time.RFC3339)
+				} else {
+					st.Level3NextRunAt = ""
+				}
 			}
 			return nil
 		})

@@ -28,6 +28,9 @@ const (
 	DefaultConfigSnapshotSourceIPLimit    = 500
 	DefaultConfigSnapshotExportTargetFile = "result.csv"
 	DefaultCompletedTaskRetentionDays     = 7
+	DefaultCanaryLevel1FailThreshold      = 3
+	DefaultCanaryMinKeepIPs               = 1
+	DefaultCanaryCooldownMinutes          = 30
 )
 
 type ConfigSnapshotOptions struct {
@@ -149,9 +152,27 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		"interval_minutes":   0,
 		"skip_if_active":     true,
 	}
+	canaryOps := map[string]any{
+		"auto_dns_push":            true,
+		"auto_github_export":       true,
+		"cooldown_minutes":         DefaultCanaryCooldownMinutes,
+		"enabled":                  false,
+		"level1_fail_threshold":    DefaultCanaryLevel1FailThreshold,
+		"level1_interval_minutes":  0,
+		"level2_daily_times":       []string{},
+		"level2_interval_minutes":  0,
+		"level2_min_download_mb_s": float64(0),
+		"level3_daily_times":       []string{},
+		"level3_interval_minutes":  0,
+		"min_keep_ips":             DefaultCanaryMinKeepIPs,
+		"provider_ids":             []string{},
+		"skip_if_active":           true,
+	}
 	if options.IncludeSchedulerMetadata {
 		scheduler["config_source"] = options.SchedulerConfigSource
 		scheduler["post_run_source_profile_action"] = options.SchedulerSourceProfileAction
+		canaryOps["config_source"] = options.SchedulerConfigSource
+		canaryOps["post_run_source_profile_action"] = options.SchedulerSourceProfileAction
 	}
 	return map[string]any{
 		"dns_providers": []any{},
@@ -261,22 +282,12 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 			"github": map[string]any{
 				"top_n": DefaultGitHubUploadTopN,
 			},
-			"shared_filter": map[string]any{
-				"colo_allow":           "",
-				"colo_deny":            "",
-				"enabled":              false,
-				"ip_version":           "any",
-				"max_loss_rate":        nil,
-				"max_tcp_latency_ms":   nil,
-				"max_trace_latency_ms": nil,
-				"min_download_mb_s":    0,
-				"status":               "passed",
-			},
 		},
 		"probe":          probe,
 		"source_ip_mode": "",
 		"sources":        []map[string]any{},
 		"ui":             ui,
+		"canary_ops":     canaryOps,
 		"scheduler":      scheduler,
 	}
 }

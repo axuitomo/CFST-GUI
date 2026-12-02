@@ -30,6 +30,21 @@ var dnspodDNSProviderModule = dnsProviderModule{
 		}
 	},
 	ttlPair: dnspodTTLPair,
+	canaryClient: func(s *Service, provider DNSProviderConfig) canaryDNSClient {
+		client := s.newDNSPodClient(provider)
+		lookupFallback := normalizeDNSRecordName(provider.RecordName)
+		return &zoneCanaryClient[dnspodcore.Zone]{
+			primaryName: provider.RecordName,
+			resolveZone: func(ctx context.Context, recordName string) (dnspodcore.Zone, error) {
+				if lookupFallback != "" {
+					return client.ResolveZone(ctx, lookupFallback)
+				}
+				return client.ResolveZone(ctx, recordName)
+			},
+			listAll:   client.ListRecords,
+			deleteRec: client.DeleteRecord,
+		}
+	},
 }
 
 func dnspodConfigProblem(provider DNSProviderConfig) string {

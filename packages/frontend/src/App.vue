@@ -335,8 +335,23 @@ const sourceAutoSaveApi = useSourceAutoSave({
   draftRestoring: () => configPersistenceApi.draftRestoring(),
   appendLog,
   showToast,
+  markPending: () => {
+    if (saveState.value !== "saving") {
+      markSaveState("pending");
+    }
+  },
+  markSaving: () => {
+    if (saveState.value !== "saving") {
+      markSaveState("saving");
+    }
+  },
+  markIdle: () => {
+    if (saveState.value === "pending") {
+      markSaveState("idle");
+    }
+  },
 });
-const { autoSaveSourcePage, saveSourcePageBeforeLeave } = sourceAutoSaveApi;
+const { autoSaveSourcePage, cancelScheduledSourceAutoSave, saveSourcePageBeforeLeave, scheduleSourceAutoSave } = sourceAutoSaveApi;
 const storageHealthApi = useStorageHealth({ appendLog, showToast, setStatus, commandDiagnosticPayload });
 const { storageStatus, applyStorageStatus, statusDetailWithStorage, checkCurrentStorageHealth, openStorageDirectory } = storageHealthApi;
 const coloDictionaryApi = useColoDictionary({ appendLog, showToast, setStatus });
@@ -367,7 +382,8 @@ const configPersistenceApi = useConfigPersistence({
   setStatus,
   applyNavigation,
 });
-const { applyConfigSnapshot, autoSaveSettings, cancelPersistenceTimers, currentSnapshotSignature, flushDraftSave, flushPendingSettingsSave, maybeRestoreDraft, saveState, scheduleDraftSave, markConfigHydrated, setLastSavedSnapshotSignature, lastSavedSnapshotSignature, lastDraftSnapshotSignature } = configPersistenceApi;
+const { applyConfigSnapshot, autoSaveSettings, cancelPersistenceTimers, currentSnapshotSignature, flushDraftSave, flushPendingSettingsSave, markSaveState, maybeRestoreDraft, saveState, scheduleDraftSave, markConfigHydrated, setLastSavedSnapshotSignature, lastSavedSnapshotSignature, lastDraftSnapshotSignature } =
+  configPersistenceApi;
 const fileExportApi = useFileExport({ settings, sources, configPath, storageStatus, isAndroidApp: () => isAndroidApp.value, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, applyNavigation, appendLog, showToast, setStatus });
 const { selectSourceFile, selectExportTarget, importConfigFromFile, exportCurrentDebugLog, exportCurrentDiagnosticPackage, openCurrentLogDirectory, exportConfigToFile } = fileExportApi;
 const webdavApi = useWebDAV({ settings, buildConfigSnapshot, applyImportedConfigData: fileExportApi.applyImportedConfigData, applyNavigation, appendLog, showToast });
@@ -383,7 +399,33 @@ const activeCloudflareRoutingRuleCount = computed(() => {
 });
 const cloudflareRoutingPushActive = computed(() => activeCloudflareRoutingRuleCount.value > 0);
 
+function handleAddSource(kind: Parameters<typeof addSource>[0]) {
+  addSource(kind);
+  void autoSaveSourcePage("add_source");
+}
+
+function handleRemoveSource(sourceId: string) {
+  removeSource(sourceId);
+  void autoSaveSourcePage("remove_source");
+}
+
+function handleGroupModeChange(mode: Parameters<typeof setSourceGroupIPMode>[0]) {
+  setSourceGroupIPMode(mode);
+  void autoSaveSourcePage("group_mode");
+}
+
+function handleGroupColoFilterChange(filter: string) {
+  setSourceGroupColoFilter(filter);
+  scheduleSourceAutoSave("group_colo_filter");
+}
+
+function handleGroupColoFilterModeChange(mode: Parameters<typeof setSourceGroupColoFilterMode>[0]) {
+  setSourceGroupColoFilterMode(mode);
+  void autoSaveSourcePage("group_colo_mode");
+}
+
 function handleBeforeUnload(event: BeforeUnloadEvent) {
+  cancelScheduledSourceAutoSave();
   void autoSaveSettings("beforeunload");
   void autoSaveSourcePage("beforeunload");
   void flushDraftSave();
@@ -699,19 +741,21 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :group-colo-filter="sourceGroupColoFilter"
       :group-colo-filter-mode="sourceGroupColoFilterMode"
       :preview-errors="sourcePreviewErrors"
-      @group-mode-change="setSourceGroupIPMode"
-      @group-colo-filter-change="setSourceGroupColoFilter"
-      @group-colo-filter-mode-change="setSourceGroupColoFilterMode"
+      :select-overlay-open="androidSelectPicker.open"
+      @group-mode-change="handleGroupModeChange"
+      @group-colo-filter-change="handleGroupColoFilterChange"
+      @group-colo-filter-mode-change="handleGroupColoFilterModeChange"
       @copy-current-source-profile="copyCurrentSourceProfile"
       :sources="sources"
       :task-stage="task.stage"
-      @add="addSource"
+      @add="handleAddSource"
       @auto-save="autoSaveSourcePage('interaction')"
+      @auto-save-pending="scheduleSourceAutoSave('input')"
       @delete-source-profile="removeSourceProfile"
       @detect-source-name="applyDetectedSourceName"
       @preview="inspectSource($event)"
       @preview-request="inspectSource($event)"
-      @remove="removeSource"
+      @remove="handleRemoveSource"
       @save-source-profile="saveCurrentSourceProfile"
       @select-file="selectSourceFile"
       @switch-source-profile="switchToSourceProfile"
@@ -899,19 +943,21 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :group-colo-filter="sourceGroupColoFilter"
       :group-colo-filter-mode="sourceGroupColoFilterMode"
       :preview-errors="sourcePreviewErrors"
-      @group-mode-change="setSourceGroupIPMode"
-      @group-colo-filter-change="setSourceGroupColoFilter"
-      @group-colo-filter-mode-change="setSourceGroupColoFilterMode"
+      :select-overlay-open="androidSelectPicker.open"
+      @group-mode-change="handleGroupModeChange"
+      @group-colo-filter-change="handleGroupColoFilterChange"
+      @group-colo-filter-mode-change="handleGroupColoFilterModeChange"
       @copy-current-source-profile="copyCurrentSourceProfile"
       :sources="sources"
       :task-stage="task.stage"
-      @add="addSource"
+      @add="handleAddSource"
       @auto-save="autoSaveSourcePage('interaction')"
+      @auto-save-pending="scheduleSourceAutoSave('input')"
       @delete-source-profile="removeSourceProfile"
       @detect-source-name="applyDetectedSourceName"
       @preview="inspectSource($event)"
       @preview-request="inspectSource($event)"
-      @remove="removeSource"
+      @remove="handleRemoveSource"
       @save-source-profile="saveCurrentSourceProfile"
       @select-file="selectSourceFile"
       @switch-source-profile="switchToSourceProfile"

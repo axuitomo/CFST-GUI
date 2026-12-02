@@ -113,18 +113,21 @@
 | `timeout_seconds` | WebDAV 请求超时，默认 30 秒 |
 | `last_backup_at`、`last_restore_at` | 最近 WebDAV 备份/还原时间，由后端写回配置 |
 
-`scheduler` 字段：
+`canary_ops` 字段（旧 `scheduler` 自动平滑迁移并保持镜像兼容）：
 
 | 字段 | 说明 |
 | --- | --- |
-| `enabled` | 是否启用自动调度 |
-| `interval_minutes` | 间隔调度分钟数，`0` 表示不按间隔触发 |
-| `daily_times` | 每日固定触发时间列表，兼容旧字段 `dailyTimes` |
+| `enabled` | 是否启用金丝雀运维 |
+| `provider_ids` | 1·2 级巡检勾选的已启用 DNS 解析平台 ID 列表 |
+| `level1_interval_minutes` / `level1_fail_threshold` | 1 级边缘巡检间隔（分钟）与连续 `403 (1034)` 防抖阈值（默认 3） |
+| `level2_interval_minutes` / `level2_daily_times` / `level2_min_download_mb_s` | 2 级线上 IP 完整测速间隔、每日时间与最低下载速度（MB/s） |
+| `level3_interval_minutes` / `level3_daily_times` | 3 级全量补货间隔（分钟）与每日固定触发时间列表 |
+| `min_keep_ips` / `cooldown_minutes` | 单域名最低保留有效 IP 数（默认 1）与 3 级冷却时间（默认 30 分钟） |
 | `skip_if_active` | 当前已有任务运行时是否跳过本次调度；判定与启动之间若被其他探测抢占，本次同样按跳过记录，不标记为失败 |
-| `auto_dns_push` | 调度任务完成后是否自动执行 DNS 推送 |
-| `auto_github_export` | 调度任务完成后是否自动执行 GitHub 结果导出 |
-| `config_source` | 定时任务配置来源，默认 `draft_preferred`，草稿新于正式配置时使用草稿 |
-| `post_run_source_profile_action` | 定时任务完成后更新固定 ID `source-profile-recent-run` 的最近运行输入组 |
+| `auto_dns_push` | 3 级任务完成后是否自动执行 DNS 推送 |
+| `auto_github_export` | 3 级任务完成后是否自动执行 GitHub 结果导出 |
+| `config_source` | 调度配置来源，默认 `draft_preferred`，草稿新于正式配置时使用草稿 |
+| `post_run_source_profile_action` | 3 级任务完成后更新固定 ID `source-profile-recent-run` 的最近运行输入组 |
 
 `probe` 字段中当前会实际映射到后端测速逻辑的配置：
 

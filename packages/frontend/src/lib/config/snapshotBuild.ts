@@ -29,6 +29,12 @@ export function schedulerIntervalMinutesForSnapshot(settings: SettingsForm, enab
   return enabled ? positiveCount(value, 60) : nonNegativeCount(value, 0);
 }
 
+export function canaryLevel2IntervalMinutesForSnapshot(settings: SettingsForm) {
+  if (settings.canaryLevel2TriggerMode !== "interval") return 0;
+  const value = Number.isFinite(settings.canaryLevel2IntervalMinutes) && settings.canaryLevel2IntervalMinutes > 0 ? settings.canaryLevel2IntervalMinutes : settings.canaryLevel2IntervalMinutesDraft;
+  return positiveCount(value, 60);
+}
+
 export function buildConfigSnapshot<S extends { status_text: string }>(input: ConfigSnapshotInput<S>) {
   const normalizedStrategy: ProbeStrategy = input.settings.probeStrategy === "full" ? "full" : "fast";
   const normalizedGitHubToken = input.settings.githubToken.trim();
@@ -80,17 +86,6 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       },
       github: {
         top_n: nonNegativeCount(input.settings.uploadGitHubTopN, 20),
-      },
-      shared_filter: {
-        colo_allow: input.settings.uploadSharedFilterColoAllow.trim(),
-        colo_deny: input.settings.uploadSharedFilterColoDeny.trim(),
-        enabled: input.settings.uploadSharedFilterEnabled,
-        ip_version: input.settings.uploadSharedFilterIPVersion,
-        max_loss_rate: optionalNumberForPayload(input.settings.uploadSharedFilterMaxLossRate),
-        max_tcp_latency_ms: optionalNumberForPayload(input.settings.uploadSharedFilterMaxTcpLatencyMs),
-        max_trace_latency_ms: optionalNumberForPayload(input.settings.uploadSharedFilterMaxTraceLatencyMs),
-        min_download_mb_s: nonNegativeNumber(input.settings.uploadSharedFilterMinDownloadMBs, 0),
-        status: input.settings.uploadSharedFilterStatus,
       },
     },
     backup: {
@@ -251,6 +246,24 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
           .filter(Boolean),
         use_tls: input.settings.emailUseTLS,
       },
+    },
+    canary_ops: {
+      auto_dns_push: input.settings.schedulerAutoDnsPush,
+      auto_github_export: input.settings.schedulerAutoGithubExport,
+      config_source: "draft_preferred",
+      cooldown_minutes: nonNegativeCount(input.settings.canaryCooldownMinutes, 30),
+      enabled: input.settings.schedulerEnabled,
+      level1_fail_threshold: positiveCount(input.settings.canaryLevel1FailThreshold, 3),
+      level1_interval_minutes: nonNegativeCount(input.settings.canaryLevel1IntervalMinutes, 0),
+      level2_daily_times: input.settings.canaryLevel2TriggerMode === "daily" ? schedulerDailyTimesFromText(input.settings.canaryLevel2DailyTimes) : [],
+      level2_interval_minutes: canaryLevel2IntervalMinutesForSnapshot(input.settings),
+      level2_min_download_mb_s: nonNegativeNumber(input.settings.canaryLevel2MinDownloadMBs, 0),
+      level3_daily_times: input.settings.schedulerTriggerMode === "daily" ? schedulerDailyTimesFromText(input.settings.schedulerDailyTimes) : [],
+      level3_interval_minutes: input.settings.schedulerTriggerMode === "interval" ? schedulerIntervalMinutesForSnapshot(input.settings, input.settings.schedulerEnabled) : 0,
+      min_keep_ips: nonNegativeCount(input.settings.canaryMinKeepIPs, 1),
+      post_run_source_profile_action: "update_recent_run_source_profile",
+      provider_ids: [...new Set(input.settings.canaryProviderIds.map((id) => id.trim()).filter(Boolean))],
+      skip_if_active: input.settings.schedulerSkipIfActive,
     },
     scheduler: {
       auto_dns_push: input.settings.schedulerAutoDnsPush,

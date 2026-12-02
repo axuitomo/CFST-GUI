@@ -17,6 +17,7 @@ import (
 type SchedulerRunRequest struct {
 	Config       map[string]any `json:"config"`
 	ConfigSource string         `json:"config_source"`
+	Level        string         `json:"level,omitempty"`
 	TaskID       string         `json:"task_id"`
 }
 
@@ -74,30 +75,39 @@ func (s *Service) CurrentSchedulerStatus() (SchedulerStatus, error) {
 }
 
 func (s *Service) RefreshSchedulerStatus(snapshot map[string]any) (SchedulerStatus, error) {
-	cfg := s.SchedulerConfig(snapshot)
+	cfg := s.CanaryOpsConfig(snapshot)
 	return s.UpdateSchedulerStatus(func(status *SchedulerStatus) error {
 		activeRun := SchedulerStageActive(status.WorkflowStage)
 		status.Enabled = cfg.Enabled
 		status.ConfigSource = cfg.ConfigSource
 		if !cfg.Enabled {
 			status.NextRunAt = ""
+			status.NextRunLevel = ""
+			status.Level1NextRunAt = ""
+			status.Level2NextRunAt = ""
+			status.Level3NextRunAt = ""
 			if !activeRun {
-				status.LastMessage = "定时任务未启用。"
+				status.LastMessage = "金丝雀运维未启用。"
 			}
 			return nil
 		}
-		next := NextSchedulerRun(s.now(), parseSchedulerTimestamp(status.LastRunAt), schedulerTiming(cfg))
-		if next.IsZero() {
+		plan := ComputeCanarySchedule(s.now(), *status, cfg)
+		status.Level1NextRunAt = formatOptionalRFC3339(plan.Level1NextRunAt)
+		status.Level2NextRunAt = formatOptionalRFC3339(plan.Level2NextRunAt)
+		status.Level3NextRunAt = formatOptionalRFC3339(plan.Level3NextRunAt)
+		if plan.NextRunAt.IsZero() {
 			status.Enabled = false
 			status.NextRunAt = ""
+			status.NextRunLevel = ""
 			if !activeRun {
-				status.LastMessage = "定时任务已启用，但没有可用的间隔或每日时间规则。"
+				status.LastMessage = "金丝雀运维已启用，但没有可用的间隔或每日时间规则。"
 			}
 			return nil
 		}
-		status.NextRunAt = next.Format(time.RFC3339)
+		status.NextRunAt = plan.NextRunAt.Format(time.RFC3339)
+		status.NextRunLevel = plan.NextRunLevel
 		if !activeRun {
-			status.LastMessage = "定时任务已启用。"
+			status.LastMessage = "金丝雀运维已启用。"
 		}
 		return nil
 	})
@@ -123,12 +133,13 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	if err != nil {
 		status, _ := s.CurrentSchedulerStatus()
 		status.NextRunAt = ""
+		status.NextRunLevel = ""
 		status.LastRunAt = now.Format(time.RFC3339)
 		status.LastTaskID = taskID
 		status.LastProbeStatus = "failed"
 		status.LastDNSStatus = ""
 		status.LastGitHubStatus = ""
-		status.LastMessage = fmt.Sprintf("读取定时任务配置失败：%v", err)
+		status.LastMessage = fmt.Sprintf("读取金丝雀运维配置失败：%v", err)
 		status.WorkflowStage = "load_config_failed"
 		status.ConfigSource = selection.Source
 		status.LastSourceProfileAction = ""
@@ -137,46 +148,90 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 		return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, nil)
 	}
 	snapshot := selection.Snapshot
-	cfg := s.SchedulerConfig(snapshot)
+	cfg := s.CanaryOpsConfig(snapshot)
 	status, _ := s.CurrentSchedulerStatus()
-	status.Enabled = cfg.Enabled
-	status.LastRunAt = now.Format(time.RFC3339)
-	status.LastTaskID = taskID
-	status.LastProbeStatus = "running"
-	status.LastDNSStatus = "skipped"
-	status.LastGitHubStatus = "skipped"
-	status.LastMessage = "定时测速开始执行。"
-	status.WorkflowStage = "probe"
-	status.ConfigSource = selection.Source
-	status.LastSourceProfileAction = ""
-	clearSchedulerProgress(&status)
-	_ = s.SaveSchedulerStatus(status)
 	if !cfg.Enabled {
+		status.Enabled = false
 		status.NextRunAt = ""
+		status.NextRunLevel = ""
+		status.LastRunAt = now.Format(time.RFC3339)
+		status.LastTaskID = taskID
 		status.LastProbeStatus = "skipped"
-		status.LastMessage = "定时任务未启用，本次已跳过。"
+		status.LastDNSStatus = "skipped"
+		status.LastGitHubStatus = "skipped"
+		status.LastMessage = "金丝雀运维未启用，本次已跳过。"
 		status.WorkflowStage = "skipped"
-		_ = s.SaveSchedulerStatus(status)
-		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, nil)
-	}
-	if cfg.SkipIfActive && s.hasActiveProbeRuntime() {
-		status.LastProbeStatus = "skipped"
-		status.LastMessage = "已有探测任务运行或暂停，本次定时任务已跳过。"
-		status.WorkflowStage = "skipped"
-		rearmSchedulerStatus(&status, cfg, now)
+		status.ConfigSource = selection.Source
+		status.LastSourceProfileAction = ""
+		clearSchedulerProgress(&status)
 		_ = s.SaveSchedulerStatus(status)
 		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, nil)
 	}
 
-	notifyUpload := cfg.AutoDNSPush || cfg.AutoGitHubExport
+	level := ResolveDueCanaryLevel(now, status, cfg, request.Level)
+	if level == scheduler.CanaryLevel1 || level == scheduler.CanaryLevel2 {
+		return s.runCanaryInspection(ctx, level, snapshot, selection.Source, cfg, status, taskID, now)
+	}
+	return s.runCanaryLevel3(ctx, snapshot, selection.Source, cfg, status, taskID, now, false, nil)
+}
+
+func (s *Service) runCanaryLevel3(
+	ctx context.Context,
+	snapshot map[string]any,
+	configSource string,
+	cfg CanaryOpsConfig,
+	status SchedulerStatus,
+	taskID string,
+	now time.Time,
+	wokenUp bool,
+	priorWarnings []string,
+) CommandResult {
+	status.Enabled = cfg.Enabled
+	status.LastRunAt = now.Format(time.RFC3339)
+	status.LastRunLevel = scheduler.CanaryLevel3
+	status.LastTaskID = taskID
+	status.LastProbeStatus = "running"
+	status.LastDNSStatus = "skipped"
+	status.LastGitHubStatus = "skipped"
+	if wokenUp {
+		status.LastMessage = "金丝雀 3 级全量补货已由巡检自动唤醒。"
+	} else {
+		status.LastMessage = "定时测速开始执行。"
+	}
+	status.WorkflowStage = "probe"
+	status.ConfigSource = configSource
+	status.LastSourceProfileAction = ""
+	if !wokenUp {
+		status.LastInspectedCount = 0
+		status.LastPrunedCount = 0
+		status.LastWakeupTriggered = false
+	}
+	clearSchedulerProgress(&status)
+	_ = s.SaveSchedulerStatus(status)
+
+	if cfg.SkipIfActive && s.hasActiveProbeRuntime() {
+		status.LastProbeStatus = "skipped"
+		status.LastMessage = "已有探测任务运行或暂停，本次定时任务已跳过。"
+		status.WorkflowStage = "skipped"
+		markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+		rearmCanarySchedulerStatus(&status, cfg, now)
+		_ = s.SaveSchedulerStatus(status)
+		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
+	}
+
+	pushDNS := cfg.AutoDNSPush || wokenUp
+	notifyUpload := pushDNS || cfg.AutoGitHubExport
 	var notificationTopEntries []contracts.UploadNotificationTopEntry
 	var notificationFunnel *contracts.UploadNotificationFunnel
 	var notificationDurationMS int64
 	finalize := func(result CommandResult) CommandResult {
+		if len(priorWarnings) > 0 {
+			result.Warnings = notify.DedupeStrings(append(append([]string(nil), priorWarnings...), result.Warnings...))
+		}
 		if notifyUpload {
 			// 通知本身是这次运行的结论，不能因为任务 ctx 已取消就静默丢掉；
 			// 发送超时仍由各渠道自己的时限兜住。
-			updated, warnings := s.RecordSchedulerUploadNotification(context.WithoutCancel(ctx), snapshot, status, notify.UploadNotificationSourceScheduledProbe, taskID, cfg.AutoDNSPush, cfg.AutoGitHubExport, notificationTopEntries, notificationFunnel, notificationDurationMS)
+			updated, warnings := s.RecordSchedulerUploadNotification(context.WithoutCancel(ctx), snapshot, status, notify.UploadNotificationSourceScheduledProbe, taskID, pushDNS, cfg.AutoGitHubExport, notificationTopEntries, notificationFunnel, notificationDurationMS)
 			status = updated
 			result.Data = status
 			result.Warnings = notify.DedupeStrings(append(result.Warnings, warnings...))
@@ -187,7 +242,7 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 
 	probeResult, runErr := s.RunProbe(contracts.ProbePayload{
 		Config:               snapshot,
-		ConfigSource:         selection.Source,
+		ConfigSource:         configSource,
 		DisablePostProbePush: true,
 		Sources:              sources.SourcesFromAny(snapshot["sources"]),
 		TaskID:               taskID,
@@ -199,26 +254,33 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 			status.LastProbeStatus = "skipped"
 			status.LastMessage = "已有探测任务运行或暂停，本次定时任务已跳过。"
 			status.WorkflowStage = "skipped"
-			rearmSchedulerStatus(&status, cfg, now)
+			markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+			rearmCanarySchedulerStatus(&status, cfg, now)
 			return finalize(NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, probeResult.Warnings))
 		}
 		if errors.Is(runErr, probecore.ErrProbeCanceled) {
 			// 用户终止或冷却熔断：上传链路根本没跑。标成 aborted，既不是失败（不用去查网络）
 			// 也不是跳过（不是「没有可推送结果」）。
 			status.LastProbeStatus = notify.UploadNotificationStatusAborted
-			status.LastDNSStatus = schedulerAbortedStatus(cfg.AutoDNSPush)
+			status.LastDNSStatus = schedulerAbortedStatus(pushDNS)
 			status.LastGitHubStatus = schedulerAbortedStatus(cfg.AutoGitHubExport)
 			status.LastMessage = "定时测速被终止，本次上传与导出未执行。"
 			status.WorkflowStage = "aborted"
-			rearmSchedulerStatus(&status, cfg, now)
+			markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+			rearmCanarySchedulerStatus(&status, cfg, now)
 			return finalize(NewCommandResult("SCHEDULER_RUN_ABORTED", status, status.LastMessage, false, &taskID, probeResult.Warnings))
 		}
 		status.LastProbeStatus = "failed"
-		status.LastDNSStatus = schedulerDownstreamStatus(cfg.AutoDNSPush)
+		status.LastDNSStatus = schedulerDownstreamStatus(pushDNS)
 		status.LastGitHubStatus = schedulerDownstreamStatus(cfg.AutoGitHubExport)
 		status.LastMessage = runErr.Error()
 		status.WorkflowStage = "probe_failed"
-		rearmSchedulerStatus(&status, cfg, now)
+		forcedCooldown := effectiveForcedCooldownMinutes(cfg.CooldownMinutes)
+		status.CooldownUntil = now.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
+		status.LastAlertAt = now.Format(time.RFC3339)
+		status.LastAlertMessage = fmt.Sprintf("金丝雀 3 级全量补货探测失败（%v），已强制进入 %d 分钟冷却期。", runErr, forcedCooldown)
+		markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+		rearmCanarySchedulerStatus(&status, cfg, now)
 		return finalize(NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, probeResult.Warnings))
 	}
 
@@ -229,7 +291,7 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	selectionResult, selectionErr := notify.BuildUploadSelectionWithColoPaths(snapshot, probeResult.Results, probeResult.Config.DownloadSpeedMetric, s.ColoPaths())
 	if selectionErr != nil {
 		status.LastProbeStatus = "failed"
-		if cfg.AutoDNSPush {
+		if pushDNS {
 			status.LastDNSStatus = "failed"
 		}
 		if cfg.AutoGitHubExport {
@@ -237,7 +299,8 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 		}
 		status.LastMessage = fmt.Sprintf("上传筛选失败：%v", selectionErr)
 		status.WorkflowStage = "upload_selection_failed"
-		rearmSchedulerStatus(&status, cfg, now)
+		markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+		rearmCanarySchedulerStatus(&status, cfg, now)
 		return finalize(NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, probeResult.Warnings))
 	}
 	status.UploadInputCount = len(selectionResult.InputRows)
@@ -254,7 +317,7 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	notificationFunnel = notify.UploadNotificationFunnelForProbe(probeResult.Source, probeResult.Summary, len(selectionResult.FilteredRows))
 	notificationDurationMS = probeResult.DurationMS
 
-	if cfg.AutoDNSPush {
+	if pushDNS {
 		status.WorkflowStage = "dns"
 		if len(probeResult.Results) == 0 {
 			status.LastDNSStatus = "skipped"
@@ -279,18 +342,38 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 			_, exportErr := s.ExportProbeRowsToGitHub(ctx, snapshot, taskID, selectionResult.GitHubRows)
 			if exportErr != nil {
 				status.LastGitHubStatus = "failed"
-				status.LastMessage = fmt.Sprintf("%s GitHub 错误：%v", schedulerCompletionMessage(status.LastDNSStatus, status.LastGitHubStatus, cfg), exportErr)
+				status.LastMessage = fmt.Sprintf("%s GitHub 错误：%v", schedulerCompletionMessage(status.LastDNSStatus, status.LastGitHubStatus, cfg.ToSchedulerConfig()), exportErr)
 			} else {
 				status.LastGitHubStatus = "completed"
 			}
 		}
 	}
 	status.WorkflowStage = "completed"
-	if (cfg.AutoDNSPush || cfg.AutoGitHubExport) && status.LastGitHubStatus != "failed" && scheduler.ShouldOverwriteSchedulerDNSMessage(status.LastDNSStatus, status.LastGitHubStatus, cfg.AutoDNSPush, cfg.AutoGitHubExport) {
-		status.LastMessage = schedulerCompletionMessage(status.LastDNSStatus, status.LastGitHubStatus, cfg)
+	if (pushDNS || cfg.AutoGitHubExport) && status.LastGitHubStatus != "failed" && scheduler.ShouldOverwriteSchedulerDNSMessage(status.LastDNSStatus, status.LastGitHubStatus, pushDNS, cfg.AutoGitHubExport) {
+		status.LastMessage = schedulerCompletionMessage(status.LastDNSStatus, status.LastGitHubStatus, cfg.ToSchedulerConfig())
 	}
-	rearmSchedulerStatus(&status, cfg, now)
-	return finalize(NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, probeResult.Warnings))
+
+	var alertWarnings []string
+	if len(probeResult.Results) == 0 {
+		// 全量测速无任何合格 IP：强制进入冷却期并发送失败告警，防止“剔光->补货失败->再唤醒”死循环。
+		forcedCooldown := effectiveForcedCooldownMinutes(cfg.CooldownMinutes)
+		status.CooldownUntil = now.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
+		status.LastAlertAt = now.Format(time.RFC3339)
+		status.LastAlertMessage = fmt.Sprintf("金丝雀 3 级全量补货未获得任何合格 IP，已强制进入 %d 分钟冷却期。", forcedCooldown)
+		if wokenUp {
+			status.LastMessage = status.LastAlertMessage
+		}
+		alertWarnings = s.sendCanaryFailureAlert(context.WithoutCancel(ctx), snapshot, taskID, status.LastAlertMessage)
+	} else if cfg.CooldownMinutes > 0 {
+		status.CooldownUntil = now.Add(time.Duration(cfg.CooldownMinutes) * time.Minute).Format(time.RFC3339)
+	} else {
+		status.CooldownUntil = ""
+	}
+
+	markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+	rearmCanarySchedulerStatus(&status, cfg, now)
+	allWarnings := append(append([]string(nil), probeResult.Warnings...), alertWarnings...)
+	return finalize(NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, allWarnings))
 }
 
 func (s *Service) selectSchedulerRunConfig(request SchedulerRunRequest) (scheduler.SchedulerConfigSelection, error) {
@@ -396,19 +479,6 @@ func clearSchedulerProgress(status *SchedulerStatus) {
 	status.GitHubUploadCount = 0
 	status.DNSProviders = nil
 	status.UploadNotification = nil
-}
-
-func rearmSchedulerStatus(status *SchedulerStatus, cfg SchedulerConfig, now time.Time) {
-	next := NextSchedulerRun(now, now, schedulerTiming(cfg))
-	if next.IsZero() {
-		status.NextRunAt = ""
-		return
-	}
-	status.NextRunAt = next.Format(time.RFC3339)
-}
-
-func schedulerTiming(cfg SchedulerConfig) SchedulerTimingConfig {
-	return SchedulerTimingConfig{Enabled: cfg.Enabled, IntervalMinutes: cfg.IntervalMinutes, DailyTimes: cfg.DailyTimes}
 }
 
 func parseSchedulerTimestamp(raw string) time.Time {

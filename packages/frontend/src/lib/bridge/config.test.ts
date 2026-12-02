@@ -95,27 +95,32 @@ describe("normalizeConfigSnapshot defaults and min_download_mb_s compat", () => 
     expect(defaults.probe.download_get_concurrency).toBe(1);
     expect(defaults.probe.timeouts.stage2_ms).toBe(1200);
     expect(defaults.probe.thresholds.min_download_mb_s).toBe(0);
-    expect(defaults.upload.shared_filter.min_download_mb_s).toBe(0);
+    expect(defaults.canary_ops.level1_fail_threshold).toBe(3);
+    expect(defaults.canary_ops.min_keep_ips).toBe(1);
+    expect(defaults.canary_ops.cooldown_minutes).toBe(30);
 
     const custom = normalizeConfigSnapshot({ probe: { download_get_concurrency: 2 } });
     expect(custom.probe.download_get_concurrency).toBe(2);
   });
 
-  it("reads legacy min_download_mbps, prefers min_download_mb_s on coexistence, and emits only min_download_mb_s", () => {
+  it("reads legacy min_download_mbps, prefers min_download_mb_s on coexistence, and migrates scheduler to canary_ops", () => {
     const legacy = normalizeConfigSnapshot({
       probe: { thresholds: { min_download_mbps: 12 } },
+      scheduler: { enabled: true, interval_minutes: 45, daily_times: ["09:00"], auto_dns_push: false, skip_if_active: false },
       upload: { shared_filter: { min_download_mbps: 8 } },
     });
     expect(legacy.probe.thresholds.min_download_mb_s).toBe(12);
-    expect(legacy.upload.shared_filter.min_download_mb_s).toBe(8);
     expect("min_download_mbps" in legacy.probe.thresholds).toBe(false);
-    expect("min_download_mbps" in legacy.upload.shared_filter).toBe(false);
+    expect("shared_filter" in legacy.upload).toBe(false);
+    expect(legacy.canary_ops.enabled).toBe(true);
+    expect(legacy.canary_ops.level3_interval_minutes).toBe(45);
+    expect(legacy.canary_ops.level3_daily_times).toEqual(["09:00"]);
+    expect(legacy.canary_ops.auto_dns_push).toBe(false);
+    expect(legacy.canary_ops.skip_if_active).toBe(false);
 
     const coexisting = normalizeConfigSnapshot({
       probe: { thresholds: { min_download_mb_s: 0, min_download_mbps: 12 } },
-      upload: { shared_filter: { min_download_mb_s: 3, min_download_mbps: 8 } },
     });
     expect(coexisting.probe.thresholds.min_download_mb_s).toBe(0);
-    expect(coexisting.upload.shared_filter.min_download_mb_s).toBe(3);
   });
 });

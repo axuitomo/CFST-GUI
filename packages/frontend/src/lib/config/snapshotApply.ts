@@ -56,15 +56,6 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.emailTo = normalized.notifications.email.to.join("\n");
   settings.emailUseTLS = Boolean(normalized.notifications.email.use_tls);
   settings.uploadGitHubTopN = normalized.github.top_n ?? 20;
-  settings.uploadSharedFilterColoAllow = normalized.upload.shared_filter.colo_allow || "";
-  settings.uploadSharedFilterColoDeny = normalized.upload.shared_filter.colo_deny || "";
-  settings.uploadSharedFilterEnabled = Boolean(normalized.upload.shared_filter.enabled);
-  settings.uploadSharedFilterIPVersion = normalized.upload.shared_filter.ip_version;
-  settings.uploadSharedFilterMaxLossRate = asNullableNumber(normalized.upload.shared_filter.max_loss_rate);
-  settings.uploadSharedFilterMaxTcpLatencyMs = asNullableNumber(normalized.upload.shared_filter.max_tcp_latency_ms);
-  settings.uploadSharedFilterMaxTraceLatencyMs = asNullableNumber(normalized.upload.shared_filter.max_trace_latency_ms);
-  settings.uploadSharedFilterMinDownloadMBs = asNumber(normalized.upload.shared_filter.min_download_mb_s, 0);
-  settings.uploadSharedFilterStatus = normalized.upload.shared_filter.status;
   settings.exportFileName = normalized.export.file_name || "";
   settings.exportFileNameTemplate = normalized.export.file_name_template || "";
   settings.githubBranch = normalized.github.branch || "main";
@@ -141,18 +132,34 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.probeUserAgent = normalized.probe.user_agent || DEFAULT_PROBE_USER_AGENT;
   settings.proxied = false;
   settings.maintenanceCompletedTaskRetentionDays = nonNegativeCount(normalized.maintenance.completed_task_retention_days, 7);
-  settings.schedulerAutoDnsPush = normalized.scheduler.auto_dns_push;
-  settings.schedulerAutoGithubExport = normalized.scheduler.auto_github_export;
-  settings.schedulerDailyTimes = normalized.scheduler.daily_times.join("\n");
-  settings.schedulerEnabled = normalized.scheduler.enabled;
-  settings.schedulerIntervalMinutes = normalized.scheduler.interval_minutes;
-  if (normalized.scheduler.interval_minutes > 0) {
-    settings.schedulerIntervalMinutesDraft = normalized.scheduler.interval_minutes;
+  const canary = normalized.canary_ops;
+  settings.canaryProviderIds = [...canary.provider_ids];
+  settings.canaryLevel1IntervalMinutes = nonNegativeCount(canary.level1_interval_minutes, 0);
+  settings.canaryLevel1FailThreshold = positiveCount(canary.level1_fail_threshold, 3);
+  settings.canaryLevel2IntervalMinutes = nonNegativeCount(canary.level2_interval_minutes, 0);
+  if (canary.level2_interval_minutes > 0) {
+    settings.canaryLevel2IntervalMinutesDraft = canary.level2_interval_minutes;
+  } else if (!Number.isFinite(settings.canaryLevel2IntervalMinutesDraft) || settings.canaryLevel2IntervalMinutesDraft <= 0) {
+    settings.canaryLevel2IntervalMinutesDraft = 60;
+  }
+  settings.canaryLevel2DailyTimes = canary.level2_daily_times.join("\n");
+  settings.canaryLevel2MinDownloadMBs = asNumber(canary.level2_min_download_mb_s, 0);
+  settings.canaryLevel2TriggerMode = canary.level2_daily_times.length > 0 ? "daily" : canary.level2_interval_minutes > 0 ? "interval" : "disabled";
+  settings.canaryMinKeepIPs = nonNegativeCount(canary.min_keep_ips, 1);
+  settings.canaryCooldownMinutes = nonNegativeCount(canary.cooldown_minutes, 30);
+  settings.schedulerAutoDnsPush = canary.auto_dns_push;
+  settings.schedulerAutoGithubExport = canary.auto_github_export;
+  settings.schedulerDailyTimes = canary.level3_daily_times.join("\n");
+  settings.schedulerEnabled = canary.enabled;
+  settings.schedulerIntervalMinutes = canary.level3_interval_minutes;
+  if (canary.level3_interval_minutes > 0) {
+    settings.schedulerIntervalMinutesDraft = canary.level3_interval_minutes;
   } else if (!Number.isFinite(settings.schedulerIntervalMinutesDraft) || settings.schedulerIntervalMinutesDraft <= 0) {
     settings.schedulerIntervalMinutesDraft = 60;
   }
-  settings.schedulerSkipIfActive = normalized.scheduler.skip_if_active;
-  settings.schedulerTriggerMode = schedulerTriggerModeFromSnapshot(normalized.scheduler, settings.schedulerTriggerMode);
+  settings.schedulerSkipIfActive = canary.skip_if_active;
+  const hasLowerTierSchedule = canary.level1_interval_minutes > 0 || canary.level2_interval_minutes > 0 || canary.level2_daily_times.length > 0;
+  settings.schedulerTriggerMode = schedulerTriggerModeFromSnapshot(normalized.scheduler, settings.schedulerTriggerMode, hasLowerTierSchedule);
   settings.sourceAutoDetectName = normalized.ui.auto_detect_source_name;
   settings.themeDarkStart = normalized.ui.theme_dark_start || "19:00";
   settings.themeLightStart = normalized.ui.theme_light_start || "07:00";

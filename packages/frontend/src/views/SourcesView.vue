@@ -1,5 +1,5 @@
 <script setup vapor lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { PhCaretDown, PhCaretUp, PhDatabase, PhDotsThreeVertical, PhEye, PhFloppyDisk, PhFolderOpen, PhTrash } from "@phosphor-icons/vue";
 import { sourceUrlCdnSwitch } from "../lib/sources/urls";
 import type { ColoFilterMode, SourceIPMode, SourceKind } from "../lib/bridge";
@@ -75,6 +75,7 @@ const props = defineProps<{
   groupColoFilter: string;
   groupColoFilterMode: ColoFilterMode | "";
   previewErrors: Record<string, string | undefined>;
+  selectOverlayOpen?: boolean;
   taskStage: string;
 }>();
 
@@ -103,10 +104,14 @@ const sourceGroupSummary = computed(() => {
   return `${mode} · ${colo} · ${props.sources.length} 个源`;
 });
 const duplicateSourceIds = computed(() => duplicateSourceUrlIds(props.sources));
+const sectionRef = ref<HTMLElement | null>(null);
 const sourceProfileNameDraft = ref("");
 const sourceProfilesExpanded = ref(false);
 const expandedSourceIds = ref(new Set<string>());
+const leavingSourceIds = ref(new Set<string>());
 const visiblePreviewSourceIds = ref(new Set<string>());
+const openMenuId = ref<string | null>(null);
+const pendingScrollSourceId = ref<string | null>(null);
 let knownSourceIds = new Set(props.sources.map((source) => source.id));
 const activeSourceProfile = computed(() => props.sourceProfiles.items.find((profile) => profile.id === props.sourceProfiles.active_profile_id) || null);
 
@@ -178,6 +183,7 @@ function toggleSourceCdn(source: SourceEntry) {
   }
   source.url = next.nextUrl;
   emit("detect-source-name", source.id);
+  emit("auto-save");
 }
 
 function sourcePreviewSummary(sourceId: string) {
@@ -272,11 +278,136 @@ function toggleSourcePreview(sourceId: string) {
   emit("preview-request", sourceId);
 }
 
+function closeAllSourceMenus() {
+  openMenuId.value = null;
+}
+
+function toggleSourceMenu(sourceId: string) {
+  openMenuId.value = openMenuId.value === sourceId ? null : sourceId;
+}
+
+function toggleSourceGroupExpanded() {
+  closeAllSourceMenus();
+  sourceGroupExpanded.value = !sourceGroupExpanded.value;
+}
+
+function toggleSourceProfilesExpanded() {
+  closeAllSourceMenus();
+  sourceProfilesExpanded.value = !sourceProfilesExpanded.value;
+}
+
+function toggleSourceEnabled(source: SourceEntry) {
+  source.enabled = !source.enabled;
+  emit("auto-save");
+}
+
+function isSourceBodyLeaving(sourceId: string) {
+  return leavingSourceIds.value.has(sourceId);
+}
+
+function markSourceBodyLeaving(sourceId: string, leaving: boolean) {
+  const next = new Set(leavingSourceIds.value);
+  if (leaving) {
+    next.add(sourceId);
+  } else {
+    next.delete(sourceId);
+  }
+  leavingSourceIds.value = next;
+  if (!leaving && next.size === 0 && pendingScrollSourceId.value) {
+    scrollSourceCardIntoView(pendingScrollSourceId.value);
+    pendingScrollSourceId.value = null;
+  }
+}
+
+function scrollSourceCardIntoView(sourceId: string) {
+  const container = sectionRef.value;
+  if (!container) {
+    return;
+  }
+  const target = Array.from(container.querySelectorAll<HTMLElement>("[data-source-id]")).find((el) => el.dataset.sourceId === sourceId);
+  if (!target) {
+    return;
+  }
+  const scrollParent = target.closest(".mobile-main, .desktop-content-scroll") as HTMLElement | null;
+  const availableHeight = scrollParent ? scrollParent.clientHeight : window.innerHeight;
+  const block: ScrollLogicalPosition = target.offsetHeight > availableHeight - 128 ? "start" : "nearest";
+  const behavior: ScrollBehavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  target.scrollIntoView({ behavior, block });
+}
+
+function handleSourceBodyAfterEnter(sourceId: string) {
+  if (pendingScrollSourceId.value === sourceId) {
+    scrollSourceCardIntoView(sourceId);
+    pendingScrollSourceId.value = null;
+  }
+}
+
+function handleSectionClick(event: MouseEvent) {
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+    return;
+  }
+  emit("auto-save");
+}
+
+function handleWindowPointerDown(event: PointerEvent) {
+  if (!openMenuId.value) {
+    return;
+  }
+  const target = event.target;
+  if (target instanceof Element) {
+    const menuContainer = target.closest("[data-source-menu]");
+    if (menuContainer && menuContainer.getAttribute("data-source-menu") === openMenuId.value) {
+      return;
+    }
+  }
+  openMenuId.value = null;
+}
+
+function handleWindowKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && openMenuId.value) {
+    openMenuId.value = null;
+  }
+}
+
+function handleWindowScroll(event: Event) {
+  if (!openMenuId.value) {
+    return;
+  }
+  const target = event.target;
+  if (target === document || target === document.documentElement || (target instanceof Element && target.matches(".mobile-main, .desktop-content-scroll"))) {
+    openMenuId.value = null;
+  }
+}
+
+onMounted(() => {
+  window.addEventListener("pointerdown", handleWindowPointerDown, true);
+  window.addEventListener("keydown", handleWindowKeydown, true);
+  window.addEventListener("scroll", handleWindowScroll, true);
+});
+
+onBeforeUnmount(() => {
+  closeAllSourceMenus();
+  window.removeEventListener("pointerdown", handleWindowPointerDown, true);
+  window.removeEventListener("keydown", handleWindowKeydown, true);
+  window.removeEventListener("scroll", handleWindowScroll, true);
+});
+
+watch(
+  () => props.selectOverlayOpen,
+  (open) => {
+    if (open) {
+      closeAllSourceMenus();
+    }
+  },
+);
+
 function isSourceExpanded(sourceId: string) {
   return expandedSourceIds.value.has(sourceId);
 }
 
 function setSourceExpanded(sourceId: string, expanded: boolean) {
+  closeAllSourceMenus();
   const next = new Set(expandedSourceIds.value);
   if (expanded) {
     next.add(sourceId);
@@ -291,30 +422,37 @@ function toggleSourceExpanded(sourceId: string) {
 }
 
 function removeSource(sourceId: string) {
+  closeAllSourceMenus();
   setSourceExpanded(sourceId, false);
   setSourcePreviewVisible(sourceId, false);
   emit("remove", sourceId);
 }
 
-function closeSourceMenu(event: Event) {
-  if (event.currentTarget instanceof HTMLElement) {
-    event.currentTarget.closest("details")?.removeAttribute("open");
-  }
-}
 watch(
   () => props.sources.map((source) => source.id),
-  (sourceIds) => {
+  async (sourceIds) => {
     const nextKnownSourceIds = new Set(sourceIds);
     const nextExpandedSourceIds = new Set(expandedSourceIds.value);
     const addedSourceIds = sourceIds.filter((sourceId) => !knownSourceIds.has(sourceId));
+    let newlyAddedId: string | null = null;
 
     if (addedSourceIds.length === 1 && sourceIds.length > knownSourceIds.size) {
-      nextExpandedSourceIds.add(addedSourceIds[0]);
+      newlyAddedId = addedSourceIds[0];
+      nextExpandedSourceIds.add(newlyAddedId);
+      pendingScrollSourceId.value = newlyAddedId;
+      closeAllSourceMenus();
     }
 
     for (const sourceId of nextExpandedSourceIds) {
       if (!nextKnownSourceIds.has(sourceId)) {
         nextExpandedSourceIds.delete(sourceId);
+      }
+    }
+
+    const nextLeavingSourceIds = new Set(leavingSourceIds.value);
+    for (const sourceId of nextLeavingSourceIds) {
+      if (!nextKnownSourceIds.has(sourceId)) {
+        nextLeavingSourceIds.delete(sourceId);
       }
     }
 
@@ -325,9 +463,22 @@ watch(
       }
     }
 
+    if (openMenuId.value && !nextKnownSourceIds.has(openMenuId.value)) {
+      openMenuId.value = null;
+    }
+
     knownSourceIds = nextKnownSourceIds;
     expandedSourceIds.value = nextExpandedSourceIds;
+    leavingSourceIds.value = nextLeavingSourceIds;
     visiblePreviewSourceIds.value = nextVisiblePreviewSourceIds;
+
+    if (newlyAddedId) {
+      await nextTick();
+      scrollSourceCardIntoView(newlyAddedId);
+      if (leavingSourceIds.value.size === 0) {
+        pendingScrollSourceId.value = null;
+      }
+    }
   },
 );
 
@@ -344,6 +495,7 @@ const emit = defineEmits<{
   (event: "group-colo-filter-mode-change", mode: ColoFilterMode): void;
   (event: "save-source-profile", name: string, profileId?: string, sources?: SourceEntry[], setActive?: boolean, ipMode?: SourceGroupIPMode, coloFilter?: string, coloFilterMode?: ColoFilterMode | ""): void;
   (event: "auto-save"): void;
+  (event: "auto-save-pending"): void;
   (event: "update-current-source-profile"): void;
   (event: "select-file", sourceId: string): void;
   (event: "switch-source-profile", profileId: string): void;
@@ -379,7 +531,7 @@ function updateActiveSourceProfile() {
 </script>
 
 <template>
-  <section v-if="platform === 'desktop'" class="space-y-5" @click="$emit('auto-save')" @focusout="$emit('auto-save')">
+  <section v-if="platform === 'desktop'" ref="sectionRef" class="space-y-5" @click="handleSectionClick" @focusout="$emit('auto-save')">
     <article class="ui-card overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-4 py-2 sm:px-5" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-slate-200' : ''">
         <div class="min-w-0">
@@ -388,32 +540,32 @@ function updateActiveSourceProfile() {
             <span class="truncate text-sm text-slate-600">{{ activeSourceProfile?.name || "未选择输入组" }}</span>
             <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceProfiles.items.length }} 组</span>
           </div>
-          <p v-if="!sourceGroupExpanded" class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
+          <p class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <SourceAddMenu :compact="true" @add="emit('add', $event)" />
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" @click.stop="sourceProfilesExpanded = !sourceProfilesExpanded">
+          <div @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
+            <SourceAddMenu :compact="true" @add="emit('add', $event)" />
+          </div>
+          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" @click.stop="toggleSourceProfilesExpanded">
             <PhFolderOpen size="16" />
           </button>
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-expanded="sourceGroupExpanded" :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" @click.stop="sourceGroupExpanded = !sourceGroupExpanded">
+          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-expanded="sourceGroupExpanded" :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" @click.stop="toggleSourceGroupExpanded">
             <PhCaretUp v-if="sourceGroupExpanded" size="15" /><PhCaretDown v-else size="15" />
           </button>
         </div>
       </div>
-      <Transition name="source-group">
-        <div v-if="sourceGroupExpanded" class="source-group-shell">
-          <SourceGroupControls
-            :mode="groupIpMode"
-            :can-copy="sources.length > 0"
-            :colo-filter="groupColoFilter"
-            :colo-filter-mode="groupColoFilterMode"
-            @mode-change="emit('group-mode-change', $event)"
-            @colo-filter-change="emit('group-colo-filter-change', $event)"
-            @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
-            @copy="emit('copy-current-source-profile')"
-          />
-        </div>
-      </Transition>
+      <div v-if="sourceGroupExpanded" class="source-group-shell">
+        <SourceGroupControls
+          :mode="groupIpMode"
+          :can-copy="sources.length > 0"
+          :colo-filter="groupColoFilter"
+          :colo-filter-mode="groupColoFilterMode"
+          @mode-change="emit('group-mode-change', $event)"
+          @colo-filter-change="emit('group-colo-filter-change', $event)"
+          @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
+          @copy="emit('copy-current-source-profile')"
+        />
+      </div>
       <Transition name="ui-reveal">
         <div v-if="sourceProfilesExpanded" class="grid gap-3 p-5 lg:grid-cols-[minmax(0,1fr)_auto]">
           <label class="min-w-0">
@@ -455,171 +607,164 @@ function updateActiveSourceProfile() {
     <div v-if="sources.length === 0" class="ui-card flex flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
       <PhDatabase class="text-slate-300" size="40" />
       <p class="text-sm text-slate-500">添加链接、文件或手动名单后即可开始测速。IP 模式在输入组中统一设置。</p>
-      <SourceAddMenu @add="emit('add', $event)" />
+      <div @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
+        <SourceAddMenu @add="emit('add', $event)" />
+      </div>
     </div>
 
-    <article v-for="source in sources" :key="source.id" class="ui-card p-4">
-      <Transition name="ui-reveal" mode="out-in">
-        <div v-if="!isSourceExpanded(source.id)" key="summary" class="space-y-2">
-          <div class="flex items-center gap-2">
-            <div class="flex min-w-0 flex-1 items-center gap-2">
-              <h3 class="max-w-[12rem] truncate text-sm font-semibold text-slate-800">{{ source.name || "未命名输入源" }}</h3>
-              <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
-              <span v-if="source.kind !== 'url'" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
-            </div>
-            <button type="button" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" @click="source.enabled = !source.enabled">
-              <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
+    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" :class="openMenuId === source.id ? 'relative z-20' : ''">
+      <div class="flex min-h-9 items-center gap-2">
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+          <h3 class="max-w-[12rem] truncate text-sm font-semibold text-slate-800">{{ source.name || "未命名输入源" }}</h3>
+          <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
+          <span v-if="!isSourceExpanded(source.id) && source.kind !== 'url'" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button type="button" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" @click="toggleSourceEnabled(source)">
+            <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
+          </button>
+          <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? '收起' : '展开'" :title="isSourceExpanded(source.id) ? '收起' : '展开'" @click.stop="toggleSourceExpanded(source.id)">
+            <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
+            <PhCaretDown v-else size="16" />
+          </button>
+          <div class="relative shrink-0" :data-source-menu="source.id">
+            <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-label="`${source.name || '输入源'} 更多操作`" :aria-expanded="openMenuId === source.id" title="更多操作" @click.stop="toggleSourceMenu(source.id)">
+              <PhDotsThreeVertical size="20" />
             </button>
-            <details class="relative shrink-0">
-              <summary class="ui-button ui-button-ghost flex h-9 w-9 list-none items-center justify-center p-0 [&::-webkit-details-marker]:hidden" :aria-label="`${source.name || '输入源'} 更多操作`" title="更多操作"><PhDotsThreeVertical size="20" /></summary>
-              <div class="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                <button
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                  :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)"
-                  @click="
-                    toggleSourcePreview(source.id);
-                    closeSourceMenu($event);
-                  "
-                >
-                  {{ previewButtonLabel(source.id) }}
-                </button>
-                <button
-                  v-if="sourceCdnSwitch(source)"
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                  @click="
-                    toggleSourceCdn(source);
-                    closeSourceMenu($event);
-                  "
-                >
-                  {{ sourceCdnSwitch(source)?.label }}
-                </button>
-                <button
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                  @click="
-                    toggleSourceExpanded(source.id);
-                    closeSourceMenu($event);
-                  "
-                >
-                  编辑
-                </button>
-                <button
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
-                  @click="
-                    removeSource(source.id);
-                    closeSourceMenu($event);
-                  "
-                >
-                  删除
-                </button>
-              </div>
-            </details>
-          </div>
-          <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-600">
-            <p>{{ sourcePreviewSummary(source.id) }}</p>
-            <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
+            <div v-if="openMenuId === source.id" class="absolute right-0 top-full z-30 mt-1 min-w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+              <button
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
+                :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)"
+                @click.stop="
+                  toggleSourcePreview(source.id);
+                  closeAllSourceMenus();
+                "
+              >
+                {{ previewButtonLabel(source.id) }}
+              </button>
+              <button
+                v-if="sourceCdnSwitch(source)"
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                @click.stop="
+                  toggleSourceCdn(source);
+                  closeAllSourceMenus();
+                "
+              >
+                {{ sourceCdnSwitch(source)?.label }}
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                @click.stop="
+                  toggleSourceExpanded(source.id);
+                  closeAllSourceMenus();
+                "
+              >
+                {{ isSourceExpanded(source.id) ? "收起" : "编辑" }}
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
+                @click.stop="
+                  removeSource(source.id);
+                  closeAllSourceMenus();
+                "
+              >
+                删除
+              </button>
+            </div>
           </div>
         </div>
-        <div v-else key="editor">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
+      </div>
+
+      <div v-if="!isSourceExpanded(source.id) && !isSourceBodyLeaving(source.id) && sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-2 min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-600">
+        <p>{{ sourcePreviewSummary(source.id) }}</p>
+        <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
+      </div>
+
+      <Transition name="ui-reveal" @before-leave="markSourceBodyLeaving(source.id, true)" @after-leave="markSourceBodyLeaving(source.id, false)" @leave-cancelled="markSourceBodyLeaving(source.id, false)" @enter="markSourceBodyLeaving(source.id, false)" @after-enter="handleSourceBodyAfterEnter(source.id)">
+        <div v-if="isSourceExpanded(source.id)" class="mt-3 overflow-hidden">
+          <div class="border-t border-slate-100 pt-3">
+            <div class="min-w-0">
               <label class="ui-label">名称（可选）</label>
-              <input v-model="source.name" type="text" placeholder="例如：优选远程源 / 自建名单" class="ui-field" />
+              <input v-model="source.name" type="text" placeholder="例如：优选远程源 / 自建名单" class="ui-field" @input="emit('auto-save-pending')" />
             </div>
 
-            <div class="flex flex-wrap items-center justify-end gap-2 pt-5">
-              <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">
-                <span class="text-sm font-medium text-slate-600">{{ source.enabled ? "已启用" : "已停用" }}</span>
-                <button type="button" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" class="relative inline-flex h-6 w-11 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" @click="source.enabled = !source.enabled">
-                  <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
+            <div class="mt-4">
+              <label class="ui-label">{{ sourceFieldLabel(source.kind) }}</label>
+              <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="6" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;104.16.0.0/16&#10;example.com" class="ui-field min-h-32 font-mono" @input="emit('auto-save-pending')" />
+              <div v-else-if="source.kind === 'file'" class="flex flex-col gap-3 sm:flex-row">
+                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" />
+                <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-file', source.id)">
+                  <PhFolderOpen size="18" />
+                  选择文件
                 </button>
               </div>
+              <div v-else class="flex flex-col gap-2 sm:flex-row">
+                <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" @blur="emit('detect-source-name', source.id)" @change="emit('detect-source-name', source.id)" />
+                <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-10 px-3" @click="toggleSourceCdn(source)">
+                  {{ sourceCdnSwitch(source)?.label }}
+                </button>
+              </div>
+            </div>
 
-              <button type="button" class="ui-button ui-button-ghost px-3" @click="toggleSourceExpanded(source.id)">
-                <PhCaretUp size="18" />
-                收起
+            <details class="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3">
+              <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
+              <label class="mt-3 block">
+                <span class="ui-label">输入源类型</span>
+                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save')">
+                  <option value="inline">手动输入</option>
+                  <option value="url">URL 列表</option>
+                  <option value="file">本地文件</option>
+                </select>
+              </label>
+            </details>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <button type="button" class="ui-button ui-button-ghost px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
+                <PhEye size="16" />
+                {{ previewButtonLabel(source.id) }}
               </button>
-
-              <button type="button" aria-label="删除输入源" class="ui-button ui-button-ghost px-3" @click="removeSource(source.id)">
+              <button type="button" aria-label="删除输入源" title="删除输入源" class="ui-button ui-button-ghost px-3" @click.stop="removeSource(source.id)">
                 <PhTrash size="18" />
               </button>
             </div>
-          </div>
 
-          <p class="mt-3 text-xs text-slate-500">{{ sourceTypeLabel(source.kind) }}</p>
-
-          <div class="mt-4">
-            <label class="ui-label">{{ sourceFieldLabel(source.kind) }}</label>
-            <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="6" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;104.16.0.0/16&#10;example.com" class="ui-field min-h-32 font-mono" />
-            <div v-else-if="source.kind === 'file'" class="flex flex-col gap-3 sm:flex-row">
-              <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" />
-              <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-file', source.id)">
-                <PhFolderOpen size="18" />
-                选择文件
-              </button>
-            </div>
-            <div v-else class="flex flex-col gap-2 sm:flex-row">
-              <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @blur="emit('detect-source-name', source.id)" @change="emit('detect-source-name', source.id)" />
-              <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-10 px-3" @click="toggleSourceCdn(source)">
-                {{ sourceCdnSwitch(source)?.label }}
-              </button>
-            </div>
-          </div>
-
-          <details class="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3">
-            <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
-            <label class="mt-3 block">
-              <span class="ui-label">输入源类型</span>
-              <select v-model="source.kind" class="ui-field h-11">
-                <option value="inline">手动输入</option>
-                <option value="url">URL 列表</option>
-                <option value="file">本地文件</option>
-              </select>
-            </label>
-          </details>
-
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button type="button" class="ui-button ui-button-ghost px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
-              <PhEye size="16" />
-              {{ previewButtonLabel(source.id) }}
-            </button>
-          </div>
-
-          <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-3 rounded-xl border border-slate-200 bg-white px-3 py-3">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="min-w-0">
-                <p class="text-xs font-semibold text-slate-500">预览结果</p>
-                <p class="mt-1 text-sm text-slate-700">
-                  共 {{ sourcePreviewState(source.id)?.totalCount || 0 }} 条候选
-                  <span v-if="(sourcePreviewState(source.id)?.invalidCount || 0) > 0"> ，忽略 {{ sourcePreviewState(source.id)?.invalidCount || 0 }} 条非法输入 </span>
-                </p>
+            <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-3 rounded-xl border border-slate-200 bg-white px-3 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-slate-500">预览结果</p>
+                  <p class="mt-1 text-sm text-slate-700">
+                    共 {{ sourcePreviewState(source.id)?.totalCount || 0 }} 条候选
+                    <span v-if="(sourcePreviewState(source.id)?.invalidCount || 0) > 0"> ，忽略 {{ sourcePreviewState(source.id)?.invalidCount || 0 }} 条非法输入 </span>
+                  </p>
+                </div>
+                <p class="break-all text-xs text-slate-500">{{ sourcePreviewState(source.id)?.updatedAt ? formatTimestampLabel(sourcePreviewState(source.id)?.updatedAt || "") : "" }}</p>
               </div>
-              <p class="break-all text-xs text-slate-500">{{ sourcePreviewState(source.id)?.updatedAt ? formatTimestampLabel(sourcePreviewState(source.id)?.updatedAt || "") : "" }}</p>
-            </div>
 
-            <div class="mt-3 flex flex-wrap gap-2">
-              <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700">
-                {{ entry }}
-              </code>
-            </div>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700">
+                  {{ entry }}
+                </code>
+              </div>
 
-            <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-amber-600">
-              <p v-for="warning in sourcePreviewState(source.id)?.warnings || []" :key="warning" class="break-all">{{ warning }}</p>
+              <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-amber-600">
+                <p v-for="warning in sourcePreviewState(source.id)?.warnings || []" :key="warning" class="break-all">{{ warning }}</p>
+              </div>
             </div>
           </div>
         </div>
       </Transition>
       <SourceFeedback :source="source" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
     </article>
-    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3">
+    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3" @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
       <SourceAddMenu @add="emit('add', $event)" />
     </div>
   </section>
 
-  <section v-else class="space-y-4" @click="$emit('auto-save')" @focusout="$emit('auto-save')">
+  <section v-else ref="sectionRef" class="space-y-4 pb-[calc(5.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--cfst-safe-bottom)))]" @click="handleSectionClick" @focusout="$emit('auto-save')">
     <article class="ui-card overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-3 py-2" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-slate-100' : ''">
         <div class="min-w-0">
@@ -628,32 +773,32 @@ function updateActiveSourceProfile() {
             <span class="truncate text-sm text-slate-600">{{ activeSourceProfile?.name || "未选择" }}</span>
             <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceProfiles.items.length }} 组</span>
           </div>
-          <p v-if="!sourceGroupExpanded" class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
+          <p class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          <SourceAddMenu :compact="true" @add="emit('add', $event)" />
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" @click.stop="sourceProfilesExpanded = !sourceProfilesExpanded">
+          <div @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
+            <SourceAddMenu :compact="true" @add="emit('add', $event)" />
+          </div>
+          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" @click.stop="toggleSourceProfilesExpanded">
             <PhFolderOpen size="16" />
           </button>
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-expanded="sourceGroupExpanded" :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" @click.stop="sourceGroupExpanded = !sourceGroupExpanded">
+          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-expanded="sourceGroupExpanded" :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" @click.stop="toggleSourceGroupExpanded">
             <PhCaretUp v-if="sourceGroupExpanded" size="14" /><PhCaretDown v-else size="14" />
           </button>
         </div>
       </div>
-      <Transition name="source-group">
-        <div v-if="sourceGroupExpanded" class="source-group-shell">
-          <SourceGroupControls
-            :mode="groupIpMode"
-            :can-copy="sources.length > 0"
-            :colo-filter="groupColoFilter"
-            :colo-filter-mode="groupColoFilterMode"
-            @mode-change="emit('group-mode-change', $event)"
-            @colo-filter-change="emit('group-colo-filter-change', $event)"
-            @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
-            @copy="emit('copy-current-source-profile')"
-          />
-        </div>
-      </Transition>
+      <div v-if="sourceGroupExpanded" class="source-group-shell">
+        <SourceGroupControls
+          :mode="groupIpMode"
+          :can-copy="sources.length > 0"
+          :colo-filter="groupColoFilter"
+          :colo-filter-mode="groupColoFilterMode"
+          @mode-change="emit('group-mode-change', $event)"
+          @colo-filter-change="emit('group-colo-filter-change', $event)"
+          @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
+          @copy="emit('copy-current-source-profile')"
+        />
+      </div>
       <Transition name="ui-reveal">
         <div v-if="sourceProfilesExpanded" class="space-y-3 p-4">
           <div class="flex gap-2">
@@ -687,158 +832,150 @@ function updateActiveSourceProfile() {
 
     <div v-if="sources.length === 0" class="ui-card border-2 border-dashed p-6 text-center">
       <p class="text-sm text-slate-500">暂无输入源。添加链接、文件或手动名单后即可开始测速。</p>
-      <SourceAddMenu class="mt-3" @add="emit('add', $event)" />
+      <div class="mt-3" @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
+        <SourceAddMenu @add="emit('add', $event)" />
+      </div>
     </div>
 
-    <article v-for="source in sources" :key="source.id" class="ui-card p-4">
-      <Transition name="ui-reveal" mode="out-in">
-        <div v-if="!isSourceExpanded(source.id)" key="summary" class="space-y-2">
-          <div class="flex items-center gap-2">
-            <div class="flex min-w-0 flex-1 items-center gap-2">
-              <h3 class="max-w-[7rem] truncate text-sm font-semibold text-slate-800">{{ source.name || "未命名输入源" }}</h3>
-              <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
-              <span v-if="source.kind !== 'url'" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
-            </div>
-            <button type="button" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" @click="source.enabled = !source.enabled">
-              <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
-            </button>
-            <details class="relative shrink-0">
-              <summary class="ui-button ui-button-ghost flex h-9 w-9 list-none items-center justify-center p-0 [&::-webkit-details-marker]:hidden" :aria-label="`${source.name || '输入源'} 更多操作`" title="更多操作"><PhDotsThreeVertical size="20" /></summary>
-              <div class="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                <button
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                  :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)"
-                  @click="
-                    toggleSourcePreview(source.id);
-                    closeSourceMenu($event);
-                  "
-                >
-                  {{ previewButtonLabel(source.id) }}
-                </button>
-                <button
-                  v-if="sourceCdnSwitch(source)"
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                  @click="
-                    toggleSourceCdn(source);
-                    closeSourceMenu($event);
-                  "
-                >
-                  {{ sourceCdnSwitch(source)?.label }}
-                </button>
-                <button
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                  @click="
-                    toggleSourceExpanded(source.id);
-                    closeSourceMenu($event);
-                  "
-                >
-                  编辑
-                </button>
-                <button
-                  type="button"
-                  class="w-full rounded-md px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
-                  @click="
-                    removeSource(source.id);
-                    closeSourceMenu($event);
-                  "
-                >
-                  删除
-                </button>
-              </div>
-            </details>
-          </div>
-          <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-            <p>{{ sourcePreviewSummary(source.id) }}</p>
-            <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
-          </div>
+    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" :class="openMenuId === source.id ? 'relative z-20' : ''">
+      <div class="flex min-h-9 items-center gap-2">
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+          <h3 class="max-w-[7rem] truncate text-sm font-semibold text-slate-800">{{ source.name || "未命名输入源" }}</h3>
+          <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
+          <span v-if="!isSourceExpanded(source.id) && source.kind !== 'url'" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
         </div>
-        <div v-else key="editor">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
-              <label class="block text-xs text-slate-500">名称（可选）</label>
-              <input v-model="source.name" type="text" placeholder="输入源名称" class="ui-field h-11" />
-            </div>
-            <button type="button" aria-label="收起" class="ui-button ui-button-ghost px-3" @click="toggleSourceExpanded(source.id)">
-              <PhCaretUp size="18" />
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button type="button" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" @click="toggleSourceEnabled(source)">
+            <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
+          </button>
+          <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? '收起' : '展开'" :title="isSourceExpanded(source.id) ? '收起' : '展开'" @click.stop="toggleSourceExpanded(source.id)">
+            <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
+            <PhCaretDown v-else size="16" />
+          </button>
+          <div class="relative shrink-0" :data-source-menu="source.id">
+            <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-label="`${source.name || '输入源'} 更多操作`" :aria-expanded="openMenuId === source.id" title="更多操作" @click.stop="toggleSourceMenu(source.id)">
+              <PhDotsThreeVertical size="20" />
             </button>
-            <button type="button" aria-label="删除输入源" class="ui-button ui-button-ghost px-3" @click="removeSource(source.id)">
-              <PhTrash size="18" />
-            </button>
-          </div>
-
-          <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-            <div class="min-w-0">
-              <p class="text-xs text-slate-500">启用状态</p>
-              <p class="mt-1 text-sm font-medium text-slate-700">{{ source.enabled ? "已启用" : "已停用" }}</p>
-            </div>
-            <button type="button" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" @click="source.enabled = !source.enabled">
-              <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
-            </button>
-          </div>
-
-          <p class="mt-3 text-xs text-slate-500">{{ sourceTypeLabel(source.kind) }}</p>
-
-          <div class="mt-4">
-            <label class="block text-xs text-slate-500">{{ sourceFieldLabel(source.kind) }}</label>
-            <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="5" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;example.com" class="ui-field mt-1 min-h-28 font-mono" />
-            <div v-else-if="source.kind === 'file'" class="mt-1 flex gap-2">
-              <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" />
-              <button type="button" class="ui-button ui-button-ghost h-11 px-3" @click="$emit('select-file', source.id)">
-                <PhFolderOpen size="18" />
-                选择
+            <div v-if="openMenuId === source.id" class="absolute right-0 top-full z-30 mt-1 min-w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+              <button
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
+                :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)"
+                @click.stop="
+                  toggleSourcePreview(source.id);
+                  closeAllSourceMenus();
+                "
+              >
+                {{ previewButtonLabel(source.id) }}
               </button>
-            </div>
-            <div v-else class="mt-1 flex flex-col gap-2 sm:flex-row">
-              <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @blur="emit('detect-source-name', source.id)" @change="emit('detect-source-name', source.id)" />
-              <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-11 px-3" @click="toggleSourceCdn(source)">
+              <button
+                v-if="sourceCdnSwitch(source)"
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                @click.stop="
+                  toggleSourceCdn(source);
+                  closeAllSourceMenus();
+                "
+              >
                 {{ sourceCdnSwitch(source)?.label }}
               </button>
+              <button
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                @click.stop="
+                  toggleSourceExpanded(source.id);
+                  closeAllSourceMenus();
+                "
+              >
+                {{ isSourceExpanded(source.id) ? "收起" : "编辑" }}
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-md px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
+                @click.stop="
+                  removeSource(source.id);
+                  closeAllSourceMenus();
+                "
+              >
+                删除
+              </button>
             </div>
           </div>
+        </div>
+      </div>
 
-          <details class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-            <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
-            <label class="mt-3 block">
-              <span class="ui-label">输入源类型</span>
-              <select v-model="source.kind" class="ui-field h-11">
-                <option value="inline">手动输入</option>
-                <option value="url">URL 列表</option>
-                <option value="file">本地文件</option>
-              </select>
-            </label>
-          </details>
+      <div v-if="!isSourceExpanded(source.id) && !isSourceBodyLeaving(source.id) && sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+        <p>{{ sourcePreviewSummary(source.id) }}</p>
+        <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
+      </div>
 
-          <div class="mt-4 grid grid-cols-1 gap-3">
-            <button type="button" class="ui-button ui-button-ghost px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
-              <PhEye size="16" />
-              {{ previewButtonLabel(source.id) }}
-            </button>
-          </div>
-
-          <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-4 rounded-xl border border-slate-200 bg-white px-3 py-3">
-            <p class="text-xs text-slate-500">预览结果 · 共 {{ sourcePreviewState(source.id)?.totalCount || 0 }} 条</p>
-            <div class="mt-3 flex flex-wrap gap-2">
-              <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700">
-                {{ entry }}
-              </code>
+      <Transition name="ui-reveal" @before-leave="markSourceBodyLeaving(source.id, true)" @after-leave="markSourceBodyLeaving(source.id, false)" @leave-cancelled="markSourceBodyLeaving(source.id, false)" @enter="markSourceBodyLeaving(source.id, false)" @after-enter="handleSourceBodyAfterEnter(source.id)">
+        <div v-if="isSourceExpanded(source.id)" class="mt-3 overflow-hidden">
+          <div class="border-t border-slate-100 pt-3">
+            <div class="min-w-0">
+              <label class="block text-xs text-slate-500">名称（可选）</label>
+              <input v-model="source.name" type="text" placeholder="输入源名称" class="ui-field mt-1 h-11" @input="emit('auto-save-pending')" />
             </div>
-            <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-amber-600">
-              <p v-for="warning in sourcePreviewState(source.id)?.warnings || []" :key="warning" class="break-all">{{ warning }}</p>
-            </div>
-          </div>
 
-          <div class="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
-            <span class="min-w-0 truncate">{{ sourceTypeLabel(source.kind) }}</span>
-            <span class="shrink-0">{{ source.enabled ? "任务启动时参与读取" : "任务启动时跳过" }}</span>
+            <div class="mt-4">
+              <label class="block text-xs text-slate-500">{{ sourceFieldLabel(source.kind) }}</label>
+              <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="5" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;example.com" class="ui-field mt-1 min-h-28 font-mono" @input="emit('auto-save-pending')" />
+              <div v-else-if="source.kind === 'file'" class="mt-1 flex gap-2">
+                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" />
+                <button type="button" class="ui-button ui-button-ghost h-11 px-3" @click="$emit('select-file', source.id)">
+                  <PhFolderOpen size="18" />
+                  选择
+                </button>
+              </div>
+              <div v-else class="mt-1 flex flex-col gap-2 sm:flex-row">
+                <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" @blur="emit('detect-source-name', source.id)" @change="emit('detect-source-name', source.id)" />
+                <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-11 px-3" @click="toggleSourceCdn(source)">
+                  {{ sourceCdnSwitch(source)?.label }}
+                </button>
+              </div>
+            </div>
+
+            <details class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+              <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
+              <label class="mt-3 block">
+                <span class="ui-label">输入源类型</span>
+                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save')">
+                  <option value="inline">手动输入</option>
+                  <option value="url">URL 列表</option>
+                  <option value="file">本地文件</option>
+                </select>
+              </label>
+            </details>
+
+            <div class="mt-4 flex items-center justify-between gap-2">
+              <button type="button" class="ui-button ui-button-ghost flex-1 px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
+                <PhEye size="16" />
+                {{ previewButtonLabel(source.id) }}
+              </button>
+              <button type="button" aria-label="删除输入源" title="删除输入源" class="ui-button ui-button-ghost h-11 w-11 shrink-0 p-0" @click.stop="removeSource(source.id)">
+                <PhTrash size="18" />
+              </button>
+            </div>
+
+            <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-4 rounded-xl border border-slate-200 bg-white px-3 py-3">
+              <p class="text-xs text-slate-500">预览结果 · 共 {{ sourcePreviewState(source.id)?.totalCount || 0 }} 条</p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700">
+                  {{ entry }}
+                </code>
+              </div>
+              <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-amber-600">
+                <p v-for="warning in sourcePreviewState(source.id)?.warnings || []" :key="warning" class="break-all">{{ warning }}</p>
+              </div>
+            </div>
+
+            <p class="mt-3 text-xs text-slate-500">{{ source.enabled ? "任务启动时参与读取" : "任务启动时跳过" }}</p>
           </div>
         </div>
       </Transition>
       <SourceFeedback :source="source" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
     </article>
-    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3">
+    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3" @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
       <SourceAddMenu @add="emit('add', $event)" />
     </div>
   </section>

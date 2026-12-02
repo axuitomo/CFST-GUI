@@ -6,7 +6,8 @@ import { DEFAULT_UTC_OFFSET_MINUTES } from "../app/time";
 
 export type { DNSProviderKind } from "../bridge";
 
-export type SchedulerTriggerMode = "interval" | "daily";
+export type SchedulerTriggerMode = "disabled" | "interval" | "daily";
+export type CanaryLevel2TriggerMode = "disabled" | "interval" | "daily";
 
 export interface CloudflareRoutingRuleForm {
   enabled: boolean;
@@ -77,15 +78,6 @@ export interface SettingsForm {
   emailTo: string;
   emailUseTLS: boolean;
   uploadGitHubTopN: number;
-  uploadSharedFilterColoAllow: string;
-  uploadSharedFilterColoDeny: string;
-  uploadSharedFilterEnabled: boolean;
-  uploadSharedFilterIPVersion: "any" | "ipv4" | "ipv6";
-  uploadSharedFilterMaxLossRate: number | null;
-  uploadSharedFilterMaxTcpLatencyMs: number | null;
-  uploadSharedFilterMaxTraceLatencyMs: number | null;
-  uploadSharedFilterMinDownloadMBs: number;
-  uploadSharedFilterStatus: "all" | "passed";
   exportFileName: string;
   exportFileNameTemplate: string;
   githubBranch: string;
@@ -161,6 +153,16 @@ export interface SettingsForm {
   probeURL: string;
   probeUserAgent: string;
   proxied: boolean;
+  canaryCooldownMinutes: number;
+  canaryLevel1FailThreshold: number;
+  canaryLevel1IntervalMinutes: number;
+  canaryLevel2DailyTimes: string;
+  canaryLevel2IntervalMinutes: number;
+  canaryLevel2IntervalMinutesDraft: number;
+  canaryLevel2MinDownloadMBs: number;
+  canaryLevel2TriggerMode: CanaryLevel2TriggerMode;
+  canaryMinKeepIPs: number;
+  canaryProviderIds: string[];
   schedulerAutoDnsPush: boolean;
   schedulerAutoGithubExport: boolean;
   schedulerDailyTimes: string;
@@ -252,15 +254,6 @@ export function createDefaultSettingsForm(): SettingsForm {
     emailTo: "",
     emailUseTLS: true,
     uploadGitHubTopN: 20,
-    uploadSharedFilterColoAllow: "",
-    uploadSharedFilterColoDeny: "",
-    uploadSharedFilterEnabled: false,
-    uploadSharedFilterIPVersion: "any",
-    uploadSharedFilterMaxLossRate: null,
-    uploadSharedFilterMaxTcpLatencyMs: null,
-    uploadSharedFilterMaxTraceLatencyMs: null,
-    uploadSharedFilterMinDownloadMBs: 0,
-    uploadSharedFilterStatus: "passed",
     exportFileName: "",
     exportFileNameTemplate: "",
     githubBranch: "main",
@@ -336,6 +329,16 @@ export function createDefaultSettingsForm(): SettingsForm {
     probeURL: DEFAULT_FILE_TEST_URL,
     probeUserAgent: DEFAULT_PROBE_USER_AGENT,
     proxied: false,
+    canaryCooldownMinutes: 30,
+    canaryLevel1FailThreshold: 3,
+    canaryLevel1IntervalMinutes: 0,
+    canaryLevel2DailyTimes: "",
+    canaryLevel2IntervalMinutes: 0,
+    canaryLevel2IntervalMinutesDraft: 60,
+    canaryLevel2MinDownloadMBs: 0,
+    canaryLevel2TriggerMode: "disabled",
+    canaryMinKeepIPs: 1,
+    canaryProviderIds: [],
     schedulerAutoDnsPush: true,
     schedulerAutoGithubExport: true,
     schedulerDailyTimes: "",

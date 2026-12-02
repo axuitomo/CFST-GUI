@@ -51,7 +51,7 @@ const githubConfigComplete = computed(() => {
   const token = props.settings.githubToken.trim();
   return Boolean(props.settings.githubOwner.trim() && props.settings.githubRepo.trim() && props.settings.githubBranch.trim() && props.settings.githubPathTemplate.trim() && token && !isMaskedSecretValue(token));
 });
-const githubConfigLabel = computed(() => (githubConfigComplete.value ? "GitHub 配置完整" : "GitHub 配置未完整"));
+const githubConfigLabel = computed(() => (githubConfigComplete.value ? "配置完整" : "配置未完整"));
 </script>
 
 <template>
@@ -64,7 +64,7 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? "GitHub �
             <PhQuestion size="13" />
           </button>
         </h3>
-        <p class="settings-domain-copy">设置 DNS 解析与 ECH、输入源行为、测速参数、DNS 推送平台与 GitHub 结果导出。</p>
+        <p class="settings-domain-copy">设置 DNS 解析与 ECH、输入源行为、测速参数、域名解析平台配置与 GitHub 结果导出。</p>
       </div>
     </div>
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -200,7 +200,7 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? "GitHub �
           <label>
             <span class="ui-label">GitHub Top N</span>
             <input v-model.number="settings.uploadGitHubTopN" min="0" type="number" class="ui-field" />
-            <p class="mt-2 text-xs text-slate-500">0 表示不限数量；共享上传筛选仍会先执行。</p>
+            <p class="mt-2 text-xs text-slate-500">0 表示不限数量；仅导出阶段测试通过的结果。</p>
           </label>
           <label>
             <span class="ui-label">上传格式</span>

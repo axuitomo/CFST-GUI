@@ -6,6 +6,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/dns"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/cloudflarecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 )
 
@@ -41,6 +42,56 @@ var cloudflareDNSProviderModule = dnsProviderModule{
 		}
 	},
 	ttlPair: cloudflareTTLPair,
+	canaryClient: func(s *Service, provider DNSProviderConfig) canaryDNSClient {
+		return &cloudflareCanaryClient{
+			client: s.newCloudflareClient(provider.APIToken),
+			cfg: cloudflarecore.Config{
+				AllowCNAME: provider.AllowCNAME,
+				APIToken:   provider.APIToken,
+				RecordName: provider.RecordName,
+				TTL:        cloudflareNormalizeTTL(provider.TTL),
+				ZoneID:     provider.ZoneID,
+			},
+		}
+	},
+}
+
+type cloudflareCanaryClient struct {
+	client *cloudflarecore.Client
+	cfg    cloudflarecore.Config
+}
+
+func (c *cloudflareCanaryClient) PrimaryRecordName(_ context.Context) (string, error) {
+	return normalizeDNSRecordName(c.cfg.RecordName), nil
+}
+
+func (c *cloudflareCanaryClient) ListTargetRecords(ctx context.Context, recordName string) ([]dnspush.Record, error) {
+	target := normalizeDNSRecordName(recordName)
+	if target == "" {
+		return nil, nil
+	}
+	records, err := c.client.ListRecordsWithOptions(ctx, c.cfg, cloudflarecore.ListOptions{Name: target})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dnspush.Record, 0, len(records))
+	for _, rec := range records {
+		if normalizeDNSRecordName(rec.Name) != target {
+			continue
+		}
+		out = append(out, dnspush.Record{
+			Content: rec.Content,
+			ID:      rec.ID,
+			Name:    rec.Name,
+			TTL:     rec.TTL,
+			Type:    rec.Type,
+		})
+	}
+	return out, nil
+}
+
+func (c *cloudflareCanaryClient) DeleteRecord(ctx context.Context, record dnspush.Record) error {
+	return c.client.DeleteRecord(ctx, c.cfg, record.ID)
 }
 
 func cloudflareConfigProblem(provider DNSProviderConfig) string {

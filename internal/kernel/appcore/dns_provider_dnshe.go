@@ -39,6 +39,121 @@ var dnsheDNSProviderModule = dnsProviderModule{
 		return adapter
 	},
 	ttlPair: dnsheTTLPair,
+	canaryClient: func(s *Service, provider DNSProviderConfig) canaryDNSClient {
+		return &dnsheCanaryClient{
+			client:   s.newDNSHEClient(provider),
+			provider: provider,
+			subByID:  map[int]dnshecore.Subdomain{},
+			recToSub: map[string]dnshecore.Subdomain{},
+		}
+	},
+}
+
+type dnsheCanaryClient struct {
+	client      *dnshecore.Client
+	provider    DNSProviderConfig
+	primaryDone bool
+	primarySub  dnshecore.Subdomain
+	primaryName string
+	subByID     map[int]dnshecore.Subdomain
+	recToSub    map[string]dnshecore.Subdomain
+}
+
+func (c *dnsheCanaryClient) ensurePrimary(ctx context.Context) (dnshecore.Subdomain, string, error) {
+	if c.primaryDone {
+		return c.primarySub, c.primaryName, nil
+	}
+	sub, targetName, err := resolveDNSHETarget(ctx, c.client, c.provider)
+	if err != nil {
+		return dnshecore.Subdomain{}, "", err
+	}
+	c.primarySub = sub
+	c.primaryName = normalizeDNSRecordName(targetName)
+	c.primaryDone = true
+	c.subByID[sub.ID] = sub
+	return sub, c.primaryName, nil
+}
+
+func (c *dnsheCanaryClient) PrimaryRecordName(ctx context.Context) (string, error) {
+	if !dnsProviderHasPrimaryTarget(c.provider) {
+		return "", nil
+	}
+	_, name, err := c.ensurePrimary(ctx)
+	return name, err
+}
+
+func (c *dnsheCanaryClient) subdomainForRecord(ctx context.Context, recordName string) (dnshecore.Subdomain, error) {
+	target := normalizeDNSRecordName(recordName)
+	if sub, ok := c.recToSub[target]; ok {
+		return sub, nil
+	}
+	if dnsProviderHasPrimaryTarget(c.provider) {
+		if sub, _, err := c.ensurePrimary(ctx); err == nil {
+			full := normalizeDNSRecordName(sub.FullDomain)
+			if target == full || strings.HasSuffix(target, "."+full) {
+				c.recToSub[target] = sub
+				return sub, nil
+			}
+		}
+	}
+	sub, err := c.client.ResolveSubdomain(ctx, target)
+	if err != nil {
+		return dnshecore.Subdomain{}, err
+	}
+	c.subByID[sub.ID] = sub
+	c.recToSub[target] = sub
+	return sub, nil
+}
+
+func (c *dnsheCanaryClient) ListTargetRecords(ctx context.Context, recordName string) ([]dnspush.Record, error) {
+	target := normalizeDNSRecordName(recordName)
+	if target == "" {
+		return nil, nil
+	}
+	sub, err := c.subdomainForRecord(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	records, err := c.client.ListRecords(ctx, sub.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dnspush.Record, 0)
+	for _, rec := range records {
+		full := dnsheSelfTestFullName(sub.FullDomain, rec.Name)
+		if normalizeDNSRecordName(full) != target {
+			continue
+		}
+		out = append(out, dnspush.Record{
+			Attrs: map[string]string{
+				"provider_record_id": rec.ProviderRecordID,
+				"subdomain_full":     sub.FullDomain,
+			},
+			Content: rec.Content,
+			ID:      rec.ID,
+			Name:    full,
+			TTL:     rec.TTL,
+			Type:    rec.Type,
+		})
+	}
+	return out, nil
+}
+
+func (c *dnsheCanaryClient) DeleteRecord(ctx context.Context, record dnspush.Record) error {
+	subFull := record.Attrs["subdomain_full"]
+	if subFull == "" {
+		if sub, err := c.subdomainForRecord(ctx, record.Name); err == nil {
+			subFull = sub.FullDomain
+		}
+	}
+	return c.client.DeleteRecord(ctx, dnshecore.Record{
+		Content:          record.Content,
+		ID:               record.ID,
+		Name:             dnspush.RelativeName(subFull, record.Name),
+		ProviderRecordID: record.Attrs["provider_record_id"],
+		TTL:              record.TTL,
+		Type:             record.Type,
+	})
 }
 
 func dnsheConfigProblem(provider DNSProviderConfig) string {

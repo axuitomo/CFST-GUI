@@ -15,6 +15,17 @@ var configSnapshotFieldAliases = map[string][]string{
 	"settings_mode":                     {"settingsMode"},
 	"auto_dns_push":                     {"autoDnsPush"},
 	"auto_github_export":                {"autoGithubExport"},
+	"canary_ops":                        {"canaryOps"},
+	"cooldown_minutes":                  {"cooldownMinutes"},
+	"level1_fail_threshold":             {"level1FailThreshold"},
+	"level1_interval_minutes":           {"level1IntervalMinutes"},
+	"level2_daily_times":                {"level2DailyTimes"},
+	"level2_interval_minutes":           {"level2IntervalMinutes"},
+	"level2_min_download_mb_s":          {"level2MinDownloadMBs", "level2MinDownloadMbs"},
+	"level3_daily_times":                {"level3DailyTimes"},
+	"level3_interval_minutes":           {"level3IntervalMinutes"},
+	"min_keep_ips":                      {"minKeepIps", "minKeepIPs"},
+	"provider_ids":                      {"providerIds", "providerIDs"},
 	"bot_token":                         {"botToken"},
 	"chat_id":                           {"chatId", "targetChatId", "channelChatId", "groupChatId"},
 	"cloudflare_enabled":                {"cloudflareEnabled"},
@@ -126,6 +137,7 @@ func SanitizeConfigSnapshot(input map[string]any, options ConfigSnapshotOptions)
 	applyConfigProbeCompat(snapshot, probeSource)
 	applyConfigExportCompat(snapshot, source, probeSource)
 	applyConfigUploadCompat(snapshot, source)
+	applyConfigCanaryOpsCompat(snapshot, source, options)
 	applyConfigTelegramCompat(snapshot, source)
 	applyConfigMaintenanceCompat(snapshot)
 	// 追踪有效状态码固定 200：旧配置里的 0/204 读入即归一化并写回，避免升级后仍按旧值筛选。
@@ -279,18 +291,8 @@ func applyConfigExportCompat(snapshot map[string]any, snapshotSource map[string]
 func applyConfigUploadCompat(snapshot map[string]any, snapshotSource map[string]any) {
 	uploadConfig := configSnapshotMap(snapshot["upload"])
 	uploadSource := configSnapshotMap(firstExistingConfigSnapshotValue(snapshotSource, "upload"))
-	sharedFilter := configSnapshotMap(uploadConfig["shared_filter"])
-	sharedFilterSource := configSnapshotMap(firstExistingConfigSnapshotValue(uploadSource, "shared_filter"))
-	setConfigFieldFromLegacy(sharedFilter, "enabled", sharedFilterSource, uploadSource, "enabled")
-	setConfigFieldFromLegacy(sharedFilter, "status", sharedFilterSource, uploadSource, "status")
-	setConfigFieldFromLegacy(sharedFilter, "ip_version", sharedFilterSource, uploadSource, "ipVersion")
-	setConfigFieldFromLegacy(sharedFilter, "colo_allow", sharedFilterSource, uploadSource, "coloAllow")
-	setConfigFieldFromLegacy(sharedFilter, "colo_deny", sharedFilterSource, uploadSource, "coloDeny")
-	setConfigFieldFromLegacy(sharedFilter, "max_tcp_latency_ms", sharedFilterSource, uploadSource, "maxTcpLatencyMs")
-	setConfigFieldFromLegacy(sharedFilter, "max_trace_latency_ms", sharedFilterSource, uploadSource, "maxTraceLatencyMs")
-	setConfigFieldFromLegacy(sharedFilter, "min_download_mb_s", sharedFilterSource, uploadSource, "minDownloadMBs", "minDownloadMbs", "min_download_mbps", "minDownloadMbps")
-	setConfigFieldFromLegacy(sharedFilter, "max_loss_rate", sharedFilterSource, uploadSource, "maxLossRate")
-	uploadConfig["shared_filter"] = sharedFilter
+	delete(uploadConfig, "shared_filter")
+	delete(uploadConfig, "sharedFilter")
 
 	cloudflareCfg := configSnapshotMap(uploadConfig["cloudflare"])
 	cloudflareSource := configSnapshotMap(firstExistingConfigSnapshotValue(uploadSource, "cloudflare"))
@@ -319,6 +321,63 @@ func applyConfigUploadCompat(snapshot map[string]any, snapshotSource map[string]
 	snapshot["export"] = exportConfig
 
 	snapshot["upload"] = uploadConfig
+}
+
+func applyConfigCanaryOpsCompat(snapshot map[string]any, snapshotSource map[string]any, options ConfigSnapshotOptions) {
+	canary := configSnapshotMap(snapshot["canary_ops"])
+	scheduler := configSnapshotMap(snapshot["scheduler"])
+	_, hasCanarySource := lookupConfigSnapshotValue(snapshotSource, "canary_ops", "canaryOps")
+	if !hasCanarySource {
+		// 旧配置只有 scheduler 段时平滑迁移进 canary_ops 的 3 级调度。
+		canary["enabled"] = configSnapshotBoolValue(scheduler["enabled"], false)
+		canary["level3_interval_minutes"] = max(0, configSnapshotIntValue(scheduler["interval_minutes"], 0))
+		canary["level3_daily_times"] = configSnapshotStringSlice(scheduler["daily_times"])
+		canary["auto_dns_push"] = configSnapshotBoolValue(scheduler["auto_dns_push"], true)
+		canary["auto_github_export"] = configSnapshotBoolValue(scheduler["auto_github_export"], true)
+		canary["skip_if_active"] = configSnapshotBoolValue(scheduler["skip_if_active"], true)
+		if options.IncludeSchedulerMetadata {
+			if cfgSource := strings.TrimSpace(configSnapshotStringValue(scheduler["config_source"], "")); cfgSource != "" {
+				canary["config_source"] = cfgSource
+			}
+			if action := strings.TrimSpace(configSnapshotStringValue(scheduler["post_run_source_profile_action"], "")); action != "" {
+				canary["post_run_source_profile_action"] = action
+			}
+		}
+	} else {
+		// canary_ops 为权威来源时反向同步 scheduler（第 3 级）以维持向后兼容。
+		scheduler["enabled"] = configSnapshotBoolValue(canary["enabled"], false)
+		scheduler["interval_minutes"] = max(0, configSnapshotIntValue(canary["level3_interval_minutes"], 0))
+		scheduler["daily_times"] = configSnapshotStringSlice(canary["level3_daily_times"])
+		scheduler["auto_dns_push"] = configSnapshotBoolValue(canary["auto_dns_push"], true)
+		scheduler["auto_github_export"] = configSnapshotBoolValue(canary["auto_github_export"], true)
+		scheduler["skip_if_active"] = configSnapshotBoolValue(canary["skip_if_active"], true)
+		if options.IncludeSchedulerMetadata {
+			if cfgSource := strings.TrimSpace(configSnapshotStringValue(canary["config_source"], "")); cfgSource != "" {
+				scheduler["config_source"] = cfgSource
+			}
+			if action := strings.TrimSpace(configSnapshotStringValue(canary["post_run_source_profile_action"], "")); action != "" {
+				scheduler["post_run_source_profile_action"] = action
+			}
+		}
+	}
+
+	canary["level1_interval_minutes"] = max(0, configSnapshotIntValue(canary["level1_interval_minutes"], 0))
+	canary["level1_fail_threshold"] = max(1, configSnapshotIntValue(canary["level1_fail_threshold"], DefaultCanaryLevel1FailThreshold))
+	canary["level2_interval_minutes"] = max(0, configSnapshotIntValue(canary["level2_interval_minutes"], 0))
+	canary["level2_daily_times"] = configSnapshotStringSlice(canary["level2_daily_times"])
+	if speed := configSnapshotFloatValue(canary["level2_min_download_mb_s"], 0); speed < 0 {
+		canary["level2_min_download_mb_s"] = float64(0)
+	} else {
+		canary["level2_min_download_mb_s"] = speed
+	}
+	canary["level3_interval_minutes"] = max(0, configSnapshotIntValue(canary["level3_interval_minutes"], 0))
+	canary["level3_daily_times"] = configSnapshotStringSlice(canary["level3_daily_times"])
+	canary["min_keep_ips"] = max(0, configSnapshotIntValue(canary["min_keep_ips"], DefaultCanaryMinKeepIPs))
+	canary["cooldown_minutes"] = max(0, configSnapshotIntValue(canary["cooldown_minutes"], DefaultCanaryCooldownMinutes))
+	canary["provider_ids"] = configSnapshotStringSlice(canary["provider_ids"])
+
+	snapshot["canary_ops"] = canary
+	snapshot["scheduler"] = scheduler
 }
 
 func applyConfigMaintenanceCompat(snapshot map[string]any) {

@@ -40,6 +40,14 @@ export function useScheduler(deps: UseSchedulerDeps) {
     if (!settings.schedulerEnabled) {
       return;
     }
+    if (settings.canaryLevel2TriggerMode === "daily") {
+      const l2DailyTimes = schedulerDailyTimesFromText(settings.canaryLevel2DailyTimes);
+      if (l2DailyTimes.length === 0) {
+        showToast("请填写有效的 2 级每日定时时间", "error");
+        return;
+      }
+      settings.canaryLevel2DailyTimes = l2DailyTimes.join("\n");
+    }
     if (settings.schedulerTriggerMode === "daily") {
       const dailyTimes = schedulerDailyTimesFromText(settings.schedulerDailyTimes);
       if (dailyTimes.length === 0) {

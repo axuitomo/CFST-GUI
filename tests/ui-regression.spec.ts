@@ -200,7 +200,7 @@ for (const mobile of [false, true]) {
       await page.getByRole("button", { name: "编辑", exact: true }).click();
       const field = page.getByPlaceholder("https://example.com/ips.txt 或 example.com/ips.txt");
       await expect(field).toHaveValue(sourceURL);
-      await expect(page.getByRole("heading", { name: "回归测试远程源" })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "回归测试远程源" })).toHaveCount(1);
       await expect(page.getByRole("button", { name: "删除输入源" })).toBeVisible();
       const enabled = page.getByRole("switch", { name: "停用输入源" });
       await expect(enabled).toBeChecked();

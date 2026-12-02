@@ -114,7 +114,7 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 		}
 		warnings = append(warnings, selection.Warnings...)
 		if len(selection.GitHubRows) == 0 {
-			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, "共享上传筛选后没有可导出的 GitHub 结果。", false, stringPtr(taskID), warnings)
+			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, "没有可导出的 GitHub 结果。", false, stringPtr(taskID), warnings)
 		}
 		payload = cloneAnyMap(payload)
 		payload["results"] = selection.GitHubRows

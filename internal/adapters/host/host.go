@@ -29,7 +29,7 @@ type Host struct {
 
 	runMu                sync.Mutex
 	schedulerMu          sync.Mutex
-	schedulerCfg         appcore.SchedulerConfig
+	schedulerCfg         appcore.CanaryOpsConfig
 	schedulerHasNext     bool
 	schedulerGen         uint64
 	schedulerRunning     bool

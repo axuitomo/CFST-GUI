@@ -79,12 +79,15 @@ export function nonNegativeCount(value: unknown, fallback = 0) {
   return parsed >= 0 ? parsed : fallback;
 }
 
-export function schedulerTriggerModeFromSnapshot(scheduler: ConfigSnapshot["scheduler"], fallback: SchedulerTriggerMode): SchedulerTriggerMode {
+export function schedulerTriggerModeFromSnapshot(scheduler: ConfigSnapshot["scheduler"], fallback: SchedulerTriggerMode, hasLowerTierSchedule = false): SchedulerTriggerMode {
   if (scheduler.daily_times.length > 0) {
     return "daily";
   }
   if (scheduler.interval_minutes > 0) {
     return "interval";
+  }
+  if (hasLowerTierSchedule) {
+    return "disabled";
   }
   return fallback;
 }

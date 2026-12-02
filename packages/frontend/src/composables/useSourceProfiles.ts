@@ -146,12 +146,16 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
       const changedDuringSave = currentSourceSignature() !== submittedSignature;
       const latestColoFilter = sourceGroupColoFilter.value;
       const latestColoFilterMode = sourceGroupColoFilterMode.value;
-      applySourceProfileStore(result.data?.source_profiles);
+      const hasProfileStore = Boolean(result.data?.source_profiles?.active_profile_id || (result.data?.source_profiles?.items?.length ?? 0) > 0);
+      if (hasProfileStore) {
+        applySourceProfileStore(result.data?.source_profiles);
+      }
       if (changedDuringSave) {
         sourceGroupColoFilter.value = latestColoFilter;
         sourceGroupColoFilterMode.value = latestColoFilterMode;
       } else {
-        sources.value = sourceDraftsFromProfileSources(result.data?.sources || deps.sourcePayloads());
+        const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
+        sources.value = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
       }
       deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
       showToast("输入组已更新并保存", "success");
@@ -182,12 +186,16 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
       const changedDuringSave = currentSourceSignature() !== submittedSignature;
       const latestColoFilter = sourceGroupColoFilter.value;
       const latestColoFilterMode = sourceGroupColoFilterMode.value;
-      applySourceProfileStore(result.data?.source_profiles);
+      const hasProfileStore = Boolean(result.data?.source_profiles?.active_profile_id || (result.data?.source_profiles?.items?.length ?? 0) > 0);
+      if (hasProfileStore) {
+        applySourceProfileStore(result.data?.source_profiles);
+      }
       if (changedDuringSave) {
         sourceGroupColoFilter.value = latestColoFilter;
         sourceGroupColoFilterMode.value = latestColoFilterMode;
       } else {
-        sources.value = sourceDraftsFromProfileSources(result.data?.sources || deps.sourcePayloads());
+        const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
+        sources.value = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
       }
       deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
       return true;

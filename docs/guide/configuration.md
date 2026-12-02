@@ -51,7 +51,7 @@
 
 | 字段 | 说明 |
 | --- | --- |
-| `dns_providers` | DNS 推送平台列表，每条可独立选择 Cloudflare、DNSHE、阿里云 DNS 或 DNSPod（腾讯云）。 |
+| `dns_providers` | 域名解析平台配置列表，每条可独立选择 Cloudflare、DNSHE、阿里云 DNS 或 DNSPod（腾讯云）。 |
 | `cloudflare` | 兼容字段：DNS 读取页和旧调用链使用的 Cloudflare 配置，保存时由第一条 Cloudflare 平台派生。 |
 | `github` | GitHub 结果导出配置。 |
 | `upload` | 统一上传筛选与目标 Top N 配置。 |
@@ -84,7 +84,7 @@
 
 ## `dns_providers`
 
-DNS 推送平台列表。测速后自动推送、定时任务和结果页手动推送都会写入所有 `enabled=true` 且凭据完整的平台；列表为空时程序回退读取旧顶层 `cloudflare` 段，因此旧配置无需迁移。
+域名解析平台配置列表。DNS自动推送、定时任务和结果页手动推送都会写入所有 `enabled=true` 且凭据完整的平台；列表为空时程序回退读取旧顶层 `cloudflare` 段，因此旧配置无需迁移。
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ DNS 推送平台列表。测速后自动推送、定时任务和结果页手动�
 | `record_name` | 空 | Cloudflare 填记录名；DNSHE、阿里云 DNS、DNSPod 填完整域名（例如 `api.example.com`），子域下的 `www.api.example.com` 也可直接填。 |
 | `record_type` | `A` | `A`、`AAAA`；Cloudflare 额外支持 `ALL`（A + AAAA）。 |
 | `ttl` | Cloudflare `300` / 其余 `600` | DNS TTL。Cloudflare 只支持 60、300、600 秒；阿里云与 DNSPod 小于 60 时回退到 `600`。 |
-| `top_n` | `5` | 该平台的目标上传数量；`0` 表示不限，共享上传筛选仍先执行。 |
+| `top_n` | `5` | 该平台的目标上传数量；`0` 表示不限，仅推送阶段测试通过的结果。 |
 | `api_token` | 空 | Cloudflare API Token（敏感）。 |
 | `zone_id` | 空 | Cloudflare Zone ID。 |
 | `routing_enabled` | `false` | 仅 Cloudflare：是否启用分流规则。 |
@@ -133,9 +133,9 @@ DNSPod 走腾讯云 API 3.0（`https://dnspod.tencentcloudapi.com/`，`TC3-HMAC-
 | `routing_enabled` | `false` | 是否启用 Cloudflare 分流规则。 |
 | `routing_rules` | `[]` | Cloudflare 分流规则数组；每条规则可按国家/COLO 筛选并推送到指定记录名。 |
 
-Cloudflare 分流规则按列表顺序排列，可折叠单条规则以便集中编辑；新增规则按钮位于列表末尾，记录类型和白名单/黑名单选择框在窄屏上限制宽度。
+Cloudflare 分流规则按列表顺序排列，可折叠单条规则以便集中编辑；新增规则按钮位于列表末尾，记录类型默认 `ALL` 且在窄屏上限制宽度，白名单/黑名单使用胶囊按钮切换。
 
-DNS 读取区可按所选平台读取 Cloudflare、DNSHE、阿里云 DNS 或 DNSPod 记录，不修改线上 DNS；同页的 DNS 平台自检会在 `cfst-selftest.<推送记录名>` 上临时写入并清理，用于验证四个平台的读取、上传与记录更替，DNSHE 则固定在主域名（子域 zone 顶点）下的 `cfst-selftest.<主域名>`。定时任务和测速后自动推送中的 Cloudflare 平台会复用第一条 Cloudflare 平台条目（本段同步内容）、共享上传策略、`top_n` 和分流规则。`api_token` 会随配置快照保存；导出配置或备份归档前，需要确认文件不会被提交到仓库或公开分享。
+DNS 读取区可按所选平台读取 Cloudflare、DNSHE、阿里云 DNS 或 DNSPod 记录，不修改线上 DNS；同页的 DNS 平台自检会在 `cfst-selftest.<推送记录名>` 上临时写入并清理，用于验证四个平台的读取、上传与记录更替，DNSHE 则固定在主域名（子域 zone 顶点）下的 `cfst-selftest.<主域名>`。定时任务和DNS自动推送中的 Cloudflare 平台会复用第一条 Cloudflare 平台条目（本段同步内容）、`top_n` 和分流规则。`api_token` 会随配置快照保存；导出配置或备份归档前，需要确认文件不会被提交到仓库或公开分享。
 
 `routing_rules` 中常见字段：
 
@@ -176,34 +176,17 @@ DNS 读取区可按所选平台读取 Cloudflare、DNSHE、阿里云 DNS 或 DNS
 | `cloudflare_enabled` | `false` | 手动单任务测速完成后，自动执行 DNS 推送（`dns_providers` 中的全部启用平台）。字段名保留为兼容旧配置。 |
 | `github_enabled` | `false` | 手动单任务测速完成后，自动执行 GitHub 导出。 |
 
-`post_probe_push` 不叠加到定时任务；scheduler 会显式禁用这条自动推送入口，避免和调度推送重复。
+`post_probe_push` 不叠加到金丝雀运维（3 级 / 原定时任务）；调度器会显式禁用这条自动推送入口，避免和调度推送重复。
 
-测速后自动推送会先应用统一上传筛选，再分别使用各 DNS 平台和 GitHub 的目标 Top N。筛选失败时会返回 warning 并停止后续 provider；某个 DNS 平台鉴权失败只影响该平台，其余平台继续推送并返回 `partial`；GitHub 筛选后没有结果时会跳过导出，不提交空文件，也不会回退到未筛选的完整测速结果。
+测速后自动推送直接复用测速阶段通过的结果，按各 DNS 解析平台的记录类型（`A` / `AAAA` / `ALL`）、分流规则（COLO 白名单/黑名单）、`allow_cname` 与各自 Top N（以及 GitHub Top N）推送。某个 DNS 平台鉴权失败只影响该平台，其余平台继续推送并返回 `partial`；GitHub 筛选后没有结果时会跳过导出，不提交空文件。
 
 ## `upload`
 
-| 字段 | 默认值 | 说明 |
-| --- | --- | --- |
-| `shared_filter.enabled` | `false` | 是否启用共享上传筛选。 |
-| `shared_filter.status` | `passed` | 上传状态筛选，当前可用 `passed`、`all`。 |
-| `shared_filter.ip_version` | `any` | IP 版本筛选，支持 `any`、`ipv4`、`ipv6`。 |
-| `shared_filter.colo_allow` | 空 | COLO 白名单，逗号分隔。 |
-| `shared_filter.colo_deny` | 空 | COLO 黑名单，逗号分隔。 |
-| `shared_filter.max_tcp_latency_ms` | `null` | 最大 TCP 延迟；空表示不限制。 |
-| `shared_filter.max_trace_latency_ms` | `null` | 最大追踪延迟；空表示不限制。 |
-| `shared_filter.min_download_mb_s` | `0` | 最低下载速度；单位 MB/s（兼容旧键 `min_download_mbps`）。 |
-| `shared_filter.max_loss_rate` | `null` | 最大丢包率；空表示不限制。 |
-
-统一上传筛选会影响：
-
-- 定时任务中的 DNS 推送（全部启用平台）
-- 定时任务中的 GitHub 导出
-- 手动 GitHub 结果导出
-- 测速后自动推送列表中的 DNS 平台 / GitHub
+旧版 `upload.shared_filter`（「DNS推送策略」）已移除；推送统一遵循「阶段测试过滤 → 域名解析平台配置过滤 → Top N 截取」三级收敛链路。旧配置中的 `upload.shared_filter` 字段在读取和保存时会被兼容清理。
 
 各平台的 Top N 在 `dns_providers[].top_n`；GitHub 的 Top N 在顶层 `github.top_n`。旧 `upload.cloudflare.top_n`、`upload.github.top_n` 仍兼容读取。
 
-DNS 推送会按平台汇总几类结论：筛选后没有可推送 IP 时为跳过（`skipped`），任务被终止或冷却熔断、上传链路没跑完时为 `aborted`，所有平台失败的时为失败，部分平台成功时为 `partial`。定时任务状态、上传通知、Webhook 和 Telegram 通知都按平台列表输出（`providers`），Android 常驻通知同样展示每个平台的状态和条数。通知文案把这几类结论显示为 `✅ 成功`、`⚠️ 部分成功`、`⏭️ 跳过`、`❌ 失败`、`🚫 熔断/终止`，并在正文里附上「扫描 → 候选 → 通过 → 达标」的测速漏斗、本机时区的时间和本次测速总耗时。
+DNS 推送会按平台汇总几类结论：筛选后没有可推送 IP 时为跳过（`skipped`），任务被终止或冷却熔断、上传链路没跑完时为 `aborted`，所有平台失败时为失败，部分平台成功时为 `partial`。金丝雀运维状态、上传通知、Webhook 和 Telegram 通知都按平台列表输出（`providers`），Android 常驻通知同样展示每个平台的状态和条数。通知文案把这几类结论显示为 `✅ 成功`、`⚠️ 部分成功`、`⏭️ 跳过`、`❌ 失败`、`🚫 熔断/终止`，并在正文里附上「扫描 → 候选 → 通过 → 达标」的测速漏斗、本机时区的时间和本次测速总耗时。
 
 DNS 读取页不执行推送，因此不走该筛选器。
 
@@ -375,25 +358,36 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 
 Android 端固定从 app 私有运行时目录读取配置、档案、任务快照和调试日志。SAF 持久化授权只用于导出目录；如果 `target_uri` 权限失效，CSV、测速文件或调试日志导出会要求重新选择导出目录。
 
-## `scheduler`
+## `canary_ops`（及兼容段 `scheduler`）
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `enabled` | `false` | 是否启用自动调度。 |
-| `interval_minutes` | `0` | 间隔调度分钟数，`0` 表示不按间隔触发。 |
-| `daily_times` | `[]` | 每日固定触发时间列表，兼容旧字段 `dailyTimes`。 |
-| `skip_if_active` | `true` | 当前已有任务运行时是否跳过本次调度。 |
-| `auto_dns_push` | `true` | 调度任务完成后是否自动执行 DNS 推送。 |
-| `auto_github_export` | `true` | 调度任务完成后是否自动执行 GitHub 结果导出。 |
-| `config_source` | `draft_preferred` | 定时任务配置来源；草稿存在且新于正式配置时优先使用草稿，否则使用正式配置。 |
-| `post_run_source_profile_action` | `update_recent_run_source_profile` | 定时任务完成后更新固定 ID `source-profile-recent-run` 的最近运行输入组。 |
+| `enabled` | `false` | 是否启用金丝雀运维（含原定时任务）。 |
+| `provider_ids` | `[]` | 1·2 级巡检勾选的已启用 DNS 解析平台 ID 列表，覆盖主域名与已启用分流规则域名。 |
+| `level1_interval_minutes` | `0` | 1 级（轻量边缘巡检，仅第二阶段探测）固定间隔分钟数，`0` 表示关闭。 |
+| `level1_fail_threshold` | `3` | 1 级连续 `403 (1034)` 防抖阈值，达到次数才剔除异常 IP。 |
+| `level2_interval_minutes` | `0` | 2 级（线上 IP 完整测速，含 1 级能力）固定间隔分钟数，`0` 表示不按间隔触发。 |
+| `level2_daily_times` | `[]` | 2 级每日固定触发时间列表。 |
+| `level2_min_download_mb_s` | `0` | 2 级最低下载速度阈值（MB/s）。 |
+| `level3_interval_minutes` | `0` | 3 级（全量补货 / 原定时任务）固定间隔分钟数，`0` 表示不按间隔触发。 |
+| `level3_daily_times` | `[]` | 3 级每日固定触发时间列表。 |
+| `min_keep_ips` | `1` | 单域名最低保留有效 `A/AAAA` 记录数，低于阈值时自动唤醒 3 级补货。 |
+| `cooldown_minutes` | `30` | 3 级冷却期分钟数，冷却期内禁止 1·2 级自动唤醒 3 级。 |
+| `skip_if_active` | `true` | 当前已有任务运行或暂停时是否跳过本次调度。 |
+| `auto_dns_push` | `true` | 3 级任务完成后是否自动执行 DNS 推送。 |
+| `auto_github_export` | `true` | 3 级任务完成后是否自动执行 GitHub 结果导出。 |
+| `config_source` | `draft_preferred` | 调度配置来源；草稿存在且新于正式配置时优先使用草稿，否则使用正式配置。 |
+| `post_run_source_profile_action` | `update_recent_run_source_profile` | 3 级任务完成后更新固定 ID `source-profile-recent-run` 的最近运行输入组。 |
 
 补充说明：
 
-- `auto_dns_push = false` 会跳过本次定时任务的 DNS 推送。
-- `auto_github_export = false` 会跳过本次定时任务的 GitHub 导出。
+- 旧配置中的 `scheduler` 段在加载时会自动平滑迁移至 `canary_ops` 的 3 级调度；保存时会同步写回兼容的 `scheduler` 镜像字段。
+- `allow_cname` 边界：未开启 `allow_cname` 时，纯 `CNAME` 域名严格跳过不修改；开启后视作 `0` 条有效 `A/AAAA` 记录并触发 3 级补货替换。
+- 当 3 级全量测速未获得任何合格 IP 时，会强制进入冷却期并发送任务失败告警通知。
+- `auto_dns_push = false` 会跳过 3 级定期任务的 DNS 推送（1·2 级低于保留阈值自动唤醒补货仍会执行 DNS 推送）。
+- `auto_github_export = false` 会跳过本次 3 级任务的 GitHub 导出。
 - 定时测速被终止（手动终止或连续失败冷却熔断）时，`last_probe_status` 与本次启用的下游渠道记为 `aborted`，并照常发送一条带测速漏斗的「熔断/终止」通知，用来区分「没有可推送结果」和「链路没跑完」。
-- Android 使用系统 WorkManager 注册下一次自动调度；`auto_dns_push` 和 `auto_github_export` 控制测速完成后的 DNS 推送和 GitHub 导出。触发时间可能受系统省电和厂商后台策略影响，建议在“异常保护”中申请电池优化豁免并加入厂商后台白名单。
+- Android 使用系统 WorkManager 注册下一次自动调度（覆盖 1/2/3 级）；触发时间可能受系统省电和厂商后台策略影响，建议在“异常保护”中申请电池优化豁免并加入厂商后台白名单。
 
 ## 风险与建议
 

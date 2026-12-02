@@ -25,10 +25,7 @@ import {
   normalizeTelegramRecipientMode,
   normalizeThemeMode,
   normalizeTraceColoMode,
-  normalizeUploadIPVersion,
-  normalizeUploadStatus,
   normalizeUTCOffsetMinutes,
-  toOptionalNonNegativeNumber,
   toOptionalPositiveInteger,
 } from "./scalars";
 import { normalizeSourceConfig, normalizeSourceProfileStore } from "./sources";
@@ -50,7 +47,6 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
   const upload = toObjectRecord(source.upload);
   const uploadCloudflare = toObjectRecord(upload.cloudflare);
   const uploadGitHub = toObjectRecord(upload.github);
-  const uploadSharedFilter = isObject(upload.shared_filter) ? upload.shared_filter : isObject(upload.sharedFilter) ? upload.sharedFilter : {};
   const exportConfig = toObjectRecord(source.export);
   const githubExport = toObjectRecord(exportConfig.github);
   const backup = toObjectRecord(source.backup);
@@ -63,6 +59,30 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
   const sourceIPMode = resolveSourceGroupIPMode(source.source_ip_mode ?? source.sourceIpMode, sources);
   const scheduler = toObjectRecord(source.scheduler);
   const schedulerDailyTimes = scheduler.daily_times ?? scheduler.dailyTimes;
+  const rawCanary = source.canary_ops ?? source.canaryOps;
+  const hasCanary = isObject(rawCanary);
+  const canary = toObjectRecord(rawCanary);
+  const canaryProviderIds = canary.provider_ids ?? canary.providerIds ?? canary.providerIDs;
+  const canaryLevel2DailyTimes = canary.level2_daily_times ?? canary.level2DailyTimes;
+  const canaryLevel3DailyTimes = canary.level3_daily_times ?? canary.level3DailyTimes ?? schedulerDailyTimes;
+  const normalizedCanary = {
+    auto_dns_push: toBoolean(hasCanary ? (canary.auto_dns_push ?? canary.autoDnsPush) : (scheduler.auto_dns_push ?? scheduler.autoDnsPush), true),
+    auto_github_export: toBoolean(hasCanary ? (canary.auto_github_export ?? canary.autoGithubExport) : (scheduler.auto_github_export ?? scheduler.autoGithubExport), true),
+    config_source: toStringValue(hasCanary ? (canary.config_source ?? canary.configSource) : (scheduler.config_source ?? scheduler.configSource)) || "draft_preferred",
+    cooldown_minutes: nonNegativeInteger(canary.cooldown_minutes ?? canary.cooldownMinutes, 30),
+    enabled: toBoolean(hasCanary ? canary.enabled : scheduler.enabled, false),
+    level1_fail_threshold: positiveInteger(canary.level1_fail_threshold ?? canary.level1FailThreshold, 3),
+    level1_interval_minutes: nonNegativeInteger(canary.level1_interval_minutes ?? canary.level1IntervalMinutes, 0),
+    level2_daily_times: normalizeSchedulerDailyTimes(canaryLevel2DailyTimes),
+    level2_interval_minutes: nonNegativeInteger(canary.level2_interval_minutes ?? canary.level2IntervalMinutes, 0),
+    level2_min_download_mb_s: nonNegativeNumber(canary.level2_min_download_mb_s ?? canary.level2MinDownloadMBs ?? canary.level2MinDownloadMbs, 0),
+    level3_daily_times: normalizeSchedulerDailyTimes(hasCanary ? canaryLevel3DailyTimes : schedulerDailyTimes),
+    level3_interval_minutes: nonNegativeInteger(hasCanary ? (canary.level3_interval_minutes ?? canary.level3IntervalMinutes) : (scheduler.interval_minutes ?? scheduler.intervalMinutes), 0),
+    min_keep_ips: nonNegativeInteger(canary.min_keep_ips ?? canary.minKeepIps ?? canary.minKeepIPs, 1),
+    post_run_source_profile_action: toStringValue(hasCanary ? (canary.post_run_source_profile_action ?? canary.postRunSourceProfileAction) : (scheduler.post_run_source_profile_action ?? scheduler.postRunSourceProfileAction)) || "update_recent_run_source_profile",
+    provider_ids: Array.isArray(canaryProviderIds) ? toStringArray(canaryProviderIds, { trim: true }).filter(Boolean) : [],
+    skip_if_active: toBoolean(hasCanary ? (canary.skip_if_active ?? canary.skipIfActive) : (scheduler.skip_if_active ?? scheduler.skipIfActive), true),
+  };
   const ui = toObjectRecord(source.ui);
   const timeouts = toObjectRecord(probe.timeouts);
   const concurrency = toObjectRecord(probe.concurrency);
@@ -206,17 +226,6 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       github: {
         top_n: normalizedGitHubTopN,
       },
-      shared_filter: {
-        colo_allow: toStringValue(uploadSharedFilter.colo_allow ?? uploadSharedFilter.coloAllow),
-        colo_deny: toStringValue(uploadSharedFilter.colo_deny ?? uploadSharedFilter.coloDeny),
-        enabled: toBoolean(uploadSharedFilter.enabled, false),
-        ip_version: normalizeUploadIPVersion(uploadSharedFilter.ip_version ?? uploadSharedFilter.ipVersion),
-        max_loss_rate: toOptionalNonNegativeNumber(uploadSharedFilter.max_loss_rate ?? uploadSharedFilter.maxLossRate),
-        max_tcp_latency_ms: toOptionalPositiveInteger(uploadSharedFilter.max_tcp_latency_ms ?? uploadSharedFilter.maxTcpLatencyMs),
-        max_trace_latency_ms: toOptionalPositiveInteger(uploadSharedFilter.max_trace_latency_ms ?? uploadSharedFilter.maxTraceLatencyMs),
-        min_download_mb_s: nonNegativeNumber(uploadSharedFilter.min_download_mb_s ?? uploadSharedFilter.minDownloadMBs ?? uploadSharedFilter.minDownloadMbs ?? uploadSharedFilter.min_download_mbps ?? uploadSharedFilter.minDownloadMbps, 0),
-        status: normalizeUploadStatus(uploadSharedFilter.status),
-      },
     },
     export: {
       csv_encoding: normalizeCSVEncoding(exportConfig.csv_encoding ?? exportConfig.csvEncoding),
@@ -307,15 +316,16 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
     },
     source_ip_mode: sourceIPMode,
     sources: sources.map((entry) => (sourceIPMode ? { ...entry, ip_mode: sourceIPMode } : entry)),
+    canary_ops: normalizedCanary,
     scheduler: {
-      auto_dns_push: toBoolean(scheduler.auto_dns_push ?? scheduler.autoDnsPush, true),
-      auto_github_export: toBoolean(scheduler.auto_github_export ?? scheduler.autoGithubExport, true),
-      config_source: toStringValue(scheduler.config_source ?? scheduler.configSource) || "draft_preferred",
-      daily_times: normalizeSchedulerDailyTimes(schedulerDailyTimes),
-      enabled: toBoolean(scheduler.enabled, false),
-      interval_minutes: nonNegativeInteger(scheduler.interval_minutes ?? scheduler.intervalMinutes, 0),
-      post_run_source_profile_action: toStringValue(scheduler.post_run_source_profile_action ?? scheduler.postRunSourceProfileAction) || "update_recent_run_source_profile",
-      skip_if_active: toBoolean(scheduler.skip_if_active ?? scheduler.skipIfActive, true),
+      auto_dns_push: normalizedCanary.auto_dns_push,
+      auto_github_export: normalizedCanary.auto_github_export,
+      config_source: normalizedCanary.config_source,
+      daily_times: [...normalizedCanary.level3_daily_times],
+      enabled: normalizedCanary.enabled,
+      interval_minutes: normalizedCanary.level3_interval_minutes,
+      post_run_source_profile_action: normalizedCanary.post_run_source_profile_action,
+      skip_if_active: normalizedCanary.skip_if_active,
     },
     ui: {
       auto_detect_source_name: toBoolean(ui.auto_detect_source_name ?? ui.autoDetectSourceName, true),

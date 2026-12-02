@@ -1001,7 +1001,11 @@ details.ui-collapse[open]::details-content {
   }
 
   .touch-bottom-buffer {
-    padding-bottom: 1rem;
+    padding-bottom: calc(5.5rem + max(0px, env(safe-area-inset-bottom, 0px), var(--cfst-safe-bottom)));
+  }
+
+  .source-card-scroll-target {
+    scroll-margin-bottom: calc(6rem + max(0px, env(safe-area-inset-bottom, 0px), var(--cfst-safe-bottom)));
   }
 
   html[data-cfst-android="true"] {
@@ -1037,12 +1041,11 @@ details.ui-collapse[open]::details-content {
 .android-select-overlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 90;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 1rem;
-  padding-bottom: calc(1rem + var(--cfst-safe-bottom));
+  padding: 1rem 0 0;
   background: rgba(15, 23, 42, 0.4);
 }
 
@@ -1053,7 +1056,9 @@ details.ui-collapse[open]::details-content {
   max-height: min(72%, 34rem);
   overflow: hidden;
   border: 1px solid var(--border-default);
-  border-radius: 1.25rem;
+  border-bottom: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px), var(--cfst-safe-bottom));
   background: var(--app-elevated-bg);
   color: var(--text-primary);
   box-shadow: var(--shadow-panel);

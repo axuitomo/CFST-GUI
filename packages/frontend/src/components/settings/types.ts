@@ -23,7 +23,7 @@ export interface SettingsTimestampFormatOptions {
   includeSeconds?: boolean;
 }
 
-export type SettingsSectionKey = "updates" | "viewport" | "appearance" | "storage" | "colo" | "backup" | "sources" | "cloudflare" | "probe" | "scheduler" | "export" | "github" | "postPush" | "upload" | "protection" | "debug" | "telegram" | "tls" | "dns" | "webhook";
+export type SettingsSectionKey = "updates" | "viewport" | "appearance" | "storage" | "colo" | "backup" | "sources" | "cloudflare" | "probe" | "canaryOps" | "export" | "github" | "postPush" | "protection" | "debug" | "telegram" | "tls" | "dns" | "webhook";
 
 export interface SettingsSectionController {
   isOpen: (section: SettingsSectionKey) => boolean;
@@ -70,11 +70,16 @@ export function statusText(value: string) {
 export function workflowLabel(value: string) {
   const labels: Record<string, string> = {
     aborted: "已终止",
+    canary_level1: "1 级边缘巡检",
+    canary_level2: "2 级线上测速",
     cancelled: "已终止",
     completed: "完成",
     draft: "草稿配置",
     draft_preferred: "草稿优先",
     formal: "正式配置",
+    level1: "1 级（轻量边缘巡检）",
+    level2: "2 级（线上 IP 完整测速）",
+    level3: "3 级（全量补货）",
     post_run_source_profiles: "更新最近运行输入组",
     saved: "正式配置",
     skipped: "跳过",
