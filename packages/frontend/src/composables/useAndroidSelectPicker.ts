@@ -28,7 +28,6 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   let androidViewportState: AndroidViewportState | null = null;
   let androidViewportBaseline: AndroidViewportBaseline = { height: 0, width: 0 };
   let androidSelectElement: HTMLSelectElement | null = null;
-  let activeSelectGesture = false;
   let pendingFocusTarget: HTMLElement | null = null;
 
   function focusedTextControl(): HTMLElement | null {
@@ -103,7 +102,6 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function closeAndroidSelectPicker() {
-    activeSelectGesture = false;
     androidSelectPicker.open = false;
     androidSelectPicker.options = [];
     androidSelectPicker.value = "";
@@ -132,57 +130,44 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     androidSelectPicker.open = true;
   }
 
-  function handleAndroidSelectPointerDown(event: PointerEvent) {
+  function targetSelectElement(event: Event): HTMLSelectElement | null {
     if (!deps.isAndroidApp()) {
-      return;
+      return null;
     }
     const target = event.target;
     if (!(target instanceof Element)) {
-      return;
+      return null;
     }
     const selectElement = target.closest("select");
-    if (!(selectElement instanceof HTMLSelectElement)) {
+    return selectElement instanceof HTMLSelectElement ? selectElement : null;
+  }
+
+  function handleAndroidSelectPointerDown(event: PointerEvent) {
+    const selectElement = targetSelectElement(event);
+    if (!selectElement) {
+      return;
+    }
+    // 仅在按下阶段阻止原生聚焦与 mousedown，不在 pointerdown 提前挂载遮罩；
+    // 否则触摸抬起后合成的 click 会落到刚挂载的遮罩或选项上，导致底部弹窗闪退或误选。
+    event.preventDefault();
+    event.stopPropagation();
+    selectElement.blur();
+  }
+
+  function handleAndroidSelectClick(event: MouseEvent) {
+    const selectElement = targetSelectElement(event);
+    if (!selectElement) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
     selectElement.blur();
-    if (!selectElement.disabled) {
-      activeSelectGesture = true;
-    }
     openAndroidSelectPicker(selectElement);
-  }
-
-  function handleAndroidSelectClick(event: MouseEvent) {
-    if (!deps.isAndroidApp()) {
-      return;
-    }
-    activeSelectGesture = false;
-    const target = event.target;
-    if (!(target instanceof Element)) {
-      return;
-    }
-    const selectElement = target.closest("select");
-    if (!(selectElement instanceof HTMLSelectElement)) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    openAndroidSelectPicker(selectElement);
-  }
-
-  function handleAndroidGestureEnd() {
-    activeSelectGesture = false;
   }
 
   function handleAndroidGestureCancel() {
-    const hadActiveGesture = activeSelectGesture;
-    activeSelectGesture = false;
     pendingFocusTarget = null;
     clearFocusScrollTimers();
-    if (hadActiveGesture) {
-      closeAndroidSelectPicker();
-    }
     scheduleAndroidViewportState();
   }
 
@@ -247,14 +232,12 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleAndroidWindowBlur() {
-    activeSelectGesture = false;
     pendingFocusTarget = null;
     clearFocusScrollTimers();
   }
 
   function handleAndroidVisibilityChange() {
     if (document.visibilityState === "hidden") {
-      activeSelectGesture = false;
       pendingFocusTarget = null;
       clearFocusScrollTimers();
       return;
@@ -275,9 +258,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     window.addEventListener("blur", handleAndroidWindowBlur);
     document.addEventListener("visibilitychange", handleAndroidVisibilityChange);
     document.addEventListener("pointerdown", handleAndroidSelectPointerDown, true);
-    document.addEventListener("pointerup", handleAndroidGestureEnd, true);
     document.addEventListener("pointercancel", handleAndroidGestureCancel, true);
-    document.addEventListener("touchend", handleAndroidGestureEnd, true);
     document.addEventListener("touchcancel", handleAndroidGestureCancel, true);
     document.addEventListener("click", handleAndroidSelectClick, true);
     document.addEventListener("keydown", handleAndroidSelectKeydown);
@@ -296,9 +277,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     window.removeEventListener("blur", handleAndroidWindowBlur);
     document.removeEventListener("visibilitychange", handleAndroidVisibilityChange);
     document.removeEventListener("pointerdown", handleAndroidSelectPointerDown, true);
-    document.removeEventListener("pointerup", handleAndroidGestureEnd, true);
     document.removeEventListener("pointercancel", handleAndroidGestureCancel, true);
-    document.removeEventListener("touchend", handleAndroidGestureEnd, true);
     document.removeEventListener("touchcancel", handleAndroidGestureCancel, true);
     document.removeEventListener("click", handleAndroidSelectClick, true);
     document.removeEventListener("keydown", handleAndroidSelectKeydown);
@@ -309,7 +288,6 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     }
     clearFocusScrollTimers();
     pendingFocusTarget = null;
-    activeSelectGesture = false;
     androidViewportState = null;
     androidViewportBaseline = { height: 0, width: 0 };
     delete document.documentElement.dataset.cfstAndroid;

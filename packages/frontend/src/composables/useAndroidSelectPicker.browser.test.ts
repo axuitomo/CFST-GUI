@@ -1,5 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { createVaporApp, vaporInteropPlugin } from "vue";
+import AndroidSelectSheet from "../components/ui/AndroidSelectSheet.vue";
 import { useAndroidSelectPicker } from "./useAndroidSelectPicker";
+import "../styles.css";
 
 let cleanup: (() => void) | undefined;
 const host = document.createElement("div");
@@ -43,7 +47,7 @@ afterEach(() => {
   delete document.documentElement.dataset.cfstAndroidKeyboard;
 });
 
-test("install 标记 Android 视口，pointerdown 打开仿真面板并映射选项", () => {
+test("install 标记 Android 视口，pointerdown 仅屏蔽原生交互，click 打开仿真面板并映射选项", () => {
   const picker = setup();
   expect(document.documentElement.dataset.cfstAndroid).toBe("true");
   const select = makeSelect(
@@ -54,7 +58,14 @@ test("install 标记 Android 视口，pointerdown 打开仿真面板并映射选
     ],
     "all",
   );
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  const pointerDown = new PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+  select.dispatchEvent(pointerDown);
+  expect(pointerDown.defaultPrevented).toBe(true);
+  expect(picker.androidSelectPicker.open).toBe(false);
+
+  const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true });
+  select.dispatchEvent(clickEvent);
+  expect(clickEvent.defaultPrevented).toBe(true);
   expect(picker.androidSelectPicker.open).toBe(true);
   expect(picker.androidSelectPicker.title).toBe("区域");
   expect(picker.androidSelectPicker.value).toBe("all");
@@ -65,8 +76,27 @@ test("install 标记 Android 视口，pointerdown 打开仿真面板并映射选
   ]);
 });
 
-test("选择选项写回 select 并派发 input/change，面板关闭", () => {
-  const picker = setup();
+test("挂载 AndroidSelectSheet 后真实点击 select 不会穿透触发遮罩关闭，选完选项写回并关闭", async () => {
+  const picker = useAndroidSelectPicker({ isAndroidApp: () => true });
+  picker.installAndroidViewportTracking();
+  const sheetHost = document.createElement("div");
+  document.body.append(sheetHost);
+  const app = createVaporApp(AndroidSelectSheet, {
+    open: () => picker.androidSelectPicker.open,
+    options: () => picker.androidSelectPicker.options,
+    title: () => picker.androidSelectPicker.title,
+    value: () => picker.androidSelectPicker.value,
+    onChoose: () => picker.chooseAndroidSelectOption,
+    onClose: () => picker.closeAndroidSelectPicker,
+  }).use(vaporInteropPlugin);
+  app.mount(sheetHost);
+  cleanup = () => {
+    app.unmount();
+    sheetHost.remove();
+    picker.uninstallAndroidViewportTracking();
+    host.replaceChildren();
+  };
+
   const select = makeSelect(
     [
       { label: "全部", value: "all" },
@@ -77,12 +107,24 @@ test("选择选项写回 select 并派发 input/change，面板关闭", () => {
   const events: string[] = [];
   select.addEventListener("input", () => events.push("input"));
   select.addEventListener("change", () => events.push("change"));
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-  picker.chooseAndroidSelectOption(picker.androidSelectPicker.options[1]);
+
+  await userEvent.click(select);
+  const dialog = page.getByRole("dialog", { name: "区域" });
+  await expect.element(dialog).toBeVisible();
+  expect(picker.androidSelectPicker.open).toBe(true);
+
+  await userEvent.click(dialog.getByRole("option", { name: "电信" }));
+  await expect.element(dialog).not.toBeInTheDocument();
   expect(select.value).toBe("ct");
   expect(events).toEqual(["input", "change"]);
   expect(picker.androidSelectPicker.open).toBe(false);
   expect(picker.androidSelectPicker.options).toEqual([]);
+
+  await userEvent.click(select);
+  await expect.element(dialog).toBeVisible();
+  const overlay = sheetHost.querySelector(".android-select-overlay") as HTMLElement;
+  overlay.click();
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 test("禁用选项不写回，Escape 关闭面板", () => {
@@ -94,7 +136,7 @@ test("禁用选项不写回，Escape 关闭面板", () => {
     ],
     "all",
   );
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  select.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   picker.chooseAndroidSelectOption(picker.androidSelectPicker.options[1]);
   expect(select.value).toBe("all");
   expect(picker.androidSelectPicker.open).toBe(true);
@@ -106,7 +148,7 @@ test("disabled select 与非 Android 环境不打开面板", () => {
   const picker = setup();
   const disabledSelect = makeSelect([{ label: "全部", value: "all" }], "all");
   disabledSelect.disabled = true;
-  disabledSelect.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  disabledSelect.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(picker.androidSelectPicker.open).toBe(false);
   cleanup?.();
   cleanup = undefined;
@@ -114,7 +156,7 @@ test("disabled select 与非 Android 环境不打开面板", () => {
 
   const desktop = setup(false);
   const select = makeSelect([{ label: "全部", value: "all" }], "all");
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  select.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(desktop.androidSelectPicker.open).toBe(false);
 });
 
@@ -127,7 +169,7 @@ test("无 label 时标题回退 aria-label", () => {
   option.textContent = "Cloudflare";
   select.append(option);
   host.append(select);
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  select.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(picker.androidSelectPicker.title).toBe("推送平台");
 });
 
@@ -137,25 +179,23 @@ test("uninstall 清理 dataset 与监听，面板不再响应", () => {
   picker.uninstallAndroidViewportTracking();
   expect(document.documentElement.dataset.cfstAndroid).toBeUndefined();
   expect(document.documentElement.dataset.cfstAndroidKeyboard).toBeUndefined();
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  select.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(picker.androidSelectPicker.open).toBe(false);
   cleanup = undefined;
   host.replaceChildren();
 });
 
-test("pointercancel 与 touchcancel 会中止未完成的手势并关闭仿真面板", () => {
+test("pointercancel 与 touchcancel 不会提前弹出或误关已打开的仿真面板", () => {
   const picker = setup();
   const select = makeSelect([{ label: "全部", value: "all" }], "all");
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-  expect(picker.androidSelectPicker.open).toBe(true);
-
+  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
   document.dispatchEvent(new Event("pointercancel", { bubbles: true }));
   expect(picker.androidSelectPicker.open).toBe(false);
 
-  select.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  select.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   expect(picker.androidSelectPicker.open).toBe(true);
   document.dispatchEvent(new Event("touchcancel", { bubbles: true }));
-  expect(picker.androidSelectPicker.open).toBe(false);
+  expect(picker.androidSelectPicker.open).toBe(true);
 });
 
 test("输入框聚焦后在视口稳定时按需无动画滚入可视区，未被遮挡时不冗余滚动", () => {

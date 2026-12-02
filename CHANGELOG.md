@@ -2,6 +2,16 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [2.2.2] - 2026-12-02
+
+本版聚焦移动端下拉选择器交互稳定性、结果页历史展示边界与依赖安全加固：修复 Android 底部弹出选择器点击闪退问题、完善跨批次历史过滤与切页恢复边界，并覆盖升级构建依赖修复 CI 安全审计门禁。
+
+### 修复
+
+- 修复 Android 端 `AndroidSelectSheet` 底部选择弹窗在触摸点击后约 0.1 秒闪退关闭的问题：`pointerdown` 阶段仅屏蔽原生聚焦与 `mousedown`，统一在 `click` 阶段挂载弹窗，避免抬手合成 `click` 落到新挂载的遮罩层触发关闭。
+- 修复结果页跨批次历史的边界问题：历史范围过滤当前批次失败行并校验时间窗起点，将同批次排除由整批剔除改为行级覆盖（`address + source_port + test_port`），统一多端口去重端口回退口径，切回结果页按需自动恢复任务结果且跳过空结果集历史合并。
+- 覆盖升级 `cross-spawn` 与 `glob` 依赖版本以通过 CI 安全审计门禁。
+
 ## [2.2.1] - 2026-12-01
 
 本版聚焦测速精度、跨端界面稳定性与安全性加固：重命名下载速度阈值字段 `min_download_mb_s`、调整单 IP 下载并发默认值与 Stage 2/3 超时窗口、修复 Android WebView 系统栏与软键盘避让残留及少量 IP 虚拟表格高度塌陷，并修补 WebUI 路径沙箱与更新校验等缺陷。

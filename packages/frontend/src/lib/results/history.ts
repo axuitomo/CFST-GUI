@@ -209,12 +209,27 @@ function matchesIpFilter(address: string, filter: ProbeResultIPFilter): boolean 
   return true;
 }
 
+function effectivePort(row: Pick<ProbeResult, "source_port" | "test_port">): number | null {
+  return portOrNull(row.test_port) ?? portOrNull(row.source_port);
+}
+
+function isEligibleHistoryRow(row: ResultDisplayRow): boolean {
+  const address = (row.address || "").trim();
+  const stageStatus = (row.stage_status || "").trim().toLowerCase();
+  const measuredAt = row.measured_at ?? 0;
+  return Boolean(address) && measuredAt > 0 && !stageStatus.includes("failed");
+}
+
+function batchRowKey(row: Pick<ProbeResult, "address" | "source_port" | "test_port">): string {
+  return `${(row.address || "").trim()}|${portOrNull(row.source_port) ?? ""}|${portOrNull(row.test_port) ?? ""}`;
+}
+
 // 同一 IP 在同批次可能按输入源端口/测速端口重复出现;只有多端口场景才把端口并入去重键。
 function dedupeKey(row: ResultDisplayRow, withPort: boolean): string {
   if (!withPort) {
     return row.address;
   }
-  const port = portOrNull(row.test_port) ?? portOrNull(row.source_port);
+  const port = effectivePort(row);
   return port === null ? row.address : `${row.address}:${port}`;
 }
 
@@ -289,10 +304,12 @@ export function buildResultDisplay(options: ResultDisplayOptions): ResultDisplay
 
   const start = historyRangeStart(options.range, options.now);
   const batchId = options.currentBatchId.trim();
-  const historyRows = options.historyRecords.filter((record) => record.timestamp >= start && (!batchId || record.batch_id !== batchId)).map(recordToRow);
-  const merged = [...historyRows, ...currentRows];
+  const eligibleCurrentRows = currentRows.filter((row) => isEligibleHistoryRow(row) && (row.measured_at ?? 0) >= start);
+  const currentBatchKeys = new Set(eligibleCurrentRows.map(batchRowKey));
+  const historyRows = options.historyRecords.filter((record) => record.timestamp >= start && (!batchId || record.batch_id !== batchId || !currentBatchKeys.has(batchRowKey(record)))).map(recordToRow);
+  const merged = [...historyRows, ...eligibleCurrentRows];
   const scoped = merged.filter((row) => matchesIpFilter(row.address, options.ipFilter));
-  const ports = new Set(scoped.map((row) => portOrNull(row.test_port)).filter((port) => port !== null));
+  const ports = new Set(scoped.map(effectivePort).filter((port) => port !== null));
   const withPort = ports.size > 1;
   const keyOf = (row: ResultDisplayRow) => dedupeKey(row, withPort);
   const occurrences = new Map<string, number>();

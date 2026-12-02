@@ -520,6 +520,14 @@ watch(selectedView, (view, previousView) => {
   }
   if (view === "results") {
     refreshResultDisplayNow();
+    const activeTaskId = task.taskId.trim() || taskSnapshot.value?.task_id?.trim() || "";
+    const needsCurrentRows = resultTimeRange.value === "current" || task.active || summary.passed > 0 || summary.exported > 0;
+    if (previousView && previousView !== "results" && resultRows.value.length === 0 && needsCurrentRows && (activeTaskId || task.exportPath.trim())) {
+      void refreshTaskData(activeTaskId);
+    }
+    if (resultTimeRange.value !== "current") {
+      void refreshResultHistory();
+    }
   }
 });
 

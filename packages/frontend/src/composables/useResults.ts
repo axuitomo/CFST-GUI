@@ -57,6 +57,9 @@ export function useResults(deps: ResultsDeps) {
   // 结果落地即写进后端历史:同批次按行合并,分页与筛选只会补充子集;仍用快照时间,避免旧结果被当成新测速。
   // 历史写入失败不能影响结果页本身,所以是 fire-and-forget,只留一条日志。
   function recordHistory(batchId: string, rows: ProbeResult[]) {
+    if (rows.length === 0) {
+      return;
+    }
     const batchTime = Date.parse(deps.taskSnapshot.value?.updated_at || "");
     void mergeResultHistoryBatch(batchId, rows, Number.isFinite(batchTime) ? batchTime : Date.now())
       .then((result) => {

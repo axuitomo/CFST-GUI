@@ -135,4 +135,13 @@ describe("useResults", () => {
     expect(deps.refreshResultHistory).not.toHaveBeenCalled();
     expect(api.resultRows.value.map((entry) => entry.address)).toEqual(["1.1.1.1"]);
   });
+
+  it("空结果集不触发后端历史合并请求", () => {
+    const { deps } = makeDeps();
+    const api = useResults(deps);
+
+    api.applyCurrentTaskResultWorkspace("task-empty", [], 0);
+
+    expect(mergeResultHistoryBatch).not.toHaveBeenCalled();
+  });
 });

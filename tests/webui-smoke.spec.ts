@@ -246,3 +246,133 @@ test("restores task events after an initial subscription failure", async ({ page
   await expect(page.locator("header h1")).toHaveText("输入源");
   expect(subscriptions).toBe(1);
 });
+
+test.describe("android touch select sheets", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("keeps results page bottom sheets open after touch tap", async ({ page }) => {
+    await page.route("**/api/platform/GetAppInfo", async (route) => {
+      await route.fulfill({
+        json: {
+          code: "TEST_OK",
+          data: {
+            current_version: "test",
+            install_mode: "android",
+            platform: "android",
+            release_url: "",
+          },
+          message: "",
+          ok: true,
+          schema_version: schemaVersion,
+          task_id: null,
+          warnings: [],
+        },
+      });
+    });
+
+    const appInfo = page.waitForResponse((response) => response.url().includes("/api/platform/GetAppInfo"));
+    await page.goto("/");
+    await appInfo;
+
+    await page.getByRole("button", { name: "结果", exact: true }).tap();
+    await expect(page.getByRole("heading", { name: "当前测速结果" })).toBeVisible();
+
+    for (const label of ["排序", "国家/地区", "时间范围"]) {
+      await page.getByLabel(label, { exact: true }).tap();
+      const dialog = page.getByRole("dialog", { name: label });
+      await expect(dialog).toBeVisible();
+      await page.waitForTimeout(200);
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "关闭" }).tap();
+      await expect(dialog).toHaveCount(0);
+    }
+
+    await page.getByLabel("排序", { exact: true }).tap();
+    const sortDialog = page.getByRole("dialog", { name: "排序" });
+    await expect(sortDialog).toBeVisible();
+    await sortDialog.getByRole("option", { name: "追踪延迟" }).tap();
+    await expect(sortDialog).toHaveCount(0);
+    await expect(page.getByLabel("排序", { exact: true })).toHaveValue("trace");
+  });
+});
+
+test("reloads current task results when returning to the results view", async ({ page }) => {
+  const snapshot = {
+    completed_at: "2026-12-01T12:00:00Z",
+    current_stage: "completed",
+    progress: { failed: 0, passed: 1, processed: 1, qualified_target: 1, total: 1 },
+    runtime_attached: false,
+    session_state: "persisted_only",
+    started_at: "2026-12-01T11:59:00Z",
+    status: "completed",
+    task_id: "task-restore-1",
+    updated_at: "2026-12-01T12:00:00Z",
+  };
+  await page.route("**/api/command/task.list", async (route) => {
+    await route.fulfill({
+      json: {
+        code: "TEST_OK",
+        data: { items: [snapshot] },
+        message: "",
+        ok: true,
+        schema_version: schemaVersion,
+        task_id: snapshot.task_id,
+        warnings: [],
+      },
+    });
+  });
+  await page.route("**/api/command/task.get", async (route) => {
+    await route.fulfill({
+      json: {
+        code: "TEST_OK",
+        data: snapshot,
+        message: "",
+        ok: true,
+        schema_version: schemaVersion,
+        task_id: snapshot.task_id,
+        warnings: [],
+      },
+    });
+  });
+  await page.route("**/api/command/task.results", async (route) => {
+    await route.fulfill({
+      json: {
+        code: "TEST_OK",
+        data: {
+          count: 1,
+          results: [
+            {
+              address: "1.1.1.1",
+              colo: "HKG",
+              download_mbps: 42.5,
+              export_status: "exported",
+              max_download_mbps: 60.0,
+              source_port: null,
+              stage_status: "completed",
+              tcp_latency_ms: 15.2,
+              test_port: 443,
+              trace_latency_ms: 28.4,
+            },
+          ],
+          total_count: 1,
+        },
+        message: "",
+        ok: true,
+        schema_version: schemaVersion,
+        task_id: "task-restore-1",
+        warnings: [],
+      },
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "当前结果", exact: true }).click();
+  await expect(page.locator("tbody tr.desktop-data-row")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "系统配置", exact: true }).click();
+  await expect(page.locator("header h1")).toHaveText("系统配置");
+
+  await page.getByRole("button", { name: "当前结果", exact: true }).click();
+  await expect(page.locator("header h1")).toHaveText("当前测速结果");
+  await expect(page.locator("tbody tr.desktop-data-row")).toHaveCount(1);
+});

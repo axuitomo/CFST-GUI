@@ -238,4 +238,64 @@ describe("resultHistory", () => {
     expect(historyRangeStart("15d", NOW)).toBe(NOW - 15 * DAY_MS);
     expect(historyRangeStart("all", NOW)).toBe(NOW - RESULT_HISTORY_RETENTION_DAYS * DAY_MS);
   });
+
+  it("历史范围过滤当前批次失败行,且不会覆盖历史通过记录", () => {
+    const display = buildResultDisplay(
+      displayOptions({
+        currentBatchId: "batch-now",
+        currentBatchTimestamp: NOW,
+        currentRows: [row("1.1.1.1", { stage_status: "tcp_failed" }), row("2.2.2.2", { stage_status: "download_failed" })],
+        historyRecords: [record("1.1.1.1", { batch_id: "batch-old", tcp_latency_ms: 35, timestamp: NOW - DAY_MS })],
+        range: "7d",
+      }),
+    );
+
+    expect(display.rows).toHaveLength(1);
+    expect(display.rows[0].address).toBe("1.1.1.1");
+    expect(display.rows[0].stage_status).toBe("completed");
+    expect(display.rows[0].tcp_latency_ms).toBe(35);
+    expect(display.rows[0].batch_count).toBe(1);
+  });
+
+  it("历史范围同样按时间起点过滤超出周期的当前批次", () => {
+    const display = buildResultDisplay(
+      displayOptions({
+        currentBatchId: "batch-old-current",
+        currentBatchTimestamp: NOW - 3 * DAY_MS,
+        currentRows: [row("1.1.1.1", { tcp_latency_ms: 40 })],
+        historyRecords: [record("2.2.2.2", { batch_id: "batch-today", timestamp: NOW - HOUR })],
+        range: "1d",
+      }),
+    );
+
+    expect(display.rows.map((entry) => entry.address)).toEqual(["2.2.2.2"]);
+  });
+
+  it("历史范围按行级键覆盖同批次记录,保留未加载在当前页里的同批次其余行", () => {
+    const display = buildResultDisplay(
+      displayOptions({
+        currentBatchId: "batch-now",
+        currentBatchTimestamp: NOW,
+        currentRows: [row("1.1.1.1", { tcp_latency_ms: 55 })],
+        historyRecords: [record("1.1.1.1", { batch_id: "batch-now", stage_status: "tcp_passed", tcp_latency_ms: 10, timestamp: NOW - 1000 }), record("2.2.2.2", { batch_id: "batch-now", tcp_latency_ms: 66, timestamp: NOW - 1000 })],
+        mergeDuplicates: false,
+        range: "7d",
+      }),
+    );
+
+    expect(display.rows).toHaveLength(2);
+    expect(display.rows.find((entry) => entry.address === "1.1.1.1")?.tcp_latency_ms).toBe(55);
+    expect(display.rows.find((entry) => entry.address === "2.2.2.2")?.tcp_latency_ms).toBe(66);
+  });
+
+  it("回退 source_port 的多端口场景同样按 IP:Port 去重", () => {
+    const display = buildResultDisplay(
+      displayOptions({
+        historyRecords: [record("1.1.1.1", { test_port: 443, timestamp: NOW - 2 * DAY_MS }), record("1.1.1.1", { source_port: 8443, test_port: null, timestamp: NOW - DAY_MS })],
+        range: "7d",
+      }),
+    );
+
+    expect(display.rows).toHaveLength(2);
+  });
 });
