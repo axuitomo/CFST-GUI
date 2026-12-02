@@ -12,7 +12,7 @@ overrides:
   postcss: 8.5.32
   re2js: 2.8.7
   smol-toml: 1.9.1
-  tar: 7.5.22
+  tar: ^8.0.5
   uuid: ^11.1.1
 
 # GHSA-vfj7-8cjw-p6xm（braces <=3.0.3 深度嵌套模式栈耗尽）无上游修复版本：
