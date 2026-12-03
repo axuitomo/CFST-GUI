@@ -15,7 +15,6 @@ export type {
   DebugLogVerbosity,
   DownloadHTTPProtocol,
   DownloadSpeedMetric,
-  NotificationProxyMode,
   ProbeResultIPFilter,
   ProbeResultOrder,
   ProbeResultSortBy,

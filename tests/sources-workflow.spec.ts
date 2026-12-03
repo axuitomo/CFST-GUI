@@ -11,13 +11,13 @@ for (const mobile of [false, true]) {
     await page.goto("/");
     await page.getByRole("button", { name: mobile ? "来源" : "输入源", exact: true }).click();
     await page.getByRole("button", { name: "展开输入组设置" }).click();
-    const add = page.getByRole("combobox", { name: "添加输入源" }).first();
-    await add.selectOption("inline");
+    await page.getByRole("button", { name: "添加输入源" }).first().click();
+    await page.getByRole("menuitem", { name: /手动输入/ }).click();
     const content = page.locator("textarea");
     await expect(content).toBeVisible();
     await expect(
       page.getByText("请粘贴 IP、CIDR 或域名，每行一条。", { exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await content.fill("1.1.1.1\nbad");
     await page.getByRole("button", { name: "检查并预览", exact: true }).click();
     await expect(page.getByText("已读取 1 条候选。", { exact: false })).toBeVisible();
@@ -29,7 +29,8 @@ for (const mobile of [false, true]) {
     await expect(page.getByText("已读取 1 条候选。", { exact: false })).toHaveCount(0);
 
     await page.getByRole("combobox", { name: "输入组 IP 模式" }).selectOption("mcis");
-    await add.selectOption("url");
+    await page.getByRole("button", { name: "添加输入源" }).first().click();
+    await page.getByRole("menuitem", { name: "URL 列表" }).click();
     const url = page.getByPlaceholder("https://example.com/ips.txt 或 example.com/ips.txt");
     await url.fill("ftp://example.com/ips");
     await expect(
@@ -56,7 +57,8 @@ for (const mobile of [false, true]) {
     );
     await expect(page.getByRole("combobox", { name: "输入组 IP 模式" })).toHaveValue("mcis");
     await expect.poll(() => backend.snapshot().source_ip_mode).toBe("mcis");
-    await add.selectOption("file");
+    await page.getByRole("button", { name: "添加输入源" }).first().click();
+    await page.getByRole("menuitem", { name: "本地文件" }).click();
     const filePath = page.getByPlaceholder("/data/cfips/ip.txt");
     await expect(filePath).toBeVisible();
     await filePath.fill("copy-only.txt");
@@ -105,7 +107,8 @@ test("applies COLO filtering from the input group to source previews", async ({ 
   await expect(page.getByRole("button", { name: "黑名单", exact: true }).first()).toHaveClass(
     /bg-white/,
   );
-  await page.getByRole("combobox", { name: "添加输入源" }).first().selectOption("inline");
+  await page.getByRole("button", { name: "添加输入源" }).first().click();
+  await page.getByRole("menuitem", { name: /手动输入/ }).click();
   await page.locator("textarea").first().fill("1.1.1.1");
   await expect(page.getByRole("button", { name: "黑名单", exact: true }).first()).toHaveClass(
     /bg-white/,
@@ -152,7 +155,8 @@ test("retains empty-group edits when an older config save completes", async ({ p
     const completed = page.waitForResponse((response) => response.url().endsWith("/config.save"));
     releaseSave();
     await completed;
-    await page.getByRole("combobox", { name: "添加输入源" }).first().selectOption("inline");
+    await page.getByRole("button", { name: "添加输入源" }).first().click();
+    await page.getByRole("menuitem", { name: /手动输入/ }).click();
     await page.locator("textarea").fill("1.1.1.1");
     await expect(page.getByRole("button", { name: "黑名单", exact: true })).toHaveClass(/bg-white/);
     await page.getByRole("button", { name: "检查并预览", exact: true }).click();
@@ -184,7 +188,8 @@ test("ignores a preview response after its input changes", async ({ page }) => {
   });
   await page.goto("/");
   await page.getByRole("button", { name: "输入源", exact: true }).click();
-  await page.getByRole("combobox", { name: "添加输入源" }).first().selectOption("inline");
+  await page.getByRole("button", { name: "添加输入源" }).first().click();
+  await page.getByRole("menuitem", { name: /手动输入/ }).click();
   await page.locator("textarea").fill("1.1.1.1");
   await page.getByRole("button", { name: "检查并预览", exact: true }).click();
   await expect.poll(() => requested).toBe(true);
@@ -250,6 +255,7 @@ test("keeps source header visible and avoids bounce when toggling cards and grou
   // P0-2: 收起「输入组」面板时，下方第一张输入源卡片 Y 坐标单调向上移动
   await page.getByRole("button", { name: "展开输入组设置" }).click();
   await expect(page.getByRole("combobox", { name: "输入组 IP 模式" })).toBeVisible();
+  await page.waitForTimeout(320);
   await page.evaluate(() => {
     const win = window as unknown as { __card1Ys?: number[]; __trackingGroup?: boolean };
     win.__card1Ys = [];
@@ -290,36 +296,36 @@ test("closes the card action menu on outside click, Escape, group toggle, and sc
   await page.getByRole("button", { name: "输入源", exact: true }).click();
 
   await page.getByLabel("菜单源一 更多操作").click();
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(1);
 
   // 打开另一个卡片菜单时前一个自动关闭
   await page.getByLabel("菜单源二 更多操作").click();
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(1);
 
   // Escape 关闭
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(0);
 
   // 点击空白处关闭
   await page.getByLabel("菜单源一 更多操作").click();
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(1);
   await page.locator("header").click({ position: { x: 20, y: 20 } });
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(0);
 
   // 展开输入组设置时关闭
   await page.getByLabel("菜单源一 更多操作").click();
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "展开输入组设置" }).click();
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(0);
 
   // 列表滚动时关闭
   await page.getByLabel("菜单源一 更多操作").click();
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(1);
   await page.locator(".desktop-content-scroll").evaluate((el) => {
     el.scrollTop = 120;
     el.dispatchEvent(new Event("scroll"));
   });
-  await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "检查并预览", exact: true })).toHaveCount(0);
 });
 
 test("scrolls newly added source into view above mobile nav and avoids duplicate type badge", async ({
@@ -343,7 +349,8 @@ test("scrolls newly added source into view above mobile nav and avoids duplicate
   await page.locator("article[data-source-id='x1']").getByRole("button", { name: "收起", exact: true }).click();
 
   // P1-5: 移动端新增输入源后自动滚动，标题与输入框完整位于底部导航栏上方
-  await page.getByRole("combobox", { name: "添加输入源" }).first().selectOption("inline");
+  await page.getByRole("button", { name: "添加输入源" }).first().click();
+  await page.getByRole("menuitem", { name: /手动输入/ }).click();
   const textarea = page.locator("textarea");
   await expect(textarea).toBeVisible();
   await expect
@@ -397,7 +404,76 @@ test("shows immediate pending feedback and fast save status transitions on sourc
   releaseSave();
   await expect(page.getByText("已保存", { exact: true })).toBeVisible();
 
-  // 开关切换直接触发保存（无长达 2 秒的真空期）
+  // 开关切换合并防抖触发保存
   await page.getByRole("switch", { name: "停用输入源" }).click();
-  await expect(page.getByText("已保存", { exact: true })).toBeVisible({ timeout: 1000 });
+  await expect(page.getByText("已保存", { exact: true })).toBeVisible({ timeout: 2000 });
+});
+
+test("uses custom dialogs, toast undo, upward menu flip, and custom select popover", async ({
+  page,
+}) => {
+  let nativeDialogTriggered = false;
+  page.on("dialog", () => {
+    nativeDialogTriggered = true;
+  });
+
+  await sourceBackend(page, [
+    normalizeSourceConfig({ id: "u1", name: "源一", kind: "url", url: "https://a.example/1.txt" }, 0),
+    normalizeSourceConfig({ id: "u2", name: "源二", kind: "url", url: "https://b.example/2.txt" }, 1),
+    normalizeSourceConfig({ id: "u3", name: "源三", kind: "url", url: "https://c.example/3.txt" }, 2),
+    normalizeSourceConfig({ id: "u4", name: "源四", kind: "url", url: "https://d.example/4.txt" }, 3),
+    normalizeSourceConfig({ id: "u5", name: "源五", kind: "url", url: "https://e.example/5.txt" }, 4),
+    normalizeSourceConfig({ id: "u6", name: "末位源", kind: "inline", content: "" }, 5),
+  ]);
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "输入源", exact: true }).click();
+
+  // 1. 桌面端点击原生 <select> 打开自定义浮层而非系统下拉
+  await page.getByRole("button", { name: "展开输入组设置" }).click();
+  const modeSelect = page.getByRole("combobox", { name: "输入组 IP 模式" });
+  await modeSelect.click();
+  const listbox = page.getByRole("listbox", { name: "输入组 IP 模式" });
+  await expect(listbox).toBeVisible();
+  await listbox.getByRole("option", { name: "MICS 抽样" }).click();
+  await expect(modeSelect).toHaveValue("mcis");
+
+  // 2. 重命名输入组走异步 PromptDialog，不触发 window.prompt
+  await page.getByRole("button", { name: "展开输入组管理" }).click();
+  await page.getByRole("button", { name: "重命名" }).first().click();
+  const renameDialog = page.getByRole("dialog", { name: "重命名输入组" });
+  await expect(renameDialog).toBeVisible();
+  await renameDialog.getByPlaceholder("输入组名称").fill("主力分组");
+  await renameDialog.getByRole("button", { name: "保存名称" }).click();
+  await expect(renameDialog).toHaveCount(0);
+
+  // 3. 末位卡片 ⋮ 菜单靠近视口底部时自动向上翻转，空源禁用预览且展开态不重复显示「编辑/删除」
+  await expect(page.locator(".ui-reveal-enter-active")).toHaveCount(0);
+  const lastMenuBtn = page.getByLabel("末位源 更多操作");
+  await lastMenuBtn.evaluate((el) => {
+    const scroller = el.closest(".desktop-content-scroll");
+    if (scroller) {
+      const rect = el.getBoundingClientRect();
+      scroller.scrollTop += rect.bottom - (window.innerHeight - 16);
+    }
+  });
+  await lastMenuBtn.click();
+  const menu = page.getByRole("menu", { name: "末位源 更多操作" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "检查并预览" })).toBeDisabled();
+  await expect(menu.getByRole("menuitem", { name: "编辑" })).toHaveCount(0);
+  const flipped = await page.evaluate(() => {
+    const btnRect = document.querySelector("[aria-label='末位源 更多操作']")?.getBoundingClientRect();
+    const menuRect = document.querySelector("[role='menu'][aria-label='末位源 更多操作']")?.getBoundingClientRect();
+    if (!btnRect || !menuRect) return false;
+    return menuRect.bottom <= btnRect.top && menuRect.bottom <= window.innerHeight;
+  });
+  expect(flipped).toBe(true);
+
+  // 4. 删除输入源不阻塞原生 confirm，且支持 Toast 撤销恢复
+  await menu.getByRole("menuitem", { name: "删除" }).click();
+  await expect(page.locator("article[data-source-id='u6']")).toHaveCount(0);
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await expect(page.locator("article[data-source-id='u6']")).toHaveCount(1);
+  expect(nativeDialogTriggered).toBe(false);
 });

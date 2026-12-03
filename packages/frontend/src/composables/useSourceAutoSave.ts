@@ -24,12 +24,14 @@ export interface SourceAutoSaveDeps {
 }
 
 export const SOURCE_TEXT_AUTO_SAVE_DELAY_MS = 700;
+export const SOURCE_INTERACTION_AUTO_SAVE_DELAY_MS = 280;
 
 export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
   const { persistConfig, currentSourceSignature, currentSourceProfileSignature, activeSourceProfileSourceSignature, sourcePageHasUnsavedChanges, markSourceSaveBaselines, updateActiveSourceProfile, updateActiveSourceProfileQuietly, appendLog, showToast } = deps;
   let lastSourceAutoSaveSkippedSignature = "";
   let sourceAutoSaveInFlight: Promise<boolean> | null = null;
   let sourceAutoSaveTimer: ReturnType<typeof setTimeout> | undefined;
+  let rerunRequested = false;
 
   function cancelScheduledSourceAutoSave() {
     if (sourceAutoSaveTimer !== undefined) {
@@ -104,6 +106,7 @@ export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
       return true;
     }
     if (sourceAutoSaveInFlight) {
+      rerunRequested = true;
       return sourceAutoSaveInFlight;
     }
     if (!sourcePageHasUnsavedChanges()) {
@@ -114,21 +117,24 @@ export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
 
     sourceAutoSaveInFlight = (async () => {
       deps.markSaving?.();
-      while (sourcePageHasUnsavedChanges()) {
-        const beforeSignature = currentSourceAutoSaveSignature();
-        const saved = await saveSourcePageQuietly();
-        if (!saved) {
-          const skippedSignature = currentSourceAutoSaveSignature();
-          if (skippedSignature !== lastSourceAutoSaveSkippedSignature) {
-            appendLog("source.auto_save.skipped", { reason });
-            lastSourceAutoSaveSkippedSignature = skippedSignature;
+      do {
+        rerunRequested = false;
+        while (sourcePageHasUnsavedChanges()) {
+          const beforeSignature = currentSourceAutoSaveSignature();
+          const saved = await saveSourcePageQuietly();
+          if (!saved) {
+            const skippedSignature = currentSourceAutoSaveSignature();
+            if (skippedSignature !== lastSourceAutoSaveSkippedSignature) {
+              appendLog("source.auto_save.skipped", { reason });
+              lastSourceAutoSaveSkippedSignature = skippedSignature;
+            }
+            return false;
           }
-          return false;
+          if (currentSourceAutoSaveSignature() === beforeSignature) {
+            break;
+          }
         }
-        if (currentSourceAutoSaveSignature() === beforeSignature) {
-          break;
-        }
-      }
+      } while (rerunRequested && sourcePageHasUnsavedChanges());
       lastSourceAutoSaveSkippedSignature = "";
       return true;
     })();
@@ -136,6 +142,7 @@ export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
     try {
       return await sourceAutoSaveInFlight;
     } finally {
+      rerunRequested = false;
       sourceAutoSaveInFlight = null;
     }
   }

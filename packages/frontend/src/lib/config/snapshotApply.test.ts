@@ -50,6 +50,23 @@ describe("hydration defaults", () => {
     expect(settings.schedulerIntervalMinutesDraft).toBe(60);
   });
 
+  it("canary level1 trigger mode and draft follow level1_interval_minutes", () => {
+    const { deps, settings } = makeDeps();
+    applyConfigSnapshotFrom(normalizeConfigSnapshot({ canary_ops: { level1_interval_minutes: 12 } }), deps);
+    expect(settings.canaryLevel1TriggerMode).toBe("interval");
+    expect(settings.canaryLevel1IntervalMinutes).toBe(12);
+    expect(settings.canaryLevel1IntervalMinutesDraft).toBe(12);
+
+    applyConfigSnapshotFrom(normalizeConfigSnapshot({ canary_ops: { level1_interval_minutes: 0 } }), deps);
+    expect(settings.canaryLevel1TriggerMode).toBe("disabled");
+    expect(settings.canaryLevel1IntervalMinutes).toBe(0);
+    expect(settings.canaryLevel1IntervalMinutesDraft).toBe(12);
+
+    settings.canaryLevel1IntervalMinutesDraft = 0;
+    applyConfigSnapshotFrom(normalizeConfigSnapshot({ canary_ops: { level1_interval_minutes: 0 } }), deps);
+    expect(settings.canaryLevel1IntervalMinutesDraft).toBe(5);
+  });
+
   it("replaces sources and group ip mode, invokes dns hydration", () => {
     const { deps, sources, sourceGroupIPMode, applyDNSProvidersFromSnapshot } = makeDeps();
     const normalized = normalizeConfigSnapshot({

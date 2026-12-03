@@ -15,10 +15,10 @@ vi.mock("../lib/bridge", async (importOriginal) => {
 
 function makeDeps(overrides: Partial<SourcesDeps> = {}) {
   const logs: Array<{ event: string }> = [];
-  const toasts: Array<{ message: string; tone?: string }> = [];
+  const toasts: Array<{ message: string; tone?: string; action?: { label: string; onClick: () => void } }> = [];
   const deps: SourcesDeps = {
     appendLog: (event) => logs.push({ event }),
-    showToast: (message, tone) => toasts.push({ message, tone }),
+    showToast: (message, tone, options) => toasts.push({ message, tone, action: options?.action }),
     autoDetectSourceName: () => false,
     buildConfigSnapshot: () => ({}) as never,
     commandDiagnosticPayload: (result) => result,
@@ -77,19 +77,37 @@ describe("drafts and group overrides", () => {
     expect(api.noSources.value).toBe(true);
   });
 
-  it("removeSource respects confirm and cleans preview state", () => {
-    const { deps } = makeDeps();
+  it("removeSource deletes immediately, cleans preview state, and restores via toast undo", () => {
+    const mutated: string[] = [];
+    const { deps, toasts } = makeDeps({ onSourceMutated: (reason) => mutated.push(reason) });
     const api = useSources(deps);
     api.addSource("url");
+    api.sources.value[0].url = "https://a.example";
     const id = api.sources.value[0].id;
     api.applySourcePreview(id, { summary: { total_count: 2 }, preview_entries: ["a", "b"] }, []);
-    (window.confirm as ReturnType<typeof vi.fn>).mockReturnValue(false);
-    api.removeSource(id);
-    expect(api.sources.value).toHaveLength(1);
-    (window.confirm as ReturnType<typeof vi.fn>).mockReturnValue(true);
-    api.removeSource(id);
+
+    const result = api.removeSource(id);
+    expect(result.wasPendingEmpty).toBe(false);
     expect(api.sources.value).toHaveLength(0);
     expect(api.sourcePreviewStates[id]).toBeUndefined();
+    expect(toasts).toHaveLength(1);
+
+    const lastToast = toasts[toasts.length - 1] as { action?: { label: string; onClick: () => void } };
+    expect(lastToast.action?.label).toBe("撤销");
+    lastToast.action?.onClick();
+    expect(api.sources.value).toHaveLength(1);
+    expect(api.sources.value[0].id).toBe(id);
+    expect(api.sourcePreviewStates[id]?.entries).toEqual(["a", "b"]);
+    expect(mutated).toEqual(["restore_source"]);
+  });
+
+  it("excludes newly added empty sources from sourcePayloads until usable input is entered", () => {
+    const { deps } = makeDeps();
+    const api = useSources(deps);
+    api.addSource("inline");
+    expect(api.sourcePayloads.value).toHaveLength(0);
+    api.sources.value[0].content = "1.1.1.1";
+    expect(api.sourcePayloads.value).toHaveLength(1);
   });
 });
 
@@ -133,6 +151,8 @@ describe("signatures and baselines", () => {
     api2.markSourceSaveBaselines();
     expect(api2.sourcePageHasUnsavedChanges()).toBe(false);
     api2.addSource("url");
+    expect(api2.sourcePageHasUnsavedChanges()).toBe(false);
+    api2.sources.value[0].url = "https://b.example";
     expect(api2.sourcePageHasUnsavedChanges()).toBe(true);
   });
 

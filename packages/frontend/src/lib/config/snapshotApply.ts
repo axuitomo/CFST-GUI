@@ -35,7 +35,6 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.telegramTopNRecipientMode = normalized.notifications.telegram.top_n_recipient_mode;
   settings.telegramTopN = nonNegativeCount(normalized.notifications.telegram.top_n, 5);
   settings.telegramUploadRecipientMode = normalized.notifications.telegram.upload_recipient_mode || normalized.notifications.telegram.recipient_mode;
-  settings.telegramUseSystemProxy = Boolean(normalized.notifications.telegram.use_system_proxy);
   settings.webhookEnabled = Boolean(normalized.notifications.webhook.enabled);
   settings.webhookURLs = normalized.notifications.webhook.urls.join("\n");
   settings.webhookUseSystemProxy = Boolean(normalized.notifications.webhook.use_system_proxy);
@@ -135,6 +134,12 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   const canary = normalized.canary_ops;
   settings.canaryProviderIds = [...canary.provider_ids];
   settings.canaryLevel1IntervalMinutes = nonNegativeCount(canary.level1_interval_minutes, 0);
+  if (canary.level1_interval_minutes > 0) {
+    settings.canaryLevel1IntervalMinutesDraft = canary.level1_interval_minutes;
+  } else if (!Number.isFinite(settings.canaryLevel1IntervalMinutesDraft) || settings.canaryLevel1IntervalMinutesDraft <= 0) {
+    settings.canaryLevel1IntervalMinutesDraft = 5;
+  }
+  settings.canaryLevel1TriggerMode = canary.level1_interval_minutes > 0 ? "interval" : "disabled";
   settings.canaryLevel1FailThreshold = positiveCount(canary.level1_fail_threshold, 3);
   settings.canaryLevel2IntervalMinutes = nonNegativeCount(canary.level2_interval_minutes, 0);
   if (canary.level2_interval_minutes > 0) {

@@ -1,6 +1,7 @@
 // 任务控制动作（暂停 / 终止 / 继续 / 重启前清理暂停任务）。
 import type { ComputedRef, Ref } from "vue";
 import { resumeProbe, stopProbe, type TaskTone } from "../lib/bridge";
+import { requestConfirm } from "./useAppDialog";
 import type { TaskActionKind } from "../lib/app/labels";
 import type { ViewName } from "../lib/app/types";
 import type { ProbeTaskCoreState } from "./probeTaskDeps";
@@ -77,7 +78,14 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
     if (!task.taskId || !canCancelTask.value) {
       return;
     }
-    if (!window.confirm("确定要停止这次测速吗？已经得到的结果会保留，但未完成的项目不会继续测速。")) {
+    const confirmed = await requestConfirm({
+      cancelText: "继续测速",
+      confirmText: "停止测速",
+      message: "确定要停止这次测速吗？已经得到的结果会保留，但未完成的项目不会继续测速。",
+      title: "停止测速",
+      tone: "warning",
+    });
+    if (!confirmed) {
       return;
     }
 

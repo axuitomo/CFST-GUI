@@ -29,6 +29,12 @@ export function schedulerIntervalMinutesForSnapshot(settings: SettingsForm, enab
   return enabled ? positiveCount(value, 60) : nonNegativeCount(value, 0);
 }
 
+export function canaryLevel1IntervalMinutesForSnapshot(settings: SettingsForm) {
+  if (settings.canaryLevel1TriggerMode !== "interval") return 0;
+  const value = Number.isFinite(settings.canaryLevel1IntervalMinutes) && settings.canaryLevel1IntervalMinutes > 0 ? settings.canaryLevel1IntervalMinutes : settings.canaryLevel1IntervalMinutesDraft;
+  return positiveCount(value, 5);
+}
+
 export function canaryLevel2IntervalMinutesForSnapshot(settings: SettingsForm) {
   if (settings.canaryLevel2TriggerMode !== "interval") return 0;
   const value = Number.isFinite(settings.canaryLevel2IntervalMinutes) && settings.canaryLevel2IntervalMinutes > 0 ? settings.canaryLevel2IntervalMinutes : settings.canaryLevel2IntervalMinutesDraft;
@@ -210,7 +216,6 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
         top_n: positiveCount(input.settings.telegramTopN, 5, 50),
         top_n_recipient_mode: input.settings.telegramTopNRecipientMode,
         upload_recipient_mode: input.settings.telegramUploadRecipientMode,
-        use_system_proxy: input.settings.telegramUseSystemProxy,
       },
       webhook: {
         enabled: input.settings.webhookEnabled,
@@ -255,7 +260,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       cooldown_minutes: nonNegativeCount(input.settings.canaryCooldownMinutes, 30),
       enabled: input.settings.schedulerEnabled,
       level1_fail_threshold: positiveCount(input.settings.canaryLevel1FailThreshold, 3),
-      level1_interval_minutes: nonNegativeCount(input.settings.canaryLevel1IntervalMinutes, 0),
+      level1_interval_minutes: canaryLevel1IntervalMinutesForSnapshot(input.settings),
       level2_daily_times: input.settings.canaryLevel2TriggerMode === "daily" ? schedulerDailyTimesFromText(input.settings.canaryLevel2DailyTimes) : [],
       level2_interval_minutes: canaryLevel2IntervalMinutesForSnapshot(input.settings),
       level2_min_download_mb_s: nonNegativeNumber(input.settings.canaryLevel2MinDownloadMBs, 0),

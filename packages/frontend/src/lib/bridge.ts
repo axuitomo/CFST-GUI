@@ -74,7 +74,7 @@ export type {
 export { normalizeCommandResult, SCHEMA_VERSION } from "./bridge/command";
 export { isMaskedTokenValue, normalizeColoFilterMode, normalizeConfigSnapshot, normalizeSourceColoFilterPhase, normalizeSourceProfileStore, normalizeTraceColoMode } from "./bridge/config";
 export { deriveTaskStateFromProbeEvent, normalizeDnsRecord, normalizeDnsRecords, normalizeProbeEvent, summarizeTraceDiagnostics } from "./bridge/normalize";
-export { currentBridgeMode, getDesktopWindowControls, onBridgeRuntimeReady, resolveBridgeMode, subscribeDroppedSources } from "./client/runtime";
+export { currentBridgeMode, getDesktopWindowControls, onBridgeRuntimeReady, resolveBridgeMode, setWebUITokenPromptHandler, subscribeDroppedSources } from "./client/runtime";
 export type { WindowControls } from "./client/runtime";
 export { listenToProbeEvents, rebindProbeEventListener } from "./client/events";
 export { openPath, selectPath } from "./client/files";

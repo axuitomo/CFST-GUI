@@ -1,24 +1,59 @@
 <script setup vapor lang="ts">
+import { ref } from "vue";
+import { PhCaretDown, PhFileText, PhGlobe, PhListBullets, PhPlus } from "@phosphor-icons/vue";
+import { closePopover, getActivePopoverId, nextPopoverId, togglePopover } from "../../composables/usePopoverLayer";
 import type { SourceKind } from "../../lib/bridge";
+import UiPopover from "./UiPopover.vue";
 
 const props = defineProps<{ compact?: boolean }>();
 const emit = defineEmits<{ (event: "add", kind: SourceKind): void }>();
 
-function addSelectedType(event: Event) {
-  const select = event.target as HTMLSelectElement;
-  const kind = select.value;
-  if (kind === "inline" || kind === "url" || kind === "file") {
-    emit("add", kind);
-  }
-  select.value = "";
+const triggerRef = ref<HTMLButtonElement | null>(null);
+const popoverId = nextPopoverId("source-add");
+const activePopoverId = getActivePopoverId();
+
+const options: Array<{ description: string; kind: SourceKind; label: string }> = [
+  { description: "粘贴 IP、CIDR 或域名列表", kind: "inline", label: "手动输入 IP / CIDR / 域名" },
+  { description: "从远程 HTTP(S) 链接拉取", kind: "url", label: "URL 列表" },
+  { description: "读取本地文本文件", kind: "file", label: "本地文件" },
+];
+
+function isMenuOpen() {
+  return activePopoverId.value === popoverId;
+}
+
+function handleToggle() {
+  togglePopover(popoverId);
+}
+
+function chooseKind(kind: SourceKind) {
+  closePopover(popoverId);
+  emit("add", kind);
 }
 </script>
 
 <template>
-  <select :class="props.compact ? 'ui-field h-9 w-9 appearance-none rounded-lg border-slate-200 bg-white px-0 py-0 text-center text-lg leading-none text-slate-700' : 'ui-field h-11 w-auto max-w-full'" :title="props.compact ? '添加输入源' : undefined" aria-label="添加输入源" value="" @change="addSelectedType">
-    <option disabled value="">{{ props.compact ? "＋" : "＋ 添加输入源…" }}</option>
-    <option value="inline">手动输入 IP / CIDR / 域名</option>
-    <option value="url">URL 列表</option>
-    <option value="file">本地文件</option>
-  </select>
+  <div class="inline-flex">
+    <button ref="triggerRef" type="button" :class="props.compact ? 'ui-button ui-button-ghost h-9 w-9 p-0' : 'ui-button ui-button-primary h-10 px-3.5'" :title="props.compact ? '添加输入源' : undefined" aria-label="添加输入源" aria-haspopup="menu" :aria-expanded="isMenuOpen()" @click.stop="handleToggle">
+      <PhPlus size="16" weight="bold" />
+      <template v-if="!props.compact">
+        <span>添加输入源</span>
+        <PhCaretDown size="14" class="opacity-80" />
+      </template>
+    </button>
+
+    <UiPopover :open="isMenuOpen()" :anchor-el="triggerRef" :popover-id="popoverId" aria-label="添加输入源" align="end" :min-width="220" role="menu" @close="closePopover(popoverId)">
+      <div class="flex flex-col gap-0.5 py-0.5">
+        <button v-for="item in options" :key="item.kind" type="button" role="menuitem" class="ui-select-option flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition" @click="chooseKind(item.kind)">
+          <PhListBullets v-if="item.kind === 'inline'" size="16" class="mt-0.5 shrink-0 text-slate-500" />
+          <PhGlobe v-else-if="item.kind === 'url'" size="16" class="mt-0.5 shrink-0 text-slate-500" />
+          <PhFileText v-else size="16" class="mt-0.5 shrink-0 text-slate-500" />
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-medium text-slate-800">{{ item.label }}</span>
+            <span class="block text-xs text-slate-500">{{ item.description }}</span>
+          </span>
+        </button>
+      </div>
+    </UiPopover>
+  </div>
 </template>

@@ -585,3 +585,25 @@ func TestECHConfigProviderPrefersManualList(t *testing.T) {
 		t.Fatal("an undecodable manual list must leave ECH off")
 	}
 }
+
+func TestPrepareProbeSourcesSkipsEmptyEnabledSources(t *testing.T) {
+	service := NewService(ServiceOptions{Storage: StorageLayout{Root: t.TempDir()}})
+	cfg := probecore.DefaultProbeConfig()
+	payload := contracts.ProbePayload{
+		Sources: []contracts.Source{
+			{ID: "empty-file", Name: "空文件", Enabled: true, Kind: "file", Path: "  "},
+			{ID: "valid-inline", Name: "有效手动源", Enabled: true, Kind: "inline", Content: "1.1.1.1"},
+		},
+	}
+
+	prepared, summary, _, err := service.prepareProbeSources(context.Background(), payload, cfg, "task-skip-empty")
+	if err != nil {
+		t.Fatalf("prepareProbeSources err = %v, want nil when valid source exists", err)
+	}
+	if summary.ValidCount != 1 || len(summary.Valid) != 1 || summary.Valid[0] != "1.1.1.1" {
+		t.Fatalf("summary = %#v, want 1.1.1.1", summary)
+	}
+	if len(prepared.Warnings) == 0 || !strings.Contains(strings.Join(prepared.Warnings, "\n"), "未填写可用内容") {
+		t.Fatalf("warnings = %#v, want skipped empty source warning", prepared.Warnings)
+	}
+}

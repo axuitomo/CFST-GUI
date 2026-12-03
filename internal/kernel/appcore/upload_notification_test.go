@@ -769,6 +769,35 @@ func TestNotificationHTTPClientHonorsSystemProxyToggle(t *testing.T) {
 	}
 }
 
+func TestTelegramNotificationAlwaysFollowsSystemProxy(t *testing.T) {
+	var connectTarget string
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodConnect {
+			connectTarget = r.Host
+		}
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer proxy.Close()
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+
+	cfg := notify.TelegramNotificationConfigFromSnapshot(map[string]any{
+		"notifications": map[string]any{"telegram": map[string]any{
+			"api_base_url":     "https://tg.example.invalid",
+			"bot_token":        "token:secret",
+			"chat_id":          "group-chat",
+			"enabled":          true,
+			"use_system_proxy": false,
+		}},
+	})
+	_, err := notify.SendTelegramTestNotification(context.Background(), cfg, nil, "")
+	if err == nil {
+		t.Fatal("expected proxy 502 error")
+	}
+	if connectTarget != "tg.example.invalid:443" {
+		t.Fatalf("CONNECT target = %q, want tg.example.invalid:443 via system proxy", connectTarget)
+	}
+}
+
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (fn roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) { return fn(req) }

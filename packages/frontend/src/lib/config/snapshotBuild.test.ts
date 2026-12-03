@@ -2,7 +2,7 @@
 // 锁定默认值映射、github 启用门控、masked token 拒绝、webhook 拆分、
 // scheduler interval 的 draft 回退、签名键序无关性。
 import { describe, expect, it } from "vitest";
-import { buildConfigSnapshot, schedulerIntervalMinutesForSnapshot, snapshotSignature, stableSnapshotValue, type ConfigSnapshotInput } from "./snapshotBuild";
+import { buildConfigSnapshot, canaryLevel1IntervalMinutesForSnapshot, schedulerIntervalMinutesForSnapshot, snapshotSignature, stableSnapshotValue, type ConfigSnapshotInput } from "./snapshotBuild";
 import { createDefaultSettingsForm } from "./settingsForm";
 
 function makeInput<S extends { status_text: string } = { status_text: string }>(overrides: Partial<ConfigSnapshotInput<S>> = {}): ConfigSnapshotInput<S> {
@@ -122,5 +122,19 @@ describe("strategy / scheduler mode mapping", () => {
     expect(snap.probe.disable_download).toBe(false);
     expect(snap.scheduler.interval_minutes).toBe(0);
     expect(snap.scheduler.daily_times).toEqual(["07:30", "19:00"]);
+  });
+
+  it("canaryLevel1IntervalMinutesForSnapshot writes 0 when disabled and falls back to draft when interval", () => {
+    const settings = createDefaultSettingsForm();
+    expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(0);
+    settings.canaryLevel1TriggerMode = "interval";
+    expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(5);
+    settings.canaryLevel1IntervalMinutes = 0;
+    settings.canaryLevel1IntervalMinutesDraft = 15;
+    expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(15);
+    settings.canaryLevel1IntervalMinutes = 10;
+    expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(10);
+    settings.canaryLevel1TriggerMode = "disabled";
+    expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(0);
   });
 });

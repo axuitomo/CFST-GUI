@@ -38,6 +38,8 @@ type SourceProfileSelectRequest struct {
 }
 
 func (s *Service) readSourceProfiles() CommandResult {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	_, store, result := s.loadSourceProfileContext()
 	if !result.OK {
 		return result
@@ -46,6 +48,8 @@ func (s *Service) readSourceProfiles() CommandResult {
 }
 
 func (s *Service) LoadSourceProfiles() CommandResult {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	_, store, result := s.loadSourceProfileContext()
 	if !result.OK {
 		return result
@@ -59,6 +63,8 @@ func (s *Service) LoadSourceProfiles() CommandResult {
 }
 
 func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandResult {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
 		return result
@@ -118,7 +124,7 @@ func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandRes
 	}
 	if setActive {
 		sources.SetSnapshotSourceGroup(snapshot, profileSources, mode)
-		if _, err := s.SaveConfig(snapshot); err != nil {
+		if _, err := s.saveConfigLocked(snapshot); err != nil {
 			if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
 				err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
 			}
@@ -129,6 +135,8 @@ func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandRes
 }
 
 func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest) CommandResult {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
 		return result
@@ -196,7 +204,7 @@ func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest)
 		return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 	}
 	sources.SetSnapshotSourceGroup(snapshot, profileSources, mode)
-	if _, err := s.SaveConfig(snapshot); err != nil {
+	if _, err := s.saveConfigLocked(snapshot); err != nil {
 		if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
 			err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
 		}
@@ -210,6 +218,8 @@ func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest)
 }
 
 func (s *Service) SaveSourceProfileStore(request SourceProfileStoreSaveRequest) CommandResult {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	store := request.SourceProfiles
 	if len(store.Items) == 0 && len(request.Store.Items) > 0 {
 		store = request.Store
@@ -229,6 +239,8 @@ func (s *Service) SwitchSourceProfile(request SourceProfileSelectRequest) Comman
 	if profileID == "" {
 		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, "缺少 profile_id。", false, nil, nil)
 	}
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
 		return result
@@ -244,7 +256,7 @@ func (s *Service) SwitchSourceProfile(request SourceProfileSelectRequest) Comman
 		}
 		profileSources := sources.SourcesWithGroupIPMode(item.Sources, item.IPMode)
 		sources.SetSnapshotSourceGroup(snapshot, profileSources, item.IPMode)
-		if _, err := s.SaveConfig(snapshot); err != nil {
+		if _, err := s.saveConfigLocked(snapshot); err != nil {
 			if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
 				err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
 			}
@@ -264,6 +276,8 @@ func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) Comman
 	if profileID == "" {
 		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, "缺少 profile_id。", false, nil, nil)
 	}
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
 		return result
@@ -293,7 +307,7 @@ func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) Comman
 	}
 	if deletedActive {
 		sources.SetSnapshotSourceGroup(snapshot, sources.ActiveSourceProfileSources(store), sources.ActiveSourceProfileIPMode(store))
-		if _, err := s.SaveConfig(snapshot); err != nil {
+		if _, err := s.saveConfigLocked(snapshot); err != nil {
 			if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
 				err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
 			}

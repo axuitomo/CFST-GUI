@@ -36,9 +36,9 @@ GitHub：⏭️ 跳过，上传 0 条
 
 ## 网络代理
 
-Telegram 设置中的“网络代理”选择“跟随系统代理”后，通知请求按以下顺序取代理：先看显式配置的 `HTTPS_PROXY`（或 `https_proxy`）和 `NO_PROXY`；没有设置 `HTTPS_PROXY` 时，再读 Windows 当前用户的 Internet 设置中的手动代理和绕过列表，这一步未配置时才回退 `HTTP_PROXY` 等其它环境变量。关闭时保持直连，连环境变量也不读。
+Telegram 通知请求固定跟随系统代理，按以下顺序取代理：先看显式配置的 `HTTPS_PROXY`（或 `https_proxy`）和 `NO_PROXY`；没有设置 `HTTPS_PROXY` 时，再读 Windows 当前用户的 Internet 设置中的手动代理和绕过列表，这一步未配置时才回退 `HTTP_PROXY` 等其它环境变量；若均未配置则直连。
 
-如果 `api.telegram.org` 无法直连，可以在 Telegram 设置里填写“API 地址”，改成自建反代或 Bot API 网关（例如 `https://tg.example.com`）。程序把 `/bot<TOKEN>/sendMessage` 拼在这个地址后面，因此网关需要保持官方 Bot API 的路径结构。留空即使用官方地址；省略协议头时按 `https://` 处理，地址末尾的 `/` 会被忽略。代理开关和 API 地址互不冲突，两者可以同时使用。
+如果 `api.telegram.org` 无法直连，可以在 Telegram 设置里填写“API 地址”，改成自建反代或 Bot API 网关（例如 `https://tg.example.com`）。程序把 `/bot<TOKEN>/sendMessage` 拼在这个地址后面，因此网关需要保持官方 Bot API 的路径结构。留空即使用官方地址；省略协议头时按 `https://` 处理，地址末尾的 `/` 会被忽略。系统代理和自定义 API 地址可同时生效。
 
 `HTTPS_PROXY` 只对通知请求和 DoH（`probe.doh_url`，含设置页的 DoH 测试）生效：IP 池读取仍按上面的系统代理规则，TCP 测延迟、追踪探测、文件测速、Cloudflare 推送等阶段一律直连。通知走的是 https，所以只认 `HTTPS_PROXY`，单独设置 `HTTP_PROXY` 不会让通知走代理；Go 也不支持 curl 的 `ALL_PROXY`。桌面端需要重启才能继承新设置的系统环境变量。
 

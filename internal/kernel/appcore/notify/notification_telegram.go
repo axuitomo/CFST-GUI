@@ -41,7 +41,6 @@ type TelegramNotificationConfig struct {
 	TopN                int    `json:"top_n"`
 	TopNRecipientMode   string `json:"top_n_recipient_mode"`
 	UploadRecipientMode string `json:"upload_recipient_mode"`
-	UseSystemProxy      bool   `json:"use_system_proxy"`
 }
 
 type telegramNotificationTestReceipt struct {
@@ -70,7 +69,6 @@ func TelegramNotificationConfigFromSnapshot(snapshot map[string]any) TelegramNot
 		TopN:                normalizeTelegramTopN(topN),
 		TopNRecipientMode:   topNRecipientMode,
 		UploadRecipientMode: uploadRecipientMode,
-		UseSystemProxy:      boolValue(firstNonNil(telegram["use_system_proxy"], telegram["useSystemProxy"]), false),
 	}
 }
 
@@ -81,7 +79,7 @@ func SendTelegramUploadNotification(ctx context.Context, snapshot map[string]any
 	}
 	ctx, cancel := contextWithTelegramNotificationTimeout(ctx)
 	defer cancel()
-	client = notificationHTTPClient(client, cfg.UseSystemProxy)
+	client = notificationHTTPClient(client, true)
 	failures := make([]string, 0, 2)
 	if err := SendTelegramMessageToChatIDs(ctx, cfg, TelegramNotificationChatIDs(cfg), UploadNotificationSummaryText(notification), client, apiBaseURL); err != nil {
 		failures = append(failures, "上传结论："+err.Error())
@@ -115,7 +113,7 @@ func SendTelegramTestNotification(ctx context.Context, cfg TelegramNotificationC
 	}
 	ctx, cancel := contextWithTelegramNotificationTimeout(ctx)
 	defer cancel()
-	client = notificationHTTPClient(client, cfg.UseSystemProxy)
+	client = notificationHTTPClient(client, true)
 	cfg.BotToken = strings.TrimSpace(cfg.BotToken)
 	if cfg.BotToken == "" || IsMaskedSecret(cfg.BotToken) {
 		return nil, errors.New("Telegram 通知配置不完整")
@@ -145,7 +143,7 @@ func SendTelegramMessageToChatIDs(ctx context.Context, cfg TelegramNotificationC
 	}
 	ctx, cancel := contextWithTelegramNotificationTimeout(ctx)
 	defer cancel()
-	client = notificationHTTPClient(client, cfg.UseSystemProxy)
+	client = notificationHTTPClient(client, true)
 	cfg.BotToken = strings.TrimSpace(cfg.BotToken)
 	if cfg.BotToken == "" || IsMaskedSecret(cfg.BotToken) {
 		return errors.New("Telegram 通知配置不完整")

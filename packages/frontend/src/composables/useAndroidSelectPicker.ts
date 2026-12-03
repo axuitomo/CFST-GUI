@@ -1,8 +1,9 @@
-// Android select 仿真 + 视口键盘状态与按需聚焦补偿。
-// Native insetHost 已统一处理系统栏与 IME 物理避让，此处不写入 pixel height，
-// 仅同步 keyboardOpen 状态、按需将贴边/被遮挡的输入框滚入可视区，并在触摸/焦点打断时复位状态。
+// 跨端 select 仿真 + Android 视口键盘状态与按需聚焦补偿。
+// Android 端由底部抽屉（AndroidSelectSheet）接管，桌面/WebUI 由浮动列表（DesktopSelectPopover）接管，
+// 避免 WebView2 深色模式与高 DPI 下原生 <select> 弹出菜单样式割裂。
 import { reactive } from "vue";
 import { computeAndroidViewportState, shouldScrollFocusedControl, type AndroidViewportBaseline, type AndroidViewportState } from "../lib/app/androidViewport";
+import { closePopover, openPopover } from "./usePopoverLayer";
 
 export interface AndroidSelectOption {
   disabled: boolean;
@@ -13,6 +14,8 @@ export interface AndroidSelectOption {
 
 const VIEWPORT_SETTLE_DELAY_MS = 80;
 const FOCUS_SETTLE_FALLBACK_MS = 180;
+const TEXTAREA_ACTION_BUFFER_PX = 56;
+export const DESKTOP_SELECT_POPOVER_ID = "desktop-select-popover";
 
 export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   const androidSelectPicker = reactive({
@@ -21,14 +24,26 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     title: "选择",
     value: "",
   });
+  const desktopSelectPicker = reactive({
+    anchorEl: null as HTMLSelectElement | null,
+    open: false,
+    options: [] as AndroidSelectOption[],
+    popoverId: DESKTOP_SELECT_POPOVER_ID,
+    title: "选择",
+    value: "",
+  });
+
   let androidViewportFrame: number | undefined;
   let focusScrollTimer: number | undefined;
   let focusScrollFallbackTimer: number | undefined;
   let androidViewportTrackingInstalled = false;
+  let desktopSelectTrackingInstalled = false;
   let androidViewportState: AndroidViewportState | null = null;
   let androidViewportBaseline: AndroidViewportBaseline = { height: 0, width: 0 };
   let androidSelectElement: HTMLSelectElement | null = null;
+  let desktopSelectElement: HTMLSelectElement | null = null;
   let pendingFocusTarget: HTMLElement | null = null;
+  let suppressNextDesktopClickToggle = false;
 
   function focusedTextControl(): HTMLElement | null {
     const active = document.activeElement;
@@ -75,6 +90,34 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     androidViewportState = nextState;
   }
 
+  function scrollTargetWithActionBuffer(target: HTMLElement) {
+    const targetRect = target.getBoundingClientRect();
+    const scrollContainer = target.closest<HTMLElement>(".mobile-main");
+    const containerRect = scrollContainer ? scrollContainer.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const visibleBounds = {
+      top: Math.max(0, containerRect.top),
+      bottom: Math.min(window.innerHeight, containerRect.bottom),
+    };
+    const isTextarea = target instanceof HTMLTextAreaElement;
+    const effectiveBottom = isTextarea ? targetRect.bottom + TEXTAREA_ACTION_BUFFER_PX : targetRect.bottom;
+    if (!shouldScrollFocusedControl({ top: targetRect.top, bottom: effectiveBottom }, visibleBounds)) {
+      return;
+    }
+    if (scrollContainer && isTextarea) {
+      const overflowBottom = effectiveBottom - visibleBounds.bottom;
+      if (overflowBottom > 0) {
+        const maxAdjust = Math.max(0, targetRect.top - visibleBounds.top - 12);
+        scrollContainer.scrollTop += Math.min(overflowBottom + 12, maxAdjust);
+        return;
+      }
+      if (targetRect.top < visibleBounds.top + 12) {
+        scrollContainer.scrollTop -= visibleBounds.top + 12 - targetRect.top;
+        return;
+      }
+    }
+    target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+  }
+
   function runSettledFocusCompensation() {
     clearFocusScrollTimers();
     const target = pendingFocusTarget;
@@ -89,16 +132,24 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
       return;
     }
     applyAndroidViewportState();
-    const targetRect = target.getBoundingClientRect();
-    const scrollContainer = target.closest(".mobile-main");
-    const containerRect = scrollContainer ? scrollContainer.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
-    const visibleBounds = {
-      top: Math.max(0, containerRect.top),
-      bottom: Math.min(window.innerHeight, containerRect.bottom),
-    };
-    if (shouldScrollFocusedControl({ top: targetRect.top, bottom: targetRect.bottom }, visibleBounds)) {
-      target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
-    }
+    scrollTargetWithActionBuffer(target);
+  }
+
+  function extractSelectOptions(selectElement: HTMLSelectElement): AndroidSelectOption[] {
+    return Array.from(selectElement.options)
+      .filter((option) => !(option.disabled && option.value === ""))
+      .map((option) => ({
+        disabled: option.disabled,
+        label: option.label || option.textContent?.trim() || option.value,
+        selected: option.selected,
+        value: option.value,
+      }));
+  }
+
+  function selectTitle(selectElement: HTMLSelectElement) {
+    const labelElement = selectElement.closest("label");
+    const labelText = labelElement?.querySelector(".ui-label")?.textContent || "";
+    return labelText.trim() || selectElement.getAttribute("aria-label") || selectElement.name || "选择";
   }
 
   function closeAndroidSelectPicker() {
@@ -108,34 +159,44 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     androidSelectElement = null;
   }
 
-  function androidSelectTitle(selectElement: HTMLSelectElement) {
-    const labelElement = selectElement.closest("label");
-    const labelText = labelElement?.querySelector(".ui-label")?.textContent || "";
-    return labelText.trim() || selectElement.getAttribute("aria-label") || selectElement.name || "选择";
-  }
-
   function openAndroidSelectPicker(selectElement: HTMLSelectElement) {
     if (selectElement.disabled) {
       return;
     }
     androidSelectElement = selectElement;
-    androidSelectPicker.title = androidSelectTitle(selectElement);
+    androidSelectPicker.title = selectTitle(selectElement);
     androidSelectPicker.value = selectElement.value;
-    androidSelectPicker.options = Array.from(selectElement.options)
-      .filter((option) => !(option.disabled && option.value === ""))
-      .map((option) => ({
-        disabled: option.disabled,
-        label: option.label || option.textContent?.trim() || option.value,
-        selected: option.selected,
-        value: option.value,
-      }));
+    androidSelectPicker.options = extractSelectOptions(selectElement);
     androidSelectPicker.open = true;
   }
 
-  function targetSelectElement(event: Event): HTMLSelectElement | null {
-    if (!deps.isAndroidApp()) {
-      return null;
+  function closeDesktopSelectPicker() {
+    desktopSelectPicker.open = false;
+    desktopSelectPicker.anchorEl = null;
+    desktopSelectPicker.options = [];
+    desktopSelectPicker.value = "";
+    desktopSelectElement = null;
+    closePopover(DESKTOP_SELECT_POPOVER_ID);
+  }
+
+  function openDesktopSelectPicker(selectElement: HTMLSelectElement) {
+    if (selectElement.disabled) {
+      return;
     }
+    const options = extractSelectOptions(selectElement);
+    if (options.length === 0) {
+      return;
+    }
+    desktopSelectElement = selectElement;
+    desktopSelectPicker.anchorEl = selectElement;
+    desktopSelectPicker.title = selectTitle(selectElement);
+    desktopSelectPicker.value = selectElement.value;
+    desktopSelectPicker.options = options;
+    desktopSelectPicker.open = true;
+    openPopover(DESKTOP_SELECT_POPOVER_ID);
+  }
+
+  function targetSelectElement(event: Event): HTMLSelectElement | null {
     const target = event.target;
     if (!(target instanceof Element)) {
       return null;
@@ -145,6 +206,9 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleAndroidSelectPointerDown(event: PointerEvent) {
+    if (!deps.isAndroidApp()) {
+      return;
+    }
     const selectElement = targetSelectElement(event);
     if (!selectElement) {
       return;
@@ -157,6 +221,9 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleAndroidSelectClick(event: MouseEvent) {
+    if (!deps.isAndroidApp()) {
+      return;
+    }
     const selectElement = targetSelectElement(event);
     if (!selectElement) {
       return;
@@ -167,21 +234,84 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     openAndroidSelectPicker(selectElement);
   }
 
+  function handleDesktopSelectMouseDown(event: MouseEvent) {
+    if (deps.isAndroidApp() || event.button !== 0) {
+      return;
+    }
+    const selectElement = targetSelectElement(event);
+    if (!selectElement || selectElement.disabled) {
+      return;
+    }
+    event.preventDefault();
+    selectElement.focus({ preventScroll: true });
+    if (desktopSelectPicker.open && desktopSelectElement === selectElement) {
+      suppressNextDesktopClickToggle = true;
+      closeDesktopSelectPicker();
+      return;
+    }
+    suppressNextDesktopClickToggle = false;
+  }
+
+  function handleDesktopSelectClick(event: MouseEvent) {
+    if (deps.isAndroidApp()) {
+      return;
+    }
+    const selectElement = targetSelectElement(event);
+    if (!selectElement || selectElement.disabled) {
+      return;
+    }
+    if (suppressNextDesktopClickToggle) {
+      suppressNextDesktopClickToggle = false;
+      event.preventDefault();
+      return;
+    }
+    // detail === 0 时常见于测试或键盘合成 click：保持在普通 click 时也接管并拦截原生菜单。
+    event.preventDefault();
+    if (desktopSelectPicker.open && desktopSelectElement === selectElement) {
+      closeDesktopSelectPicker();
+      return;
+    }
+    openDesktopSelectPicker(selectElement);
+  }
+
+  function handleDesktopSelectKeydown(event: KeyboardEvent) {
+    if (deps.isAndroidApp()) {
+      return;
+    }
+    const selectElement = targetSelectElement(event);
+    if (!selectElement || selectElement.disabled) {
+      return;
+    }
+    if (event.key === " " || event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      openDesktopSelectPicker(selectElement);
+    }
+  }
+
   function handleAndroidGestureCancel() {
     pendingFocusTarget = null;
     clearFocusScrollTimers();
     scheduleAndroidViewportState();
   }
 
-  function chooseAndroidSelectOption(option: AndroidSelectOption) {
-    const selectElement = androidSelectElement;
+  function applyChosenOption(selectElement: HTMLSelectElement | null, option: AndroidSelectOption, closeFn: () => void) {
     if (!selectElement || option.disabled) {
       return;
     }
     selectElement.value = option.value;
     selectElement.dispatchEvent(new Event("input", { bubbles: true }));
     selectElement.dispatchEvent(new Event("change", { bubbles: true }));
-    closeAndroidSelectPicker();
+    closeFn();
+  }
+
+  function chooseAndroidSelectOption(option: AndroidSelectOption) {
+    applyChosenOption(androidSelectElement, option, closeAndroidSelectPicker);
+  }
+
+  function chooseDesktopSelectOption(option: AndroidSelectOption) {
+    const target = desktopSelectElement;
+    applyChosenOption(target, option, closeDesktopSelectPicker);
+    target?.focus({ preventScroll: true });
   }
 
   function handleAndroidSelectKeydown(event: KeyboardEvent) {
@@ -227,6 +357,16 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     focusScrollFallbackTimer = window.setTimeout(runSettledFocusCompensation, FOCUS_SETTLE_FALLBACK_MS);
   }
 
+  function handleAndroidTextareaInput(event: Event) {
+    if (!deps.isAndroidApp()) {
+      return;
+    }
+    const target = event.target;
+    if (target instanceof HTMLTextAreaElement && focusedTextControl() === target) {
+      scrollTargetWithActionBuffer(target);
+    }
+  }
+
   function handleAndroidControlBlur() {
     pendingFocusTarget = null;
     clearFocusScrollTimers();
@@ -247,6 +387,27 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     scheduleAndroidViewportState();
   }
 
+  function installDesktopSelectTracking() {
+    if (desktopSelectTrackingInstalled || typeof document === "undefined") {
+      return;
+    }
+    desktopSelectTrackingInstalled = true;
+    document.addEventListener("mousedown", handleDesktopSelectMouseDown, true);
+    document.addEventListener("click", handleDesktopSelectClick, true);
+    document.addEventListener("keydown", handleDesktopSelectKeydown, true);
+  }
+
+  function uninstallDesktopSelectTracking() {
+    if (!desktopSelectTrackingInstalled || typeof document === "undefined") {
+      return;
+    }
+    desktopSelectTrackingInstalled = false;
+    document.removeEventListener("mousedown", handleDesktopSelectMouseDown, true);
+    document.removeEventListener("click", handleDesktopSelectClick, true);
+    document.removeEventListener("keydown", handleDesktopSelectKeydown, true);
+    closeDesktopSelectPicker();
+  }
+
   function installAndroidViewportTracking() {
     if (androidViewportTrackingInstalled || typeof window === "undefined") {
       return;
@@ -258,6 +419,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     window.addEventListener("focusout", handleAndroidControlBlur);
     window.addEventListener("focus", scheduleAndroidViewportState);
     window.addEventListener("blur", handleAndroidWindowBlur);
+    document.addEventListener("input", handleAndroidTextareaInput, true);
     document.addEventListener("visibilitychange", handleAndroidVisibilityChange);
     document.addEventListener("pointerdown", handleAndroidSelectPointerDown, true);
     document.addEventListener("pointercancel", handleAndroidGestureCancel, true);
@@ -277,6 +439,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     window.removeEventListener("focusout", handleAndroidControlBlur);
     window.removeEventListener("focus", scheduleAndroidViewportState);
     window.removeEventListener("blur", handleAndroidWindowBlur);
+    document.removeEventListener("input", handleAndroidTextareaInput, true);
     document.removeEventListener("visibilitychange", handleAndroidVisibilityChange);
     document.removeEventListener("pointerdown", handleAndroidSelectPointerDown, true);
     document.removeEventListener("pointercancel", handleAndroidGestureCancel, true);
@@ -300,8 +463,13 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   return {
     androidSelectPicker,
     chooseAndroidSelectOption,
+    chooseDesktopSelectOption,
     closeAndroidSelectPicker,
+    closeDesktopSelectPicker,
+    desktopSelectPicker,
     installAndroidViewportTracking,
+    installDesktopSelectTracking,
     uninstallAndroidViewportTracking,
+    uninstallDesktopSelectTracking,
   };
 }

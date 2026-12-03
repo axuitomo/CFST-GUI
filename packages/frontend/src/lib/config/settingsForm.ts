@@ -7,6 +7,7 @@ import { DEFAULT_UTC_OFFSET_MINUTES } from "../app/time";
 export type { DNSProviderKind } from "../bridge";
 
 export type SchedulerTriggerMode = "disabled" | "interval" | "daily";
+export type CanaryLevel1TriggerMode = "disabled" | "interval";
 export type CanaryLevel2TriggerMode = "disabled" | "interval" | "daily";
 
 export interface CloudflareRoutingRuleForm {
@@ -56,7 +57,6 @@ export interface SettingsForm {
   telegramPersonalChatId: string;
   telegramTopNRecipientMode: TelegramRecipientMode;
   telegramTopN: number;
-  telegramUseSystemProxy: boolean;
   telegramUploadRecipientMode: TelegramRecipientMode;
   webhookEnabled: boolean;
   webhookURLs: string;
@@ -156,6 +156,8 @@ export interface SettingsForm {
   canaryCooldownMinutes: number;
   canaryLevel1FailThreshold: number;
   canaryLevel1IntervalMinutes: number;
+  canaryLevel1IntervalMinutesDraft: number;
+  canaryLevel1TriggerMode: CanaryLevel1TriggerMode;
   canaryLevel2DailyTimes: string;
   canaryLevel2IntervalMinutes: number;
   canaryLevel2IntervalMinutesDraft: number;
@@ -233,7 +235,6 @@ export function createDefaultSettingsForm(): SettingsForm {
     telegramPersonalChatId: "",
     telegramTopNRecipientMode: "chat",
     telegramTopN: 5,
-    telegramUseSystemProxy: false,
     telegramUploadRecipientMode: "chat",
     webhookEnabled: false,
     webhookURLs: "",
@@ -333,6 +334,8 @@ export function createDefaultSettingsForm(): SettingsForm {
     canaryCooldownMinutes: 30,
     canaryLevel1FailThreshold: 3,
     canaryLevel1IntervalMinutes: 0,
+    canaryLevel1IntervalMinutesDraft: 5,
+    canaryLevel1TriggerMode: "disabled",
     canaryLevel2DailyTimes: "",
     canaryLevel2IntervalMinutes: 0,
     canaryLevel2IntervalMinutesDraft: 60,

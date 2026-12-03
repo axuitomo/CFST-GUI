@@ -134,7 +134,7 @@ function closeWindow() {
         </button>
       </div>
 
-      <nav class="flex-1 space-y-1 overflow-y-auto px-2.5 py-4" aria-label="Desktop sections">
+      <nav class="desktop-nav-scroll flex-1 space-y-1 overflow-y-auto px-2.5 py-4" aria-label="Desktop sections">
         <button
           v-for="view in views"
           :key="view.id"
@@ -173,7 +173,9 @@ function closeWindow() {
         </div>
 
         <div class="flex shrink-0 items-center gap-3">
-          <SaveStatus :state="saveState" />
+          <div class="desktop-no-drag flex min-w-[5rem] items-center justify-end">
+            <SaveStatus :state="saveState" />
+          </div>
           <div v-if="showWindowControls" class="desktop-no-drag flex items-center gap-1.5">
             <button type="button" class="desktop-window-control" aria-label="最小化" title="最小化" @click="minimiseWindow">
               <PhMinus size="22" weight="bold" />
@@ -201,7 +203,8 @@ function closeWindow() {
 /* 滚动条槽常驻：展开输入组这类折叠块时页面变高，滚动条一旦出现就把内容区
    压窄十几像素，居中的内容整体左移、卡片里的文字跟着重排，看起来整页抖一下。
    预留槽位后宽度不随滚动条变化，这条抖动从根上消失。 */
-.desktop-content-scroll {
+.desktop-content-scroll,
+.desktop-nav-scroll {
   scrollbar-gutter: stable;
 }
 .desktop-sidebar-toggle {

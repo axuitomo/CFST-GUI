@@ -68,6 +68,34 @@ describe("autoSaveSourcePage", () => {
     expect(markSourceSaveBaselines).toHaveBeenCalled();
   });
 
+  it("re-runs when a concurrent autoSaveSourcePage call arrives mid-flight", async () => {
+    let unsaved = true;
+    let releaseFirst!: () => void;
+    let calls = 0;
+    const { deps, persistConfig } = makeDeps({
+      sourcePageHasUnsavedChanges: () => unsaved,
+    });
+    persistConfig.mockImplementation(async () => {
+      calls += 1;
+      if (calls === 1) {
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+        return true;
+      }
+      unsaved = false;
+      return true;
+    });
+
+    const api = useSourceAutoSave(deps);
+    const first = api.autoSaveSourcePage("first");
+    const second = api.autoSaveSourcePage("second");
+    await vi.waitFor(() => expect(persistConfig).toHaveBeenCalledTimes(1));
+    releaseFirst();
+    await Promise.all([first, second]);
+    expect(persistConfig).toHaveBeenCalledTimes(2);
+  });
+
   it("logs skipped once per signature when persist fails", async () => {
     const { deps, logs, persistConfig } = makeDeps({
       sourcePageHasUnsavedChanges: () => true,

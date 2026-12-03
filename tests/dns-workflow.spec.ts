@@ -106,6 +106,28 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
       },
     });
   });
+  await page.route("**/api/command/scheduler.status", async (route) => {
+    await route.fulfill({
+      json: {
+        ok: true,
+        code: "SCHEDULER_STATUS_READY",
+        message: "",
+        warnings: [],
+        data: {
+          enabled: false,
+          last_task_id: "scheduled-20261119-033910",
+          last_run_at: "",
+          last_run_level: "level3",
+          last_probe_status: "completed",
+          last_dns_status: "skipped",
+          last_github_status: "skipped",
+          last_message: "定时任务未启用。",
+          next_run_at: "",
+          workflow_stage: "probe",
+        },
+      },
+    });
+  });
 
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "系统配置", exact: true }).click();
@@ -120,7 +142,53 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
   await expect(canarySection.getByText("1 级：轻量边缘巡检（仅第二阶段探测）")).toBeVisible();
   await expect(canarySection.getByText("2 级：线上 IP 完整测速（含 1 级能力）")).toBeVisible();
   await expect(canarySection.getByText("3 级：全量补货与定时任务")).toBeVisible();
+  await expect(canarySection.getByText("闭环保护与全局控制")).toBeVisible();
+  await expect(canarySection.getByText("运行状态")).toBeVisible();
 
+  // 状态枚举与旧文案映射：不暴露原始英文 probe 或「定时任务未启用。」
+  await expect(canarySection.getByText("3 级全量测速")).toBeVisible();
+  await expect(canarySection.getByText("金丝雀运维未启用。")).toBeVisible();
+
+  // 关闭态条件显隐：1 级和 2 级默认关闭时不展示子参数；开启 1 级后自动填充正整数间隔
+  await expect(canarySection.getByLabel("1 级巡检间隔（分钟）")).toHaveCount(0);
+  await expect(canarySection.getByLabel("2 级最低下载速度（MB/s）")).toHaveCount(0);
+  await canarySection.getByLabel("1 级触发方式").selectOption("interval");
+  await expect(canarySection.getByLabel("1 级巡检间隔（分钟）")).toHaveValue("5");
+  await expect(canarySection.getByLabel("连续失败防抖次数")).toBeVisible();
+
+  await canarySection.getByLabel("2 级触发方式").selectOption("interval");
+  await expect(canarySection.getByLabel("2 级执行间隔（分钟）")).toHaveValue("60");
+  await expect(canarySection.getByLabel("2 级最低下载速度（MB/s）")).toBeVisible();
+  await expect(canarySection.getByText("0 表示不限制最低速度。")).toBeVisible();
+
+  await canarySection.getByLabel("3 级触发方式").selectOption("disabled");
+  await expect(canarySection.getByText("测速成功后自动推送 DNS 记录")).toHaveCount(0);
+
+  // 总开关开启且未勾选平台时展示内联提示
   await canarySection.getByRole("button", { name: /启用金丝雀运维/ }).click();
   await expect(canarySection.locator("summary")).toContainText("已启用");
+  await expect(canarySection.getByText("未勾选任何维护平台，1·2 级巡检不会对线上记录生效。")).toBeVisible();
+
+  // 在「域名解析平台配置」启用 Cloudflare 并开启允许修改 CNAME，验证维护范围卡片副标题
+  const providersSection = page.locator("details").filter({
+    has: page.getByRole("heading", { name: "域名解析平台配置", exact: true }),
+  });
+  await providersSection.locator("summary").click();
+  await providersSection.getByRole("button", { name: /展开 Cloudflare/ }).click();
+  await providersSection.getByLabel("启用", { exact: true }).first().check();
+  await providersSection.getByLabel("记录名称").first().fill("emby.example.com");
+  await providersSection.getByLabel("允许修改 CNAME").first().check();
+
+  await expect(canarySection.getByText("Cloudflare（emby.example.com）")).toBeVisible();
+  await expect(canarySection.getByText("仅主域名 · 已开启允许修改 CNAME，遇 CNAME 触发 3 级替换")).toBeVisible();
+
+  // 窄屏与宽屏下金丝雀运维面板无横向溢出
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    .toBe(true);
 });

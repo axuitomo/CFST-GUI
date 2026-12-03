@@ -6,6 +6,7 @@ import { duplicateSourceUrlIds, duplicateSourceUrlIssue, sourceInputIssue, sourc
 import { detectSourceNameFromUrl, isDefaultSourceName } from "../lib/sources/names";
 import { asCount, asRecord, asString } from "../lib/app/valueCoerce";
 import { buildConfigSnapshot as buildConfigSnapshotFrom, snapshotSignature } from "../lib/config/snapshotBuild";
+import type { ShowToastOptions } from "./useToasts";
 import type { ToastTone } from "../lib/app/types";
 import type { SourceDraft } from "../lib/sources/types";
 
@@ -23,12 +24,13 @@ export interface SourcePreviewState {
 
 export interface SourcesDeps {
   appendLog: (event: string, payload: unknown) => void;
-  showToast: (message: string, tone?: ToastTone) => void;
+  showToast: (message: string, tone?: ToastTone, options?: ShowToastOptions) => void;
   autoDetectSourceName: () => boolean;
   buildConfigSnapshot: () => ReturnType<typeof buildConfigSnapshotFrom>;
   commandDiagnosticPayload: (result: { code?: string; data?: unknown; message?: string; warnings?: string[] }) => unknown;
   currentSourceProfileSignature: () => string;
   activeSourceProfileSourceSignature: () => string;
+  onSourceMutated?: (reason: string) => void;
 }
 
 export function useSources(deps: SourcesDeps) {
@@ -41,28 +43,54 @@ export function useSources(deps: SourcesDeps) {
   const sourceGroupColoFilter = ref("");
   const sourceGroupColoFilterMode = ref<ColoFilterMode | "">("allow");
   const sources = ref<SourceDraft[]>([]);
+  const pendingEmptySourceIds = ref(new Set<string>());
   let lastSavedSourceProfileSignature = "";
   let lastSavedSourceSignature = "";
 
   const duplicateSourceIds = computed(() => duplicateSourceUrlIds(sources.value));
 
+  function isPendingEmptySource(sourceId: string) {
+    return pendingEmptySourceIds.value.has(sourceId);
+  }
+
+  function isUnpersistedEmptySource(source: Pick<SourceDraft, "id" | "content" | "kind" | "path" | "url">) {
+    return pendingEmptySourceIds.value.has(source.id) && !hasUsableSourceInput(source);
+  }
+
+  function clearPendingEmptySource(sourceId: string) {
+    if (!pendingEmptySourceIds.value.has(sourceId)) {
+      return;
+    }
+    const next = new Set(pendingEmptySourceIds.value);
+    next.delete(sourceId);
+    pendingEmptySourceIds.value = next;
+  }
+
+  function clearAllPendingEmptySources() {
+    if (pendingEmptySourceIds.value.size > 0) {
+      pendingEmptySourceIds.value = new Set();
+    }
+  }
+
   const sourcePayloads = computed(() =>
-    sources.value.map((source, index) => ({
-      colo_filter: sourceGroupColoFilterMode.value ? sourceGroupColoFilter.value.trim() : source.colo_filter.trim(),
-      colo_filter_mode: sourceGroupColoFilterMode.value || source.colo_filter_mode,
-      content: source.content.trim(),
-      enabled: source.enabled,
-      id: source.id,
-      ip_limit: -1,
-      ip_mode: sourceGroupIPMode.value || source.ip_mode,
-      kind: source.kind,
-      last_fetched_at: source.last_fetched_at,
-      last_fetched_count: source.last_fetched_count,
-      name: sourceNameForPayload(source, index),
-      path: source.path.trim(),
-      status_text: source.status_text,
-      url: source.url.trim(),
-    })),
+    sources.value
+      .filter((source) => !isUnpersistedEmptySource(source))
+      .map((source, index) => ({
+        colo_filter: sourceGroupColoFilterMode.value ? sourceGroupColoFilter.value.trim() : source.colo_filter.trim(),
+        colo_filter_mode: sourceGroupColoFilterMode.value || source.colo_filter_mode,
+        content: source.content.trim(),
+        enabled: source.enabled,
+        id: source.id,
+        ip_limit: -1,
+        ip_mode: sourceGroupIPMode.value || source.ip_mode,
+        kind: source.kind,
+        last_fetched_at: source.last_fetched_at,
+        last_fetched_count: source.last_fetched_count,
+        name: sourceNameForPayload(source, index),
+        path: source.path.trim(),
+        status_text: source.status_text,
+        url: source.url.trim(),
+      })),
   );
   const preparedSources = computed(() => sourcePayloads.value.filter((source) => source.enabled && hasUsableSourceInput(source)));
   const noSources = computed(() => preparedSources.value.length === 0);
@@ -175,7 +203,11 @@ export function useSources(deps: SourcesDeps) {
   }
 
   function addSource(kind: SourceKind) {
-    sources.value.push(createSourceDraft(kind));
+    const draft = createSourceDraft(kind);
+    const nextPending = new Set(pendingEmptySourceIds.value);
+    nextPending.add(draft.id);
+    pendingEmptySourceIds.value = nextPending;
+    sources.value.push(draft);
   }
 
   function setSourceGroupIPMode(mode: SourceIPMode) {
@@ -191,15 +223,53 @@ export function useSources(deps: SourcesDeps) {
     sourceGroupColoFilterMode.value = mode;
   }
 
-  function removeSource(sourceId: string) {
-    const source = sources.value.find((item) => item.id === sourceId);
-    if (source && !window.confirm(`确定删除“${source.name || "未命名输入源"}”吗？删除后需要重新添加。`)) {
-      return;
+  function removeSource(sourceId: string): { wasPendingEmpty: boolean } {
+    const index = sources.value.findIndex((item) => item.id === sourceId);
+    if (index < 0) {
+      return { wasPendingEmpty: false };
     }
+    const removedSource = sources.value[index];
+    const wasPendingEmpty = isUnpersistedEmptySource(removedSource);
+    const removedPreview = sourcePreviewStates[sourceId];
+    const removedError = sourcePreviewErrors[sourceId];
+    const wasTrackedPending = pendingEmptySourceIds.value.has(sourceId);
+
+    clearPendingEmptySource(sourceId);
     sources.value = sources.value.filter((source) => source.id !== sourceId);
     delete sourcePreviewStates[sourceId];
     delete sourceRequestStates[sourceId];
     delete sourcePreviewErrors[sourceId];
+
+    showToast(`已删除“${removedSource.name || "未命名输入源"}”`, "info", {
+      action: {
+        label: "撤销",
+        onClick: () => {
+          if (sources.value.some((item) => item.id === removedSource.id)) {
+            return;
+          }
+          const nextSources = [...sources.value];
+          const insertAt = Math.min(Math.max(0, index), nextSources.length);
+          nextSources.splice(insertAt, 0, removedSource);
+          sources.value = nextSources;
+          if (wasTrackedPending && !hasUsableSourceInput(removedSource)) {
+            const nextPending = new Set(pendingEmptySourceIds.value);
+            nextPending.add(removedSource.id);
+            pendingEmptySourceIds.value = nextPending;
+          }
+          if (removedPreview) {
+            sourcePreviewStates[removedSource.id] = removedPreview;
+          }
+          if (removedError) {
+            sourcePreviewErrors[removedSource.id] = removedError;
+          }
+          if (!wasPendingEmpty) {
+            deps.onSourceMutated?.("restore_source");
+          }
+        },
+      },
+      durationMs: 4500,
+    });
+    return { wasPendingEmpty };
   }
 
   function applySourceStatuses(statusesValue: unknown) {
@@ -283,10 +353,20 @@ export function useSources(deps: SourcesDeps) {
     sourceRequestStates[sourceId] = "preview";
     delete sourcePreviewErrors[sourceId];
     try {
+      const payloadSource = sourcePayloads.value[sources.value.slice(0, sourceIndex).filter((item) => !isUnpersistedEmptySource(item)).length] || {
+        ...source,
+        colo_filter: sourceGroupColoFilterMode.value ? sourceGroupColoFilter.value.trim() : source.colo_filter.trim(),
+        colo_filter_mode: sourceGroupColoFilterMode.value || source.colo_filter_mode,
+        content: source.content.trim(),
+        ip_mode: sourceGroupIPMode.value || source.ip_mode,
+        name: sourceNameForPayload(source, sourceIndex),
+        path: source.path.trim(),
+        url: source.url.trim(),
+      };
       const result = await previewSource({
         config: buildConfigSnapshot(),
         preview_limit: 16,
-        source: { ...sourcePayloads.value[sourceIndex], content: source.content.trim(), name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
+        source: { ...payloadSource, content: source.content.trim(), name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
       });
       appendLog("bridge.source_preview", result);
       if (!isCurrent()) return;
@@ -307,6 +387,11 @@ export function useSources(deps: SourcesDeps) {
   }
 
   function markSourceSaveBaselines() {
+    for (const source of sources.value) {
+      if (hasUsableSourceInput(source)) {
+        clearPendingEmptySource(source.id);
+      }
+    }
     lastSavedSourceSignature = currentSourceSignature();
     lastSavedSourceProfileSignature = currentSourceProfileSignature();
   }
@@ -314,6 +399,17 @@ export function useSources(deps: SourcesDeps) {
   function sourcePageHasUnsavedChanges() {
     return currentSourceSignature() !== lastSavedSourceSignature || currentSourceProfileSignature() !== lastSavedSourceProfileSignature || currentSourceSignature() !== activeSourceProfileSourceSignature();
   }
+
+  watch(
+    () => sources.value.map((source) => [source.id, hasUsableSourceInput(source)] as const),
+    (entries) => {
+      for (const [id, usable] of entries) {
+        if (usable && pendingEmptySourceIds.value.has(id)) {
+          clearPendingEmptySource(id);
+        }
+      }
+    },
+  );
 
   watch(
     () => sources.value.map((source) => [source.id, sourcePreviewKey(source, sourceGroupColoFilter.value, sourceGroupColoFilterMode.value)] as const),
@@ -340,6 +436,10 @@ export function useSources(deps: SourcesDeps) {
     sourcePayloads,
     preparedSources,
     noSources,
+    pendingEmptySourceIds,
+    isPendingEmptySource,
+    isUnpersistedEmptySource,
+    clearAllPendingEmptySources,
     addSource,
     setSourceGroupIPMode,
     setSourceGroupColoFilter,

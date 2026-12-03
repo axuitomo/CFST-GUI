@@ -6,11 +6,30 @@ import { duplicateSourceUrlIssue, sourceInputIssue } from "../../lib/sources/gro
 const props = defineProps<{
   source: SourceConfig;
   busy: boolean;
+  collapsed?: boolean;
   duplicate?: boolean;
   error?: string;
   preview?: { totalCount: number; invalidCount: number };
+  untouched?: boolean;
 }>();
-const issue = computed(() => sourceInputIssue(props.source));
+
+function hasAnySourceText(source: SourceConfig) {
+  if (source.kind === "inline") return Boolean(source.content.trim());
+  if (source.kind === "file") return Boolean(source.path.trim());
+  return Boolean(source.url.trim());
+}
+
+const issue = computed(() => {
+  const rawIssue = sourceInputIssue(props.source);
+  if (!rawIssue) {
+    return "";
+  }
+  const empty = !hasAnySourceText(props.source);
+  if (empty && (props.untouched || props.collapsed)) {
+    return "";
+  }
+  return rawIssue;
+});
 </script>
 
 <template>

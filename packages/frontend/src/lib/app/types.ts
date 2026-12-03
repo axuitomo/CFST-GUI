@@ -9,7 +9,13 @@ export type ResultCloudflareRecordType = "ALL" | "A" | "AAAA";
 
 export type ToastTone = "success" | "error" | "info";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastEntry {
+  action?: ToastAction;
   id: number;
   message: string;
   tone: ToastTone;

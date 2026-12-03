@@ -1,6 +1,6 @@
 import type { ViewName } from "../lib/app/types";
 
-export type AndroidBackTargetView = Extract<ViewName, "sources" | "settings">;
+export type AndroidBackTargetView = ViewName;
 export type AndroidBackHandler = () => boolean;
 
 declare global {
@@ -9,8 +9,19 @@ declare global {
   }
 }
 
+const globalLayers: AndroidBackHandler[] = [];
 const viewHandlers = new Map<AndroidBackTargetView, Set<AndroidBackHandler>>();
 const subLayers = new Map<AndroidBackTargetView, AndroidBackHandler[]>();
+
+export function registerAndroidGlobalLayer(handler: AndroidBackHandler): () => void {
+  globalLayers.push(handler);
+  return () => {
+    const index = globalLayers.lastIndexOf(handler);
+    if (index >= 0) {
+      globalLayers.splice(index, 1);
+    }
+  };
+}
 
 export function registerAndroidBackHandler(view: AndroidBackTargetView, handler: AndroidBackHandler): () => void {
   let handlers = viewHandlers.get(view);
@@ -63,12 +74,14 @@ export function runAndroidSubLayers(view: AndroidBackTargetView): boolean {
 }
 
 export function dispatchAndroidBack(context: { activeView: ViewName; selectPickerOpen: boolean; closeSelectPicker: () => void }): boolean {
+  for (let index = globalLayers.length - 1; index >= 0; index -= 1) {
+    if (globalLayers[index]?.()) {
+      return true;
+    }
+  }
   if (context.selectPickerOpen) {
     context.closeSelectPicker();
     return true;
-  }
-  if (context.activeView !== "sources" && context.activeView !== "settings") {
-    return false;
   }
   const handlers = viewHandlers.get(context.activeView);
   if (handlers) {

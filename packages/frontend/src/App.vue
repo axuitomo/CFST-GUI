@@ -2,7 +2,8 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch } from "vue";
 
 import { applyProbeEventFrom, type ProbeEventApplyDeps } from "./lib/probe/eventApply";
-import { showAndroidNotification, requestNotificationPermission, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
+import { showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
+import { requestPrompt } from "./composables/useAppDialog";
 import { asString } from "./lib/app/valueCoerce";
 
 import { createDefaultSettingsForm } from "./lib/config/settingsForm";
@@ -20,7 +21,7 @@ import { useDownloadSpeed } from "./composables/useDownloadSpeed";
 import { useAndroidRuntime } from "./composables/useAndroidRuntime";
 import { useSources } from "./composables/useSources";
 import { useSourceProfiles } from "./composables/useSourceProfiles";
-import { useSourceAutoSave } from "./composables/useSourceAutoSave";
+import { SOURCE_INTERACTION_AUTO_SAVE_DELAY_MS, useSourceAutoSave } from "./composables/useSourceAutoSave";
 import { useConfigPersistence } from "./composables/useConfigPersistence";
 import { useDnsProviders } from "./composables/useDnsProviders";
 import { dnsProviderSnapshotFromForm } from "./lib/dns/providerForm";
@@ -41,6 +42,8 @@ import { buildConfigSnapshot as buildConfigSnapshotFrom } from "./lib/config/sna
 import DesktopShell from "./components/layout/DesktopShell.vue";
 import MobileShell from "./components/layout/MobileShell.vue";
 import AndroidSelectSheet from "./components/ui/AndroidSelectSheet.vue";
+import AppDialog from "./components/ui/AppDialog.vue";
+import DesktopSelectPopover from "./components/ui/DesktopSelectPopover.vue";
 import ToastStack from "./components/ui/ToastStack.vue";
 import DashboardView from "./views/DashboardView.vue";
 // 视图分包：首屏只解析看板，其余视图按需加载并在空闲时预取，避免一次解析全部模板。
@@ -133,7 +136,16 @@ const {
   applySourceStatuses: (value) => applySourceStatuses(value),
 });
 
-const { showToast, toasts } = useToasts();
+const { dismissToast, showToast, toasts } = useToasts();
+setWebUITokenPromptHandler(() =>
+  requestPrompt({
+    cancelText: "取消",
+    confirmText: "确认",
+    inputType: "password",
+    placeholder: "访问令牌",
+    title: "请输入 CFST WebUI 访问令牌",
+  }),
+);
 const appUpdateApi = useAppUpdate({ appendLog, showToast });
 const { appInfo, isAndroidApp, updateState, refreshAppInfo, applyUpdateProgress, checkOnlineUpdate, installOnlineUpdate, openOnlineReleasePage } = appUpdateApi;
 
@@ -256,7 +268,9 @@ const {
   resultPushTargetProvider,
 } = resultExportApi;
 const { applyViewportPreset, desktopLayout, ensureAdaptiveViewportOnStartup, isViewportRuntimeSupported, scheduleViewportSizeRefresh, stopViewportResizeTimer, viewportAdaptiveActive, viewportSize, viewportSwitching } = useViewport({ appendLog, showToast });
-const { androidSelectPicker, chooseAndroidSelectOption, closeAndroidSelectPicker, installAndroidViewportTracking, uninstallAndroidViewportTracking } = useAndroidSelectPicker({ isAndroidApp: () => isAndroidApp.value });
+const { androidSelectPicker, chooseAndroidSelectOption, chooseDesktopSelectOption, closeAndroidSelectPicker, closeDesktopSelectPicker, desktopSelectPicker, installAndroidViewportTracking, installDesktopSelectTracking, uninstallAndroidViewportTracking, uninstallDesktopSelectTracking } = useAndroidSelectPicker({
+  isAndroidApp: () => isAndroidApp.value,
+});
 const { activeDownloadConcurrency, activeDownloadEnabled, activeDownloadSampleIntervalMs, captureDownloadSpeedTaskConfig, downloadSpeedRows, downloadSpeedState, ensureDownloadSpeedRowPruneTimer, isDownloadSpeedTaskConfigCaptured, resetDownloadSpeedState, stopDownloadSpeedRowPruneTimer } = useDownloadSpeed({
   clearDownloadSpeedTraceEntries,
 });
@@ -282,6 +296,7 @@ const sourcesApi = useSources({
   commandDiagnosticPayload,
   currentSourceProfileSignature: () => sourceProfilesApi.currentSourceProfileSignature(),
   activeSourceProfileSourceSignature: () => sourceProfilesApi.activeSourceProfileSourceSignature(),
+  onSourceMutated: (reason) => scheduleSourceAutoSave(reason, SOURCE_INTERACTION_AUTO_SAVE_DELAY_MS),
 });
 const {
   sources,
@@ -294,6 +309,9 @@ const {
   sourcePayloads,
   preparedSources,
   noSources,
+  pendingEmptySourceIds,
+  isUnpersistedEmptySource,
+  clearAllPendingEmptySources,
   addSource,
   setSourceGroupIPMode,
   setSourceGroupColoFilter,
@@ -321,6 +339,9 @@ const sourceProfilesApi = useSourceProfiles({
   appendLog,
   showToast,
   setLastSavedSourceProfileSignature: sourcesApi.setLastSavedSourceProfileSignature,
+  cancelScheduledSourceAutoSave: () => sourceAutoSaveApi.cancelScheduledSourceAutoSave(),
+  clearPendingEmptySources: clearAllPendingEmptySources,
+  isUnpersistedEmptySource,
 });
 const { sourceProfiles, applySourceProfileStore, saveCurrentSourceProfile, copyCurrentSourceProfile, updateActiveSourceProfile, updateActiveSourceProfileQuietly, switchToSourceProfile, removeSourceProfile } = sourceProfilesApi;
 const sourceAutoSaveApi = useSourceAutoSave({
@@ -384,6 +405,7 @@ const configPersistenceApi = useConfigPersistence({
   pushActivity,
   setStatus,
   applyNavigation,
+  isUnpersistedEmptySource,
 });
 const { applyConfigSnapshot, autoSaveSettings, cancelPersistenceTimers, currentSnapshotSignature, flushDraftSave, flushPendingSettingsSave, markSaveState, maybeRestoreDraft, saveState, scheduleDraftSave, markConfigHydrated, setLastSavedSnapshotSignature, lastSavedSnapshotSignature, lastDraftSnapshotSignature } =
   configPersistenceApi;
@@ -404,17 +426,18 @@ const cloudflareRoutingPushActive = computed(() => activeCloudflareRoutingRuleCo
 
 function handleAddSource(kind: Parameters<typeof addSource>[0]) {
   addSource(kind);
-  void autoSaveSourcePage("add_source");
 }
 
 function handleRemoveSource(sourceId: string) {
-  removeSource(sourceId);
-  void autoSaveSourcePage("remove_source");
+  const { wasPendingEmpty } = removeSource(sourceId);
+  if (!wasPendingEmpty) {
+    scheduleSourceAutoSave("remove_source", SOURCE_INTERACTION_AUTO_SAVE_DELAY_MS);
+  }
 }
 
 function handleGroupModeChange(mode: Parameters<typeof setSourceGroupIPMode>[0]) {
   setSourceGroupIPMode(mode);
-  void autoSaveSourcePage("group_mode");
+  scheduleSourceAutoSave("group_mode", SOURCE_INTERACTION_AUTO_SAVE_DELAY_MS);
 }
 
 function handleGroupColoFilterChange(filter: string) {
@@ -424,7 +447,7 @@ function handleGroupColoFilterChange(filter: string) {
 
 function handleGroupColoFilterModeChange(mode: Parameters<typeof setSourceGroupColoFilterMode>[0]) {
   setSourceGroupColoFilterMode(mode);
-  void autoSaveSourcePage("group_colo_mode");
+  scheduleSourceAutoSave("group_colo_mode", SOURCE_INTERACTION_AUTO_SAVE_DELAY_MS);
 }
 
 function handleBeforeUnload(event: BeforeUnloadEvent) {
@@ -540,10 +563,16 @@ function applyProbeEvent(event: ProbeEventEnvelope) {
 // 设置页的点击/失焦会连发，逐次保存要重建整份配置快照并稳定化；合并到一次。
 
 watch(
-  () => buildConfigSnapshot(),
+  () => [settings.themeMode, settings.themeLightStart, settings.themeDarkStart, settings.utcOffsetMinutes],
+  () => {
+    applyThemeMode();
+  },
+);
+
+watch(
+  [settings, sources, sourceGroupIPMode, sourceGroupColoFilter, sourceGroupColoFilterMode],
   () => {
     scheduleDraftSave();
-    applyThemeMode();
   },
   { deep: true },
 );
@@ -557,8 +586,10 @@ watch(
       uninstallAndroidViewportTracking();
       uninstallAndroidBackBridge?.();
       uninstallAndroidBackBridge = null;
+      installDesktopSelectTracking();
       return;
     }
+    uninstallDesktopSelectTracking();
     installAndroidViewportTracking();
     if (!uninstallAndroidBackBridge) {
       uninstallAndroidBackBridge = installAndroidBackBridge(() =>
@@ -574,6 +605,8 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  setWebUITokenPromptHandler(null);
+  uninstallDesktopSelectTracking();
   uninstallAndroidBackBridge?.();
   uninstallAndroidBackBridge = null;
 });
@@ -772,7 +805,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :group-colo-filter="sourceGroupColoFilter"
       :group-colo-filter-mode="sourceGroupColoFilterMode"
       :preview-errors="sourcePreviewErrors"
-      :select-overlay-open="androidSelectPicker.open"
+      :pending-empty-source-ids="pendingEmptySourceIds"
+      :select-overlay-open="androidSelectPicker.open || desktopSelectPicker.open"
       @group-mode-change="handleGroupModeChange"
       @group-colo-filter-change="handleGroupColoFilterChange"
       @group-colo-filter-mode-change="handleGroupColoFilterModeChange"
@@ -974,7 +1008,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :group-colo-filter="sourceGroupColoFilter"
       :group-colo-filter-mode="sourceGroupColoFilterMode"
       :preview-errors="sourcePreviewErrors"
-      :select-overlay-open="androidSelectPicker.open"
+      :pending-empty-source-ids="pendingEmptySourceIds"
+      :select-overlay-open="androidSelectPicker.open || desktopSelectPicker.open"
       @group-mode-change="handleGroupModeChange"
       @group-colo-filter-change="handleGroupColoFilterChange"
       @group-colo-filter-mode-change="handleGroupColoFilterModeChange"
@@ -1078,5 +1113,18 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
 
   <AndroidSelectSheet :open="androidSelectPicker.open" :options="androidSelectPicker.options" :title="androidSelectPicker.title" :value="androidSelectPicker.value" @choose="chooseAndroidSelectOption" @close="closeAndroidSelectPicker" />
 
-  <ToastStack :toasts="toasts" />
+  <DesktopSelectPopover
+    :open="desktopSelectPicker.open"
+    :anchor-el="desktopSelectPicker.anchorEl"
+    :options="desktopSelectPicker.options"
+    :popover-id="desktopSelectPicker.popoverId"
+    :title="desktopSelectPicker.title"
+    :value="desktopSelectPicker.value"
+    @choose="chooseDesktopSelectOption"
+    @close="closeDesktopSelectPicker"
+  />
+
+  <AppDialog />
+
+  <ToastStack :toasts="toasts" @dismiss="dismissToast" />
 </template>

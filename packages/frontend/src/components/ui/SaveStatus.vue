@@ -16,7 +16,7 @@ const shown = computed(() => {
 </script>
 
 <template>
-  <span v-if="shown" class="inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-500" role="status">
+  <span v-if="shown" class="desktop-no-drag inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-500" role="status">
     <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="shown.dot"></span>
     {{ shown.text }}
   </span>

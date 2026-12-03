@@ -57,13 +57,6 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? `
                   <span class="text-xs text-slate-500">默认推送上传结论。</span>
                 </span>
               </label>
-              <label class="block min-w-0">
-                <span class="ui-label">网络代理</span>
-                <select v-model="settings.telegramUseSystemProxy" class="ui-field">
-                  <option :value="false">不跟随系统代理（默认）</option>
-                  <option :value="true">跟随系统代理</option>
-                </select>
-              </label>
 
               <div class="space-y-3 border-t border-slate-100 pt-4">
                 <h4 class="text-sm font-semibold text-slate-700">基础连接</h4>

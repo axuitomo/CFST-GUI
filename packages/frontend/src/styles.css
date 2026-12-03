@@ -748,6 +748,44 @@ pre {
   .mobile-main {
     overscroll-behavior-y: contain;
     scroll-padding-block: 1rem;
+    scrollbar-gutter: stable;
+  }
+
+  .task-process-scroll {
+    scrollbar-gutter: stable;
+  }
+
+  .ui-header-toggle-active {
+    color: var(--info-text) !important;
+    border-color: var(--info-border) !important;
+    background: var(--info-bg) !important;
+  }
+
+  .ui-popover {
+    color: var(--text-primary);
+    border-color: var(--border-default) !important;
+    background: var(--app-elevated-bg) !important;
+    box-shadow: var(--shadow-panel) !important;
+  }
+
+  .ui-select-option {
+    color: var(--text-primary);
+    background: transparent;
+  }
+
+  .ui-select-option:hover:not(:disabled),
+  .ui-select-option-highlighted {
+    background: var(--hover-bg) !important;
+  }
+
+  .ui-select-option-selected {
+    color: var(--primary);
+    background: var(--selected-bg) !important;
+  }
+
+  .ui-select-option:disabled {
+    color: var(--disabled-text);
+    cursor: not-allowed;
   }
 
   .theme-sidebar {
@@ -963,6 +1001,7 @@ details.ui-collapse[open]::details-content {
 
   .desktop-data-table-scroll {
     background: var(--app-elevated-bg);
+    scrollbar-gutter: stable;
   }
 
   .desktop-data-table {
@@ -1023,6 +1062,10 @@ details.ui-collapse[open]::details-content {
 
   html[data-cfst-android-keyboard="open"] .theme-nav {
     display: none;
+  }
+
+  html[data-cfst-android-keyboard="open"] .mobile-main {
+    padding-bottom: 5rem;
   }
 
   /* 横屏或极矮窗口下软键盘弹出时，保留内容滚动区作为唯一可用视口，瞬时隐藏顶栏，避免布局过渡。 */
@@ -1092,6 +1135,7 @@ details.ui-collapse[open]::details-content {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
 }
 

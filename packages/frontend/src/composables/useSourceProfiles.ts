@@ -1,5 +1,6 @@
 // 输入组档案域（重构计划 §4.2）：sourceProfiles 状态、档案 CRUD 与档案签名。
 // 从 App.vue 原样迁出；sources/分组 ref 与跨域回调经 deps 注入。
+import { requestConfirm } from "./useAppDialog";
 import { ref, type Ref } from "vue";
 import { deleteSourceProfile, normalizeConfigSnapshot, normalizeSourceProfileStore, saveSourceProfile, switchSourceProfile, updateCurrentSourceProfile, type ColoFilterMode, type SourceConfig, type SourceProfileStore } from "../lib/bridge";
 import { resolveSourceGroupIPMode, type SourceGroupIPMode } from "../lib/sources/groups";
@@ -22,6 +23,10 @@ export interface SourceProfilesDeps {
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
   setLastSavedSourceProfileSignature: (signature: string) => void;
+  confirm?: (message: string) => Promise<boolean>;
+  cancelScheduledSourceAutoSave?: () => void;
+  clearPendingEmptySources?: () => void;
+  isUnpersistedEmptySource?: (source: SourceDraft) => boolean;
 }
 
 export function useSourceProfiles(deps: SourceProfilesDeps) {
@@ -32,6 +37,17 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     schema_version: "",
     updated_at: "",
   });
+  let profileEpoch = 0;
+  let profileMutationTail: Promise<unknown> = Promise.resolve();
+
+  function enqueueProfileMutation<T>(task: () => Promise<T>): Promise<T> {
+    const run = profileMutationTail.then(task, task);
+    profileMutationTail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
 
   function sourceDraftsFromProfileSources(value: unknown): SourceDraft[] {
     const nextSources = Array.isArray(value) ? value : [];
@@ -73,46 +89,54 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
   }
 
   async function saveCurrentSourceProfile(name: string, profileId = "", profileSources?: unknown, setActive = true, ipMode?: SourceGroupIPMode, coloFilter = sourceGroupColoFilter.value, coloFilterMode = sourceGroupColoFilterMode.value) {
-    try {
-      if (setActive && profileId !== sourceProfiles.value.active_profile_id && sourcePageHasUnsavedChanges()) {
-        if (!(await autoSaveSourcePage("create_source_profile"))) {
-          showToast("当前输入组保存失败，已取消创建或复制", "error");
-          return false;
-        }
-      }
-      const payloadMode = resolveSourceGroupIPMode(ipMode ?? sourceGroupIPMode.value, Array.isArray(profileSources) ? profileSources : sources.value);
-      const payloadSources = Array.isArray(profileSources)
-        ? profileSources.map((entry, index) => ({
-            ...entry,
-            name: asString(asRecord(entry).name).trim() || `输入源 ${index + 1}`,
-          }))
-        : deps.sourcePayloads();
-      const result = await saveSourceProfile({
-        name: name.trim() || "当前输入源",
-        profile_id: profileId,
-        set_active: setActive,
-        ip_mode: payloadMode,
-        colo_filter: coloFilter.trim(),
-        colo_filter_mode: coloFilterMode,
-        sources: payloadSources,
-      });
-      appendLog("bridge.save_source_profile", result);
-      if (!result.ok) {
-        showToast(result.message || "保存输入组失败", "error");
+    deps.cancelScheduledSourceAutoSave?.();
+    if (setActive && profileId !== sourceProfiles.value.active_profile_id && sourcePageHasUnsavedChanges()) {
+      if (!(await autoSaveSourcePage("create_source_profile"))) {
+        showToast("当前输入组保存失败，已取消创建或复制", "error");
         return false;
       }
-      applySourceProfileStore(result.data);
-      if (setActive) {
-        sourceGroupIPMode.value = payloadMode;
-        sources.value = sourceDraftsFromProfileSources(payloadSources);
-      }
-      deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-      showToast("输入组已保存", "success");
-      return true;
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "保存输入组失败", "error");
-      return false;
     }
+    return enqueueProfileMutation(async () => {
+      try {
+        const requestEpoch = setActive ? ++profileEpoch : profileEpoch;
+        const payloadMode = resolveSourceGroupIPMode(ipMode ?? sourceGroupIPMode.value, Array.isArray(profileSources) ? profileSources : sources.value);
+        const payloadSources = Array.isArray(profileSources)
+          ? profileSources.map((entry, index) => ({
+              ...entry,
+              name: asString(asRecord(entry).name).trim() || `输入源 ${index + 1}`,
+            }))
+          : deps.sourcePayloads();
+        const result = await saveSourceProfile({
+          name: name.trim() || "当前输入源",
+          profile_id: profileId,
+          set_active: setActive,
+          ip_mode: payloadMode,
+          colo_filter: coloFilter.trim(),
+          colo_filter_mode: coloFilterMode,
+          sources: payloadSources,
+        });
+        appendLog("bridge.save_source_profile", result);
+        if (!result.ok) {
+          showToast(result.message || "保存输入组失败", "error");
+          return false;
+        }
+        if (profileEpoch !== requestEpoch) {
+          return true;
+        }
+        applySourceProfileStore(result.data);
+        if (setActive) {
+          deps.clearPendingEmptySources?.();
+          sourceGroupIPMode.value = payloadMode;
+          sources.value = sourceDraftsFromProfileSources(payloadSources);
+        }
+        deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
+        showToast("输入组已保存", "success");
+        return true;
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "保存输入组失败", "error");
+        return false;
+      }
+    });
   }
 
   async function copyCurrentSourceProfile() {
@@ -127,85 +151,102 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
   }
 
   async function updateActiveSourceProfile() {
-    try {
-      const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
-      const submittedSignature = currentSourceSignature();
-      const result = await updateCurrentSourceProfile({
-        name: active?.name || "当前输入源",
-        profile_id: active?.id || "",
-        ip_mode: sourceGroupIPMode.value,
-        colo_filter: sourceGroupColoFilter.value.trim(),
-        colo_filter_mode: sourceGroupColoFilterMode.value,
-        sources: deps.sourcePayloads(),
-      });
-      appendLog("bridge.update_current_source_profile", result);
-      if (!result.ok) {
-        showToast(result.message || "更新输入组失败", "error");
+    return enqueueProfileMutation(async () => {
+      const requestEpoch = profileEpoch;
+      try {
+        const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
+        const submittedSignature = currentSourceSignature();
+        const result = await updateCurrentSourceProfile({
+          name: active?.name || "当前输入源",
+          profile_id: active?.id || "",
+          ip_mode: sourceGroupIPMode.value,
+          colo_filter: sourceGroupColoFilter.value.trim(),
+          colo_filter_mode: sourceGroupColoFilterMode.value,
+          sources: deps.sourcePayloads(),
+        });
+        appendLog("bridge.update_current_source_profile", result);
+        if (!result.ok) {
+          showToast(result.message || "更新输入组失败", "error");
+          return false;
+        }
+        if (profileEpoch !== requestEpoch) {
+          return true;
+        }
+        const changedDuringSave = currentSourceSignature() !== submittedSignature;
+        const latestColoFilter = sourceGroupColoFilter.value;
+        const latestColoFilterMode = sourceGroupColoFilterMode.value;
+        const hasProfileStore = Boolean(result.data?.source_profiles?.active_profile_id || (result.data?.source_profiles?.items?.length ?? 0) > 0);
+        if (hasProfileStore) {
+          applySourceProfileStore(result.data?.source_profiles);
+        }
+        if (changedDuringSave) {
+          sourceGroupColoFilter.value = latestColoFilter;
+          sourceGroupColoFilterMode.value = latestColoFilterMode;
+        } else {
+          const unpersistedDrafts = deps.isUnpersistedEmptySource ? sources.value.filter((item) => deps.isUnpersistedEmptySource?.(item)) : [];
+          const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
+          const hydrated = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
+          sources.value = [...hydrated, ...unpersistedDrafts.filter((draft) => !hydrated.some((item) => item.id === draft.id))];
+        }
+        deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
+        showToast("输入组已更新并保存", "success");
+        return true;
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "更新输入组失败", "error");
         return false;
       }
-      const changedDuringSave = currentSourceSignature() !== submittedSignature;
-      const latestColoFilter = sourceGroupColoFilter.value;
-      const latestColoFilterMode = sourceGroupColoFilterMode.value;
-      const hasProfileStore = Boolean(result.data?.source_profiles?.active_profile_id || (result.data?.source_profiles?.items?.length ?? 0) > 0);
-      if (hasProfileStore) {
-        applySourceProfileStore(result.data?.source_profiles);
-      }
-      if (changedDuringSave) {
-        sourceGroupColoFilter.value = latestColoFilter;
-        sourceGroupColoFilterMode.value = latestColoFilterMode;
-      } else {
-        const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
-        sources.value = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
-      }
-      deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-      showToast("输入组已更新并保存", "success");
-      return true;
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "更新输入组失败", "error");
-      return false;
-    }
+    });
   }
 
   async function updateActiveSourceProfileQuietly() {
-    try {
-      const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
-      const submittedSignature = currentSourceSignature();
-      const result = await updateCurrentSourceProfile({
-        name: active?.name || "当前输入源",
-        profile_id: active?.id || "",
-        ip_mode: sourceGroupIPMode.value,
-        colo_filter: sourceGroupColoFilter.value.trim(),
-        colo_filter_mode: sourceGroupColoFilterMode.value,
-        sources: deps.sourcePayloads(),
-      });
-      appendLog("bridge.update_current_source_profile", result);
-      if (!result.ok) {
-        appendLog("source.profile_quiet_save.failed", result.message || "更新输入组失败");
+    return enqueueProfileMutation(async () => {
+      const requestEpoch = profileEpoch;
+      try {
+        const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
+        const submittedSignature = currentSourceSignature();
+        const result = await updateCurrentSourceProfile({
+          name: active?.name || "当前输入源",
+          profile_id: active?.id || "",
+          ip_mode: sourceGroupIPMode.value,
+          colo_filter: sourceGroupColoFilter.value.trim(),
+          colo_filter_mode: sourceGroupColoFilterMode.value,
+          sources: deps.sourcePayloads(),
+        });
+        appendLog("bridge.update_current_source_profile", result);
+        if (!result.ok) {
+          appendLog("source.profile_quiet_save.failed", result.message || "更新输入组失败");
+          return false;
+        }
+        if (profileEpoch !== requestEpoch) {
+          return true;
+        }
+        const changedDuringSave = currentSourceSignature() !== submittedSignature;
+        const latestColoFilter = sourceGroupColoFilter.value;
+        const latestColoFilterMode = sourceGroupColoFilterMode.value;
+        const hasProfileStore = Boolean(result.data?.source_profiles?.active_profile_id || (result.data?.source_profiles?.items?.length ?? 0) > 0);
+        if (hasProfileStore) {
+          applySourceProfileStore(result.data?.source_profiles);
+        }
+        if (changedDuringSave) {
+          sourceGroupColoFilter.value = latestColoFilter;
+          sourceGroupColoFilterMode.value = latestColoFilterMode;
+        } else {
+          const unpersistedDrafts = deps.isUnpersistedEmptySource ? sources.value.filter((item) => deps.isUnpersistedEmptySource?.(item)) : [];
+          const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
+          const hydrated = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
+          sources.value = [...hydrated, ...unpersistedDrafts.filter((draft) => !hydrated.some((item) => item.id === draft.id))];
+        }
+        deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
+        return true;
+      } catch (error) {
+        appendLog("source.profile_quiet_save.failed", error instanceof Error ? error.message : String(error));
         return false;
       }
-      const changedDuringSave = currentSourceSignature() !== submittedSignature;
-      const latestColoFilter = sourceGroupColoFilter.value;
-      const latestColoFilterMode = sourceGroupColoFilterMode.value;
-      const hasProfileStore = Boolean(result.data?.source_profiles?.active_profile_id || (result.data?.source_profiles?.items?.length ?? 0) > 0);
-      if (hasProfileStore) {
-        applySourceProfileStore(result.data?.source_profiles);
-      }
-      if (changedDuringSave) {
-        sourceGroupColoFilter.value = latestColoFilter;
-        sourceGroupColoFilterMode.value = latestColoFilterMode;
-      } else {
-        const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
-        sources.value = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
-      }
-      deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-      return true;
-    } catch (error) {
-      appendLog("source.profile_quiet_save.failed", error instanceof Error ? error.message : String(error));
-      return false;
-    }
+    });
   }
 
   async function switchToSourceProfile(profileId: string) {
+    deps.cancelScheduledSourceAutoSave?.();
     if (deps.selectedView() === "sources" && sourcePageHasUnsavedChanges()) {
       const saved = await autoSaveSourcePage("switch_source_profile");
       if (!saved) {
@@ -213,34 +254,50 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         return;
       }
     }
-
-    try {
-      const result = await switchSourceProfile({ profile_id: profileId });
-      appendLog("bridge.switch_source_profile", result);
-      const data = asRecord(result.data);
-      if (!result.ok) {
-        showToast(result.message || "切换输入组失败", "error");
-        return;
+    return enqueueProfileMutation(async () => {
+      const requestEpoch = ++profileEpoch;
+      try {
+        const result = await switchSourceProfile({ profile_id: profileId });
+        appendLog("bridge.switch_source_profile", result);
+        const data = asRecord(result.data);
+        if (!result.ok) {
+          showToast(result.message || "切换输入组失败", "error");
+          return;
+        }
+        if (profileEpoch !== requestEpoch) {
+          return;
+        }
+        deps.clearPendingEmptySources?.();
+        applySourceProfileStore(data.source_profiles || data.sourceProfiles);
+        const nextSources = Array.isArray(data.sources) ? data.sources : [];
+        sourceGroupIPMode.value = resolveSourceGroupIPMode(sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id)?.ip_mode, sourceDraftsFromProfileSources(nextSources));
+        sources.value = sourceDraftsFromProfileSources(nextSources);
+        deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
+        if (data.config_snapshot || data.configSnapshot) {
+          configPath.value = asString(data.configPath || data.config_path || configPath.value);
+        }
+        showToast("输入组已切换", "success");
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "切换输入组失败", "error");
       }
-      applySourceProfileStore(data.source_profiles || data.sourceProfiles);
-      const nextSources = Array.isArray(data.sources) ? data.sources : [];
-      sourceGroupIPMode.value = resolveSourceGroupIPMode(sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id)?.ip_mode, sourceDraftsFromProfileSources(nextSources));
-      sources.value = sourceDraftsFromProfileSources(nextSources);
-      deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-      if (data.config_snapshot || data.configSnapshot) {
-        configPath.value = asString(data.configPath || data.config_path || configPath.value);
-      }
-      showToast("输入组已切换", "success");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "切换输入组失败", "error");
-    }
+    });
   }
 
   async function removeSourceProfile(profileId: string) {
-    const deletedActiveProfile = sourceProfiles.value.active_profile_id === profileId;
-    if (!window.confirm("删除输入组后无法恢复。若删除当前输入组，当前输入源会切换到新的当前输入组。")) {
+    const confirmed = deps.confirm
+      ? await deps.confirm("删除输入组后无法恢复。若删除当前输入组，当前输入源会切换到新的当前输入组。")
+      : await requestConfirm({
+          cancelText: "取消",
+          confirmText: "删除输入组",
+          message: "删除输入组后无法恢复。若删除当前输入组，当前输入源会切换到新的当前输入组。",
+          title: "删除输入组",
+          tone: "danger",
+        });
+    if (!confirmed) {
       return;
     }
+    deps.cancelScheduledSourceAutoSave?.();
+    const deletedActiveProfile = sourceProfiles.value.active_profile_id === profileId;
     if (deletedActiveProfile && deps.selectedView() === "sources" && sourcePageHasUnsavedChanges()) {
       const saved = await autoSaveSourcePage("delete_active_source_profile");
       if (!saved) {
@@ -248,27 +305,34 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         return;
       }
     }
-    try {
-      const result = await deleteSourceProfile({ profile_id: profileId });
-      appendLog("bridge.delete_source_profile", result);
-      if (!result.ok) {
-        showToast(result.message || "删除输入组失败", "error");
-        return;
+    return enqueueProfileMutation(async () => {
+      const requestEpoch = deletedActiveProfile ? ++profileEpoch : profileEpoch;
+      try {
+        const result = await deleteSourceProfile({ profile_id: profileId });
+        appendLog("bridge.delete_source_profile", result);
+        if (!result.ok) {
+          showToast(result.message || "删除输入组失败", "error");
+          return;
+        }
+        if (profileEpoch !== requestEpoch) {
+          return;
+        }
+        const data = asRecord(result.data);
+        const nextStore = normalizeSourceProfileStore(data.source_profiles || data.sourceProfiles || result.data);
+        applySourceProfileStore(nextStore);
+        if (deletedActiveProfile) {
+          deps.clearPendingEmptySources?.();
+          const activeProfile = nextStore.items.find((profile) => profile.id === nextStore.active_profile_id) || null;
+          const nextSources = Array.isArray(data.sources) ? data.sources : activeProfile?.sources || [];
+          sourceGroupIPMode.value = resolveSourceGroupIPMode(activeProfile?.ip_mode, sourceDraftsFromProfileSources(nextSources));
+          sources.value = sourceDraftsFromProfileSources(nextSources);
+        }
+        deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
+        showToast("输入组已删除", "success");
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "删除输入组失败", "error");
       }
-      const data = asRecord(result.data);
-      const nextStore = normalizeSourceProfileStore(data.source_profiles || data.sourceProfiles || result.data);
-      applySourceProfileStore(nextStore);
-      if (deletedActiveProfile) {
-        const activeProfile = nextStore.items.find((profile) => profile.id === nextStore.active_profile_id) || null;
-        const nextSources = Array.isArray(data.sources) ? data.sources : activeProfile?.sources || [];
-        sourceGroupIPMode.value = resolveSourceGroupIPMode(activeProfile?.ip_mode, sourceDraftsFromProfileSources(nextSources));
-        sources.value = sourceDraftsFromProfileSources(nextSources);
-      }
-      deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-      showToast("输入组已删除", "success");
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "删除输入组失败", "error");
-    }
+    });
   }
 
   return {

@@ -8,9 +8,14 @@ const WEBUI_TOKEN_STORAGE_KEY = "cfst-webui-token";
 
 let webUIAuthRequiredPromise: Promise<boolean> | null = null;
 let authRefreshedHandler: (() => Promise<void>) | null = null;
+let tokenPromptHandler: (() => Promise<string | null>) | null = null;
 
 export function setWebUIAuthRefreshedHandler(handler: (() => Promise<void>) | null) {
   authRefreshedHandler = handler;
+}
+
+export function setWebUITokenPromptHandler(handler: (() => Promise<string | null>) | null) {
+  tokenPromptHandler = handler;
 }
 
 // webUIAuthRequired 判断「这个页面是不是 CFST WebUI 服务托管的，并且要求访问令牌」：只有
@@ -40,7 +45,8 @@ export async function ensureWebUIToken() {
   }
   let token = localStorage.getItem(WEBUI_TOKEN_STORAGE_KEY) || "";
   while (!token.trim()) {
-    token = window.prompt("请输入 CFST WebUI 访问令牌") || "";
+    const entered = tokenPromptHandler ? await tokenPromptHandler() : typeof window !== "undefined" && typeof window.prompt === "function" ? window.prompt("请输入 CFST WebUI 访问令牌") : null;
+    token = entered || "";
     if (!token.trim()) {
       throw new Error("缺少 WebUI 访问令牌。");
     }

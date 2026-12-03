@@ -140,7 +140,7 @@ for (const mobile of [false, true]) {
               await expect(page.getByRole("combobox", { name: "时间范围" })).toBeVisible();
             }
             if (section.id === "sources") {
-              await expect(page.getByRole("combobox", { name: "添加输入源" }).first()).toBeVisible();
+              await expect(page.getByRole("button", { name: "添加输入源" }).first()).toBeVisible();
             }
             if (section.id === "settings") {
               await expect(page.getByRole("heading", { name: /数据与存储/ })).toBeVisible();
@@ -196,8 +196,7 @@ for (const mobile of [false, true]) {
         .filter({ has: page.getByRole("heading", { name: "回归测试远程源" }) });
       await expect(card).not.toContainText(sourceURL);
       await expect(page.locator(`input[value="${sourceURL}"]`)).toHaveCount(0);
-      await page.getByLabel("回归测试远程源 更多操作").click();
-      await page.getByRole("button", { name: "编辑", exact: true }).click();
+      await card.getByRole("button", { name: "展开", exact: true }).click();
       const field = page.getByPlaceholder("https://example.com/ips.txt 或 example.com/ips.txt");
       await expect(field).toHaveValue(sourceURL);
       await expect(page.getByRole("heading", { name: "回归测试远程源" })).toHaveCount(1);

@@ -13,7 +13,6 @@ export type SourceKind = "inline" | "file" | "url";
 export type SourceIPMode = "traverse" | "mcis";
 export type ThemeMode = "light" | "dark" | "auto_system_time" | "auto_time";
 export type TelegramRecipientMode = "chat" | "personal" | "both";
-export type NotificationProxyMode = "direct" | "system";
 export type DNSProviderKind = "cloudflare" | "dnshe" | "aliyun" | "dnspod";
 export type ProbeResultIPFilter = "all" | "ipv4" | "ipv6";
 export type ProbeResultOrder = "asc" | "desc";

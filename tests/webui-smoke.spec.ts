@@ -146,7 +146,8 @@ test("adds sources from the group header and remembers collapsed group settings"
     "false",
   );
 
-  await page.getByLabel("添加输入源").first().selectOption("inline");
+  await page.getByRole("button", { name: "添加输入源" }).first().click();
+  await page.getByRole("menuitem", { name: /手动输入/ }).click();
   await expect(page.locator("textarea")).toBeVisible();
 });
 
@@ -176,7 +177,8 @@ test("keeps layout transitions disabled on phone and expands group settings with
   await page.getByRole("button", { name: "来源", exact: true }).click();
   await expect(page.getByRole("heading", { name: "输入组" })).toBeVisible();
 
-  await page.getByLabel("添加输入源").first().selectOption("inline");
+  await page.getByRole("button", { name: "添加输入源" }).first().click();
+  await page.getByRole("menuitem", { name: /手动输入/ }).click();
   const content = page.locator("textarea");
   await expect(content).toBeVisible();
   await content.fill("1.1.1.1");
@@ -227,11 +229,7 @@ test("keeps navigation available when config hydration fails", async ({ page }) 
 
 
 test("restores task events after an initial subscription failure", async ({ page }) => {
-  let prompts = 0;
   let subscriptions = 0;
-  page.on("dialog", async (dialog) => {
-    await dialog.accept(prompts++ === 0 ? "" : "fixture");
-  });
   await page.route("**/api/health", async (route) => {
     await route.fulfill({ json: { auth_required: true, ok: true, service: "cfst-webui" } });
   });
@@ -240,8 +238,12 @@ test("restores task events after an initial subscription failure", async ({ page
     await route.fulfill({ body: ": connected\n\n", contentType: "text/event-stream" });
   });
   await page.goto("/");
+  const promptDialog = page.getByRole("dialog", { name: "请输入 CFST WebUI 访问令牌" });
+  await expect(promptDialog).toBeVisible();
+  await promptDialog.getByPlaceholder("访问令牌").fill("fixture");
+  await promptDialog.getByRole("button", { name: "确认" }).click();
+  await expect(promptDialog).toHaveCount(0);
   await expect.poll(() => subscriptions).toBe(1);
-  expect(prompts).toBeGreaterThanOrEqual(2);
   await page.getByRole("button", { name: "输入源", exact: true }).click();
   await expect(page.locator("header h1")).toHaveText("输入源");
   expect(subscriptions).toBe(1);

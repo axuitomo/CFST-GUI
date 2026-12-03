@@ -125,11 +125,41 @@ function handleSettingsAndroidBack(): boolean {
   return closeLatestSection();
 }
 
+function handleSettingsKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && pinnedHelpSection.value) {
+    event.preventDefault();
+    clearHelp();
+  }
+}
+
+function handleSettingsPointerDown(event: PointerEvent) {
+  if (!pinnedHelpSection.value) {
+    return;
+  }
+  const target = event.target;
+  if (target instanceof Element && target.closest(".settings-domain-title-wrap")) {
+    return;
+  }
+  clearHelp();
+}
+
+function handleSettingsScroll() {
+  if (pinnedHelpSection.value) {
+    clearHelp();
+  }
+}
+
 let unregisterAndroidBack: (() => void) | null = null;
 onMounted(() => {
+  window.addEventListener("keydown", handleSettingsKeydown, true);
+  window.addEventListener("pointerdown", handleSettingsPointerDown, true);
+  window.addEventListener("scroll", handleSettingsScroll, true);
   unregisterAndroidBack = registerAndroidBackHandler("settings", handleSettingsAndroidBack);
 });
 onBeforeUnmount(() => {
+  window.removeEventListener("keydown", handleSettingsKeydown, true);
+  window.removeEventListener("pointerdown", handleSettingsPointerDown, true);
+  window.removeEventListener("scroll", handleSettingsScroll, true);
   unregisterAndroidBack?.();
   unregisterAndroidBack = null;
 });

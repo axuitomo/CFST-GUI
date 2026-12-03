@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { PhCaretDown, PhCaretUp, PhDatabase, PhDotsThreeVertical, PhEye, PhFloppyDisk, PhFolderOpen, PhTrash } from "@phosphor-icons/vue";
 import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
+import { requestPrompt } from "../composables/useAppDialog";
+import { closePopover, getActivePopoverId, nextPopoverId, openPopover } from "../composables/usePopoverLayer";
 import { sourceUrlCdnSwitch } from "../lib/sources/urls";
 import type { ColoFilterMode, SourceIPMode, SourceKind } from "../lib/bridge";
 import type { SourceGroupIPMode } from "../lib/sources/groups";
@@ -9,6 +11,7 @@ import { duplicateSourceUrlIds, sourceInputIssue } from "../lib/sources/groups";
 import SourceAddMenu from "../components/ui/SourceAddMenu.vue";
 import SourceGroupControls from "../components/ui/SourceGroupControls.vue";
 import SourceFeedback from "../components/ui/SourceFeedback.vue";
+import UiPopover from "../components/ui/UiPopover.vue";
 
 interface SourceEntry {
   colo_filter: string;
@@ -66,6 +69,7 @@ const props = defineProps<{
   accepted: number;
   formatTimestamp: (value: string, options?: TimestampFormatOptions) => string;
   invalid: number;
+  pendingEmptySourceIds?: Set<string>;
   platform: "desktop" | "mobile";
   preparedCount: number;
   previewStates: Record<string, PreviewState | undefined>;
@@ -111,10 +115,32 @@ const sourceProfilesExpanded = ref(false);
 const expandedSourceIds = ref(new Set<string>());
 const leavingSourceIds = ref(new Set<string>());
 const visiblePreviewSourceIds = ref(new Set<string>());
+const touchedSourceIds = ref(new Set<string>());
 const openMenuId = ref<string | null>(null);
+const openMenuAnchor = ref<HTMLElement | null>(null);
+const cardMenuPopoverId = nextPopoverId("source-card-menu");
+const activePopoverId = getActivePopoverId();
 const pendingScrollSourceId = ref<string | null>(null);
+const collapseCushionPx = ref(0);
+let collapseCushionTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingCollapseAnchor: {
+  beforeScrollTop: number;
+  beforeTop: number;
+  scrollParent: HTMLElement;
+  sourceId: string;
+  wasNearBottom: boolean;
+} | null = null;
+const inlineSummaryCache = new Map<string, { content: string; summary: string }>();
 let knownSourceIds = new Set(props.sources.map((source) => source.id));
 const activeSourceProfile = computed(() => props.sourceProfiles.items.find((profile) => profile.id === props.sourceProfiles.active_profile_id) || null);
+const openMenuSource = computed(() => (openMenuId.value ? props.sources.find((source) => source.id === openMenuId.value) || null : null));
+
+watch(activePopoverId, (id) => {
+  if (openMenuId.value && id !== cardMenuPopoverId) {
+    openMenuId.value = null;
+    openMenuAnchor.value = null;
+  }
+});
 
 function isActiveSourceProfile(profile: SourceProfileItem) {
   return profile.id === props.sourceProfiles.active_profile_id;
@@ -157,17 +183,78 @@ function sourceFieldLabel(kind: SourceEntry["kind"]) {
   return "URL";
 }
 
+function summarizeInlineContent(sourceId: string, content: string) {
+  const cached = inlineSummaryCache.get(sourceId);
+  if (cached && cached.content === content) {
+    return cached.summary;
+  }
+  let nonEmptyLines = 0;
+  let firstLine = "";
+  let pos = 0;
+  const len = content.length;
+  while (pos < len) {
+    let nextBreak = content.indexOf("\n", pos);
+    if (nextBreak < 0) {
+      nextBreak = len;
+    }
+    const line = content.slice(pos, nextBreak).trim();
+    if (line) {
+      if (nonEmptyLines === 0) {
+        firstLine = line;
+      }
+      nonEmptyLines += 1;
+    }
+    pos = nextBreak + 1;
+  }
+  const summary = nonEmptyLines === 0 ? "未填写手动输入" : `${nonEmptyLines} 行：${firstLine}`;
+  inlineSummaryCache.set(sourceId, { content, summary });
+  return summary;
+}
+
 function sourceTargetSummary(source: SourceEntry) {
   if (source.kind === "inline") {
-    const lines = source.content
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (lines.length === 0) return "未填写手动输入";
-    return `${lines.length} 行：${lines[0]}`;
+    return summarizeInlineContent(source.id, source.content);
   }
-  if (source.kind === "file") return source.path.trim() || "未选择文件";
-  return source.url.trim() || "未填写 URL";
+  if (source.kind === "file") {
+    return source.path.trim() || "未选择文件";
+  }
+  return source.url.trim() ? "" : "未填写 URL";
+}
+
+function isSourceUntouchedEmpty(source: SourceEntry) {
+  const hasPendingFlag = props.pendingEmptySourceIds?.has(source.id) ?? false;
+  if (!hasPendingFlag || touchedSourceIds.value.has(source.id)) {
+    return false;
+  }
+  if (source.kind === "inline") return !source.content.trim();
+  if (source.kind === "file") return !source.path.trim();
+  return !source.url.trim();
+}
+
+function markSourceTouched(sourceId: string) {
+  if (touchedSourceIds.value.has(sourceId)) {
+    return;
+  }
+  const next = new Set(touchedSourceIds.value);
+  next.add(sourceId);
+  touchedSourceIds.value = next;
+}
+
+function handleSourceTextInput(source: SourceEntry) {
+  const hasText = source.kind === "inline" ? Boolean(source.content.trim()) : source.kind === "file" ? Boolean(source.path.trim()) : Boolean(source.url.trim());
+  if (hasText) {
+    markSourceTouched(source.id);
+  }
+  if (hasText || !(props.pendingEmptySourceIds?.has(source.id) ?? false)) {
+    emit("auto-save-pending");
+  }
+}
+
+function handleSourceFieldBlur(source: SourceEntry) {
+  markSourceTouched(source.id);
+  if (source.kind === "url") {
+    emit("detect-source-name", source.id);
+  }
 }
 
 function sourceCdnSwitch(source: SourceEntry) {
@@ -182,9 +269,10 @@ function toggleSourceCdn(source: SourceEntry) {
   if (!next) {
     return;
   }
+  markSourceTouched(source.id);
   source.url = next.nextUrl;
   emit("detect-source-name", source.id);
-  emit("auto-save");
+  emit("auto-save-pending");
 }
 
 function sourcePreviewSummary(sourceId: string) {
@@ -266,6 +354,7 @@ function previewButtonLabel(sourceId: string) {
 }
 
 function toggleSourcePreview(sourceId: string) {
+  markSourceTouched(sourceId);
   if (sourceRequestState(sourceId)) {
     return;
   }
@@ -281,10 +370,18 @@ function toggleSourcePreview(sourceId: string) {
 
 function closeAllSourceMenus() {
   openMenuId.value = null;
+  openMenuAnchor.value = null;
+  closePopover(cardMenuPopoverId);
 }
 
-function toggleSourceMenu(sourceId: string) {
-  openMenuId.value = openMenuId.value === sourceId ? null : sourceId;
+function toggleSourceMenu(sourceId: string, event: MouseEvent) {
+  if (openMenuId.value === sourceId) {
+    closeAllSourceMenus();
+    return;
+  }
+  openMenuId.value = sourceId;
+  openMenuAnchor.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  openPopover(cardMenuPopoverId);
 }
 
 function toggleSourceGroupExpanded() {
@@ -299,13 +396,119 @@ function toggleSourceProfilesExpanded() {
 
 function toggleSourceEnabled(source: SourceEntry) {
   source.enabled = !source.enabled;
-  emit("auto-save");
+  emit("auto-save-pending");
+}
+
+function clearCollapseCushion() {
+  if (collapseCushionTimer !== undefined) {
+    clearTimeout(collapseCushionTimer);
+    collapseCushionTimer = undefined;
+  }
+  collapseCushionPx.value = 0;
+}
+
+function findSourceCardElement(sourceId: string): HTMLElement | null {
+  const container = sectionRef.value;
+  if (!container) {
+    return null;
+  }
+  return Array.from(container.querySelectorAll<HTMLElement>("[data-source-id]")).find((el) => el.dataset.sourceId === sourceId) || null;
+}
+
+function captureCollapseAnchor(sourceId: string) {
+  const cardEl = findSourceCardElement(sourceId);
+  const scrollParent = cardEl?.closest<HTMLElement>(".mobile-main, .desktop-content-scroll") || null;
+  if (!cardEl || !scrollParent || scrollParent.scrollTop <= 0) {
+    pendingCollapseAnchor = null;
+    return;
+  }
+  const beforeTop = cardEl.getBoundingClientRect().top;
+  const beforeScrollTop = scrollParent.scrollTop;
+  const wasNearBottom = scrollParent.scrollHeight - (scrollParent.scrollTop + scrollParent.clientHeight) < 120;
+  pendingCollapseAnchor = {
+    beforeScrollTop,
+    beforeTop,
+    scrollParent,
+    sourceId,
+    wasNearBottom,
+  };
+}
+
+function applyCollapseAnchor() {
+  const anchor = pendingCollapseAnchor;
+  if (!anchor) {
+    return;
+  }
+  const cardEl = findSourceCardElement(anchor.sourceId);
+  if (!cardEl) {
+    pendingCollapseAnchor = null;
+    return;
+  }
+  const afterTop = cardEl.getBoundingClientRect().top;
+  const drift = afterTop - anchor.beforeTop;
+  if (drift > 2) {
+    const targetScroll = Math.max(0, anchor.scrollParent.scrollTop + drift);
+    const maxScroll = Math.max(0, anchor.scrollParent.scrollHeight - anchor.scrollParent.clientHeight);
+    if (targetScroll <= maxScroll) {
+      anchor.scrollParent.scrollTop = targetScroll;
+    } else if (anchor.wasNearBottom) {
+      const cushion = Math.min(480, Math.round(drift));
+      collapseCushionPx.value = Math.max(collapseCushionPx.value, cushion);
+      if (collapseCushionTimer !== undefined) {
+        clearTimeout(collapseCushionTimer);
+      }
+      collapseCushionTimer = setTimeout(() => {
+        clearCollapseCushion();
+      }, 1800);
+    }
+  }
+  if (!leavingSourceIds.value.has(anchor.sourceId)) {
+    pendingCollapseAnchor = null;
+  }
 }
 
 function isSourceBodyLeaving(sourceId: string) {
   return leavingSourceIds.value.has(sourceId);
 }
 
+function handleRevealBeforeLeave(el: Element) {
+  if (!(el instanceof HTMLElement)) {
+    return;
+  }
+  const height = el.getBoundingClientRect().height;
+  el.style.height = `${height}px`;
+}
+
+function handleRevealLeave(el: Element) {
+  if (!(el instanceof HTMLElement)) {
+    return;
+  }
+  void el.offsetHeight;
+  window.requestAnimationFrame(() => {
+    el.style.height = "";
+  });
+}
+
+function handleRevealAfterLeave(el: Element) {
+  if (el instanceof HTMLElement) {
+    el.style.height = "";
+  }
+}
+
+function handleSourceBodyBeforeLeave(sourceId: string, el: Element) {
+  handleRevealBeforeLeave(el);
+  markSourceBodyLeaving(sourceId, true);
+}
+
+function handleSourceBodyAfterLeave(sourceId: string, el: Element) {
+  handleRevealAfterLeave(el);
+  markSourceBodyLeaving(sourceId, false);
+}
+
+function handleSourceBodyLeaveCancelled(sourceId: string, el: Element) {
+  handleRevealAfterLeave(el);
+  markSourceBodyLeaving(sourceId, false);
+}
 function markSourceBodyLeaving(sourceId: string, leaving: boolean) {
   const next = new Set(leavingSourceIds.value);
   if (leaving) {
@@ -314,18 +517,20 @@ function markSourceBodyLeaving(sourceId: string, leaving: boolean) {
     next.delete(sourceId);
   }
   leavingSourceIds.value = next;
-  if (!leaving && next.size === 0 && pendingScrollSourceId.value) {
-    scrollSourceCardIntoView(pendingScrollSourceId.value);
-    pendingScrollSourceId.value = null;
+  if (!leaving) {
+    if (pendingCollapseAnchor?.sourceId === sourceId) {
+      applyCollapseAnchor();
+      pendingCollapseAnchor = null;
+    }
+    if (next.size === 0 && pendingScrollSourceId.value) {
+      scrollSourceCardIntoView(pendingScrollSourceId.value);
+      pendingScrollSourceId.value = null;
+    }
   }
 }
 
 function scrollSourceCardIntoView(sourceId: string) {
-  const container = sectionRef.value;
-  if (!container) {
-    return;
-  }
-  const target = Array.from(container.querySelectorAll<HTMLElement>("[data-source-id]")).find((el) => el.dataset.sourceId === sourceId);
+  const target = findSourceCardElement(sourceId);
   if (!target) {
     return;
   }
@@ -343,49 +548,51 @@ function handleSourceBodyAfterEnter(sourceId: string) {
   }
 }
 
-function handleSectionClick(event: MouseEvent) {
+function handleSectionFocusOut(event: FocusEvent) {
   const target = event.target;
-  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+  if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)) {
     return;
   }
-  emit("auto-save");
-}
-
-function handleWindowPointerDown(event: PointerEvent) {
-  if (!openMenuId.value) {
-    return;
-  }
-  const target = event.target;
-  if (target instanceof Element) {
-    const menuContainer = target.closest("[data-source-menu]");
-    if (menuContainer && menuContainer.getAttribute("data-source-menu") === openMenuId.value) {
+  const cardEl = target.closest<HTMLElement>("[data-source-id]");
+  const sourceId = cardEl?.dataset.sourceId;
+  if (sourceId) {
+    const source = props.sources.find((item) => item.id === sourceId);
+    if (source && isSourceUntouchedEmpty(source)) {
       return;
     }
   }
-  openMenuId.value = null;
-}
-
-function handleWindowKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape" && openMenuId.value) {
-    openMenuId.value = null;
-  }
+  emit("auto-save-pending");
 }
 
 function handleWindowScroll(event: Event) {
-  if (!openMenuId.value) {
-    return;
-  }
   const target = event.target;
-  if (target === document || target === document.documentElement || (target instanceof Element && target.matches(".mobile-main, .desktop-content-scroll"))) {
-    openMenuId.value = null;
+  if (collapseCushionPx.value > 0 && target instanceof Element && target.matches(".mobile-main, .desktop-content-scroll")) {
+    clearCollapseCushion();
   }
+}
+
+function closeLastOpenDetails(): boolean {
+  const container = sectionRef.value;
+  if (!container) {
+    return false;
+  }
+  const openDetails = Array.from(container.querySelectorAll<HTMLDetailsElement>("details[open]"));
+  const target = openDetails[openDetails.length - 1];
+  if (!target) {
+    return false;
+  }
+  target.open = false;
+  return true;
 }
 
 let unregisterAndroidBack: (() => void) | null = null;
 
 function handleSourcesAndroidBack(): boolean {
   if (openMenuId.value) {
-    openMenuId.value = null;
+    closeAllSourceMenus();
+    return true;
+  }
+  if (closeLastOpenDetails()) {
     return true;
   }
   if (expandedSourceIds.value.size > 0) {
@@ -412,8 +619,6 @@ function handleSourcesAndroidBack(): boolean {
 }
 
 onMounted(() => {
-  window.addEventListener("pointerdown", handleWindowPointerDown, true);
-  window.addEventListener("keydown", handleWindowKeydown, true);
   window.addEventListener("scroll", handleWindowScroll, true);
   unregisterAndroidBack = registerAndroidBackHandler("sources", handleSourcesAndroidBack);
 });
@@ -421,9 +626,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unregisterAndroidBack?.();
   unregisterAndroidBack = null;
+  clearCollapseCushion();
   closeAllSourceMenus();
-  window.removeEventListener("pointerdown", handleWindowPointerDown, true);
-  window.removeEventListener("keydown", handleWindowKeydown, true);
   window.removeEventListener("scroll", handleWindowScroll, true);
 });
 
@@ -442,13 +646,24 @@ function isSourceExpanded(sourceId: string) {
 
 function setSourceExpanded(sourceId: string, expanded: boolean) {
   closeAllSourceMenus();
+  if (!expanded && expandedSourceIds.value.has(sourceId)) {
+    captureCollapseAnchor(sourceId);
+  }
   const next = new Set(expandedSourceIds.value);
   if (expanded) {
+    clearCollapseCushion();
     next.add(sourceId);
   } else {
     next.delete(sourceId);
   }
   expandedSourceIds.value = next;
+  if (!expanded && pendingCollapseAnchor?.sourceId === sourceId) {
+    void nextTick().then(() => {
+      if (pendingCollapseAnchor?.sourceId === sourceId) {
+        applyCollapseAnchor();
+      }
+    });
+  }
 }
 
 function toggleSourceExpanded(sourceId: string) {
@@ -497,14 +712,28 @@ watch(
       }
     }
 
+    const nextTouchedSourceIds = new Set(touchedSourceIds.value);
+    for (const sourceId of nextTouchedSourceIds) {
+      if (!nextKnownSourceIds.has(sourceId)) {
+        nextTouchedSourceIds.delete(sourceId);
+      }
+    }
+
+    for (const cachedId of inlineSummaryCache.keys()) {
+      if (!nextKnownSourceIds.has(cachedId)) {
+        inlineSummaryCache.delete(cachedId);
+      }
+    }
+
     if (openMenuId.value && !nextKnownSourceIds.has(openMenuId.value)) {
-      openMenuId.value = null;
+      closeAllSourceMenus();
     }
 
     knownSourceIds = nextKnownSourceIds;
     expandedSourceIds.value = nextExpandedSourceIds;
     leavingSourceIds.value = nextLeavingSourceIds;
     visiblePreviewSourceIds.value = nextVisiblePreviewSourceIds;
+    touchedSourceIds.value = nextTouchedSourceIds;
 
     if (newlyAddedId) {
       await nextTick();
@@ -535,8 +764,15 @@ const emit = defineEmits<{
   (event: "switch-source-profile", profileId: string): void;
 }>();
 
-function renameSourceProfile(profile: SourceProfileItem) {
-  const nextName = window.prompt("新的输入组名称", profile.name)?.trim();
+async function renameSourceProfile(profile: SourceProfileItem) {
+  const entered = await requestPrompt({
+    cancelText: "取消",
+    confirmText: "保存名称",
+    defaultValue: profile.name,
+    placeholder: "输入组名称",
+    title: "重命名输入组",
+  });
+  const nextName = entered?.trim();
   if (!nextName || nextName === profile.name) {
     return;
   }
@@ -565,7 +801,7 @@ function updateActiveSourceProfile() {
 </script>
 
 <template>
-  <section v-if="platform === 'desktop'" ref="sectionRef" class="space-y-5" @click="handleSectionClick" @focusout="$emit('auto-save')">
+  <section v-if="platform === 'desktop'" ref="sectionRef" class="space-y-5" :style="collapseCushionPx > 0 ? { paddingBottom: `${collapseCushionPx}px` } : undefined" @focusout="handleSectionFocusOut">
     <article class="ui-card overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-4 py-2 sm:px-5" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-slate-200' : ''">
         <div class="min-w-0">
@@ -576,62 +812,78 @@ function updateActiveSourceProfile() {
           </div>
           <p class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
         </div>
-        <div class="flex shrink-0 items-center gap-1">
-          <div @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
-            <SourceAddMenu :compact="true" @add="emit('add', $event)" />
-          </div>
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" @click.stop="toggleSourceProfilesExpanded">
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            class="ui-button ui-button-ghost h-9 w-9 p-0"
+            :class="sourceProfilesExpanded ? 'ui-header-toggle-active' : ''"
+            :aria-pressed="sourceProfilesExpanded"
+            :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'"
+            :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'"
+            @click.stop="toggleSourceProfilesExpanded"
+          >
             <PhFolderOpen size="16" />
           </button>
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-expanded="sourceGroupExpanded" :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" @click.stop="toggleSourceGroupExpanded">
+          <button
+            type="button"
+            class="ui-button ui-button-ghost h-9 w-9 p-0"
+            :class="sourceGroupExpanded ? 'ui-header-toggle-active' : ''"
+            :aria-expanded="sourceGroupExpanded"
+            :aria-pressed="sourceGroupExpanded"
+            :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'"
+            :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'"
+            @click.stop="toggleSourceGroupExpanded"
+          >
             <PhCaretUp v-if="sourceGroupExpanded" size="15" /><PhCaretDown v-else size="15" />
           </button>
         </div>
       </div>
-      <div v-if="sourceGroupExpanded" class="source-group-shell">
-        <SourceGroupControls
-          :mode="groupIpMode"
-          :can-copy="sources.length > 0"
-          :colo-filter="groupColoFilter"
-          :colo-filter-mode="groupColoFilterMode"
-          @mode-change="emit('group-mode-change', $event)"
-          @colo-filter-change="emit('group-colo-filter-change', $event)"
-          @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
-          @copy="emit('copy-current-source-profile')"
-        />
-      </div>
-      <Transition name="ui-reveal">
-        <div v-if="sourceProfilesExpanded" class="grid gap-3 p-5 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <label class="min-w-0">
-            <span class="ui-label">新建空白输入组</span>
-            <input v-model="sourceProfileNameDraft" class="ui-field" placeholder="例如：VPS789 组合 / 自建源" type="text" />
-          </label>
-          <div class="flex flex-wrap items-end gap-2">
-            <button type="button" class="ui-button ui-button-primary" @click.stop="createBlankSourceProfile">
-              <PhFloppyDisk size="18" weight="fill" />
-              新建空白输入组
-            </button>
-            <button type="button" class="ui-button ui-button-ghost" @click.stop="updateActiveSourceProfile">更新并保存当前输入组</button>
-          </div>
+      <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
+        <div v-if="sourceGroupExpanded" class="source-group-shell overflow-hidden">
+          <SourceGroupControls
+            :mode="groupIpMode"
+            :can-copy="sources.length > 0"
+            :colo-filter="groupColoFilter"
+            :colo-filter-mode="groupColoFilterMode"
+            @mode-change="emit('group-mode-change', $event)"
+            @colo-filter-change="emit('group-colo-filter-change', $event)"
+            @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
+            @copy="emit('copy-current-source-profile')"
+          />
         </div>
       </Transition>
-      <Transition name="ui-reveal">
-        <div v-if="sourceProfilesExpanded && sourceProfiles.items.length > 0" class="grid gap-3 border-t border-slate-100 p-5 pt-4 lg:grid-cols-2">
-          <div v-for="profile in sourceProfiles.items" :key="profile.id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <p class="truncate text-sm font-medium text-slate-700">{{ profile.name }}</p>
-                <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success">当前</span>
-                <span class="ui-pill bg-slate-100 text-slate-600">{{ sourceProfileSourceCount(profile) }}</span>
-              </div>
-              <p class="mt-1 text-xs text-slate-400">保存时间：{{ sourceProfileSavedAt(profile) }}</p>
-              <p class="mt-1 truncate text-xs text-slate-500">输入源：{{ sourceProfileSourceNames(profile) }}</p>
+      <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
+        <div v-if="sourceProfilesExpanded" class="overflow-hidden">
+          <div class="grid gap-3 p-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <label class="min-w-0">
+              <span class="ui-label">新建空白输入组</span>
+              <input v-model="sourceProfileNameDraft" class="ui-field" placeholder="例如：VPS789 组合 / 自建源" type="text" />
+            </label>
+            <div class="flex flex-wrap items-end gap-2">
+              <button type="button" class="ui-button ui-button-primary" @click.stop="createBlankSourceProfile">
+                <PhFloppyDisk size="18" weight="fill" />
+                新建空白输入组
+              </button>
+              <button type="button" class="ui-button ui-button-ghost" @click.stop="updateActiveSourceProfile">更新并保存当前输入组</button>
             </div>
-            <div class="flex flex-wrap justify-end gap-1.5">
-              <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">切换</button>
-              <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="renameSourceProfile(profile)">重命名</button>
-              <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="duplicateSourceProfile(profile)">复制</button>
-              <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="emit('delete-source-profile', profile.id)">删除</button>
+          </div>
+          <div v-if="sourceProfiles.items.length > 0" class="grid gap-3 border-t border-slate-100 p-5 pt-4 lg:grid-cols-2">
+            <div v-for="profile in sourceProfiles.items" :key="profile.id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="truncate text-sm font-medium text-slate-700">{{ profile.name }}</p>
+                  <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success">当前</span>
+                  <span class="ui-pill bg-slate-100 text-slate-600">{{ sourceProfileSourceCount(profile) }}</span>
+                </div>
+                <p class="mt-1 text-xs text-slate-400">保存时间：{{ sourceProfileSavedAt(profile) }}</p>
+                <p class="mt-1 truncate text-xs text-slate-500">输入源：{{ sourceProfileSourceNames(profile) }}</p>
+              </div>
+              <div class="flex flex-wrap justify-end gap-1.5">
+                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">切换</button>
+                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="renameSourceProfile(profile)">重命名</button>
+                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="duplicateSourceProfile(profile)">复制</button>
+                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="emit('delete-source-profile', profile.id)">删除</button>
+              </div>
             </div>
           </div>
         </div>
@@ -641,19 +893,17 @@ function updateActiveSourceProfile() {
     <div v-if="sources.length === 0" class="ui-card flex flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
       <PhDatabase class="text-slate-300" size="40" />
       <p class="text-sm text-slate-500">添加链接、文件或手动名单后即可开始测速。IP 模式在输入组中统一设置。</p>
-      <div @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
-        <SourceAddMenu @add="emit('add', $event)" />
-      </div>
+      <SourceAddMenu @add="emit('add', $event)" />
     </div>
 
-    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" :class="openMenuId === source.id ? 'relative z-20' : ''">
+    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" @pointerleave="clearCollapseCushion">
       <div class="flex min-h-9 items-center gap-2">
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <h3 class="max-w-[12rem] truncate text-sm font-semibold text-slate-800">{{ source.name || "未命名输入源" }}</h3>
           <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
-          <span v-if="!isSourceExpanded(source.id) && source.kind !== 'url'" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
+          <span v-if="!isSourceExpanded(source.id) && sourceTargetSummary(source)" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
         </div>
-        <div class="flex shrink-0 items-center gap-1.5">
+        <div class="flex shrink-0 items-center gap-2">
           <button type="button" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" @click="toggleSourceEnabled(source)">
             <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
           </button>
@@ -661,55 +911,9 @@ function updateActiveSourceProfile() {
             <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
             <PhCaretDown v-else size="16" />
           </button>
-          <div class="relative shrink-0" :data-source-menu="source.id">
-            <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-label="`${source.name || '输入源'} 更多操作`" :aria-expanded="openMenuId === source.id" title="更多操作" @click.stop="toggleSourceMenu(source.id)">
-              <PhDotsThreeVertical size="20" />
-            </button>
-            <div v-if="openMenuId === source.id" class="absolute right-0 top-full z-30 mt-1 min-w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-              <button
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)"
-                @click.stop="
-                  toggleSourcePreview(source.id);
-                  closeAllSourceMenus();
-                "
-              >
-                {{ previewButtonLabel(source.id) }}
-              </button>
-              <button
-                v-if="sourceCdnSwitch(source)"
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                @click.stop="
-                  toggleSourceCdn(source);
-                  closeAllSourceMenus();
-                "
-              >
-                {{ sourceCdnSwitch(source)?.label }}
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                @click.stop="
-                  toggleSourceExpanded(source.id);
-                  closeAllSourceMenus();
-                "
-              >
-                {{ isSourceExpanded(source.id) ? "收起" : "编辑" }}
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
-                @click.stop="
-                  removeSource(source.id);
-                  closeAllSourceMenus();
-                "
-              >
-                删除
-              </button>
-            </div>
-          </div>
+          <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-label="`${source.name || '输入源'} 更多操作`" :aria-expanded="openMenuId === source.id" title="更多操作" @click.stop="toggleSourceMenu(source.id, $event)">
+            <PhDotsThreeVertical size="20" />
+          </button>
         </div>
       </div>
 
@@ -718,7 +922,15 @@ function updateActiveSourceProfile() {
         <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
       </div>
 
-      <Transition name="ui-reveal" @before-leave="markSourceBodyLeaving(source.id, true)" @after-leave="markSourceBodyLeaving(source.id, false)" @leave-cancelled="markSourceBodyLeaving(source.id, false)" @enter="markSourceBodyLeaving(source.id, false)" @after-enter="handleSourceBodyAfterEnter(source.id)">
+      <Transition
+        name="ui-reveal"
+        @before-leave="(el) => handleSourceBodyBeforeLeave(source.id, el)"
+        @leave="handleRevealLeave"
+        @after-leave="(el) => handleSourceBodyAfterLeave(source.id, el)"
+        @leave-cancelled="(el) => handleSourceBodyLeaveCancelled(source.id, el)"
+        @enter="markSourceBodyLeaving(source.id, false)"
+        @after-enter="handleSourceBodyAfterEnter(source.id)"
+      >
         <div v-if="isSourceExpanded(source.id)" class="mt-3 overflow-hidden">
           <div class="border-t border-slate-100 pt-3">
             <div class="min-w-0">
@@ -728,27 +940,27 @@ function updateActiveSourceProfile() {
 
             <div class="mt-4">
               <label class="ui-label">{{ sourceFieldLabel(source.kind) }}</label>
-              <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="6" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;104.16.0.0/16&#10;example.com" class="ui-field min-h-32 font-mono" @input="emit('auto-save-pending')" />
+              <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="6" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;104.16.0.0/16&#10;example.com" class="ui-field min-h-32 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" />
               <div v-else-if="source.kind === 'file'" class="flex flex-col gap-3 sm:flex-row">
-                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" />
+                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" />
                 <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-file', source.id)">
                   <PhFolderOpen size="18" />
                   选择文件
                 </button>
               </div>
               <div v-else class="flex flex-col gap-2 sm:flex-row">
-                <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" @blur="emit('detect-source-name', source.id)" @change="emit('detect-source-name', source.id)" />
+                <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" @change="handleSourceFieldBlur(source)" />
                 <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-10 px-3" @click="toggleSourceCdn(source)">
                   {{ sourceCdnSwitch(source)?.label }}
                 </button>
               </div>
             </div>
 
-            <details class="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3">
+            <details class="ui-collapse mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3">
               <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
               <label class="mt-3 block">
                 <span class="ui-label">输入源类型</span>
-                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save')">
+                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save-pending')">
                   <option value="inline">手动输入</option>
                   <option value="url">URL 列表</option>
                   <option value="file">本地文件</option>
@@ -791,14 +1003,20 @@ function updateActiveSourceProfile() {
           </div>
         </div>
       </Transition>
-      <SourceFeedback :source="source" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
+      <SourceFeedback :source="source" :collapsed="!isSourceExpanded(source.id)" :untouched="isSourceUntouchedEmpty(source)" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
     </article>
-    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3" @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
+    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3">
       <SourceAddMenu @add="emit('add', $event)" />
     </div>
   </section>
 
-  <section v-else ref="sectionRef" class="space-y-4 pb-[calc(5.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--cfst-safe-bottom)))]" @click="handleSectionClick" @focusout="$emit('auto-save')">
+  <section
+    v-else
+    ref="sectionRef"
+    class="space-y-4 pb-[calc(5.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--cfst-safe-bottom)))]"
+    :style="collapseCushionPx > 0 ? { paddingBottom: `calc(5.5rem + ${collapseCushionPx}px + max(0px,env(safe-area-inset-bottom,0px),var(--cfst-safe-bottom)))` } : undefined"
+    @focusout="handleSectionFocusOut"
+  >
     <article class="ui-card overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-3 py-2" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-slate-100' : ''">
         <div class="min-w-0">
@@ -809,32 +1027,48 @@ function updateActiveSourceProfile() {
           </div>
           <p class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
         </div>
-        <div class="flex shrink-0 items-center gap-1">
-          <div @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
-            <SourceAddMenu :compact="true" @add="emit('add', $event)" />
-          </div>
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'" @click.stop="toggleSourceProfilesExpanded">
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            class="ui-button ui-button-ghost h-9 w-9 p-0"
+            :class="sourceProfilesExpanded ? 'ui-header-toggle-active' : ''"
+            :aria-pressed="sourceProfilesExpanded"
+            :aria-label="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'"
+            :title="sourceProfilesExpanded ? '收起输入组管理' : '展开输入组管理'"
+            @click.stop="toggleSourceProfilesExpanded"
+          >
             <PhFolderOpen size="16" />
           </button>
-          <button type="button" class="ui-button ui-button-ghost h-9 w-9 p-0" :aria-expanded="sourceGroupExpanded" :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'" @click.stop="toggleSourceGroupExpanded">
+          <button
+            type="button"
+            class="ui-button ui-button-ghost h-9 w-9 p-0"
+            :class="sourceGroupExpanded ? 'ui-header-toggle-active' : ''"
+            :aria-expanded="sourceGroupExpanded"
+            :aria-pressed="sourceGroupExpanded"
+            :aria-label="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'"
+            :title="sourceGroupExpanded ? '折叠输入组设置' : '展开输入组设置'"
+            @click.stop="toggleSourceGroupExpanded"
+          >
             <PhCaretUp v-if="sourceGroupExpanded" size="14" /><PhCaretDown v-else size="14" />
           </button>
         </div>
       </div>
-      <div v-if="sourceGroupExpanded" class="source-group-shell">
-        <SourceGroupControls
-          :mode="groupIpMode"
-          :can-copy="sources.length > 0"
-          :colo-filter="groupColoFilter"
-          :colo-filter-mode="groupColoFilterMode"
-          @mode-change="emit('group-mode-change', $event)"
-          @colo-filter-change="emit('group-colo-filter-change', $event)"
-          @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
-          @copy="emit('copy-current-source-profile')"
-        />
-      </div>
-      <Transition name="ui-reveal">
-        <div v-if="sourceProfilesExpanded" class="space-y-3 p-4">
+      <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
+        <div v-if="sourceGroupExpanded" class="source-group-shell overflow-hidden">
+          <SourceGroupControls
+            :mode="groupIpMode"
+            :can-copy="sources.length > 0"
+            :colo-filter="groupColoFilter"
+            :colo-filter-mode="groupColoFilterMode"
+            @mode-change="emit('group-mode-change', $event)"
+            @colo-filter-change="emit('group-colo-filter-change', $event)"
+            @colo-filter-mode-change="emit('group-colo-filter-mode-change', $event)"
+            @copy="emit('copy-current-source-profile')"
+          />
+        </div>
+      </Transition>
+      <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
+        <div v-if="sourceProfilesExpanded" class="space-y-3 overflow-hidden p-4">
           <div class="flex gap-2">
             <input v-model="sourceProfileNameDraft" class="ui-field h-11 min-w-0 flex-1" placeholder="输入组名称" type="text" />
             <button type="button" class="ui-button ui-button-primary h-11 px-3" @click.stop="createBlankSourceProfile">新建空白</button>
@@ -866,75 +1100,31 @@ function updateActiveSourceProfile() {
 
     <div v-if="sources.length === 0" class="ui-card border-2 border-dashed p-6 text-center">
       <p class="text-sm text-slate-500">暂无输入源。添加链接、文件或手动名单后即可开始测速。</p>
-      <div class="mt-3" @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
+      <div class="mt-3 flex justify-center">
         <SourceAddMenu @add="emit('add', $event)" />
       </div>
     </div>
 
-    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" :class="openMenuId === source.id ? 'relative z-20' : ''">
-      <div class="flex min-h-9 items-center gap-2">
+    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" @pointerleave="clearCollapseCushion">
+      <div class="flex min-h-10 items-center gap-2">
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <h3 class="max-w-[7rem] truncate text-sm font-semibold text-slate-800">{{ source.name || "未命名输入源" }}</h3>
           <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
-          <span v-if="!isSourceExpanded(source.id) && source.kind !== 'url'" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
+          <span v-if="!isSourceExpanded(source.id) && sourceTargetSummary(source)" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
         </div>
-        <div class="flex shrink-0 items-center gap-1.5">
-          <button type="button" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" @click="toggleSourceEnabled(source)">
-            <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
+        <div class="flex shrink-0 items-center gap-2.5">
+          <button type="button" class="relative inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-full" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? '停用输入源' : '启用输入源'" @click="toggleSourceEnabled(source)">
+            <span class="relative inline-flex h-6 w-11 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'">
+              <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
+            </span>
           </button>
-          <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? '收起' : '展开'" :title="isSourceExpanded(source.id) ? '收起' : '展开'" @click.stop="toggleSourceExpanded(source.id)">
+          <button type="button" class="ui-button ui-button-ghost flex h-10 w-10 items-center justify-center p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? '收起' : '展开'" :title="isSourceExpanded(source.id) ? '收起' : '展开'" @click.stop="toggleSourceExpanded(source.id)">
             <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
             <PhCaretDown v-else size="16" />
           </button>
-          <div class="relative shrink-0" :data-source-menu="source.id">
-            <button type="button" class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0" :aria-label="`${source.name || '输入源'} 更多操作`" :aria-expanded="openMenuId === source.id" title="更多操作" @click.stop="toggleSourceMenu(source.id)">
-              <PhDotsThreeVertical size="20" />
-            </button>
-            <div v-if="openMenuId === source.id" class="absolute right-0 top-full z-30 mt-1 min-w-40 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-              <button
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)"
-                @click.stop="
-                  toggleSourcePreview(source.id);
-                  closeAllSourceMenus();
-                "
-              >
-                {{ previewButtonLabel(source.id) }}
-              </button>
-              <button
-                v-if="sourceCdnSwitch(source)"
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                @click.stop="
-                  toggleSourceCdn(source);
-                  closeAllSourceMenus();
-                "
-              >
-                {{ sourceCdnSwitch(source)?.label }}
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                @click.stop="
-                  toggleSourceExpanded(source.id);
-                  closeAllSourceMenus();
-                "
-              >
-                {{ isSourceExpanded(source.id) ? "收起" : "编辑" }}
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-md px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
-                @click.stop="
-                  removeSource(source.id);
-                  closeAllSourceMenus();
-                "
-              >
-                删除
-              </button>
-            </div>
-          </div>
+          <button type="button" class="ui-button ui-button-ghost flex h-10 w-10 items-center justify-center p-0" :aria-label="`${source.name || '输入源'} 更多操作`" :aria-expanded="openMenuId === source.id" title="更多操作" @click.stop="toggleSourceMenu(source.id, $event)">
+            <PhDotsThreeVertical size="20" />
+          </button>
         </div>
       </div>
 
@@ -943,7 +1133,15 @@ function updateActiveSourceProfile() {
         <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
       </div>
 
-      <Transition name="ui-reveal" @before-leave="markSourceBodyLeaving(source.id, true)" @after-leave="markSourceBodyLeaving(source.id, false)" @leave-cancelled="markSourceBodyLeaving(source.id, false)" @enter="markSourceBodyLeaving(source.id, false)" @after-enter="handleSourceBodyAfterEnter(source.id)">
+      <Transition
+        name="ui-reveal"
+        @before-leave="(el) => handleSourceBodyBeforeLeave(source.id, el)"
+        @leave="handleRevealLeave"
+        @after-leave="(el) => handleSourceBodyAfterLeave(source.id, el)"
+        @leave-cancelled="(el) => handleSourceBodyLeaveCancelled(source.id, el)"
+        @enter="markSourceBodyLeaving(source.id, false)"
+        @after-enter="handleSourceBodyAfterEnter(source.id)"
+      >
         <div v-if="isSourceExpanded(source.id)" class="mt-3 overflow-hidden">
           <div class="border-t border-slate-100 pt-3">
             <div class="min-w-0">
@@ -953,27 +1151,27 @@ function updateActiveSourceProfile() {
 
             <div class="mt-4">
               <label class="block text-xs text-slate-500">{{ sourceFieldLabel(source.kind) }}</label>
-              <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="5" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;example.com" class="ui-field mt-1 min-h-28 font-mono" @input="emit('auto-save-pending')" />
+              <textarea v-if="source.kind === 'inline'" v-model="source.content" rows="5" placeholder="# 支持注释和域名&#10;1.1.1.1 # inline note&#10;example.com" class="ui-field mt-1 min-h-28 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" />
               <div v-else-if="source.kind === 'file'" class="mt-1 flex gap-2">
-                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" />
+                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" />
                 <button type="button" class="ui-button ui-button-ghost h-11 px-3" @click="$emit('select-file', source.id)">
                   <PhFolderOpen size="18" />
                   选择
                 </button>
               </div>
               <div v-else class="mt-1 flex flex-col gap-2 sm:flex-row">
-                <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="emit('auto-save-pending')" @blur="emit('detect-source-name', source.id)" @change="emit('detect-source-name', source.id)" />
+                <input v-model="source.url" type="text" placeholder="https://example.com/ips.txt 或 example.com/ips.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" @change="handleSourceFieldBlur(source)" />
                 <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-11 px-3" @click="toggleSourceCdn(source)">
                   {{ sourceCdnSwitch(source)?.label }}
                 </button>
               </div>
             </div>
 
-            <details class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+            <details class="ui-collapse mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
               <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
               <label class="mt-3 block">
                 <span class="ui-label">输入源类型</span>
-                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save')">
+                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save-pending')">
                   <option value="inline">手动输入</option>
                   <option value="url">URL 列表</option>
                   <option value="file">本地文件</option>
@@ -1007,10 +1205,51 @@ function updateActiveSourceProfile() {
           </div>
         </div>
       </Transition>
-      <SourceFeedback :source="source" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
+      <SourceFeedback :source="source" :collapsed="!isSourceExpanded(source.id)" :untouched="isSourceUntouchedEmpty(source)" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
     </article>
-    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3" @pointerdown.capture="closeAllSourceMenus" @click.capture="closeAllSourceMenus" @focusin.capture="closeAllSourceMenus">
+    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3">
       <SourceAddMenu @add="emit('add', $event)" />
     </div>
   </section>
+
+  <UiPopover :open="Boolean(openMenuSource)" :anchor-el="openMenuAnchor" :popover-id="cardMenuPopoverId" :aria-label="`${openMenuSource?.name || '输入源'} 更多操作`" align="end" :min-width="160" role="menu" @close="closeAllSourceMenus">
+    <div v-if="openMenuSource" class="flex flex-col gap-0.5">
+      <button
+        type="button"
+        role="menuitem"
+        class="ui-select-option w-full rounded-lg px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+        :disabled="Boolean(sourceRequestState(openMenuSource.id)) || Boolean(sourceInputIssue(openMenuSource)) || duplicateSourceIds.has(openMenuSource.id)"
+        @click="
+          toggleSourcePreview(openMenuSource.id);
+          closeAllSourceMenus();
+        "
+      >
+        {{ previewButtonLabel(openMenuSource.id) }}
+      </button>
+      <button
+        v-if="sourceCdnSwitch(openMenuSource)"
+        type="button"
+        role="menuitem"
+        class="ui-select-option w-full rounded-lg px-3 py-2 text-left text-sm"
+        @click="
+          toggleSourceCdn(openMenuSource);
+          closeAllSourceMenus();
+        "
+      >
+        {{ sourceCdnSwitch(openMenuSource)?.label }}
+      </button>
+      <button
+        v-if="!isSourceExpanded(openMenuSource.id)"
+        type="button"
+        role="menuitem"
+        class="w-full rounded-lg px-3 py-2 text-left text-sm text-rose-600 transition hover:bg-rose-50"
+        @click="
+          removeSource(openMenuSource.id);
+          closeAllSourceMenus();
+        "
+      >
+        删除
+      </button>
+    </div>
+  </UiPopover>
 </template>

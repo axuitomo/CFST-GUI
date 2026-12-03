@@ -161,7 +161,6 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
         top_n: positiveInteger(telegram.top_n ?? telegram.topN, DEFAULT_TELEGRAM_NOTIFICATION_TOP_N, MAX_TELEGRAM_NOTIFICATION_TOP_N),
         top_n_recipient_mode: telegramTopNRecipientMode,
         upload_recipient_mode: telegramUploadRecipientMode,
-        use_system_proxy: toBoolean(telegram.use_system_proxy ?? telegram.useSystemProxy, false),
       },
       webhook: (() => {
         const webhook = toObjectRecord(notifications.webhook);

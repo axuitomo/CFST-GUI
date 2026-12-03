@@ -132,7 +132,7 @@ function toneIcon(tone: ProcessTone) {
       <button type="button" class="task-process-clear ui-pill ui-pill-neutral rounded-lg px-2.5 py-1 text-xs font-medium transition" @click="$emit('clear')">清空</button>
     </div>
 
-    <div class="max-h-[26rem] overflow-y-auto p-3 lg:max-h-[22rem]">
+    <div class="task-process-scroll max-h-[26rem] overflow-y-auto p-3 lg:max-h-[22rem]">
       <div v-if="entries.length === 0" class="task-process-empty py-10 text-center text-sm italic">
         {{ emptyText }}
       </div>

@@ -3,6 +3,7 @@
 import { ref, type Ref } from "vue";
 import { currentBridgeMode, exportConfigArchive, exportDebugLog, exportDiagnosticPackage, importConfigArchive, normalizeConfigSnapshot, openLogDirectory, openPath, selectPath, type PathSelectionPayload, type StorageStatus, type TaskTone } from "../lib/bridge";
 import { asRecord, asString } from "../lib/app/valueCoerce";
+import { requestConfirm } from "./useAppDialog";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ToastTone, ViewName } from "../lib/app/types";
 import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../lib/config/snapshotBuild";
@@ -299,7 +300,14 @@ export function useFileExport(deps: FileExportDeps) {
   }
 
   async function exportConfigToFile() {
-    if (!window.confirm("导出的配置压缩包包含完整 Cloudflare Token 和 WebDAV 凭据。请确认目标位置可信。")) {
+    const confirmed = await requestConfirm({
+      cancelText: "取消",
+      confirmText: "继续导出",
+      message: "导出的配置压缩包包含完整 Cloudflare Token 和 WebDAV 凭据。请确认目标位置可信。",
+      title: "导出配置压缩包",
+      tone: "warning",
+    });
+    if (!confirmed) {
       return;
     }
     try {

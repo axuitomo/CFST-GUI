@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { dispatchAndroidBack, installAndroidBackBridge, registerAndroidBackHandler, registerAndroidSubLayer, runAndroidSubLayers } from "./useAndroidBackHandler";
+import { dispatchAndroidBack, installAndroidBackBridge, registerAndroidBackHandler, registerAndroidGlobalLayer, registerAndroidSubLayer, runAndroidSubLayers } from "./useAndroidBackHandler";
 
 describe("useAndroidBackHandler", () => {
   it("closes select picker before view handlers", () => {
@@ -12,6 +12,28 @@ describe("useAndroidBackHandler", () => {
       expect(sourcesHandler).not.toHaveBeenCalled();
     } finally {
       unregister();
+    }
+  });
+
+  it("runs global layers before select picker and supports results view", () => {
+    const closeSelectPicker = vi.fn();
+    const resultsHandler = vi.fn(() => true);
+    const globalHandler = vi.fn(() => true);
+    const unregisterView = registerAndroidBackHandler("results", resultsHandler);
+    const unregisterGlobal = registerAndroidGlobalLayer(globalHandler);
+    try {
+      expect(dispatchAndroidBack({ activeView: "results", selectPickerOpen: true, closeSelectPicker })).toBe(true);
+      expect(globalHandler).toHaveBeenCalledTimes(1);
+      expect(closeSelectPicker).not.toHaveBeenCalled();
+      expect(resultsHandler).not.toHaveBeenCalled();
+    } finally {
+      unregisterGlobal();
+    }
+    try {
+      expect(dispatchAndroidBack({ activeView: "results", selectPickerOpen: false, closeSelectPicker })).toBe(true);
+      expect(resultsHandler).toHaveBeenCalledTimes(1);
+    } finally {
+      unregisterView();
     }
   });
 

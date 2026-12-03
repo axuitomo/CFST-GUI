@@ -9,7 +9,7 @@
 
 核心变化：
 
-1. 在「自动化与导出」（[SettingsAutomationDomain.vue](../../packages/frontend/src/components/settings/SettingsAutomationDomain.vue)）最上方新增并置顶 **「金丝雀运维」** 面板。
+1. 在「自动化与导出」（[SettingsAutomationDomain.vue](../../../packages/frontend/src/components/settings/SettingsAutomationDomain.vue)）最上方新增并置顶 **「金丝雀运维」** 面板。
 2. 将原 **「定时任务」** 合并/收编进「金丝雀运维」的 **3 级调度**，保留跨端调度能力（桌面端托盘常驻、Docker WebUI 常驻、Android WorkManager）并平滑迁移既有配置。
 3. 移除与测速阶段过滤、平台本身配置过滤重复的 **「DNS推送策略」** 面板；后续推送统一按 **阶段测试过滤 + 域名解析平台配置过滤 + Top N** 执行。
 
@@ -46,7 +46,7 @@
 
 ## 4. 多平台范围与 `allowCNAME` 边界
 
-依托 [SettingsDnsProvidersSection.vue](../../packages/frontend/src/components/settings/SettingsDnsProvidersSection.vue) 的多平台与分流规则配置：
+依托 [SettingsDnsProvidersSection.vue](../../../packages/frontend/src/components/settings/SettingsDnsProvidersSection.vue) 的多平台与分流规则配置：
 
 1. **勾选粒度（按平台）**：
    - 用户在「金丝雀运维」中勾选需要维护的**已启用 DNS 解析平台**。
@@ -102,4 +102,4 @@ flowchart TD
 
 1. **配置模型与迁移**：定义金丝雀运维配置结构（启用开关、勾选平台 ID 列表、1/2/3 级间隔与每日时间、1 级防抖次数、2 级最低速度、最低保留阈值、冷却时间），编写从旧 `scheduler*` 配置的兼容迁移逻辑与 `uploadSharedFilter*` 清理/兼容逻辑。
 2. **后端调度与执行引擎**：实现线上 `A/AAAA` 拉取、CNAME 边界判断、1 级防抖状态追踪、2 级单域 IP 完整测速剔除、3 级唤醒与冷却/告警状态机，并对齐桌面端 / WebUI / Android 调度器。
-3. **前端 UI 改造**：更新 [SettingsAutomationDomain.vue](../../packages/frontend/src/components/settings/SettingsAutomationDomain.vue) 及相关表单绑定，置顶「金丝雀运维」，移除「定时任务」独立面板与「DNS推送策略」面板。
+3. **前端 UI 改造**：更新 [SettingsAutomationDomain.vue](../../../packages/frontend/src/components/settings/SettingsAutomationDomain.vue) 及相关表单绑定，置顶「金丝雀运维」，移除「定时任务」独立面板与「DNS推送策略」面板。

@@ -4,6 +4,7 @@ import { desktopAdapter } from "./desktop/adapter";
 import { isWailsDesktopHost, isWailsRuntimeAvailable, waitForWailsRuntime } from "./desktop/runtime";
 import type { BridgeMode, PlatformAdapter } from "./types";
 import { webUIAdapter } from "./webui/adapter";
+import { setWebUITokenPromptHandler } from "./webui/transport";
 
 // WAILS_RUNTIME_WAIT_MS 是等待 Wails 宿主注入运行时的上限：桌面宿主在 navigationCompleted
 // 之后立刻 execJS（wails v3 internal/runtime/runtime.go 的 runtimeConfigReady），实测远低于
@@ -39,6 +40,8 @@ export function getPlatformAdapter(mode: BridgeMode = currentBridgeMode()): Plat
 export function getDesktopWindowControls() {
   return getPlatformAdapter().desktop?.windowControls;
 }
+
+export { setWebUITokenPromptHandler };
 
 export function onBridgeRuntimeReady(handler: () => void): () => void {
   if (isAndroidNativePlatform()) {

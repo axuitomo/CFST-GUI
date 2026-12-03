@@ -44,19 +44,47 @@ test("reactively replaces source feedback without leaving stale live regions", a
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
 });
 
-test("resets the add menu so the same source type can be added twice", async () => {
-  const onAdd = vi.fn();
-  const app = createVaporApp(SourceAddMenu, { compact: true, onAdd: () => onAdd });
+test("hides empty issue when untouched or collapsed while still showing format errors", async () => {
+  const props = reactive({
+    source: normalizeSourceConfig({ kind: "url", url: "", enabled: true }, 0),
+    busy: false,
+    collapsed: false,
+    untouched: true,
+    error: "",
+    preview: undefined as { totalCount: number; invalidCount: number } | undefined,
+  });
+  const app = createVaporApp(SourceFeedback, { $: [() => props] }).use(vaporInteropPlugin);
   app.mount(host);
   unmount = () => app.unmount();
-  const menu = page.getByRole("combobox", { name: "添加输入源" });
-  await menu.selectOptions("url");
-  await expect.element(menu).toHaveValue("");
-  await menu.selectOptions("url");
-  expect(onAdd.mock.calls).toEqual([["url"], ["url"]]);
-  const bounds = host.querySelector("select")!.getBoundingClientRect();
+  await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+
+  props.untouched = false;
+  await expect.element(page.getByRole("status")).toHaveTextContent("请填写来源链接，例如 https://example.com/ips.txt。");
+
+  props.collapsed = true;
+  await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+
+  props.source.url = "ftp://example.com/ips";
+  await expect.element(page.getByRole("status")).toHaveTextContent("链接必须是有效的 HTTP 或 HTTPS 地址。");
+});
+
+test("opens the add menu popover so the same source type can be added twice", async () => {
+  const onAdd = vi.fn();
+  const app = createVaporApp(SourceAddMenu, { compact: true, onAdd: () => onAdd }).use(vaporInteropPlugin);
+  app.mount(host);
+  unmount = () => app.unmount();
+  const trigger = page.getByRole("button", { name: "添加输入源" });
+  const bounds = host.querySelector("button")!.getBoundingClientRect();
   expect(bounds.width).toBe(36);
   expect(bounds.height).toBe(36);
+
+  await trigger.click();
+  await page.getByRole("menuitem", { name: /URL 列表/ }).click();
+  await expect.element(page.getByRole("menu", { name: "添加输入源" })).not.toBeInTheDocument();
+
+  await trigger.click();
+  await page.getByRole("menuitem", { name: /URL 列表/ }).click();
+  expect(onAdd.mock.calls).toEqual([["url"], ["url"]]);
 });
 
 test("updates group controls and renders actual light/dark OKLab styles on phone", async () => {

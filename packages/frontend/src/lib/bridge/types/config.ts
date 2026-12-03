@@ -87,7 +87,6 @@ export interface ConfigSnapshot {
       top_n: number;
       top_n_recipient_mode: TelegramRecipientMode;
       upload_recipient_mode: TelegramRecipientMode;
-      use_system_proxy: boolean;
     };
     webhook: {
       enabled: boolean;

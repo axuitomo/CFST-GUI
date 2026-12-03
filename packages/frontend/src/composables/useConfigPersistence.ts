@@ -9,6 +9,7 @@ import type { SettingsForm } from "../lib/config/settingsForm";
 import type { SourceDraft } from "./useSources";
 import { duplicateSourceUrlIds, duplicateSourceUrlIssue, type SourceGroupIPMode } from "../lib/sources/groups";
 import { asRecord, asString } from "../lib/app/valueCoerce";
+import { requestConfirm } from "./useAppDialog";
 import type { ToastTone, ViewName } from "../lib/app/types";
 
 export interface ConfigPersistenceDeps {
@@ -34,6 +35,8 @@ export interface ConfigPersistenceDeps {
   pushActivity: (title: string, detail: string) => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
   applyNavigation: (view: ViewName) => void;
+  confirm?: (message: string) => Promise<boolean>;
+  isUnpersistedEmptySource?: (source: SourceDraft) => boolean;
 }
 
 export interface PersistConfigOptions {
@@ -101,15 +104,15 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     if (!configHydrated || draftRestoring || deps.hasActiveTask()) {
       return;
     }
-    const signature = currentSnapshotSignature();
-    if (signature === lastSavedSnapshotSignature || signature === lastDraftSnapshotSignature) {
-      return;
-    }
     if (draftSaveTimer !== undefined) {
       window.clearTimeout(draftSaveTimer);
     }
     draftSaveTimer = window.setTimeout(() => {
       draftSaveTimer = undefined;
+      const signature = currentSnapshotSignature();
+      if (signature === lastSavedSnapshotSignature || signature === lastDraftSnapshotSignature) {
+        return;
+      }
       void saveDraftNow();
     }, 500);
   }
@@ -151,7 +154,15 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     if (Object.keys(snapshot).length === 0) {
       return;
     }
-    const restore = window.confirm("检测到比正式配置更新的未保存草稿，是否恢复？取消将保留正式配置并丢弃草稿。");
+    const restore = deps.confirm
+      ? await deps.confirm("检测到比正式配置更新的未保存草稿，是否恢复？取消将保留正式配置并丢弃草稿。")
+      : await requestConfirm({
+          cancelText: "丢弃草稿",
+          confirmText: "恢复草稿",
+          message: "检测到比正式配置更新的未保存草稿，是否恢复？取消将保留正式配置并丢弃草稿。",
+          title: "恢复未保存草稿",
+          tone: "primary",
+        });
     if (!restore) {
       const discarded = await discardDraft();
       appendLog("bridge.discard_desktop_draft", discarded);
@@ -309,7 +320,11 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       const normalizedSnapshot = normalizeConfigSnapshot(data.config_snapshot || data.configSnapshot || snapshot);
       const currentStillMatchesRequest = currentSnapshotSignature() === requestedSignature && currentSourceSignature() === requestedSourceSignature;
       if (currentStillMatchesRequest) {
+        const unpersistedDrafts = deps.isUnpersistedEmptySource ? sources.value.filter((item) => deps.isUnpersistedEmptySource?.(item)) : [];
         applyConfigSnapshot(normalizedSnapshot);
+        if (unpersistedDrafts.length > 0) {
+          sources.value = [...sources.value, ...unpersistedDrafts.filter((draft) => !sources.value.some((item) => item.id === draft.id))];
+        }
       }
       applyStorageStatus(data.storage);
       if (currentStillMatchesRequest) {

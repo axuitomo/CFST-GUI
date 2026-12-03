@@ -26,8 +26,17 @@ func (s *Service) prepareProbeSources(ctx context.Context, payload contracts.Pro
 	client := s.sourceHTTPClient(cfg)
 	// 阶段 0 读源期间没有其它事件，每读完一个源发一次进度，避免界面长时间无反馈。
 	// 输入源并行读取，计数必须是原子的；进度值表示"已完成数"，不再表示"正在读第几个"。
+	usableSources := make([]contracts.Source, 0, len(payload.Sources))
+	skippedEmpty := 0
+	for _, source := range payload.Sources {
+		if sources.SourceEnabled(source) && !sources.HasSourceInput(source) {
+			skippedEmpty++
+			continue
+		}
+		usableSources = append(usableSources, source)
+	}
 	var processed atomic.Int64
-	total := len(payload.Sources)
+	total := len(usableSources)
 	prepared := sources.PrepareSources(sources.PrepareSourcesOptions{
 		Context: ctx,
 		Config:  cfg,
@@ -43,8 +52,11 @@ func (s *Service) prepareProbeSources(ctx context.Context, payload contracts.Pro
 			}
 			return result, err
 		},
-		Sources: payload.Sources,
+		Sources: usableSources,
 	})
+	if skippedEmpty > 0 {
+		prepared.Warnings = append(prepared.Warnings, fmt.Sprintf("已跳过 %d 个未填写可用内容的输入源。", skippedEmpty))
+	}
 	if prepared.Error != nil || s.probeCancelled(ctx, taskID) {
 		s.publishProbeCancelled(taskID, "stage0_pool", "")
 		return prepared, probecore.SourceSummary{}, 0, probecore.ErrProbeCanceled

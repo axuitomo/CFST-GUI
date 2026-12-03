@@ -191,7 +191,7 @@
   left: 0;
   z-index: 40;
   width: max(20rem, 26rem);
-  max-width: min(92vw, 32rem);
+  max-width: min(calc(100vw - 2rem), 32rem);
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border-default);
   border-radius: 0.5rem;

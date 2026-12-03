@@ -172,11 +172,56 @@ describe("switch / remove guards", () => {
     expect(configPath.value).toBe("/new/config.json");
   });
 
-  it("remove respects confirm dialog", async () => {
-    (window.confirm as ReturnType<typeof vi.fn>).mockReturnValue(false);
-    const { deps } = makeDeps();
+  it("respects confirm callback before deleting", async () => {
+    const confirm = vi.fn(async () => false);
+    const { deps } = makeDeps({ confirm });
     const api = useSourceProfiles(deps);
     await api.removeSourceProfile("p1");
+    expect(confirm).toHaveBeenCalledTimes(1);
     expect(bridge.deleteSourceProfile).not.toHaveBeenCalled();
+  });
+
+  it("drops stale profile update response after switchToSourceProfile", async () => {
+    let resolveUpdate!: (value: unknown) => void;
+    bridge.updateCurrentSourceProfile.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpdate = resolve;
+      }),
+    );
+    const switchedStore = {
+      ...STORE,
+      active_profile_id: "p2",
+      items: [
+        ...STORE.items,
+        {
+          id: "p2",
+          name: "组二",
+          ip_mode: "traverse",
+          colo_filter: "",
+          colo_filter_mode: "allow",
+          sources: [{ id: "s2", kind: "inline", content: "1.0.0.1", enabled: true, name: "B", path: "", url: "", colo_filter: "", colo_filter_mode: "allow", ip_mode: "traverse", ip_limit: -1, last_fetched_at: "", last_fetched_count: 0, status_text: "" }],
+          created_at: "",
+          updated_at: "",
+        },
+      ],
+    };
+    bridge.switchSourceProfile.mockResolvedValue({
+      ok: true,
+      data: { source_profiles: switchedStore, sources: switchedStore.items[1].sources },
+      message: "",
+    });
+    const cancelScheduledSourceAutoSave = vi.fn();
+    const { deps, sources } = makeDeps({ cancelScheduledSourceAutoSave });
+    const api = useSourceProfiles(deps);
+    api.applySourceProfileStore(STORE);
+
+    const quietSave = api.updateActiveSourceProfileQuietly();
+    const switchCall = api.switchToSourceProfile("p2");
+    resolveUpdate({ ok: true, data: { source_profiles: STORE, sources: STORE.items[0].sources }, message: "" });
+    await Promise.all([quietSave, switchCall]);
+
+    expect(cancelScheduledSourceAutoSave).toHaveBeenCalled();
+    expect(api.sourceProfiles.value.active_profile_id).toBe("p2");
+    expect(sources.value.map((s) => s.id)).toEqual(["s2"]);
   });
 });

@@ -258,7 +258,6 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 				"top_n":                 5,
 				"top_n_recipient_mode":  "chat",
 				"upload_recipient_mode": "chat",
-				"use_system_proxy":      false,
 			},
 			"webhook": map[string]any{
 				"enabled": false, "urls": []string{},

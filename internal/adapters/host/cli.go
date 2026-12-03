@@ -4,7 +4,7 @@ import (
 	"os"
 )
 
-var version = "2.2.2"
+var version = "2.2.5"
 
 // HandleRemovedCLI rejects deprecated CLI flags unless arguments are exclusively dropped source files.
 // Dropped source paths are returned so the caller can forward them to Options.StartupSources.

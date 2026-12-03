@@ -7,6 +7,7 @@ import ResultToolbar from "../components/ResultToolbar.vue";
 import { type ResultCountryOption, type ResultDisplayRow, type ResultTimeRange } from "../lib/results/history";
 import { computeTableWindow } from "../lib/results/tableViewport";
 import { taskActionLabels, taskSessionLabel, taskStageLabel, taskStatusLabel } from "../lib/app/labels";
+import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
 
 interface SummaryStats {
   exported: number;
@@ -372,7 +373,16 @@ function syncTableResizeObserver() {
   }
 }
 
+let unregisterAndroidBack: (() => void) | null = null;
+
 onMounted(() => {
+  unregisterAndroidBack = registerAndroidBackHandler("results", () => {
+    if (cloudflarePanelOpen.value) {
+      cloudflarePanelOpen.value = false;
+      return true;
+    }
+    return false;
+  });
   void nextTick().then(() => {
     measureDesktopTable();
     measureMobileList();
@@ -381,6 +391,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  unregisterAndroidBack?.();
+  unregisterAndroidBack = null;
   tableResizeObserver?.disconnect();
   tableResizeObserver = null;
 });
