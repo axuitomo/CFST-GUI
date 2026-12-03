@@ -596,9 +596,9 @@ build_android() {
   fi
   clean_gomobile_temp
   cd "$ANDROID_DIR"
-  bash ./gradlew -I "$ROOT_DIR/scripts/build/android-license-report.init.gradle" --no-configuration-cache :app:generateLicenseReport
+  cfst_run_gradlew_with_retry -I "$ROOT_DIR/scripts/build/android-license-report.init.gradle" --no-configuration-cache :app:generateLicenseReport
   node "$ROOT_DIR/scripts/build/check-android-license-report.mjs"
-  bash ./gradlew assembleRelease assembleDebug
+  cfst_run_gradlew_with_retry assembleRelease assembleDebug
   local arm64_apk="$ANDROID_DIR/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
   local debug_apk="$ANDROID_DIR/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
   require_file "$arm64_apk" "Android arm64 release APK not found"

@@ -77,9 +77,9 @@ mkdir -p "$ANDROID_DIR/app/libs"
 run_gomobile_bind
 
 cd "$ANDROID_DIR"
-bash ./gradlew -I "$ROOT_DIR/scripts/build/android-license-report.init.gradle" --no-configuration-cache :app:generateLicenseReport
+cfst_run_gradlew_with_retry -I "$ROOT_DIR/scripts/build/android-license-report.init.gradle" --no-configuration-cache :app:generateLicenseReport
 node "$ROOT_DIR/scripts/build/check-android-license-report.mjs"
-bash ./gradlew assembleDebug
+cfst_run_gradlew_with_retry assembleDebug
 
 DEBUG_ARM64_APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
 require_file "$ANDROID_DIR/app/libs/mobileapi.aar" "Android debug AAR not found"

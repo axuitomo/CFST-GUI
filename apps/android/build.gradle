@@ -3,6 +3,11 @@
 buildscript {
     repositories {
         google()
+        // 优先走 Google 维护的 Maven Central GCS 镜像，避免 GitHub Actions 共享 IP 触发 repo.maven.apache.org 429 限流；
+        // 镜像缺包（404）或 Plugin Portal 专属插件仍回落到 mavenCentral() 与 gradlePluginPortal()。
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -29,6 +34,9 @@ ext.androidJavaBytecodeVersion = JavaVersion.VERSION_25
 allprojects {
     repositories {
         google()
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         gradlePluginPortal()
     }

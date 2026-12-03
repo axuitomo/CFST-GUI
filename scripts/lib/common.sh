@@ -92,3 +92,33 @@ cfst_human_size() {
   fi
   stat -c '%s' "$path"
 }
+
+cfst_run_gradlew_with_retry() {
+  local max_attempts="${CFST_GRADLE_MAX_ATTEMPTS:-3}"
+  local retry_delay="${CFST_GRADLE_RETRY_DELAY_SECONDS:-15}"
+  local tmp_root="${TMPDIR:-${TEMP:-/tmp}}"
+  local attempt=1
+  local exit_code=0
+  local log_file
+
+  while true; do
+    log_file="$(mktemp "${tmp_root}/cfst-gradle.XXXXXX")"
+    set +e
+    bash ./gradlew "$@" 2>&1 | tee "$log_file"
+    exit_code=${PIPESTATUS[0]}
+    set -e
+    if ((exit_code == 0)); then
+      rm -f "$log_file"
+      return 0
+    fi
+    if ((attempt >= max_attempts)) || ! grep -qE '429|Too Many Requests|Could not (GET|HEAD)|Connection reset|Read timed out|Connect timed out|UnknownHostException' "$log_file"; then
+      rm -f "$log_file"
+      return "$exit_code"
+    fi
+    rm -f "$log_file"
+    cfst_warn "gradlew failed with a transient network/rate-limit error (attempt ${attempt}/${max_attempts}); retrying in ${retry_delay}s"
+    sleep "$retry_delay"
+    attempt=$((attempt + 1))
+    retry_delay=$((retry_delay * 2))
+  done
+}
