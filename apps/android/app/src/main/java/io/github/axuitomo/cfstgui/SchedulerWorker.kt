@@ -1,5 +1,6 @@
 package io.github.axuitomo.cfstgui
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.util.Log
 import androidx.work.ExistingWorkPolicy
@@ -27,15 +28,36 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) : Worker
             val serviceIntent = ProbeForegroundService.startScheduledIntent(context)
             context.startForegroundService(serviceIntent)
             Result.success()
+        } catch (error: ForegroundServiceStartNotAllowedException) {
+            Log.w(
+                TAG,
+                "Android blocked scheduled foreground service start in background; " +
+                    "battery optimization exemption is recommended.",
+                error,
+            )
+            rearmSchedulerAfterFailure(context)
+            Result.failure()
+        } catch (error: IllegalStateException) {
+            Log.e(TAG, "Android scheduled probe failed due to illegal service state", error)
+            rearmSchedulerAfterFailure(context)
+            Result.failure()
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Android scheduled probe denied foreground service permission", error)
+            rearmSchedulerAfterFailure(context)
+            Result.failure()
         } catch (error: Exception) {
             Log.e(TAG, "Android scheduled probe failed", error)
-            try {
-                scheduleFromStatus(context, CfstRuntime.service().invoke("scheduler.refresh", "{}"))
-            } catch (_: Exception) {
-                // Keep WorkManager failure handling simple; scheduler can be rearmed on next config save/app launch.
-                Log.w(TAG, "Failed to re-arm Android scheduler after probe failure", error)
-            }
+            rearmSchedulerAfterFailure(context)
             Result.failure()
+        }
+    }
+
+    private fun rearmSchedulerAfterFailure(context: Context) {
+        try {
+            scheduleFromStatus(context, CfstRuntime.service().invoke("scheduler.refresh", "{}"))
+        } catch (_: Exception) {
+            // Keep WorkManager failure handling simple; scheduler can be rearmed on next config save/app launch.
+            Log.w(TAG, "Failed to re-arm Android scheduler after probe failure")
         }
     }
 

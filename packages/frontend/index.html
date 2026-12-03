@@ -34,8 +34,8 @@
         --boot-rail-bar: rgba(148, 163, 184, 0.32);
         --boot-border: oklab(0.9287613 -0.0031578 -0.0122172);
         --boot-hint: oklab(0.7106716 -0.0080257 -0.0341849);
-        --cfst-boot-safe-top: env(safe-area-inset-top, 0px);
-        --cfst-boot-safe-bottom: env(safe-area-inset-bottom, 0px);
+        --cfst-boot-safe-top: max(env(safe-area-inset-top, 0px), var(--cfst-native-safe-top, 0px));
+        --cfst-boot-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--cfst-native-safe-bottom, 0px));
         position: fixed;
         inset: 0;
         z-index: 9999;
@@ -45,10 +45,6 @@
         background: var(--boot-bg);
         /* 淡出只需盖住「骨架 → 真实界面」的切换，0.12s 即可；更长的过渡只是在拖慢冷启动的收尾。 */
         transition: opacity 0.12s ease;
-      }
-      html[data-cfst-android="true"] #cfst-boot {
-        --cfst-boot-safe-top: 0px;
-        --cfst-boot-safe-bottom: 0px;
       }
       html[data-theme="dark"] #cfst-boot {
         --boot-bg: oklab(0.1407653 0.0011959 -0.0042197);

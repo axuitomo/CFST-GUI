@@ -21,6 +21,7 @@ export interface UpdateInfo extends AppInfo {
   download_url: string;
   docker_image: string;
   latest_version: string;
+  platform_supported?: boolean;
   release_name: string;
   sha256: string;
   update_available: boolean;

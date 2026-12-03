@@ -10,6 +10,7 @@ export interface CapacitorCfstPlugin {
   GetAppInfo: () => Promise<unknown>;
   GetAndroidRuntimeStatus?: () => Promise<unknown>;
   Init: (payload?: Record<string, unknown>) => Promise<unknown>;
+  SetBackIntercept?: (payload: { enabled: boolean }) => Promise<unknown>;
   SetKeepAliveEnabled?: (payload: { enabled: boolean }) => Promise<unknown>;
   SetSurfaceTheme?: (payload: { dark: boolean }) => Promise<unknown>;
   OpenLogDirectory: (payload: Record<string, unknown>) => Promise<unknown>;

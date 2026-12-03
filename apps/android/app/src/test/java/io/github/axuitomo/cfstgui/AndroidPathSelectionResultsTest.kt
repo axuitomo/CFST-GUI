@@ -89,6 +89,23 @@ class AndroidPathSelectionResultsTest {
         assertEquals("ip,ms", String(Files.readAllBytes(Path.of(data.getString("path"))), StandardCharsets.UTF_8))
     }
 
+    @Test
+    fun exportDirectoryWithoutPersistablePermissionReturnsPermissionDenied() {
+        val context = RuntimeEnvironment.getApplication()
+        val treeUri = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcfst")
+
+        val command = AndroidPathSelectionResults.commandForResult(
+            context,
+            "export_dir",
+            Activity.RESULT_OK,
+            resultIntent(treeUri),
+        )
+        val payload = JSONObject(command.toString())
+
+        assertEquals("PATH_SELECTION_PERMISSION_DENIED", payload.getString("code"))
+        assertFalse(payload.getBoolean("ok"))
+    }
+
     private fun selectedPayload(mode: String, uri: Uri): JSONObject {
         val command = AndroidPathSelectionResults.commandForResult(
             RuntimeEnvironment.getApplication(),

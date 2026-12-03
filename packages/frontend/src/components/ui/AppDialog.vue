@@ -18,9 +18,27 @@ const confirmButtonClass = computed(() => {
   return "ui-button ui-button-primary";
 });
 
+function syncDialogBackLayer(open: boolean) {
+  if (open) {
+    if (!unregisterAndroidBack) {
+      unregisterAndroidBack = registerAndroidGlobalLayer(() => {
+        if (!appDialogState.open) {
+          return false;
+        }
+        resolveAppDialog(false);
+        return true;
+      });
+    }
+    return;
+  }
+  unregisterAndroidBack?.();
+  unregisterAndroidBack = null;
+}
+
 watch(
   () => appDialogState.open,
   async (open) => {
+    syncDialogBackLayer(open);
     if (open) {
       previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       await nextTick();
@@ -57,13 +75,7 @@ function handleSubmit() {
 onMounted(() => {
   setAppDialogMounted(true);
   window.addEventListener("keydown", handleKeydown, true);
-  unregisterAndroidBack = registerAndroidGlobalLayer(() => {
-    if (!appDialogState.open) {
-      return false;
-    }
-    resolveAppDialog(false);
-    return true;
-  });
+  syncDialogBackLayer(appDialogState.open);
 });
 
 onBeforeUnmount(() => {

@@ -49,8 +49,44 @@ func TestUpdateInfoFromRelease(t *testing.T) {
 	if !info.UpdateAvailable || info.LatestVersion != "1.2.0" || info.ReleaseName != "CFST-GUI 1.2.0" {
 		t.Fatalf("unexpected update info: %#v", info)
 	}
-	if info.Platform != "linux/amd64" || info.InstallMode != "replace_binary" {
+	if info.Platform != "linux/amd64" || info.InstallMode != "replace_binary" || !info.PlatformSupported {
 		t.Fatalf("platform metadata was not preserved: %#v", info)
+	}
+}
+
+func TestUpdateInfoFromReleaseMarksUnsupportedLinuxReleaseAssets(t *testing.T) {
+	release := Release{
+		TagName: "v2.3.0",
+		Name:    "CFST-GUI 2.3.0",
+		Assets: []ReleaseAsset{
+			{Name: "cfst-gui-windows-amd64.exe"},
+			{Name: "cfst-gui-android-arm64-v8a-release.apk"},
+			{Name: UpdateManifestName},
+		},
+	}
+
+	linuxInfo := UpdateInfoFromRelease(release, "2.2.5", "https://example.invalid/latest", "linux/amd64", "docker_compose")
+	if !linuxInfo.UpdateAvailable || linuxInfo.PlatformSupported {
+		t.Fatalf("expected linux/amd64 to be marked platform_supported=false when only windows/android assets exist: %#v", linuxInfo)
+	}
+	if linuxInfo.DockerImage != "ghcr.io/axuitomo/cfst-gui:2.3.0" {
+		t.Fatalf("expected docker_image suggestion, got %q", linuxInfo.DockerImage)
+	}
+
+	winInfo := UpdateInfoFromRelease(release, "2.2.5", "https://example.invalid/latest", "windows/amd64", "windows_exe")
+	if !winInfo.PlatformSupported {
+		t.Fatalf("expected windows/amd64 to be supported: %#v", winInfo)
+	}
+
+	androidInfo := UpdateInfoFromRelease(release, "2.2.5", "https://example.invalid/latest", "android/arm64", "android_apk")
+	if !androidInfo.PlatformSupported {
+		t.Fatalf("expected android/arm64 to be supported: %#v", androidInfo)
+	}
+}
+
+func TestDefaultReleaseAssetNameAndroidArm64(t *testing.T) {
+	if got := DefaultReleaseAssetName("android", "arm64"); got != "cfst-gui-android-arm64-v8a-release.apk" {
+		t.Fatalf("DefaultReleaseAssetName(android, arm64) = %q", got)
 	}
 }
 

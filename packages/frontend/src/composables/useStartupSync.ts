@@ -76,6 +76,8 @@ export function useStartupSync(deps: StartupSyncDeps) {
   let removeProbeListener: (() => void) | null = null;
   let removeDroppedSourcesListener: (() => void) | null = null;
   let removeRuntimeReadyListener: (() => void) | null = null;
+  let androidRuntimeReconcileInFlight = false;
+  const ANDROID_START_GRACE_MS = 5000;
 
   const dashboardCache = createDashboardCacheSync({ activityFeed, status, startupSyncing, summary, task, taskSnapshot });
   const { restoreDashboardCache, scheduleDashboardCacheSave, disposeDashboardCacheTimer } = dashboardCache;
@@ -160,12 +162,56 @@ export function useStartupSync(deps: StartupSyncDeps) {
       applyTaskSnapshot,
       finishTaskAction,
       navigateTo,
+      onDetachedWithoutSnapshot: () => {
+        if (hasActiveTask.value || status.tone === "running" || status.tone === "preparing" || taskSessionState.value === "active_runtime") {
+          task.active = false;
+          task.stage = "idle";
+          taskSessionState.value = "idle";
+          setStatus({
+            detail: "Android 原生后台服务已停止，当前没有可重连的活动任务。",
+            title: "后台任务已结束",
+            tone: "warning",
+          });
+          pushActivity("后台任务已结束", "Android 前台服务未运行，已清除过期运行态。");
+        }
+      },
       pushActivity,
       refreshTaskData,
       setStatus,
       task,
       taskSessionState,
     });
+  }
+
+  async function reconcileAndroidRuntimeOnForeground() {
+    if (appInfo.value.platform !== "android" || androidRuntimeReconcileInFlight || startupSyncing.value || deps.isTaskActionInFlight?.()) {
+      return;
+    }
+    const frontendThinksActive = hasActiveTask.value || status.tone === "running" || status.tone === "preparing" || taskSessionState.value === "active_runtime";
+    if (!frontendThinksActive) {
+      return;
+    }
+    const acceptedMs = Date.parse(task.acceptedAt || "");
+    if (task.stage === "accepted" || (Number.isFinite(acceptedMs) && Date.now() - acceptedMs < ANDROID_START_GRACE_MS)) {
+      return;
+    }
+    androidRuntimeReconcileInFlight = true;
+    try {
+      await restoreAndroidRuntime();
+      scheduleDashboardCacheSave();
+    } finally {
+      androidRuntimeReconcileInFlight = false;
+    }
+  }
+
+  function handleAndroidRuntimeVisibilityChange() {
+    if (typeof document !== "undefined" && document.visibilityState === "visible") {
+      void reconcileAndroidRuntimeOnForeground();
+    }
+  }
+
+  function handleAndroidRuntimeFocus() {
+    void reconcileAndroidRuntimeOnForeground();
   }
 
   async function restoreTaskHistory() {
@@ -203,8 +249,10 @@ export function useStartupSync(deps: StartupSyncDeps) {
     window.addEventListener("pagehide", flushPendingSettingsSave);
     document.addEventListener("visibilitychange", flushPendingSettingsSave);
     window.addEventListener("focus", handleAndroidNotificationWindowFocus);
+    window.addEventListener("focus", handleAndroidRuntimeFocus);
     removeRuntimeReadyListener = onBridgeRuntimeReady(handleBridgeRuntimeReady);
     document.addEventListener("visibilitychange", handleAndroidNotificationVisibilityChange);
+    document.addEventListener("visibilitychange", handleAndroidRuntimeVisibilityChange);
     installThemeTracking();
     await runStartupStep("viewport.startup", ensureAdaptiveViewportOnStartup);
     if (startupSyncing.value) {
@@ -261,8 +309,10 @@ export function useStartupSync(deps: StartupSyncDeps) {
     window.removeEventListener("pagehide", flushPendingSettingsSave);
     document.removeEventListener("visibilitychange", flushPendingSettingsSave);
     window.removeEventListener("focus", handleAndroidNotificationWindowFocus);
+    window.removeEventListener("focus", handleAndroidRuntimeFocus);
     removeRuntimeReadyListener?.();
     document.removeEventListener("visibilitychange", handleAndroidNotificationVisibilityChange);
+    document.removeEventListener("visibilitychange", handleAndroidRuntimeVisibilityChange);
     detachThemeMediaListener();
     stopViewportResizeTimer();
     cancelPersistenceTimers();
@@ -278,6 +328,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
     startupTimedOut,
     retryStartupSync,
     refreshConfig,
+    reconcileAndroidRuntimeOnForeground,
     scheduleDashboardCacheSave,
     finishStartupSync,
   };

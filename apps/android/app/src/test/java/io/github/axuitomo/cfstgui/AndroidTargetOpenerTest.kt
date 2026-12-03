@@ -60,6 +60,19 @@ class AndroidTargetOpenerTest {
     }
 
     @Test
+    fun localPrivateDirectoryDoesNotExposeFileProviderUri() {
+        val context = RuntimeEnvironment.getApplication()
+        val starter = RecordingStarter(true)
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            AndroidTargetOpener.openTargetPath(context, context.filesDir.absolutePath, starter)
+        }
+
+        assertTrue(error.message?.contains("SAF") == true)
+        assertTrue(starter.intents.isEmpty())
+    }
+
+    @Test
     fun localDirectoryUsesFileManagerChooser() {
         val starter = RecordingStarter(true)
         val chooser = AndroidTargetOpener.directoryChooserIntent(Uri.parse("content://example.test/runtime"))

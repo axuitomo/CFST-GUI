@@ -116,6 +116,8 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+// detekt 2.0.0-alpha.6 bundles kotlin-compiler-embeddable 2.1.0, which supports up to JVM 23;
+// keep detekt jvmTarget pinned at 17 until detekt upgrades to a Kotlin 2.3+ compiler supporting JVM 25.
 tasks.withType(dev.detekt.gradle.Detekt).configureEach {
     jvmTarget = "17"
 }

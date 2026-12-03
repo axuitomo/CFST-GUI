@@ -141,9 +141,27 @@ watch(activePopoverId, (id) => {
   }
 });
 
+function syncPopoverBackLayer(open: boolean) {
+  if (open) {
+    if (!unregisterAndroidBack) {
+      unregisterAndroidBack = registerAndroidGlobalLayer(() => {
+        if (!props.open) {
+          return false;
+        }
+        closeSelf();
+        return true;
+      });
+    }
+    return;
+  }
+  unregisterAndroidBack?.();
+  unregisterAndroidBack = null;
+}
+
 watch(
   () => [props.open, props.anchorEl] as const,
   async ([open]) => {
+    syncPopoverBackLayer(open);
     if (!open) {
       positioned.value = false;
       resizeObserver?.disconnect();
@@ -167,13 +185,7 @@ onMounted(() => {
   window.addEventListener("keydown", handleKeydown, true);
   window.addEventListener("scroll", handleScroll, true);
   window.addEventListener("resize", handleResize);
-  unregisterAndroidBack = registerAndroidGlobalLayer(() => {
-    if (!props.open) {
-      return false;
-    }
-    closeSelf();
-    return true;
-  });
+  syncPopoverBackLayer(props.open);
 });
 
 onBeforeUnmount(() => {

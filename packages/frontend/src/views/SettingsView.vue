@@ -15,7 +15,7 @@ import SettingsNotifyDomain from "../components/settings/SettingsNotifyDomain.vu
 import SettingsSecurityDomain from "../components/settings/SettingsSecurityDomain.vue";
 import SettingsStorageDomain from "../components/settings/SettingsStorageDomain.vue";
 
-defineProps<{
+const props = defineProps<{
   appInfo: AppInfo;
   coloDictionaryProcessing: boolean;
   coloDictionaryStatus: ColoDictionaryStatus | null;
@@ -79,7 +79,9 @@ defineEmits<{
 }>();
 
 const settingsRootRef = ref<HTMLElement | null>(null);
-const { clearHelp, closeLatestSection, isMounted, isOpen, pinnedHelpSection, syncOpen, toggleHelp } = useSettingsSections();
+const { clearHelp, closeLatestSection, isMounted, isOpen, pinnedHelpSection, syncOpen, toggleHelp } = useSettingsSections({
+  isSectionVisible: (section) => !(section === "viewport" && props.appInfo.platform === "android"),
+});
 const sections = computed<SettingsSectionController>(() => ({
   isMounted,
   isOpen,

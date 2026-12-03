@@ -13,6 +13,7 @@ export interface SettingsUpdateState {
   latestVersion: string;
   message: string;
   nextAction: string;
+  platformSupported: boolean;
   progressPercent: number;
   releaseUrl: string;
   status: "idle" | "checking" | "available" | "latest" | "installing" | "ready" | "failed";

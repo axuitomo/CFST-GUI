@@ -1,5 +1,6 @@
 package io.github.axuitomo.cfstgui
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -43,15 +44,49 @@ class ProbeForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        val wasActive: Boolean
+        val activeTaskId: String
         synchronized(startLock) {
+            wasActive = executionActive
+            activeTaskId = currentTaskId
             foregroundRunning = false
             executionActive = false
             pendingStart = false
             latestStartId = 0
             executionGeneration += 1
         }
+        if (wasActive) {
+            emitForegroundServiceInterrupted(activeTaskId, "Android 后台探测服务已被系统终止，任务未能继续。")
+        }
         CfstRuntime.unregisterAuxiliaryListener(notificationListener)
         super.onDestroy()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Log.w(TAG, "Android stopped probe foreground service after reaching system time limit (fgsType=$fgsType).")
+        val wasActive: Boolean
+        val activeTaskId: String
+        synchronized(startLock) {
+            wasActive = executionActive
+            activeTaskId = currentTaskId
+            foregroundRunning = false
+            executionActive = false
+            pendingStart = false
+            latestStartId = 0
+            executionGeneration += 1
+        }
+        if (wasActive) {
+            emitForegroundServiceInterrupted(activeTaskId, "Android 前台服务达到系统运行时长上限，任务已自动停止。")
+            serviceRuntime.executor().execute {
+                try {
+                    serviceRuntime.invoke("probe.cancel", "{}")
+                } catch (_: IllegalStateException) {
+                    // Runtime already tearing down or stopped.
+                }
+            }
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(startId)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -117,6 +152,8 @@ class ProbeForegroundService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } catch (_: SecurityException) {
                 // Service could not enter foreground; still stop cleanly.
+            } catch (_: IllegalStateException) {
+                // ForegroundServiceStartNotAllowedException or invalid state; still stop cleanly.
             }
             stopSelf(startId)
         }
@@ -138,22 +175,61 @@ class ProbeForegroundService : Service() {
             }
             true
         } catch (error: SecurityException) {
-            Log.e(TAG, "Failed to promote probe service to foreground", error)
             val stopTargetId = releaseExecutionLocked(generation)
-            val payload = JSONObject()
-            try {
-                payload.put("message", "Android 前台服务启动失败，请检查应用通知/前台服务权限后重试。")
-                payload.put("recoverable", false)
-            } catch (_: Exception) {
-                // Ignore JSON fallback failure and still stop the service safely.
+            handleForegroundPromotionFailure(
+                action,
+                taskIdForRun,
+                if (stopTargetId > 0) stopTargetId else startId,
+                "Android 前台服务启动失败，请检查应用通知/前台服务权限后重试。",
+                error,
+            )
+            false
+        } catch (error: IllegalStateException) {
+            val message = if (isForegroundStartNotAllowed(error)) {
+                "Android 当前受后台限制，无法启动前台服务，请放行省电策略或切回前台重试。"
+            } else {
+                "Android 前台服务状态异常，无法继续启动任务。"
             }
-            serviceRuntime.emitSyntheticProbeEvent(taskIdForRun, "probe.failed", payload)
-            if (action == ACTION_START_SCHEDULED) {
-                rearmSchedulerSafely()
-            }
-            stopSelf(if (stopTargetId > 0) stopTargetId else startId)
+            val stopTargetId = releaseExecutionLocked(generation)
+            handleForegroundPromotionFailure(
+                action,
+                taskIdForRun,
+                if (stopTargetId > 0) stopTargetId else startId,
+                message,
+                error,
+            )
             false
         }
+    }
+
+    private fun handleForegroundPromotionFailure(
+        action: String,
+        taskIdForRun: String,
+        stopTargetId: Int,
+        message: String,
+        error: Throwable,
+    ) {
+        Log.e(TAG, "Failed to promote probe service to foreground", error)
+        emitForegroundServiceInterrupted(taskIdForRun, message)
+        if (action == ACTION_START_SCHEDULED) {
+            rearmSchedulerSafely()
+        }
+        stopSelf(stopTargetId)
+    }
+
+    private fun emitForegroundServiceInterrupted(taskId: String?, message: String) {
+        val payload = JSONObject()
+        try {
+            payload.put("message", message)
+            payload.put("recoverable", false)
+        } catch (_: org.json.JSONException) {
+            // Ignore JSON fallback failure and still stop the service safely.
+        }
+        serviceRuntime.emitSyntheticProbeEvent(taskId, "probe.failed", payload)
+    }
+
+    private fun isForegroundStartNotAllowed(error: Throwable): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && error is ForegroundServiceStartNotAllowedException
     }
 
     private fun executeManualForegroundRun(

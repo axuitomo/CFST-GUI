@@ -102,7 +102,7 @@ describe("useViewport", () => {
 
   it("桌面端固定预设走 Unfullscreen/Unmaximise/SetSize/Center", async () => {
     const deps = makeDeps();
-    const { applyViewportPreset, viewportSwitching } = useViewport(deps);
+    const { applyViewportPreset, viewportSize, viewportSwitching } = useViewport(deps);
     const pending = applyViewportPreset("phone390");
     expect(viewportSwitching.value).toBe(true);
     await vi.advanceTimersByTimeAsync(160);
@@ -110,7 +110,9 @@ describe("useViewport", () => {
     expect(controls.unfullscreen).toHaveBeenCalled();
     expect(controls.unmaximise).toHaveBeenCalled();
     expect(controls.setSize).toHaveBeenCalledWith(390, 844);
-    expect(controls.center).toHaveBeenCalled();
+    expect(controls.center).toHaveBeenCalledTimes(2);
+    expect(viewportSize.dpr).toBe(1);
+    expect(deps.appendLog).toHaveBeenCalledWith("runtime.viewport_preset.applied", expect.objectContaining({ presetId: "phone390", dpr: 1 }));
     expect(deps.showToast).toHaveBeenCalledWith("已切换到 390x844", "success");
     expect(viewportSwitching.value).toBe(false);
   });

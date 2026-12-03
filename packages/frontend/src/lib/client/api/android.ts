@@ -31,6 +31,11 @@ export async function setAndroidSurfaceTheme(dark: boolean): Promise<void> {
   await getPlatformAdapter().android?.setSurfaceTheme(dark);
 }
 
+/** 同步 Android 预测性返回拦截开关，仅在有浮层/非首页时开启。 */
+export async function setAndroidBackIntercept(enabled: boolean): Promise<void> {
+  await getPlatformAdapter().android?.setBackIntercept?.(enabled);
+}
+
 export async function openBatteryOptimizationSettings(mode = "request") {
   return invokeAndroidCommand<AndroidBatteryStatus>("OpenBatteryOptimizationSettings", [{ mode }], "ANDROID_BATTERY_UNSUPPORTED", "当前环境不支持打开省电策略设置。");
 }

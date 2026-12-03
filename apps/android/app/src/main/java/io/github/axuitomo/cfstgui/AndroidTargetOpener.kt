@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
-import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import java.io.File
 import java.util.Locale
@@ -53,7 +52,7 @@ object AndroidTargetOpener {
             }
             else -> {
                 val localPath = if (uri.scheme.equals("file", ignoreCase = true)) uri.path.orEmpty() else normalized
-                openLocalDirectory(context, File(localPath), starter)
+                openLocalDirectory(File(localPath))
                 return
             }
         }
@@ -79,12 +78,12 @@ object AndroidTargetOpener {
         }
     }
 
-    private fun openLocalDirectory(context: Context, directory: File, starter: IntentStarter) {
+    private fun openLocalDirectory(directory: File) {
         if (!directory.isDirectory) {
-            throw IllegalStateException("应用数据目录不存在：${directory.absolutePath}")
+            error("应用数据目录不存在：${directory.absolutePath}")
         }
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", directory)
-        startExternalIntent(starter, directoryChooserIntent(uri), "没有可用的文件管理工具可以打开应用数据目录。")
+        // file_paths.xml 仅暴露私有 update_downloads/ 目录用于 APK 安装，禁止扩大 FileProvider 共享范围。
+        error("Android 私有应用目录不支持直接打开，请先选择 SAF 导出目录或使用“导出诊断包 / 导出调试日志”分享文件。")
     }
 
     private fun openContentUri(context: Context, uri: Uri, starter: IntentStarter) {

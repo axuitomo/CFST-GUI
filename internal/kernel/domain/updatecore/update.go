@@ -20,14 +20,15 @@ type AppInfo struct {
 
 type UpdateInfo struct {
 	AppInfo
-	AssetName       string `json:"asset_name"`
-	DownloadURL     string `json:"download_url"`
-	DockerImage     string `json:"docker_image"`
-	LatestVersion   string `json:"latest_version"`
-	ReleaseName     string `json:"release_name"`
-	ReleaseURL      string `json:"release_url"`
-	SHA256          string `json:"sha256"`
-	UpdateAvailable bool   `json:"update_available"`
+	AssetName         string `json:"asset_name"`
+	DownloadURL       string `json:"download_url"`
+	DockerImage       string `json:"docker_image"`
+	LatestVersion     string `json:"latest_version"`
+	PlatformSupported bool   `json:"platform_supported"`
+	ReleaseName       string `json:"release_name"`
+	ReleaseURL        string `json:"release_url"`
+	SHA256            string `json:"sha256"`
+	UpdateAvailable   bool   `json:"update_available"`
 }
 
 type Release struct {
@@ -68,13 +69,66 @@ type UpdateInstallResult struct {
 
 func UpdateInfoFromRelease(release Release, currentVersion, releaseURL, platform, installMode string) UpdateInfo {
 	available := CompareVersions(release.TagName, currentVersion) > 0
-	return UpdateInfo{
-		AppInfo:         AppInfo{CurrentVersion: strings.TrimSpace(currentVersion), InstallMode: strings.TrimSpace(installMode), Platform: strings.TrimSpace(platform), ReleaseURL: strings.TrimSpace(releaseURL)},
-		LatestVersion:   NormalizeVersion(release.TagName),
-		ReleaseName:     strings.TrimSpace(release.Name),
-		ReleaseURL:      firstNonEmpty(release.HTMLURL, releaseURL),
-		UpdateAvailable: available,
+	latestVersion := NormalizeVersion(release.TagName)
+	targetOS, targetArch := splitPlatform(platform)
+	supported := ReleaseSupportsTarget(release, targetOS, targetArch)
+	dockerImage := ""
+	if strings.EqualFold(strings.TrimSpace(installMode), "docker_compose") || (!supported && strings.EqualFold(targetOS, "linux")) {
+		if latestVersion != "" {
+			dockerImage = "ghcr.io/axuitomo/cfst-gui:" + latestVersion
+		}
 	}
+	return UpdateInfo{
+		AppInfo:           AppInfo{CurrentVersion: strings.TrimSpace(currentVersion), InstallMode: strings.TrimSpace(installMode), Platform: strings.TrimSpace(platform), ReleaseURL: strings.TrimSpace(releaseURL)},
+		DockerImage:       dockerImage,
+		LatestVersion:     latestVersion,
+		PlatformSupported: supported,
+		ReleaseName:       strings.TrimSpace(release.Name),
+		ReleaseURL:        firstNonEmpty(release.HTMLURL, releaseURL),
+		UpdateAvailable:   available,
+	}
+}
+
+func splitPlatform(platform string) (string, string) {
+	trimmed := strings.TrimSpace(platform)
+	if trimmed == "" {
+		return "", ""
+	}
+	osPart, archPart, found := strings.Cut(trimmed, "/")
+	if !found {
+		return strings.TrimSpace(osPart), ""
+	}
+	return strings.TrimSpace(osPart), strings.TrimSpace(archPart)
+}
+
+// ReleaseSupportsTarget checks single-request /releases/latest asset names for target platform availability.
+func ReleaseSupportsTarget(release Release, targetOS, targetArch string) bool {
+	if len(release.Assets) == 0 || strings.TrimSpace(targetOS) == "" {
+		return true
+	}
+	assetMap := ReleaseAssetMap(release.Assets)
+	if _, ok := assetMap[DefaultReleaseAssetName(targetOS, targetArch)]; ok {
+		return true
+	}
+	if strings.EqualFold(targetOS, "android") {
+		if _, ok := assetMap["cfst-gui-android-release.apk"]; ok {
+			return true
+		}
+	}
+	if strings.EqualFold(targetOS, "windows") && strings.EqualFold(targetArch, "amd64") {
+		if _, ok := assetMap["cfst-gui-windows-amd64-portable.exe"]; ok {
+			return true
+		}
+	}
+	hasPlatformAsset := false
+	for _, asset := range release.Assets {
+		name := strings.TrimSpace(asset.Name)
+		if strings.HasPrefix(name, "cfst-gui-") && name != UpdateManifestName {
+			hasPlatformAsset = true
+			break
+		}
+	}
+	return !hasPlatformAsset
 }
 
 func MatchManifestAsset(manifest Manifest, targetOS, targetArch, fallbackInstallMode string) (ManifestAsset, bool) {
@@ -112,7 +166,14 @@ func DefaultReleaseAssetName(goos, goarch string) string {
 	case "darwin":
 		return fmt.Sprintf("cfst-gui-darwin-%s.app.zip", goarch)
 	case "android":
-		return "cfst-gui-android-release.apk"
+		switch strings.ToLower(strings.TrimSpace(goarch)) {
+		case "arm64", "arm64-v8a":
+			return "cfst-gui-android-arm64-v8a-release.apk"
+		case "arm", "armeabi-v7a":
+			return "cfst-gui-android-armeabi-v7a-release.apk"
+		default:
+			return "cfst-gui-android-release.apk"
+		}
 	default:
 		return fmt.Sprintf("cfst-gui-%s-%s", goos, goarch)
 	}

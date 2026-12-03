@@ -26,11 +26,20 @@ export function useViewport(deps: ViewportDeps) {
   const viewportSize = reactive<ViewportSize>({
     cssHeight: 0,
     cssWidth: 0,
+    dpr: 1,
     height: 0,
     updatedAt: "",
     width: 0,
   });
   let viewportResizeTimer: number | undefined;
+
+  function currentDPR() {
+    if (typeof window === "undefined") {
+      return 1;
+    }
+    const raw = Number(window.devicePixelRatio);
+    return Number.isFinite(raw) && raw > 0 ? raw : 1;
+  }
 
   function isViewportRuntimeSupported() {
     return Boolean(getDesktopWindowControls()?.isAvailable());
@@ -42,6 +51,7 @@ export function useViewport(deps: ViewportDeps) {
     const cssHeight = typeof window === "undefined" ? 0 : Math.round(window.innerHeight);
     viewportSize.cssWidth = cssWidth;
     viewportSize.cssHeight = cssHeight;
+    viewportSize.dpr = currentDPR();
     viewportSize.width = runtimeSize ? Math.round(runtimeSize.w) : cssWidth;
     viewportSize.height = runtimeSize ? Math.round(runtimeSize.h) : cssHeight;
     viewportSize.updatedAt = new Date().toISOString();
@@ -71,8 +81,8 @@ export function useViewport(deps: ViewportDeps) {
     if (!controls) {
       return;
     }
-    controls.unfullscreen();
-    controls.maximise();
+    await Promise.resolve(controls.unfullscreen());
+    await Promise.resolve(controls.maximise());
     await new Promise((resolve) => window.setTimeout(resolve, 160));
     await refreshViewportSize();
   }
@@ -136,13 +146,24 @@ export function useViewport(deps: ViewportDeps) {
       if (preset.mode === "adaptive") {
         await maximizeViewportToAdaptive();
       } else {
-        controls.unfullscreen();
-        controls.unmaximise();
-        controls.setSize(preset.width, preset.height);
-        controls.center();
+        // Wails v3 Windows 宿主的 SetSize/Width/Height 均已按 DIP 换算，前端不再乘除 DPR；
+        // 仅逐项 await 并做一次居中二次校对，避免跨屏/高 DPI 缩放下非客户区边框差与异步居中偏移。
+        await Promise.resolve(controls.unfullscreen());
+        await Promise.resolve(controls.unmaximise());
+        await Promise.resolve(controls.setSize(preset.width, preset.height));
+        await Promise.resolve(controls.center());
         await new Promise((resolve) => window.setTimeout(resolve, 160));
+        await Promise.resolve(controls.center());
         await refreshViewportSize();
       }
+      deps.appendLog("runtime.viewport_preset.applied", {
+        cssHeight: viewportSize.cssHeight,
+        cssWidth: viewportSize.cssWidth,
+        dpr: viewportSize.dpr,
+        height: viewportSize.height,
+        presetId: preset.id,
+        width: viewportSize.width,
+      });
       deps.showToast(`已切换到 ${preset.label}`, "success");
     } catch (error) {
       const message = error instanceof Error ? error.message : "切换验收尺寸失败";

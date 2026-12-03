@@ -93,6 +93,68 @@ class AndroidUpdateInstallFlowTest {
         assertEquals(0, cleanup.calls)
     }
 
+    @Test
+    fun missingInstallPermissionSavesPendingAndOpensSettingsWithoutStartingInstaller() {
+        val context = RuntimeEnvironment.getApplication()
+        val sha256 = "1e10ba560383b17472b4cf72fef8f9e76c66815a3e6ae8c5a9b0c5e696b0bdf8"
+        val downloader = RecordingDownloader()
+        val installer = RecordingInstaller()
+        val cleanup = RecordingCleanup()
+        var settingsOpened = 0
+
+        val command = JSONObject(
+            AndroidUpdateInstallFlow.commandForDownloadAndInstall(
+                context,
+                "1.8.2",
+                { payload(true, "cfst-gui-android-release.apk", "https://example.test/app.apk", sha256) },
+                downloader,
+                installer,
+                cleanup,
+                { false },
+                { true },
+                { settingsOpened++ },
+            ).toString(),
+        )
+        val data = command.getJSONObject("data")
+
+        assertEquals("UPDATE_INSTALL_READY", command.getString("code"))
+        assertFalse(data.getBoolean("install_started"))
+        assertEquals("android_install_permission", data.getString("next_action"))
+        assertEquals(1, settingsOpened)
+        assertEquals(0, installer.calls)
+        AndroidUpdateInstaller.clearPendingInstall(context)
+    }
+
+    @Test
+    fun backgroundDownloadDefersInstallUntilForegroundResume() {
+        val context = RuntimeEnvironment.getApplication()
+        val sha256 = "1e10ba560383b17472b4cf72fef8f9e76c66815a3e6ae8c5a9b0c5e696b0bdf8"
+        val downloader = RecordingDownloader()
+        val installer = RecordingInstaller()
+        val cleanup = RecordingCleanup()
+
+        val command = JSONObject(
+            AndroidUpdateInstallFlow.commandForDownloadAndInstall(
+                context,
+                "1.8.2",
+                { payload(true, "cfst-gui-android-release.apk", "https://example.test/app.apk", sha256) },
+                downloader,
+                installer,
+                cleanup,
+                { true },
+                { false },
+                { },
+            ).toString(),
+        )
+        val data = command.getJSONObject("data")
+
+        assertEquals("UPDATE_INSTALL_READY", command.getString("code"))
+        assertFalse(data.getBoolean("install_started"))
+        assertEquals("android_install_on_resume", data.getString("next_action"))
+        assertEquals(0, installer.calls)
+        AndroidUpdateInstaller.clearPendingInstall(context)
+    }
+
     private fun payload(updateAvailable: Boolean, assetName: String, downloadURL: String, sha256: String): JSObject {
         val payload = JSObject()
         payload.put("update_available", updateAvailable)

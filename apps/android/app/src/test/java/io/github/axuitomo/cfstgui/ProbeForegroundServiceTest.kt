@@ -195,6 +195,73 @@ class ProbeForegroundServiceTest {
         }
     }
 
+    @Test
+    fun onTimeoutStopsForegroundEmitsFailureAndCancelsRuntime() {
+        val context = RuntimeEnvironment.getApplication()
+        val firstStarted = CountDownLatch(1)
+        val allowFinish = CountDownLatch(1)
+        val cancelInvoked = CountDownLatch(1)
+        val executor = Executors.newSingleThreadExecutor()
+        val syntheticEvents = CopyOnWriteArrayList<Triple<String?, String, JSONObject?>>()
+
+        ProbeForegroundService.serviceRuntime = object : ProbeForegroundService.ServiceRuntime {
+            override fun hasRunningOrPausedTask(): Boolean = false
+
+            override fun executor(): Executor = executor
+
+            override fun invoke(command: String, payloadJSON: String): String {
+                if (command == "probe.run") {
+                    firstStarted.countDown()
+                    allowFinish.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    return """{"ok":true}"""
+                }
+                if (command == "probe.cancel") {
+                    cancelInvoked.countDown()
+                }
+                return """{"ok":true}"""
+            }
+
+            override fun copyProbeExportToURI(
+                context: Context,
+                responseJSON: String,
+                exportURI: String,
+            ): String = responseJSON
+
+            override fun emitSyntheticProbeEvent(taskId: String?, event: String, payload: JSONObject?) {
+                syntheticEvents.add(Triple(taskId, event, payload))
+            }
+
+            override fun scheduleFromStatus(context: Context, statusResponse: String) = Unit
+        }
+
+        val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
+        val service = controller.get()
+        try {
+            assertTrue(ProbeForegroundService.markStartQueuedIfIdle())
+            service.onStartCommand(
+                ProbeForegroundService.startIntent(context, """{"task_id":"task-timeout"}""", ""),
+                0,
+                1,
+            )
+            assertTrue(firstStarted.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertTrue(ProbeForegroundService.isForegroundRunning())
+
+            service.onTimeout(1, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+
+            assertFalse(ProbeForegroundService.isForegroundRunning())
+            assertTrue(shadowOf(service).isStoppedBySelf)
+            assertTrue(shadowOf(service).isForegroundStopped)
+            assertTrue(syntheticEvents.any { it.first == "task-timeout" && it.second == "probe.failed" })
+            allowFinish.countDown()
+            assertTrue(cancelInvoked.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+        } finally {
+            allowFinish.countDown()
+            executor.shutdownNow()
+            controller.destroy()
+            ProbeForegroundService.serviceRuntime = ProbeForegroundService.defaultRuntime
+        }
+    }
+
     private companion object {
         private const val TEST_TIMEOUT_SECONDS = 5L
         private const val SCHEDULED_OVERLAP_START_ID = 3

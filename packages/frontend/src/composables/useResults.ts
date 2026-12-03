@@ -23,6 +23,7 @@ export function useResults(deps: ResultsDeps) {
   const resultsLoading = ref(false);
   const resultsPageLimit = ref(200);
   const resultsTotalCount = ref(0);
+  let resultsEpoch = 0;
 
   const resultIpFilterOptions: Array<{ label: string; value: ProbeResultIPFilter }> = [
     { label: "全部 IP", value: "all" },
@@ -37,6 +38,7 @@ export function useResults(deps: ResultsDeps) {
   ];
 
   function clearCurrentTaskResultWorkspace(options: { preserveSnapshot?: boolean } = {}) {
+    resultsEpoch += 1;
     resultRows.value = [];
     taskResultCSVPath.value = "";
     resultsTotalCount.value = 0;
@@ -47,6 +49,7 @@ export function useResults(deps: ResultsDeps) {
   }
 
   function applyCurrentTaskResultWorkspace(taskId: string, rows: ProbeResult[], totalCount: number) {
+    resultsEpoch += 1;
     const normalizedTaskId = taskId.trim();
     resultWorkspaceTaskId.value = normalizedTaskId;
     resultRows.value = rows;
@@ -74,6 +77,7 @@ export function useResults(deps: ResultsDeps) {
   }
 
   function resetCurrentResultPage() {
+    resultsEpoch += 1;
     resultRows.value = [];
     resultsTotalCount.value = 0;
   }
@@ -118,15 +122,23 @@ export function useResults(deps: ResultsDeps) {
 
   async function loadMoreResults() {
     const normalizedTaskId = deps.task.taskId.trim();
-    if (!normalizedTaskId || resultRows.value.length >= resultsTotalCount.value) {
+    if (resultsLoading.value || !normalizedTaskId || resultRows.value.length >= resultsTotalCount.value) {
       return;
     }
+    const epoch = resultsEpoch;
+    const activeWorkspaceTaskId = resultWorkspaceTaskId.value.trim();
     resultsLoading.value = true;
     try {
       const result = await listTaskResults(normalizedTaskId, resultSortBy.value, resultOrder.value, deps.buildResultFileFallbackPayload(deps.task.exportPath, deps.taskSnapshot.value), resultIpFilter.value, {
         limit: resultsPageLimit.value,
         offset: resultRows.value.length,
       });
+      if (epoch !== resultsEpoch || deps.task.taskId.trim() !== normalizedTaskId) {
+        return;
+      }
+      if (activeWorkspaceTaskId && resultWorkspaceTaskId.value.trim() !== activeWorkspaceTaskId) {
+        return;
+      }
       deps.appendLog("bridge.list_task_results.more", result);
       if (!result.ok || !result.data) {
         return;

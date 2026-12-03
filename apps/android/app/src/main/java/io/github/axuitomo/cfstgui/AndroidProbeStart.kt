@@ -1,5 +1,6 @@
 package io.github.axuitomo.cfstgui
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.content.Intent
 import com.getcapacitor.JSObject
@@ -60,19 +61,38 @@ object AndroidProbeStart {
         targetValidator: ExportTargetValidator,
         starter: ForegroundServiceStarter,
     ): JSObject {
-        if (!startGate.markStartQueuedIfIdle()) {
-            return commandForAlreadyRunning(taskId)
+        val result: JSObject = if (!startGate.markStartQueuedIfIdle()) {
+            commandForAlreadyRunning(taskId)
+        } else {
+            try {
+                val exportURI = AndroidPayloads.extractExportTargetURI(payload)
+                targetValidator.requireWritableTarget(context, exportURI)
+                val normalizedPayload = AndroidPayloads.withAndroidExportURI(payload, exportURI)
+                val startIntent = ProbeForegroundService.startIntent(context, normalizedPayload, exportURI)
+                starter.startForegroundService(startIntent)
+                commandForAccepted(taskId, exportURI)
+            } catch (_: ForegroundServiceStartNotAllowedException) {
+                ProbeForegroundService.clearQueuedStart()
+                commandForForegroundStartBlocked(taskId)
+            } catch (error: Exception) {
+                ProbeForegroundService.clearQueuedStart()
+                throw error
+            }
         }
-        try {
-            val exportURI = AndroidPayloads.extractExportTargetURI(payload)
-            targetValidator.requireWritableTarget(context, exportURI)
-            val normalizedPayload = AndroidPayloads.withAndroidExportURI(payload, exportURI)
-            starter.startForegroundService(ProbeForegroundService.startIntent(context, normalizedPayload, exportURI))
-            return commandForAccepted(taskId, exportURI)
-        } catch (error: Exception) {
-            ProbeForegroundService.clearQueuedStart()
-            throw error
-        }
+        return result
+    }
+
+    @JvmStatic
+    fun commandForForegroundStartBlocked(taskId: String?): JSObject {
+        val data = JSObject()
+        data.put("accepted", false)
+        data.put("task_id", taskId.orEmpty())
+        return AndroidPluginCommands.command(
+            "PROBE_FGS_NOT_ALLOWED",
+            data,
+            "Android 系统限制了后台启动前台服务，请切回应用前台或放行省电策略后重试。",
+            false,
+        )
     }
 
     @JvmStatic

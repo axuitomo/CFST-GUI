@@ -125,12 +125,61 @@ describe("useNavigation", () => {
     expect(plain.selectedView.value).toBe("dns");
   });
 
-  it("桌面端走 View Transition 回调切视图", async () => {
-    const { startViewTransition } = stubBrowser({ viewTransition: true });
+  it("桌面端走 View Transition 回调切视图并取消上一个未完成过渡", async () => {
+    const skipTransition = vi.fn();
+    let resolveFirstFinished!: () => void;
+    const firstFinished = new Promise<void>((resolve) => {
+      resolveFirstFinished = resolve;
+    });
+    const startViewTransition = vi.fn((callback: () => Promise<void> | void) => {
+      void callback();
+      return { finished: firstFinished, skipTransition };
+    });
+    vi.stubGlobal("document", { startViewTransition });
+
     const { deps, selectedView } = makeDeps();
     const { navigateTo } = useNavigation(deps);
     await navigateTo("results");
     expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(selectedView.value).toBe("results");
+    expect(skipTransition).not.toHaveBeenCalled();
+
+    await navigateTo("dns");
+    expect(skipTransition).toHaveBeenCalledTimes(1);
+    expect(selectedView.value).toBe("dns");
+    resolveFirstFinished();
+  });
+
+  it("离开 settings 连点导航时过期导航不会覆盖最新目标", async () => {
+    let resolveFirstSave!: (value: boolean) => void;
+    let resolveSecondSave!: (value: boolean) => void;
+    const autoSaveSettings = vi
+      .fn<() => Promise<boolean>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirstSave = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecondSave = resolve;
+          }),
+      );
+    const { deps, selectedView } = makeDeps({ autoSaveSettings });
+    selectedView.value = "settings";
+    const { navigateTo } = useNavigation(deps);
+
+    const first = navigateTo("dashboard");
+    const second = navigateTo("results");
+
+    resolveSecondSave(true);
+    await expect(second).resolves.toBe(true);
+    expect(selectedView.value).toBe("results");
+
+    resolveFirstSave(true);
+    await expect(first).resolves.toBe(false);
     expect(selectedView.value).toBe("results");
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { dispatchAndroidBack, installAndroidBackBridge, registerAndroidBackHandler, registerAndroidGlobalLayer, registerAndroidSubLayer, runAndroidSubLayers } from "./useAndroidBackHandler";
+import { canInterceptAndroidBack, dispatchAndroidBack, installAndroidBackBridge, registerAndroidBackHandler, registerAndroidGlobalLayer, registerAndroidSubLayer, runAndroidSubLayers } from "./useAndroidBackHandler";
 
 describe("useAndroidBackHandler", () => {
   it("closes select picker before view handlers", () => {
@@ -74,5 +74,23 @@ describe("useAndroidBackHandler", () => {
       expect(stubWindow.__cfstHandleAndroidBack).toBeUndefined();
       vi.unstubAllGlobals();
     }
+  });
+
+  it("canInterceptAndroidBack tracks overlays and non-dashboard tabs, and falls back to dashboard", () => {
+    expect(canInterceptAndroidBack({ activeView: "dashboard", selectPickerOpen: false })).toBe(false);
+    expect(canInterceptAndroidBack({ activeView: "dashboard", selectPickerOpen: true })).toBe(true);
+    expect(canInterceptAndroidBack({ activeView: "settings", selectPickerOpen: false })).toBe(true);
+
+    const unregisterGlobal = registerAndroidGlobalLayer(() => false);
+    try {
+      expect(canInterceptAndroidBack({ activeView: "dashboard", selectPickerOpen: false })).toBe(true);
+    } finally {
+      unregisterGlobal();
+    }
+    expect(canInterceptAndroidBack({ activeView: "dashboard", selectPickerOpen: false })).toBe(false);
+
+    const fallbackToDashboard = vi.fn();
+    expect(dispatchAndroidBack({ activeView: "results", selectPickerOpen: false, closeSelectPicker: vi.fn(), fallbackToDashboard })).toBe(true);
+    expect(fallbackToDashboard).toHaveBeenCalledTimes(1);
   });
 });

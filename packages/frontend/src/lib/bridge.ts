@@ -102,4 +102,16 @@ export { listDnsRecords, listDnsSubdomains, pushDnsRecords, runDnsSelfTest, test
 export { exportDebugLog, exportDiagnosticPackage, exportResultsCSV, exportResultsToGitHub, openLogDirectory, testGitHubExport, testTelegramNotification } from "./client/api/export";
 export { getTaskSnapshot, importResultHistory, listTaskResults, listTaskSnapshots, mergeResultHistoryBatch, queryResultHistory, resumeProbe, startProbe, stopProbe } from "./client/api/task";
 export { checkForUpdates, downloadAndInstallUpdate, getAppInfo, openReleasePage } from "./client/api/platform";
-export { checkBatteryOptimization, checkKeepAliveStatus, checkNotificationPermission, getAndroidRuntimeStatus, openBatteryOptimizationSettings, openNotificationSettings, requestNotificationPermission, setAndroidSurfaceTheme, setKeepAliveEnabled, showAndroidNotification } from "./client/api/android";
+export {
+  checkBatteryOptimization,
+  checkKeepAliveStatus,
+  checkNotificationPermission,
+  getAndroidRuntimeStatus,
+  openBatteryOptimizationSettings,
+  openNotificationSettings,
+  requestNotificationPermission,
+  setAndroidBackIntercept,
+  setAndroidSurfaceTheme,
+  setKeepAliveEnabled,
+  showAndroidNotification,
+} from "./client/api/android";

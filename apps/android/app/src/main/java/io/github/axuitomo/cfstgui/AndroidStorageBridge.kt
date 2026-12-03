@@ -14,6 +14,16 @@ import java.util.Locale
 
 object AndroidStorageBridge {
     @JvmStatic
+    fun checkExportTreePermissionError(context: Context, exportURI: String?): String? {
+        return try {
+            ensureWritablePersistentExportTarget(context, exportURI)
+            null
+        } catch (error: IllegalStateException) {
+            error.message ?: persistentExportTargetError(exportURI)
+        }
+    }
+
+    @JvmStatic
     fun ensureWritablePersistentExportTarget(context: Context, exportURI: String?) {
         val targetURI = exportURI?.trim().orEmpty()
         if (targetURI.isEmpty()) {

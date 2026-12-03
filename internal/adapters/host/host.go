@@ -175,7 +175,15 @@ func (h *Host) CheckForUpdates(payload map[string]any) appcore.CommandResult {
 	}
 	message := "当前已是最新版本。"
 	if info.UpdateAvailable {
-		message = fmt.Sprintf("发现新版本 %s。", info.LatestVersion)
+		if !info.PlatformSupported {
+			if info.InstallMode == "docker_compose" && strings.TrimSpace(info.DockerImage) != "" {
+				message = fmt.Sprintf("发现新版本 %s，但当前发行包未提供 %s 压缩包；请拉取 Docker 镜像（%s）或前往发行页查看。", info.LatestVersion, info.Platform, info.DockerImage)
+			} else {
+				message = fmt.Sprintf("发现新版本 %s，但当前发行包暂无 %s 可安装资产；请前往发行页查看部署说明。", info.LatestVersion, info.Platform)
+			}
+		} else {
+			message = fmt.Sprintf("发现新版本 %s。", info.LatestVersion)
+		}
 	}
 	return appcore.NewCommandResult("UPDATE_CHECK_OK", info, message, true, nil, nil)
 }

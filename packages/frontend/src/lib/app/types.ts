@@ -72,6 +72,7 @@ export type ViewportPreset = AdaptiveViewportPreset | FixedViewportPreset;
 export interface ViewportSize {
   cssHeight: number;
   cssWidth: number;
+  dpr?: number;
   height: number;
   updatedAt: string;
   width: number;

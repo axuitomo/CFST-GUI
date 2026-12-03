@@ -31,6 +31,10 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
   const dnsZoneNames = ref<Record<string, string>>({});
   const dnsSubdomainsLoading = ref<Record<string, boolean>>({});
   const isLoadingDns = ref(false);
+  let fetchRecordsContextSeq = 0;
+  let activeFetchRecordsToken = 0;
+  const subdomainSeqByProvider = new Map<string, number>();
+  const activeSubdomainTokenByProvider = new Map<string, number>();
 
   function dnsProviderResolvedRecordName(entry: DnsProviderForm) {
     const recordName = entry.recordName.trim().replace(/\.$/, "");
@@ -106,6 +110,9 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
     if (!provider || provider.provider !== "dnshe") {
       return;
     }
+    const requestSeq = (subdomainSeqByProvider.get(providerId) ?? 0) + 1;
+    subdomainSeqByProvider.set(providerId, requestSeq);
+    activeSubdomainTokenByProvider.set(providerId, requestSeq);
     dnsSubdomainsLoading.value = { ...dnsSubdomainsLoading.value, [providerId]: true };
     dnsSubdomainErrors.value = { ...dnsSubdomainErrors.value, [providerId]: "" };
     try {
@@ -113,6 +120,10 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
         config: buildConfigSnapshot(),
         provider_id: providerId,
       });
+      const currentProvider = settings.dnsProviders.find((entry) => entry.id === providerId);
+      if (subdomainSeqByProvider.get(providerId) !== requestSeq || !currentProvider || currentProvider.provider !== "dnshe") {
+        return;
+      }
       appendLog("bridge.list_dns_subdomains", result);
       if (!result.ok) {
         dnsSubdomainErrors.value = { ...dnsSubdomainErrors.value, [providerId]: result.message || "读取 DNSHE 子域名失败。" };
@@ -139,7 +150,9 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
         showToast(items.length > 0 ? `已读取 ${items.length} 个 DNSHE 子域名` : "该账号下没有可用子域名", items.length > 0 ? "success" : "info");
       }
     } finally {
-      dnsSubdomainsLoading.value = { ...dnsSubdomainsLoading.value, [providerId]: false };
+      if (activeSubdomainTokenByProvider.get(providerId) === requestSeq) {
+        dnsSubdomainsLoading.value = { ...dnsSubdomainsLoading.value, [providerId]: false };
+      }
     }
   }
 
@@ -150,6 +163,9 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       return;
     }
 
+    const requestSeq = ++fetchRecordsContextSeq;
+    activeFetchRecordsToken = requestSeq;
+    const requestProviderId = dnsReadProviderId.value.trim();
     isLoadingDns.value = true;
 
     try {
@@ -157,8 +173,8 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
         config: buildConfigSnapshot(),
         scope: dnsReadScope.value,
       };
-      if (dnsReadProviderId.value.trim()) {
-        payload.provider_id = dnsReadProviderId.value.trim();
+      if (requestProviderId) {
+        payload.provider_id = requestProviderId;
       }
       if (dnsReadScope.value === "custom") {
         payload.name = dnsReadName.value.trim();
@@ -168,6 +184,9 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       }
 
       const result = await listDnsRecords(payload);
+      if (requestSeq !== fetchRecordsContextSeq || dnsReadProviderId.value.trim() !== requestProviderId || deps.selectedView() !== "dns") {
+        return;
+      }
       const data = asRecord(result.data);
       appendLog("bridge.list_dns_records", result);
       if (!result.ok) {
@@ -184,13 +203,15 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       dnsRecords.value = normalizeDnsRecords(data.records);
       // Zone 名只用于"输入一级子域名自动补全为 test.<ZONE>"的提示，读不到就不提示。
       const zoneName = asString(data.zone_name).trim().toLowerCase().replace(/\.$/, "");
-      if (zoneName && dnsReadProviderId.value.trim()) {
-        dnsZoneNames.value = { ...dnsZoneNames.value, [dnsReadProviderId.value.trim()]: zoneName };
+      if (zoneName && requestProviderId) {
+        dnsZoneNames.value = { ...dnsZoneNames.value, [requestProviderId]: zoneName };
       }
       pushActivity("DNS 已同步", result.message || `共加载 ${dnsRecords.value.length} 条记录。`);
       showToast(dnsRecords.value.length > 0 ? `已同步 ${dnsRecords.value.length} 条记录` : "当前没有匹配记录", "info");
     } finally {
-      isLoadingDns.value = false;
+      if (activeFetchRecordsToken === requestSeq) {
+        isLoadingDns.value = false;
+      }
     }
   }
 
@@ -239,8 +260,18 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
   );
 
   watch(dnsReadProviderId, () => {
+    fetchRecordsContextSeq += 1;
     dnsRecords.value = [];
   });
+
+  watch(
+    () => deps.selectedView(),
+    (view) => {
+      if (view !== "dns") {
+        fetchRecordsContextSeq += 1;
+      }
+    },
+  );
 
   return {
     dnsReadName,

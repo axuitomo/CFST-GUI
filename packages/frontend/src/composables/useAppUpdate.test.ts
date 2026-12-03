@@ -38,7 +38,24 @@ describe("useAppUpdate", () => {
     await api.checkOnlineUpdate();
     expect(api.updateState.status).toBe("available");
     expect(api.updateState.latestVersion).toBe("2.1");
+    expect(api.updateState.platformSupported).toBe(true);
     expect(deps.showToast).toHaveBeenCalledWith("发现新版本", "info");
+  });
+
+  it("checkOnlineUpdate：非发行平台降级提示并标记 platformSupported=false", async () => {
+    checkForUpdates.mockResolvedValue({
+      ok: true,
+      message: "发现新版本 2.3.0，但当前发行包未提供 linux/amd64 压缩包；请拉取 Docker 镜像。",
+      warnings: [],
+      data: { latest_version: "2.3.0", update_available: true, platform_supported: false, docker_image: "ghcr.io/axuitomo/cfst-gui:2.3.0", install_mode: "docker_compose" },
+    });
+    const deps = makeDeps();
+    const api = useAppUpdate(deps);
+    await api.checkOnlineUpdate();
+    expect(api.updateState.status).toBe("available");
+    expect(api.updateState.platformSupported).toBe(false);
+    expect(api.updateState.dockerImage).toBe("ghcr.io/axuitomo/cfst-gui:2.3.0");
+    expect(deps.showToast).toHaveBeenCalledWith("发现新版本（当前平台需手动或 Docker 更新）", "info");
   });
 
   it("checkOnlineUpdate：已是最新走 latest；失败走 failed", async () => {

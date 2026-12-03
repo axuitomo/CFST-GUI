@@ -30,6 +30,7 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     latestVersion: "",
     message: "尚未检查更新。",
     nextAction: "",
+    platformSupported: true,
     progressPercent: 0,
     releaseUrl: "",
     status: "idle" as "idle" | "checking" | "available" | "latest" | "installing" | "ready" | "failed",
@@ -59,6 +60,7 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     updateState.installMode = asString(source.install_mode || source.installMode);
     updateState.latestVersion = asString(source.latest_version || source.latestVersion);
     updateState.nextAction = asString(source.next_action || source.nextAction);
+    updateState.platformSupported = source.platform_supported !== false && source.platformSupported !== false;
     updateState.releaseUrl = asString(source.release_url || source.releaseUrl || appInfo.value.release_url);
     updateState.updateAvailable = source.update_available === true || source.updateAvailable === true;
   }
@@ -90,8 +92,13 @@ export function useAppUpdate(deps: AppUpdateDeps) {
       applyUpdateInfo(result.data || {});
       if (updateState.updateAvailable) {
         updateState.status = "available";
-        updateState.message = result.message || `发现新版本 ${updateState.latestVersion}。`;
-        showToast("发现新版本", "info");
+        if (!updateState.platformSupported) {
+          updateState.message = result.message || `发现新版本 ${updateState.latestVersion}，当前平台请前往发行页或使用 Docker 镜像更新。`;
+          showToast("发现新版本（当前平台需手动或 Docker 更新）", "info");
+        } else {
+          updateState.message = result.message || `发现新版本 ${updateState.latestVersion}。`;
+          showToast("发现新版本", "info");
+        }
       } else {
         updateState.status = "latest";
         updateState.message = result.message || "当前已是最新版本。";

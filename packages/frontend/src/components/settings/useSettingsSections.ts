@@ -42,7 +42,11 @@ function loadExpandedSections(): Record<SettingsSectionKey, boolean> {
   return sections;
 }
 
-export function useSettingsSections() {
+export interface SettingsSectionsOptions {
+  isSectionVisible?: (section: SettingsSectionKey) => boolean;
+}
+
+export function useSettingsSections(options: SettingsSectionsOptions = {}) {
   // 展开状态跨导航保存：设置页每次进入都会重新挂载，否则用户刚展开的分区会被重置。
   const expandedSections = ref<Record<SettingsSectionKey, boolean>>(loadExpandedSections());
   watch(
@@ -98,9 +102,17 @@ export function useSettingsSections() {
     expandedSections.value[section] = open;
   }
 
+  function isSectionVisible(section: SettingsSectionKey) {
+    return options.isSectionVisible ? options.isSectionVisible(section) : true;
+  }
+
   function closeLatestSection() {
     for (let index = openOrder.value.length - 1; index >= 0; index -= 1) {
       const key = openOrder.value[index];
+      if (!isSectionVisible(key)) {
+        openOrder.value.splice(index, 1);
+        continue;
+      }
       if (expandedSections.value[key]) {
         expandedSections.value[key] = false;
         openOrder.value.splice(index, 1);
@@ -108,7 +120,7 @@ export function useSettingsSections() {
       }
     }
     for (const key of (Object.keys(expandedSections.value) as SettingsSectionKey[]).reverse()) {
-      if (expandedSections.value[key]) {
+      if (isSectionVisible(key) && expandedSections.value[key]) {
         expandedSections.value[key] = false;
         return true;
       }

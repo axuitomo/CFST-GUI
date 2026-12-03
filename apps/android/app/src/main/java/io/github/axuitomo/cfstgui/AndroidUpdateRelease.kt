@@ -41,6 +41,20 @@ object AndroidUpdateRelease {
         data.put("release_name", release.optString("name", ""))
         data.put("release_url", release.optString("html_url", RELEASE_PAGE_URL))
         data.put("update_available", AndroidUpdateIntegrity.compareVersions(latestVersion, normalizedCurrentVersion) > 0)
+        val releaseAssets = release.optJSONArray("assets")
+        val platformSupported = if (releaseAssets == null || releaseAssets.length() == 0) {
+            true
+        } else {
+            val hasApk =
+                AndroidUpdateAssets.findReleaseAsset(releaseAssets, "cfst-gui-android-arm64-v8a-release.apk") != null ||
+                    AndroidUpdateAssets.findReleaseAsset(releaseAssets, "cfst-gui-android-release.apk") != null
+            val hasPlatformAssets = (0 until releaseAssets.length()).any { idx ->
+                val name = releaseAssets.optJSONObject(idx)?.optString("name", "").orEmpty().trim()
+                name.startsWith("cfst-gui-") && name != "cfst-gui-update-manifest.json"
+            }
+            hasApk || !hasPlatformAssets
+        }
+        data.put("platform_supported", platformSupported)
         data.put("asset_name", "")
         data.put("download_url", "")
         data.put("sha256", "")

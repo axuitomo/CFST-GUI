@@ -36,6 +36,7 @@ export interface StartupSyncDeps {
   startupSyncing: ProbeTaskState["startupSyncing"];
   taskSessionState: ProbeTaskState["taskSessionState"];
   hasActiveTask: ProbeTaskState["hasActiveTask"];
+  isTaskActionInFlight?: () => boolean;
   finishTaskAction: ProbeTaskState["finishTaskAction"];
   activityFeed: ReturnType<typeof useActivityFeed>["activityFeed"];
   pushActivity: ReturnType<typeof useActivityFeed>["pushActivity"];

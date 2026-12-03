@@ -34,6 +34,8 @@ defineEmits<{
   (event: "refresh-colo-dictionary"): void;
 }>();
 
+const isAndroidApp = computed(() => props.appInfo.platform === "android");
+const updatePlatformUnsupported = computed(() => props.updateState.updateAvailable && !props.updateState.platformSupported);
 const updateRequiresManualInstall = computed(() => props.updateState.installMode === "docker_compose" || props.updateState.nextAction === "manual");
 const updateRequiresWebUIDeployGuide = computed(() => props.updateState.installMode === "docker_compose");
 
@@ -96,7 +98,10 @@ const coloDictionaryUpdatedAt = computed(() => {
 
 function isViewportPresetActive(preset: ViewportPreset) {
   if (preset.mode === "adaptive") return props.viewportAdaptiveActive;
-  return !props.viewportAdaptiveActive && props.viewportSize.cssWidth === preset.width && props.viewportSize.cssHeight === preset.height;
+  if (props.viewportAdaptiveActive) return false;
+  const cssMatches = Math.abs(props.viewportSize.cssWidth - preset.width) <= 4 && Math.abs(props.viewportSize.cssHeight - preset.height) <= 4;
+  if (cssMatches) return true;
+  return Math.abs(props.viewportSize.width - preset.width) <= 4 && Math.abs(props.viewportSize.height - preset.height) <= 4;
 }
 
 function viewportPresetShellLabel(preset: ViewportPreset) {
@@ -151,7 +156,8 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
             <p v-if="updateState.latestVersion" class="mt-2 text-xs text-slate-500">最新版本 {{ updateState.latestVersion }}{{ updateState.assetName ? ` · ${updateState.assetName}` : "" }}</p>
             <p v-if="updateRequiresWebUIDeployGuide && updateState.dockerImage" class="mt-2 break-all font-mono text-xs text-slate-500">{{ updateState.dockerImage }}</p>
             <p v-if="updateState.downloadPath" class="mt-2 break-all font-mono text-xs text-slate-500">{{ updateState.downloadPath }}</p>
-            <p v-if="updateRequiresWebUIDeployGuide" class="mt-2 text-xs text-slate-500">Linux WebUI 发行包仅提供下载；请解压后按 Docker Compose 或 `run-local.sh` 的方式手动部署。</p>
+            <p v-if="updatePlatformUnsupported" class="mt-2 text-xs text-amber-600">当前平台未提供可直接下载的安装包，请前往 GitHub 发行页查看{{ updateState.dockerImage ? "或拉取上方 Docker 镜像更新" : "" }}。</p>
+            <p v-else-if="updateRequiresWebUIDeployGuide" class="mt-2 text-xs text-slate-500">Linux WebUI 发行包仅提供下载；请解压后按 Docker Compose 或 `run-local.sh` 的方式手动部署。</p>
             <p v-else-if="updateRequiresManualInstall" class="mt-2 text-xs text-slate-500">当前平台未触发自动覆盖安装；请在下载完成后按系统提示手动安装或替换现有文件。</p>
             <div v-if="updateProgressVisible" class="mt-3 space-y-1.5">
               <div class="dashboard-progress-track h-2.5 overflow-hidden rounded-full bg-slate-200">
@@ -172,9 +178,9 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
               <PhArrowsClockwise size="18" />
               检查更新
             </button>
-            <button type="button" class="ui-button ui-button-primary" :disabled="loading || !updateState.updateAvailable || updateState.installing" @click="$emit('install-update')">
+            <button type="button" class="ui-button ui-button-primary" :disabled="loading || !updateState.updateAvailable || !updateState.platformSupported || updateState.installing" @click="$emit('install-update')">
               <PhDownload size="18" />
-              {{ updateRequiresManualInstall ? "下载更新包" : "下载并安装" }}
+              {{ updatePlatformUnsupported ? "当前平台暂不支持直装" : updateRequiresManualInstall ? "下载更新包" : "下载并安装" }}
             </button>
             <button type="button" class="ui-button ui-button-ghost" :disabled="loading" @click="$emit('open-release-page')">
               <PhArrowSquareOut size="18" />
@@ -184,7 +190,7 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details :open="sections.isOpen('viewport')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
+      <details v-if="!isAndroidApp" :open="sections.isOpen('viewport')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <div class="min-w-0">
             <h3 class="flex items-center text-sm font-semibold text-slate-800 sm:text-lg">

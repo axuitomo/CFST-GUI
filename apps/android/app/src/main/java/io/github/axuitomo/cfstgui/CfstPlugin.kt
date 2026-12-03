@@ -340,6 +340,17 @@ class CfstPlugin : Plugin() {
         }
     }
 
+    @Suppress("FunctionNaming")
+    @PluginMethod
+    fun SetBackIntercept(call: PluginCall) {
+        val enabled = call.getBoolean("enabled", false) == true
+        (activity as? MainActivity)?.setCanInterceptBack(enabled)
+        val data = JSObject().apply {
+            put("enabled", enabled)
+        }
+        call.resolve(AndroidPluginCommands.command("ANDROID_BACK_INTERCEPT_UPDATED", data, "返回拦截状态已同步。", true))
+    }
+
     @PluginMethod
     fun OpenBatteryOptimizationSettings(call: PluginCall) {
         executor.execute {
@@ -414,6 +425,18 @@ class CfstPlugin : Plugin() {
             if (targetUri.isBlank()) {
                 call.resolve(AndroidPluginCommands.command("LOG_DIRECTORY_EXPORT_TARGET_REQUIRED", null, "请先选择 Android SAF 导出目录或导出诊断包。", false))
             } else {
+                val permissionError = AndroidStorageBridge.checkExportTreePermissionError(context, targetUri)
+                if (permissionError != null) {
+                    call.resolve(
+                        AndroidPluginCommands.command(
+                            "LOG_DIRECTORY_EXPORT_TARGET_PERMISSION_LOST",
+                            null,
+                            permissionError,
+                            false,
+                        ),
+                    )
+                    return
+                }
                 val data = JSObject().apply {
                     put("target_uri", targetUri)
                     put("uri", targetUri)

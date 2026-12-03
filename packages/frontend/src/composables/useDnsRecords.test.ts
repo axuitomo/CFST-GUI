@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick, ref } from "vue";
 
 const { listDnsRecords, listDnsSubdomains } = vi.hoisted(() => ({ listDnsRecords: vi.fn(), listDnsSubdomains: vi.fn() }));
 
@@ -122,5 +123,77 @@ describe("useDnsRecords", () => {
     settings.dnsProviders.push({ ...settings.dnsProviders[0], id: "cf-2", enabled: false });
     const api = useDnsRecords(deps);
     expect(api.dnsReadProviderId.value).toBe("cf-1");
+  });
+
+  it("fetchDnsRecords：切换平台或切离 dns 页后丢弃过期响应", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    let resolveSecond!: (value: unknown) => void;
+    listDnsRecords
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    const currentView = ref("dns");
+    const { deps, settings } = makeDeps({ selectedView: () => currentView.value });
+    settings.dnsProviders.push({ ...settings.dnsProviders[0], id: "cf-2", recordName: "other.example.com" });
+    const api = useDnsRecords(deps);
+
+    const firstFetch = api.fetchDnsRecords();
+    api.dnsReadProviderId.value = "cf-2";
+    await nextTick();
+    resolveFirst({ ok: true, message: "", warnings: [], data: { records: [{ name: "stale.example.com", type: "A", value: "9.9.9.9", ttl: 60 }] } });
+    await firstFetch;
+    expect(api.dnsRecords.value).toEqual([]);
+    expect(api.isLoadingDns.value).toBe(false);
+
+    const secondFetch = api.fetchDnsRecords();
+    currentView.value = "dashboard";
+    await nextTick();
+    resolveSecond({ ok: true, message: "", warnings: [], data: { records: [{ name: "late.example.com", type: "A", value: "8.8.8.8", ttl: 60 }] } });
+    await secondFetch;
+    expect(api.dnsRecords.value).toEqual([]);
+    expect(api.isLoadingDns.value).toBe(false);
+  });
+
+  it("loadDnsProviderSubdomains：乱序返回时丢弃旧响应", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    let resolveSecond!: (value: unknown) => void;
+    listDnsSubdomains
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    const { deps, settings } = makeDeps({ selectedView: () => "settings" });
+    settings.dnsProviders = [{ ...createDnsProviderForm("dnshe", 0), id: "he-1", label: "", apiToken: "tok", subdomain: "a", recordName: "" }];
+    const api = useDnsRecords(deps);
+
+    const first = api.loadDnsProviderSubdomains("he-1", true);
+    const second = api.loadDnsProviderSubdomains("he-1", true);
+    resolveSecond({ ok: true, message: "", warnings: [], data: { subdomains: [{ full_domain: "new.free.hr", id: 2, rootdomain: "free.hr", status: "active", subdomain: "new" }] } });
+    await second;
+    expect(api.dnsSubdomainsByProvider.value["he-1"]?.map((s) => s.subdomain)).toEqual(["new"]);
+
+    resolveFirst({ ok: true, message: "", warnings: [], data: { subdomains: [{ full_domain: "old.free.hr", id: 1, rootdomain: "free.hr", status: "active", subdomain: "old" }] } });
+    await first;
+    expect(api.dnsSubdomainsByProvider.value["he-1"]?.map((s) => s.subdomain)).toEqual(["new"]);
+    expect(api.dnsSubdomainsLoading.value["he-1"]).toBe(false);
   });
 });

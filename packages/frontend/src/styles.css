@@ -16,10 +16,10 @@
   /* 让 height/block-size 的 auto 可参与过渡，折叠动效靠它把内容平滑推开。 */
   interpolate-size: allow-keywords;
 
-  --cfst-safe-top: env(safe-area-inset-top, 0px);
-  --cfst-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --cfst-safe-left: env(safe-area-inset-left, 0px);
-  --cfst-safe-right: env(safe-area-inset-right, 0px);
+  --cfst-safe-top: max(env(safe-area-inset-top, 0px), var(--cfst-native-safe-top, 0px));
+  --cfst-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--cfst-native-safe-bottom, 0px));
+  --cfst-safe-left: max(env(safe-area-inset-left, 0px), var(--cfst-native-safe-left, 0px));
+  --cfst-safe-right: max(env(safe-area-inset-right, 0px), var(--cfst-native-safe-right, 0px));
   --cfst-mobile-header-content-height: 4rem;
   --cfst-mobile-header-height: calc(var(--cfst-mobile-header-content-height) + var(--cfst-safe-top));
   --app-bg: oklab(0.9760407 -0.0001771 -0.0069879);
@@ -748,7 +748,7 @@ pre {
   .mobile-main {
     overscroll-behavior-y: contain;
     scroll-padding-block: 1rem;
-    scrollbar-gutter: stable;
+    scrollbar-gutter: stable both-edges;
   }
 
   .task-process-scroll {
@@ -851,22 +851,40 @@ pre {
     view-transition-name: page-content;
   }
 
+  /* 禁用 root 组默认 250ms 交叉淡入淡出，保证顶栏标题与侧栏激活态同帧切换、不叠字不滞后。 */
+  ::view-transition-group(root) {
+    animation: none;
+    animation-duration: 0s;
+  }
+
+  ::view-transition-old(root) {
+    display: none;
+    animation: none;
+  }
+
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  /* 内容区仅做纯入场淡入且关闭几何插值与加色混合，杜绝新旧图层叠影与宽窄/高矮拉伸。 */
   ::view-transition-group(page-content) {
-    animation-duration: 80ms;
+    animation: none;
+    animation-duration: 0s;
+  }
+
+  ::view-transition-image-pair(page-content) {
+    isolation: isolate;
   }
 
   ::view-transition-old(page-content) {
-    animation: page-content-out 60ms ease-out both;
+    display: none;
+    animation: none;
   }
 
   ::view-transition-new(page-content) {
-    animation: page-content-in 80ms ease-out both;
-  }
-}
-
-@keyframes page-content-out {
-  to {
-    opacity: 0;
+    animation: page-content-in 75ms ease-out both;
+    mix-blend-mode: normal;
   }
 }
 
@@ -1048,10 +1066,6 @@ details.ui-collapse[open]::details-content {
   }
 
   html[data-cfst-android="true"] {
-    --cfst-safe-top: 0px;
-    --cfst-safe-bottom: 0px;
-    --cfst-safe-left: 0px;
-    --cfst-safe-right: 0px;
     --cfst-mobile-header-content-height: 4rem;
   }
 

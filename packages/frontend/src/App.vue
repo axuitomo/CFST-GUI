@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch } from "vue";
 
 import { applyProbeEventFrom, type ProbeEventApplyDeps } from "./lib/probe/eventApply";
-import { showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
+import { setAndroidBackIntercept, showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
 import { requestPrompt } from "./composables/useAppDialog";
 import { asString } from "./lib/app/valueCoerce";
 
@@ -16,7 +16,7 @@ import { useTheme } from "./composables/useTheme";
 import { useNavigation } from "./composables/useNavigation";
 import { useViewport, VIEWPORT_PRESETS } from "./composables/useViewport";
 import { useAndroidSelectPicker } from "./composables/useAndroidSelectPicker";
-import { dispatchAndroidBack, installAndroidBackBridge } from "./composables/useAndroidBackHandler";
+import { androidBackLayerVersion, canInterceptAndroidBack as canInterceptAndroidBackState, dispatchAndroidBack, installAndroidBackBridge } from "./composables/useAndroidBackHandler";
 import { useDownloadSpeed } from "./composables/useDownloadSpeed";
 import { useAndroidRuntime } from "./composables/useAndroidRuntime";
 import { useSources } from "./composables/useSources";
@@ -102,6 +102,7 @@ const {
   status,
   summary,
   task,
+  taskActionInFlight,
   taskSessionState,
   taskSnapshot,
   startupSyncing,
@@ -579,6 +580,28 @@ watch(
 
 let uninstallAndroidBackBridge: (() => void) | null = null;
 
+const canInterceptAndroidBack = computed(() => {
+  if (!isAndroidApp.value) {
+    return false;
+  }
+  void androidBackLayerVersion.value;
+  return canInterceptAndroidBackState({
+    activeView: selectedView.value,
+    selectPickerOpen: androidSelectPicker.open,
+  });
+});
+
+watch(
+  canInterceptAndroidBack,
+  (enabled) => {
+    if (!isAndroidApp.value) {
+      return;
+    }
+    void setAndroidBackIntercept(enabled);
+  },
+  { immediate: true },
+);
+
 watch(
   isAndroidApp,
   (android) => {
@@ -591,12 +614,16 @@ watch(
     }
     uninstallDesktopSelectTracking();
     installAndroidViewportTracking();
+    void setAndroidBackIntercept(canInterceptAndroidBack.value);
     if (!uninstallAndroidBackBridge) {
       uninstallAndroidBackBridge = installAndroidBackBridge(() =>
         dispatchAndroidBack({
           activeView: selectedView.value,
           selectPickerOpen: androidSelectPicker.open,
           closeSelectPicker: closeAndroidSelectPicker,
+          fallbackToDashboard: () => {
+            void navigateTo("dashboard");
+          },
         }),
       );
     }
@@ -649,6 +676,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
   startupSyncing,
   taskSessionState,
   hasActiveTask,
+  isTaskActionInFlight: () => taskActionInFlight.value,
   finishTaskAction,
   activityFeed,
   pushActivity,

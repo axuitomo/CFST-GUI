@@ -75,6 +75,13 @@ export const androidAdapter: PlatformAdapter = {
       return commandResult<T | null>(code, null, { message: unsupportedMessage, ok: false });
     },
 
+    async setBackIntercept(enabled: boolean) {
+      await ensureNativeBridge();
+      if (typeof cfstNative.SetBackIntercept === "function") {
+        await cfstNative.SetBackIntercept({ enabled });
+      }
+    },
+
     async setSurfaceTheme(dark: boolean) {
       await ensureNativeBridge();
       if (typeof cfstNative.SetSurfaceTheme === "function") {

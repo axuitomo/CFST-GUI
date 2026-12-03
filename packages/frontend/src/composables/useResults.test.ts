@@ -144,4 +144,27 @@ describe("useResults", () => {
 
     expect(mergeResultHistoryBatch).not.toHaveBeenCalled();
   });
+
+  it("loadMoreResults：并发请求去重，且任务变更后丢弃过期分页结果", async () => {
+    let resolveMore!: (value: unknown) => void;
+    listTaskResults.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveMore = resolve;
+        }),
+    );
+    const { deps, task } = makeDeps();
+    const api = useResults(deps);
+    api.applyCurrentTaskResultWorkspace("task-1", [row("1.1.1.1")], 5);
+
+    const p1 = api.loadMoreResults();
+    const p2 = api.loadMoreResults();
+    expect(listTaskResults).toHaveBeenCalledTimes(1);
+
+    task.taskId = "task-2";
+    resolveMore({ ok: true, message: "", warnings: [], data: { results: [row("2.2.2.2")], total_count: 5 } });
+    await Promise.all([p1, p2]);
+    expect(api.resultRows.value.map((r) => r.address)).toEqual(["1.1.1.1"]);
+    expect(api.resultsLoading.value).toBe(false);
+  });
 });

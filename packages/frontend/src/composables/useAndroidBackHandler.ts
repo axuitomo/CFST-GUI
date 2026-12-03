@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import type { ViewName } from "../lib/app/types";
 
 export type AndroidBackTargetView = ViewName;
@@ -12,13 +13,20 @@ declare global {
 const globalLayers: AndroidBackHandler[] = [];
 const viewHandlers = new Map<AndroidBackTargetView, Set<AndroidBackHandler>>();
 const subLayers = new Map<AndroidBackTargetView, AndroidBackHandler[]>();
+export const androidBackLayerVersion = ref(0);
+
+function touchAndroidBackLayers() {
+  androidBackLayerVersion.value += 1;
+}
 
 export function registerAndroidGlobalLayer(handler: AndroidBackHandler): () => void {
   globalLayers.push(handler);
+  touchAndroidBackLayers();
   return () => {
     const index = globalLayers.lastIndexOf(handler);
     if (index >= 0) {
       globalLayers.splice(index, 1);
+      touchAndroidBackLayers();
     }
   };
 }
@@ -30,11 +38,13 @@ export function registerAndroidBackHandler(view: AndroidBackTargetView, handler:
     viewHandlers.set(view, handlers);
   }
   handlers.add(handler);
+  touchAndroidBackLayers();
   return () => {
     handlers?.delete(handler);
     if (handlers && handlers.size === 0) {
       viewHandlers.delete(view);
     }
+    touchAndroidBackLayers();
   };
 }
 
@@ -45,6 +55,7 @@ export function registerAndroidSubLayer(view: AndroidBackTargetView, handler: An
     subLayers.set(view, list);
   }
   list.push(handler);
+  touchAndroidBackLayers();
   return () => {
     const current = subLayers.get(view);
     if (!current) {
@@ -57,7 +68,20 @@ export function registerAndroidSubLayer(view: AndroidBackTargetView, handler: An
     if (current.length === 0) {
       subLayers.delete(view);
     }
+    touchAndroidBackLayers();
   };
+}
+
+export function canInterceptAndroidBack(context: { activeView: ViewName; selectPickerOpen: boolean }): boolean {
+  if (globalLayers.length > 0 || context.selectPickerOpen || context.activeView !== "dashboard") {
+    return true;
+  }
+  const handlers = viewHandlers.get(context.activeView);
+  if (handlers && handlers.size > 0) {
+    return true;
+  }
+  const sub = subLayers.get(context.activeView);
+  return Boolean(sub && sub.length > 0);
 }
 
 export function runAndroidSubLayers(view: AndroidBackTargetView): boolean {
@@ -73,7 +97,7 @@ export function runAndroidSubLayers(view: AndroidBackTargetView): boolean {
   return false;
 }
 
-export function dispatchAndroidBack(context: { activeView: ViewName; selectPickerOpen: boolean; closeSelectPicker: () => void }): boolean {
+export function dispatchAndroidBack(context: { activeView: ViewName; selectPickerOpen: boolean; closeSelectPicker: () => void; fallbackToDashboard?: () => void }): boolean {
   for (let index = globalLayers.length - 1; index >= 0; index -= 1) {
     if (globalLayers[index]?.()) {
       return true;
@@ -91,7 +115,14 @@ export function dispatchAndroidBack(context: { activeView: ViewName; selectPicke
       }
     }
   }
-  return runAndroidSubLayers(context.activeView);
+  if (runAndroidSubLayers(context.activeView)) {
+    return true;
+  }
+  if (context.activeView !== "dashboard" && context.fallbackToDashboard) {
+    context.fallbackToDashboard();
+    return true;
+  }
+  return false;
 }
 
 export function installAndroidBackBridge(handler: AndroidBackHandler): () => void {

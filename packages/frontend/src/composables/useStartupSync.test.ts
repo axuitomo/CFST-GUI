@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useStartupSync, type StartupSyncDeps } from "./useStartupSync";
 
-const { loadConfig, listenToProbeEvents, readDashboardCache, writeDashboardCache } = vi.hoisted(() => ({
+const { getAndroidRuntimeStatus, loadConfig, listenToProbeEvents, readDashboardCache, writeDashboardCache } = vi.hoisted(() => ({
+  getAndroidRuntimeStatus: vi.fn(async (): Promise<{ ok: boolean; data?: unknown }> => ({ ok: false })),
   loadConfig: vi.fn(),
   listenToProbeEvents: vi.fn(async () => () => {}),
   readDashboardCache: vi.fn((): unknown => null),
@@ -10,7 +11,7 @@ const { loadConfig, listenToProbeEvents, readDashboardCache, writeDashboardCache
 }));
 
 vi.mock("../lib/bridge", () => ({
-  getAndroidRuntimeStatus: vi.fn(async () => ({ ok: false })),
+  getAndroidRuntimeStatus,
   listTaskSnapshots: vi.fn(async () => ({ ok: true, data: { items: [] } })),
   listenToProbeEvents,
   loadConfig,
@@ -146,5 +147,50 @@ describe("useStartupSync", () => {
     expect(deps.showToast).toHaveBeenCalledWith("读取配置失败。", "error");
     expect(deps.loading.value).toBe(false);
     expect(deps.setStatus).toHaveBeenCalledWith(expect.objectContaining({ tone: "failed" }));
+  });
+
+  it("clears stale active state on Android foreground reconciliation when native service is stopped", async () => {
+    vi.useFakeTimers();
+    getAndroidRuntimeStatus.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        foreground_service_running: false,
+        runtime_attached: false,
+        session_state: "idle",
+        task_id: "",
+        task_snapshot: null,
+      },
+    });
+    const deps = makeDeps({
+      appInfo: ref({ platform: "android" }) as StartupSyncDeps["appInfo"],
+      hasActiveTask: computed(() => true),
+      status: reactive({ title: "测速中", detail: "...", tone: "running" }) as StartupSyncDeps["status"],
+      task: reactive({ taskId: "task-1", active: true, exportPath: "", stage: "stage1_tcp", acceptedAt: "" }) as StartupSyncDeps["task"],
+      taskSessionState: ref("active_runtime"),
+    });
+    const api = useStartupSync(deps);
+    await api.reconcileAndroidRuntimeOnForeground();
+
+    expect(getAndroidRuntimeStatus).toHaveBeenCalledTimes(1);
+    expect(deps.task.active).toBe(false);
+    expect(deps.taskSessionState.value).toBe("idle");
+    expect(deps.setStatus).toHaveBeenCalledWith(expect.objectContaining({ tone: "warning" }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(writeDashboardCache).toHaveBeenCalled();
+  });
+
+  it("skips Android foreground reconciliation during accepted start grace window", async () => {
+    const deps = makeDeps({
+      appInfo: ref({ platform: "android" }) as StartupSyncDeps["appInfo"],
+      hasActiveTask: computed(() => true),
+      status: reactive({ title: "任务提交中", detail: "...", tone: "preparing" }) as StartupSyncDeps["status"],
+      task: reactive({ taskId: "task-new", active: true, exportPath: "", stage: "accepted", acceptedAt: new Date().toISOString() }) as StartupSyncDeps["task"],
+      taskSessionState: ref("active_runtime"),
+    });
+    const api = useStartupSync(deps);
+    await api.reconcileAndroidRuntimeOnForeground();
+
+    expect(getAndroidRuntimeStatus).not.toHaveBeenCalled();
+    expect(deps.task.active).toBe(true);
   });
 });

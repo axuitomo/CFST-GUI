@@ -35,6 +35,16 @@ const iconMap: Record<ViewName, Component> = {
   sources: PhDatabase,
 };
 
+const desktopContentScroll = ref<HTMLElement | null>(null);
+watch(
+  () => selectedView,
+  () => {
+    if (desktopContentScroll.value) {
+      desktopContentScroll.value.scrollTop = 0;
+    }
+  },
+);
+
 const sidebarCollapsed = ref(loadSidebarCollapsed());
 const appVersionLabel = computed(() => formatAppVersion(currentVersion));
 // 窗口控制（最小化/切换/关闭）仅桌面宿主环境有效；浏览器/WebUI 模式没有桌面窗口，
@@ -138,7 +148,7 @@ function closeWindow() {
         <button
           v-for="view in views"
           :key="view.id"
-          :class="['flex w-full items-center rounded-lg text-left transition', selectedView === view.id ? 'bg-primary text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white', sidebarCollapsed ? 'h-14 justify-center px-0' : 'px-3 py-2.5']"
+          :class="['flex w-full items-center rounded-lg text-left', selectedView === view.id ? 'bg-primary text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white', sidebarCollapsed ? 'h-14 justify-center px-0' : 'px-3 py-2.5']"
           type="button"
           :aria-label="view.title"
           :title="sidebarCollapsed ? view.title : undefined"
@@ -190,7 +200,7 @@ function closeWindow() {
         </div>
       </header>
 
-      <div class="desktop-content-scroll min-h-0 flex-1 overflow-y-auto px-6 py-5 2xl:px-8 2xl:py-6">
+      <div ref="desktopContentScroll" class="desktop-content-scroll min-h-0 flex-1 overflow-y-auto px-6 py-5 2xl:px-8 2xl:py-6">
         <div class="page-transition-content" :class="contentClass(selectedView)">
           <slot />
         </div>
@@ -202,8 +212,11 @@ function closeWindow() {
 <style scoped>
 /* 滚动条槽常驻：展开输入组这类折叠块时页面变高，滚动条一旦出现就把内容区
    压窄十几像素，居中的内容整体左移、卡片里的文字跟着重排，看起来整页抖一下。
-   预留槽位后宽度不随滚动条变化，这条抖动从根上消失。 */
-.desktop-content-scroll,
+   居中主内容区补齐 both-edges，在任何滚动条策略下保持绝对水平居中不抖动。 */
+.desktop-content-scroll {
+  scrollbar-gutter: stable both-edges;
+}
+
 .desktop-nav-scroll {
   scrollbar-gutter: stable;
 }

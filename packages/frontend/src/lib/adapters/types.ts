@@ -10,16 +10,16 @@ export interface ProbeEventSubscriptionOptions {
 
 export interface WindowControls {
   isAvailable: () => boolean;
-  center: () => void;
+  center: () => Promise<void> | void;
   getSize: () => Promise<{ h: number; w: number }>;
   isMaximised: () => Promise<boolean>;
-  maximise: () => void;
-  minimise: () => void;
-  quit: () => void;
-  setSize: (width: number, height: number) => void;
+  maximise: () => Promise<void> | void;
+  minimise: () => Promise<void> | void;
+  quit: () => Promise<void> | void;
+  setSize: (width: number, height: number) => Promise<void> | void;
   toggleMaximise: () => Promise<unknown>;
-  unfullscreen: () => void;
-  unmaximise: () => void;
+  unfullscreen: () => Promise<void> | void;
+  unmaximise: () => Promise<void> | void;
 }
 
 export interface DesktopPlatformCapabilities {
@@ -30,6 +30,7 @@ export interface DesktopPlatformCapabilities {
 
 export interface AndroidPlatformCapabilities {
   invokeCommand<T = unknown>(method: string, args: unknown[] | null, code: string, unsupportedMessage: string): Promise<CommandResult<T | null>>;
+  setBackIntercept?(enabled: boolean): Promise<void>;
   setSurfaceTheme(dark: boolean): Promise<void>;
   showNotification(title: string, body: string): Promise<CommandResult<unknown>>;
 }

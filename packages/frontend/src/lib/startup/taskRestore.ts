@@ -11,12 +11,28 @@ export interface AndroidRuntimeRestoreDeps {
   androidKeepAliveStatus: Ref<AndroidKeepAliveStatus | null>;
   taskSessionState: Ref<string>;
   applyTaskSnapshot: (snapshot: TaskSnapshot) => void;
-  task: { taskId: string };
+  task: { active?: boolean; stage?: string; taskId: string };
   finishTaskAction: () => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
   pushActivity: (title: string, detail: string) => void;
   navigateTo: (view: ViewName) => void;
   refreshTaskData: (taskId?: string) => Promise<void>;
+  onDetachedWithoutSnapshot?: () => void;
+}
+
+function terminalStatusFromSnapshot(status: string): { detail: string; title: string; tone: TaskTone } | null {
+  switch (status) {
+    case "completed":
+      return { title: "测速已完成", detail: "后台探测任务已结束，可在「结果」页查看明细。", tone: "completed" };
+    case "failed":
+      return { title: "测速失败", detail: "后台探测任务未能完成，请查看日志或重新启动。", tone: "failed" };
+    case "cancelled":
+      return { title: "任务已终止", detail: "探测任务已取消或终止。", tone: "cancelled" };
+    case "no_results":
+      return { title: "无合格结果", detail: "探测任务已完成，但当前没有符合条件的结果。", tone: "no_results" };
+    default:
+      return null;
+  }
 }
 
 export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps) {
@@ -36,13 +52,16 @@ export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps
     if (result.data.keep_alive) {
       androidKeepAliveStatus.value = result.data.keep_alive;
     }
+    const foregroundRunning = result.data.foreground_service_running === true;
     const runtimeTaskId = asString(result.data.task_id).trim();
     const runtimeSnapshot = result.data.task_snapshot;
+    const runtimeAttached = result.data.runtime_attached === true || runtimeSnapshot?.runtime_attached === true;
     taskSessionState.value = asString(result.data.session_state || "idle");
     if (runtimeSnapshot) {
       applyTaskSnapshot(runtimeSnapshot);
       task.taskId = runtimeTaskId || task.taskId;
-      if (runtimeSnapshot.runtime_attached === true || taskSessionState.value === "paused_runtime") {
+      const terminal = !runtimeAttached && taskSessionState.value !== "paused_runtime" ? terminalStatusFromSnapshot(asString(runtimeSnapshot.status).trim()) : null;
+      if (runtimeAttached || taskSessionState.value === "paused_runtime") {
         finishTaskAction();
         setStatus({
           detail: taskSessionState.value === "paused_runtime" ? "已重新接入暂停中的 Android 探测任务，可以继续执行。" : "已重新接入 Android 后台探测任务，界面将继续接收实时进度。",
@@ -51,8 +70,16 @@ export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps
         });
         pushActivity("Android 任务已恢复", taskSessionState.value === "paused_runtime" ? "检测到暂停中的原生任务。" : "检测到仍在运行的原生任务。");
         void navigateTo("dashboard");
-      } else if (taskSessionState.value === "persisted_only") {
+      } else if (terminal) {
         finishTaskAction();
+        task.active = false;
+        setStatus(terminal);
+      } else if (taskSessionState.value === "persisted_only" || !foregroundRunning) {
+        finishTaskAction();
+        task.active = false;
+        if (taskSessionState.value !== "persisted_only") {
+          taskSessionState.value = "idle";
+        }
         setStatus({
           detail: "已恢复上次任务快照和结果文件，但原生运行时会话已经结束，需要重新启动任务。可在「结果」页查看已落盘结果。",
           title: "已恢复历史结果",
@@ -65,6 +92,11 @@ export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps
       if (runtimeTaskId) {
         await refreshTaskData(runtimeTaskId);
       }
+      return;
+    }
+    if (!foregroundRunning && !runtimeAttached && taskSessionState.value !== "paused_runtime") {
+      finishTaskAction();
+      deps.onDetachedWithoutSnapshot?.();
     }
   } catch (error) {
     appendLog("bridge.get_android_runtime_status.failed", error instanceof Error ? error.message : String(error));

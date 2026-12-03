@@ -122,7 +122,7 @@ func TestCheckGitHubReleaseForUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !info.UpdateAvailable || info.LatestVersion != "1.1.0" {
+	if !info.UpdateAvailable || info.LatestVersion != "1.1.0" || !info.PlatformSupported {
 		t.Fatalf("unexpected update info: %#v", info)
 	}
 	if info.AssetName != "" || info.DownloadURL != "" || info.SHA256 != "" {
@@ -634,7 +634,7 @@ func TestDefaultReleaseAssetNameLinuxArchitectures(t *testing.T) {
 }
 
 func TestDefaultReleaseAssetNameAndroid(t *testing.T) {
-	if got := defaultReleaseAssetName("android", "arm64"); got != "cfst-gui-android-release.apk" {
+	if got := defaultReleaseAssetName("android", "arm64"); got != "cfst-gui-android-arm64-v8a-release.apk" {
 		t.Fatalf("defaultReleaseAssetName(android, arm64) = %q", got)
 	}
 }
