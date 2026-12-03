@@ -188,7 +188,14 @@ func (h *Host) DownloadAndInstallUpdate(payload map[string]any) appcore.CommandR
 	if !info.UpdateAvailable {
 		return appcore.NewCommandResult("UPDATE_NOT_AVAILABLE", info, "当前已是最新版本。", true, nil, nil)
 	}
-	result, err := downloadAndInstallUpdate(context.Background(), info, configvalue.String(configvalue.FirstNonNil(payload["download_dir"], payload["downloadDir"]), ""))
+	result, err := downloadAndInstallUpdateWithProgress(
+		context.Background(),
+		info,
+		configvalue.String(configvalue.FirstNonNil(payload["download_dir"], payload["downloadDir"]), ""),
+		func(progress UpdateDownloadProgress) {
+			h.emitUpdateProgress(info, progress)
+		},
+	)
 	if err != nil {
 		return appcore.NewCommandResult("UPDATE_INSTALL_FAILED", result, err.Error(), false, nil, nil)
 	}
@@ -200,6 +207,23 @@ func (h *Host) DownloadAndInstallUpdate(payload map[string]any) appcore.CommandR
 		message = "更新包已下载，请按当前平台的部署方式手动安装或替换。"
 	}
 	return appcore.NewCommandResult("UPDATE_INSTALL_READY", result, message, true, nil, nil)
+}
+
+func (h *Host) emitUpdateProgress(info UpdateInfo, progress UpdateDownloadProgress) {
+	if h.options.OnEmitEvent == nil {
+		return
+	}
+	h.options.OnEmitEvent(appcore.ProbeEvent{
+		Event:         "update.progress",
+		SchemaVersion: appcore.CommandSchemaVersion,
+		TS:            time.Now().Format(time.RFC3339),
+		Payload: map[string]any{
+			"asset_name":  info.AssetName,
+			"bytes_read":  progress.BytesRead,
+			"total_bytes": progress.TotalBytes,
+			"percent":     progress.Percent,
+		},
+	})
 }
 
 func (h *Host) OpenReleasePage() appcore.CommandResult {

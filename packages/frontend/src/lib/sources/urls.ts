@@ -36,11 +36,28 @@ function buildURL(host: string, path: string) {
 
 export function githubRawToJsDelivrUrl(value: string) {
   const parsed = parseSourceUrl(value);
-  if (!parsed || parsed.hostname.toLowerCase() !== "raw.githubusercontent.com") {
+  if (!parsed) {
+    return "";
+  }
+  const host = parsed.hostname.toLowerCase();
+  const segments = pathSegments(parsed.pathname);
+
+  if (host === "github.com") {
+    // 支持 GitHub 网页链接：/<owner>/<repo>/blob/<branch>/<path...>
+    if (segments.length < 5 || segments[2] !== "blob") {
+      return "";
+    }
+    const [owner, repo, , branch, ...fileSegments] = segments;
+    if (!owner || !repo || !branch || fileSegments.length === 0) {
+      return "";
+    }
+    return buildURL("cdn.jsdelivr.net", `/gh/${owner}/${repo}@${branch}/${fileSegments.join("/")}`);
+  }
+
+  if (host !== "raw.githubusercontent.com") {
     return "";
   }
 
-  const segments = pathSegments(parsed.pathname);
   if (segments.length < 4) {
     return "";
   }

@@ -9,7 +9,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -18,6 +20,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/doh"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"golang.org/x/net/dns/dnsmessage"
@@ -319,6 +322,52 @@ func TestBuildMCISEngineConfigMapsFinalColoFilter(t *testing.T) {
 	want := []string{"HKG", "NRT", "LAX", "ZZZ"}
 	if !reflect.DeepEqual(mcisCfg.ColoAllow, want) {
 		t.Fatalf("ColoAllow = %#v, want %#v", mcisCfg.ColoAllow, want)
+	}
+}
+
+func TestPrepareProbeSourcesMCISUsesServiceColoPathsForCountryFilter(t *testing.T) {
+	missingPaths := colodict.DefaultPaths(filepath.Join(t.TempDir(), "missing"))
+	service := NewService(ServiceOptions{ColoPaths: missingPaths})
+	cfg := probecore.DefaultProbeConfig()
+	cfg.TraceCFColo = "JP"
+	payload := contracts.ProbePayload{
+		Sources: []contracts.Source{{
+			ID:      "mcis-1",
+			Name:    "MCIS-JP",
+			Enabled: true,
+			Kind:    "inline",
+			IPMode:  "mcis",
+			IPLimit: 5,
+			Content: "1.1.1.0/24",
+		}},
+	}
+
+	_, _, _, err := service.prepareProbeSources(context.Background(), payload, cfg, "task-mcis-missing-colo")
+	if err == nil || !strings.Contains(err.Error(), "COLO 文件不存在") {
+		t.Fatalf("prepareProbeSources err = %v, want missing COLO dictionary fatal error", err)
+	}
+
+	validPaths := colodict.DefaultPaths(filepath.Join(t.TempDir(), "valid"))
+	if mkErr := os.MkdirAll(filepath.Dir(validPaths.Colo), 0o700); mkErr != nil {
+		t.Fatalf("mkdir colo: %v", mkErr)
+	}
+	encoded, encErr := colodict.EncodeColoEntries([]colodict.ColoEntry{
+		{Prefix: netip.MustParsePrefix("104.16.0.0/14"), Colo: "NRT", Country: "JP", City: "Tokyo"},
+	})
+	if encErr != nil {
+		t.Fatalf("encode colo: %v", encErr)
+	}
+	if writeErr := os.WriteFile(validPaths.Colo, encoded, 0o600); writeErr != nil {
+		t.Fatalf("write colo: %v", writeErr)
+	}
+	service.SetColoPaths(validPaths)
+	cfg.SourceColoFilterPhase = probecore.SourceColoFilterPhaseStage2
+	payload.Sources[0].ColoFilter = "HKG"
+	payload.Sources[0].ColoFilterMode = "allow"
+
+	prepared, _, _, err := service.prepareProbeSources(context.Background(), payload, cfg, "task-mcis-disjoint")
+	if err == nil || !strings.Contains(err.Error(), "交集为空") {
+		t.Fatalf("prepareProbeSources err = %v, warnings = %#v, want empty intersection error/warning", err, prepared.Warnings)
 	}
 }
 

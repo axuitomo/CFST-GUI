@@ -37,6 +37,12 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		profiles := s.LoadSourceProfiles()
 		if !profiles.OK {
 			warnings = append(warnings, profiles.Message)
+		} else if !loaded.Existed && len(sources.SourcesFromAny(loaded.Snapshot["sources"])) == 0 {
+			if store, ok := profiles.Data.(contracts.SourceProfileStore); ok {
+				if activeSources := sources.ActiveSourceProfileSources(store); len(activeSources) > 0 {
+					sources.SetSnapshotSourceGroup(loaded.Snapshot, activeSources, sources.ActiveSourceProfileIPMode(store))
+				}
+			}
 		}
 		data := map[string]any{
 			"configPath":      loaded.Path,
@@ -66,7 +72,7 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		if err := s.DiscardDraft(); err != nil {
 			return NewCommandResult("CONFIG_WRITE_FAILED", nil, fmt.Sprintf("配置已保存，但清理草稿失败：%v", err), false, nil, nil)
 		}
-		profiles := s.LoadSourceProfiles()
+		profiles := s.readSourceProfiles()
 		warnings := s.configSnapshotWarnings(snapshot)
 		if !profiles.OK {
 			warnings = append(warnings, profiles.Message)

@@ -366,7 +366,21 @@ class CfstPlugin : Plugin() {
     fun DownloadAndInstallUpdate(call: PluginCall) {
         executor.execute {
             try {
-                call.resolve(AndroidUpdateInstallFlow.commandForDownloadAndInstall(context, appVersion()))
+                val listener = AndroidUpdateDownloads.DownloadProgressListener { bytesRead, totalBytes, percent ->
+                    val payload = JSObject()
+                    payload.put("bytes_read", bytesRead)
+                    payload.put("total_bytes", totalBytes)
+                    payload.put("percent", percent)
+                    val envelope = JSObject()
+                    envelope.put("event", "update.progress")
+                    envelope.put("schema_version", "cfst-gui-event-v2")
+                    envelope.put("task_id", "")
+                    envelope.put("seq", 0)
+                    envelope.put("ts", "")
+                    envelope.put("payload", payload)
+                    notifyListeners("probe:event", envelope)
+                }
+                call.resolve(AndroidUpdateInstallFlow.commandForDownloadAndInstall(context, appVersion(), listener))
             } catch (error: Exception) {
                 call.reject(error.message, error)
             }

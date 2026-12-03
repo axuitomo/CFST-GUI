@@ -60,8 +60,21 @@ describe("useAppUpdate", () => {
     await api.installOnlineUpdate();
     expect(api.updateState.status).toBe("ready");
     expect(api.updateState.downloadPath).toBe("C:/up.zip");
+    expect(api.updateState.progressPercent).toBe(100);
     expect(api.updateState.installing).toBe(false);
     expect(deps.showToast).toHaveBeenCalledWith("更新安装流程已启动", "success");
+  });
+
+  it("applyUpdateProgress：下载中更新字节数与百分比，空闲时忽略", () => {
+    const api = useAppUpdate(makeDeps());
+    api.applyUpdateProgress({ bytes_read: 512, total_bytes: 1024, percent: 50 });
+    expect(api.updateState.progressPercent).toBe(0);
+    api.updateState.installing = true;
+    api.applyUpdateProgress({ bytes_read: 512, total_bytes: 1024, percent: 50 });
+    expect(api.updateState.bytesDownloaded).toBe(512);
+    expect(api.updateState.totalBytes).toBe(1024);
+    expect(api.updateState.progressPercent).toBe(50);
+    expect(api.updateState.message).toBe("正在下载更新包（50%）。");
   });
 
   it("openOnlineReleasePage：失败提示错误", async () => {

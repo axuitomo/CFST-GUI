@@ -1,5 +1,3 @@
-param([switch]$SkipAudit)
-
 . (Join-Path $PSScriptRoot "../lib/common.ps1")
 
 Install-CfstFrontend
@@ -10,9 +8,7 @@ try {
     & (Join-Path $PSScriptRoot "lint.ps1") -SkipInstall
     & (Join-Path $PSScriptRoot "check.ps1") -SkipInstall
     & (Join-Path $PSScriptRoot "verify-generated.ps1") -SkipInstall
-    if (-not $SkipAudit -and $env:CFST_SKIP_AUDIT -ne "1") {
-        & (Join-Path $PSScriptRoot "..\dev\audit.ps1") -SkipInstall
-    }
+    & (Join-Path $PSScriptRoot "..\dev\audit.ps1") -SkipInstall
 }
 finally {
     $env:CFST_SKIP_PNPM_INSTALL = $previousSkipInstall

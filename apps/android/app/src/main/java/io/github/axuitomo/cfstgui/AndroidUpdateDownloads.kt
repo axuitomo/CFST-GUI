@@ -37,7 +37,15 @@ object AndroidUpdateDownloads {
     private const val updateMetadataTimeoutMs = 8000
     private const val maxMetadataBytes = 2 * 1024 * 1024
     private const val updateDownloadTimeoutMs = 10 * 60 * 1000L
+    private const val PROGRESS_EMIT_INTERVAL_MS = 100L
+    private const val PERCENT_MAX = 100
+    private const val BUFFER_SIZE_BYTES = 8192
+    private const val INITIAL_LAST_PERCENT = -2
     private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+
+    fun interface DownloadProgressListener {
+        fun onProgress(bytesRead: Long, totalBytes: Long, percent: Int)
+    }
 
     data class DownloadedUpdatePackage(
         val file: File,
@@ -166,7 +174,19 @@ object AndroidUpdateDownloads {
 
     @JvmStatic
     fun downloadUpdatePackage(context: Context, rawURL: String?, fileName: String, expectedSHA256: String?, appVersion: String?): DownloadedUpdatePackage {
-        return downloadUpdatePackage(context, rawURL, fileName, expectedSHA256, appVersion) { file ->
+        return downloadUpdatePackage(context, rawURL, fileName, expectedSHA256, appVersion, null)
+    }
+
+    @JvmStatic
+    fun downloadUpdatePackage(
+        context: Context,
+        rawURL: String?,
+        fileName: String,
+        expectedSHA256: String?,
+        appVersion: String?,
+        progressListener: DownloadProgressListener?,
+    ): DownloadedUpdatePackage {
+        return downloadUpdatePackage(context, rawURL, fileName, expectedSHA256, appVersion, progressListener) { file ->
             AndroidUpdateInstaller.contentUriForFile(context, file)
         }
     }
@@ -180,13 +200,28 @@ object AndroidUpdateDownloads {
         appVersion: String?,
         uriResolver: PackageUriResolver,
     ): DownloadedUpdatePackage {
+        return downloadUpdatePackage(context, rawURL, fileName, expectedSHA256, appVersion, null, uriResolver)
+    }
+
+    @JvmStatic
+    fun downloadUpdatePackage(
+        context: Context,
+        rawURL: String?,
+        fileName: String,
+        expectedSHA256: String?,
+        appVersion: String?,
+        progressListener: DownloadProgressListener?,
+        uriResolver: PackageUriResolver,
+    ): DownloadedUpdatePackage {
         val trustedSHA256 = AndroidUpdateIntegrity.requireSHA256(expectedSHA256)
         val safeFileName = AndroidUpdateInstaller.safePackageFileName(fileName)
         val displayPath = AndroidUpdateInstaller.displayDownloadPath(safeFileName)
         val finalFile = AndroidUpdateInstaller.updatePackageFile(context, safeFileName)
         AndroidUpdateInstaller.prepareUpdateDirectory(context)
         AndroidUpdateInstaller.deleteUpdatePartFiles(context)
-        val downloader = HttpCandidateDownloader(context, downloadDeadlineNanos())
+        val progressTracker = ProgressTracker(progressListener)
+        progressTracker.emit(0L, 0L, force = true)
+        val downloader = HttpCandidateDownloader(context, downloadDeadlineNanos(), progressTracker)
         try {
             val downloadedPart = downloadUpdatePackage(
                 rawURL,
@@ -203,6 +238,7 @@ object AndroidUpdateDownloads {
                 },
             )
             moveReplacing(downloadedPart.file, finalFile)
+            progressTracker.complete()
             val uri = uriResolver.resolve(finalFile)
             return DownloadedUpdatePackage(finalFile, uri, safeFileName, displayPath)
         } catch (error: Exception) {
@@ -306,14 +342,73 @@ object AndroidUpdateDownloads {
     @JvmStatic
     fun partFileName(fileName: String): String = "$fileName.${UUID.randomUUID()}.part"
 
+    private class ProgressTracker(private val listener: DownloadProgressListener?) {
+        private var maxBytesRead: Long = 0L
+        private var knownTotalBytes: Long = 0L
+        private var lastEmitNanos: Long = 0L
+        private var lastPercent: Int = INITIAL_LAST_PERCENT
+
+        fun emit(bytesRead: Long, totalBytes: Long, force: Boolean = false) {
+            val target = listener ?: return
+            var emitTotal = 0L
+            var percent = -1
+            var shouldEmit = false
+            synchronized(this) {
+                if (totalBytes > knownTotalBytes) {
+                    knownTotalBytes = totalBytes
+                }
+                if (bytesRead >= maxBytesRead) {
+                    maxBytesRead = bytesRead
+                    emitTotal = knownTotalBytes
+                    percent = if (emitTotal > 0L) {
+                        ((bytesRead * PERCENT_MAX) / emitTotal).toInt().coerceIn(0, PERCENT_MAX)
+                    } else {
+                        -1
+                    }
+                    val now = System.nanoTime()
+                    val elapsedMs = TimeUnit.NANOSECONDS.toMillis(now - lastEmitNanos)
+                    if (force || percent != lastPercent || elapsedMs >= PROGRESS_EMIT_INTERVAL_MS) {
+                        lastEmitNanos = now
+                        lastPercent = percent
+                        shouldEmit = true
+                    }
+                }
+            }
+            if (shouldEmit) {
+                target.onProgress(bytesRead, emitTotal, percent)
+            }
+        }
+
+        fun complete() {
+            val target = listener ?: return
+            val finalBytes: Long
+            val finalTotal: Long
+            synchronized(this) {
+                finalTotal = knownTotalBytes
+                finalBytes = maxOf(maxBytesRead, knownTotalBytes)
+            }
+            target.onProgress(finalBytes, finalTotal, PERCENT_MAX)
+        }
+    }
+
     private class HttpCandidateDownloader(
         private val context: Context,
         private val deadlineNanos: Long,
+        private val progressTracker: ProgressTracker,
     ) : CancellableCandidateDownloader {
         private val activeConnections = Collections.newSetFromMap(ConcurrentHashMap<HttpURLConnection, Boolean>())
 
         override fun download(candidateURL: String, fileName: String, displayPath: String, appVersion: String?): DownloadedUpdatePackage {
-            return downloadCandidateToPartFile(context, candidateURL, fileName, displayPath, appVersion, activeConnections, deadlineNanos)
+            return downloadCandidateToPartFile(
+                context,
+                candidateURL,
+                fileName,
+                displayPath,
+                appVersion,
+                activeConnections,
+                deadlineNanos,
+                progressTracker,
+            )
         }
 
         override fun cancelActiveDownloads() {
@@ -360,6 +455,7 @@ object AndroidUpdateDownloads {
         appVersion: String?,
         activeConnections: MutableSet<HttpURLConnection>,
         deadlineNanos: Long,
+        progressTracker: ProgressTracker,
     ): DownloadedUpdatePackage {
         val updateDir = AndroidUpdateInstaller.prepareUpdateDirectory(context)
         val partFile = File(updateDir, partFileName(fileName))
@@ -383,9 +479,10 @@ object AndroidUpdateDownloads {
                 val text = connection.errorStream.useText()
                 throw IllegalStateException("HTTP $status：$text ($candidateURL)")
             }
+            val totalBytes = connection.contentLengthLong
             connection.inputStream.use { input ->
                 FileOutputStream(partFile).use { output ->
-                    copyWithDeadline(input, output, deadlineNanos)
+                    copyWithDeadline(input, output, deadlineNanos, totalBytes, progressTracker)
                 }
             }
             throwIfInterrupted()
@@ -498,17 +595,30 @@ object AndroidUpdateDownloads {
         }
     }
 
-    private fun copyWithDeadline(input: InputStream, output: OutputStream, deadlineNanos: Long) {
-        val buffer = ByteArray(8192)
+    private fun copyWithDeadline(
+        input: InputStream,
+        output: OutputStream,
+        deadlineNanos: Long,
+        totalBytes: Long,
+        progressTracker: ProgressTracker,
+    ) {
+        val buffer = ByteArray(BUFFER_SIZE_BYTES)
+        var written = 0L
+        if (totalBytes > 0L) {
+            progressTracker.emit(0L, totalBytes, force = true)
+        }
         while (true) {
             throwIfInterrupted()
             throwIfDeadlineExpired(deadlineNanos)
             val read = input.read(buffer)
             if (read < 0) {
+                progressTracker.emit(written, totalBytes, force = true)
                 return
             }
             if (read > 0) {
                 output.write(buffer, 0, read)
+                written += read.toLong()
+                progressTracker.emit(written, totalBytes)
             }
         }
     }

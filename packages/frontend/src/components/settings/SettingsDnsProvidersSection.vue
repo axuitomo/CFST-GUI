@@ -1,10 +1,13 @@
 <script setup vapor lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { PhArrowsClockwise, PhCaretDown, PhCloud, PhEye, PhEyeSlash } from "@phosphor-icons/vue";
+import { registerAndroidSubLayer } from "../../composables/useAndroidBackHandler";
 import type { DNSSubdomainSnapshot } from "../../lib/bridge";
 import type { CloudflareRoutingRuleForm, DNSProviderKind, DnsProviderForm, SettingsForm } from "../../lib/config/settingsForm";
 import { dnsProviderFormComplete } from "../../lib/dns/providerForm";
 import { DNS_PROVIDER_KINDS, dnsProviderCredentialLabels, dnsProviderDefaultTTL, dnsProviderPlatformLabel, dnsProviderRecordNameHint, dnsProviderSpec } from "../../lib/dns/providerRegistry";
+import { appendRegionPresetCodes } from "../../lib/results/regionPresets";
+import RegionPresetChips from "../ui/RegionPresetChips.vue";
 import { TTL_OPTIONS, type SettingsSectionController } from "./types";
 
 const props = defineProps<{
@@ -22,6 +25,26 @@ defineEmits<{
 const collapsedCloudflareRoutingRuleIds = ref(new Set<string>());
 const expandedDnsProviderIds = ref(new Set<string>());
 const visibleDnsProviderSecrets = ref(new Set<string>());
+
+let unregisterBackSubLayer: (() => void) | null = null;
+onMounted(() => {
+  unregisterBackSubLayer = registerAndroidSubLayer("settings", () => {
+    if (!props.sections.isOpen("cloudflare") || expandedDnsProviderIds.value.size === 0) {
+      return false;
+    }
+    const expanded = [...expandedDnsProviderIds.value];
+    const lastId = expanded[expanded.length - 1];
+    if (lastId) {
+      expandedDnsProviderIds.value.delete(lastId);
+      return true;
+    }
+    return false;
+  });
+});
+onBeforeUnmount(() => {
+  unregisterBackSubLayer?.();
+  unregisterBackSubLayer = null;
+});
 
 const enabledDnsProviderCount = computed(() => props.settings.dnsProviders.filter((entry) => entry.enabled).length);
 const cloudflareConfigLabel = computed(() => {
@@ -385,10 +408,13 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                     </div>
                     <p class="mt-2 text-xs text-slate-500">{{ rule.filterMode === "deny" ? "黑名单：排除匹配项" : "白名单：只上传匹配项" }}</p>
                   </div>
-                  <label>
-                    <span class="ui-label">国家/COLO 筛选词</span>
-                    <input v-model="rule.filterTokens" type="text" class="ui-field font-mono" placeholder="JP,HKG,NRT,US,UK" />
-                  </label>
+                  <div class="space-y-2">
+                    <label class="block">
+                      <span class="ui-label">国家/COLO 筛选词</span>
+                      <input v-model="rule.filterTokens" type="text" class="ui-field font-mono" placeholder="JP,HKG,NRT,US,UK" />
+                    </label>
+                    <RegionPresetChips @select="rule.filterTokens = appendRegionPresetCodes(rule.filterTokens, $event)" />
+                  </div>
                   <label>
                     <span class="ui-label">规则 Top N</span>
                     <input v-model.number="rule.topN" min="0" type="number" class="ui-field" />

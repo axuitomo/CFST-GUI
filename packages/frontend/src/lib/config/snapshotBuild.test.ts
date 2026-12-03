@@ -57,6 +57,7 @@ describe("buildConfigSnapshot defaults", () => {
     expect(snap.github.path_template).toBe("cfst-results/{date}/{time}-{task_id}.csv");
     expect(snap.github.commit_message_template).toBe("CFST results {date} {time}");
     expect(snap.ui.settings_mode).toBe("advanced");
+    expect(snap.ui.hide_dns_view).toBe(false);
     expect(snap.ui.theme_dark_start).toBe("19:00");
     expect(snap.ui.theme_light_start).toBe("07:00");
     expect(snap.scheduler.config_source).toBe("draft_preferred");

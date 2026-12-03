@@ -11,9 +11,6 @@ bash "$ROOT_DIR/scripts/checks/format-check.sh"
 bash "$ROOT_DIR/scripts/checks/lint.sh"
 bash "$ROOT_DIR/scripts/checks/check.sh"
 bash "$ROOT_DIR/scripts/checks/verify-generated.sh"
-
-if [[ "${CFST_SKIP_AUDIT:-0}" != "1" ]]; then
-  bash "$ROOT_DIR/scripts/dev/audit.sh"
-fi
+bash "$ROOT_DIR/scripts/dev/audit.sh"
 
 cfst_log "Local CI completed"

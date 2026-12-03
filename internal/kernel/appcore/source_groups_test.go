@@ -59,7 +59,10 @@ func TestSourceProfileGroupModePersistsAndSwitches(t *testing.T) {
 				t.Fatalf("source mode = %q, want %q", source.IPMode, mode)
 			}
 		}
-		store := service.LoadSourceProfiles().Data.(contracts.SourceProfileStore)
+		store, err := sources.LoadSourceProfileStore(service.StorageLayout().SourceProfilesPath(), sources.DefaultSourceProfilesSchemaVersion)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if store.ActiveProfileID != id || sources.ActiveSourceProfileIPMode(store) != mode {
 			t.Fatalf("active profile = %#v", store)
 		}
@@ -206,5 +209,52 @@ func TestSaveSourceProfileUsesGroupColoFilterForAllSources(t *testing.T) {
 		if source.ColoFilter != profile.ColoFilter || source.ColoFilterMode != profile.ColoFilterMode {
 			t.Fatalf("source filter = %q/%q, want group filter", source.ColoFilter, source.ColoFilterMode)
 		}
+	}
+}
+
+func TestLoadSourceProfilesSeedsAndBackfillsDefaultV4AndV6Groups(t *testing.T) {
+	dir := t.TempDir()
+	service := NewService(ServiceOptions{
+		Storage:      StorageLayout{Root: dir, ConfigFileName: "config.json", SourceProfilesFile: "profiles.json"},
+		ConfigPolicy: ConfigPolicy{DefaultSnapshot: func() map[string]any { return map[string]any{"sources": []contracts.Source{}} }},
+	})
+
+	loaded := service.Invoke("config.load", `{}`)
+	if !loaded.OK {
+		t.Fatal(loaded.Message)
+	}
+	data := loaded.Data.(map[string]any)
+	store := data["source_profiles"].(contracts.SourceProfileStore)
+	if store.ActiveProfileID != sources.DefaultV4SourceProfileID || len(store.Items) != 2 {
+		t.Fatalf("fresh install store = %#v, want 默认组V4 & 默认组V6", store)
+	}
+	if store.Items[0].Name != "默认组V4" || store.Items[0].Sources[0].URL != "https://cdn.jsdelivr.net/gh/XIU2/CloudflareSpeedTest@master/ip.txt" {
+		t.Fatalf("default v4 profile = %#v", store.Items[0])
+	}
+	if store.Items[1].Name != "默认组V6" || store.Items[1].Sources[0].URL != "https://cdn.jsdelivr.net/gh/XIU2/CloudflareSpeedTest@master/ipv6.txt" {
+		t.Fatalf("default v6 profile = %#v", store.Items[1])
+	}
+
+	// 已有自定义输入组时自动补齐缺失默认组，且不覆盖原有组或激活项。
+	customStore := contracts.SourceProfileStore{
+		ActiveProfileID: "custom-1",
+		Items: []contracts.SourceProfileItem{
+			{ID: "custom-1", Name: "自定义组", IPMode: "mcis", Sources: []contracts.Source{{ID: "c1", Kind: "inline", Content: "1.1.1.1", Enabled: true, IPMode: "mcis"}}},
+		},
+		SchemaVersion: sources.DefaultSourceProfilesSchemaVersion,
+	}
+	if err := sources.SaveSourceProfileStore(filepath.Join(dir, "profiles.json"), customStore, sources.DefaultSourceProfilesSchemaVersion); err != nil {
+		t.Fatal(err)
+	}
+	reloaded := service.LoadSourceProfiles()
+	if !reloaded.OK {
+		t.Fatal(reloaded.Message)
+	}
+	backfilled := reloaded.Data.(contracts.SourceProfileStore)
+	if backfilled.ActiveProfileID != "custom-1" || len(backfilled.Items) != 3 {
+		t.Fatalf("backfilled store = %#v, want custom-1 active + 2 default groups", backfilled)
+	}
+	if backfilled.Items[0].Name != "自定义组" || backfilled.Items[1].Name != "默认组V4" || backfilled.Items[2].Name != "默认组V6" {
+		t.Fatalf("backfilled items order/names = %#v", backfilled.Items)
 	}
 }

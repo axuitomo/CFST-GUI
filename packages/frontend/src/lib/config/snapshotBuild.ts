@@ -187,6 +187,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
     },
     ui: {
       auto_detect_source_name: input.settings.sourceAutoDetectName,
+      hide_dns_view: input.settings.hideDnsView,
       // 普通/高级设置已合并；固定写 advanced，旧配置的 basic 值读入后忽略。
       settings_mode: "advanced",
       theme_dark_start: input.settings.themeDarkStart.trim() || "19:00",

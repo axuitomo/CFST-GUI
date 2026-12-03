@@ -64,6 +64,7 @@ describe("createDefaultSettingsForm", () => {
         "githubRepo": "CFST-GUI",
         "githubTXTRowTemplate": "{ip}",
         "githubToken": "",
+        "hideDnsView": false,
         "maintenanceCompletedTaskRetentionDays": 7,
         "maxLossRate": 0.15,
         "maxTcpLatencyMs": null,

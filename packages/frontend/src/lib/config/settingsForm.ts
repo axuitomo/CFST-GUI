@@ -172,6 +172,7 @@ export interface SettingsForm {
   schedulerSkipIfActive: boolean;
   schedulerTriggerMode: SchedulerTriggerMode;
   maintenanceCompletedTaskRetentionDays: number;
+  hideDnsView: boolean;
   sourceAutoDetectName: boolean;
   themeDarkStart: string;
   themeLightStart: string;
@@ -348,6 +349,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     schedulerSkipIfActive: true,
     schedulerTriggerMode: "interval",
     maintenanceCompletedTaskRetentionDays: 7,
+    hideDnsView: false,
     sourceAutoDetectName: true,
     themeDarkStart: "19:00",
     themeLightStart: "07:00",

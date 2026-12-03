@@ -93,7 +93,7 @@ func probeResultRowFromCSVRecord(record []string, header map[string]int) (contra
 		Note:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "备注", "note"))),
 		SourcePort:      csvIntPtr(csvField(record, header, "输入源端口", "source_port", "sourcePort")),
 		TCPLatencyMS:    csvFloatPtr(csvField(record, header, "TCP延迟(ms)", "平均延迟", "delayMs", "tcp_latency_ms")),
-		TestPort:        csvIntPtr(csvField(record, header, "测试端口", "实际测速端口", "test_port", "testPort")),
+		TestPort:        csvIntPtr(csvField(record, header, "测速端口", "测试端口", "实际测速端口", "test_port", "testPort")),
 		TraceLatencyMS:  csvFloatPtr(csvField(record, header, "追踪延迟(ms)", "traceDelayMs", "trace_latency_ms")),
 	}, true
 }

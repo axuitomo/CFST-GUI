@@ -161,6 +161,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   const hasLowerTierSchedule = canary.level1_interval_minutes > 0 || canary.level2_interval_minutes > 0 || canary.level2_daily_times.length > 0;
   settings.schedulerTriggerMode = schedulerTriggerModeFromSnapshot(normalized.scheduler, settings.schedulerTriggerMode, hasLowerTierSchedule);
   settings.sourceAutoDetectName = normalized.ui.auto_detect_source_name;
+  settings.hideDnsView = normalized.ui.hide_dns_view;
   settings.themeDarkStart = normalized.ui.theme_dark_start || "19:00";
   settings.themeLightStart = normalized.ui.theme_light_start || "07:00";
   settings.themeMode = normalized.ui.theme_mode || "auto_system_time";

@@ -1,5 +1,5 @@
 <script setup vapor lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import "../components/settings/settings-theme.css";
 import "../components/settings/settings-layout.css";
 import type { AndroidBatteryStatus, AndroidKeepAliveStatus, AndroidNotificationPermissionStatus, AppInfo, ColoDictionaryStatus, DNSSubdomainSnapshot, SchedulerStatus, StorageStatus } from "../lib/bridge";
@@ -7,6 +7,7 @@ import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ViewportPreset, ViewportSize } from "../lib/app/types";
 import type { SettingsSectionController, SettingsTimestampFormatOptions, SettingsUpdateState } from "../components/settings/types";
 import { useSettingsSections } from "../components/settings/useSettingsSections";
+import { registerAndroidBackHandler, runAndroidSubLayers } from "../composables/useAndroidBackHandler";
 import SettingsAutomationDomain from "../components/settings/SettingsAutomationDomain.vue";
 import SettingsGeneralDomain from "../components/settings/SettingsGeneralDomain.vue";
 import SettingsNetworkDomain from "../components/settings/SettingsNetworkDomain.vue";
@@ -77,7 +78,8 @@ defineEmits<{
   (event: "refresh-colo-dictionary"): void;
 }>();
 
-const { isMounted, isOpen, pinnedHelpSection, syncOpen, toggleHelp } = useSettingsSections();
+const settingsRootRef = ref<HTMLElement | null>(null);
+const { clearHelp, closeLatestSection, isMounted, isOpen, pinnedHelpSection, syncOpen, toggleHelp } = useSettingsSections();
 const sections = computed<SettingsSectionController>(() => ({
   isMounted,
   isOpen,
@@ -85,10 +87,56 @@ const sections = computed<SettingsSectionController>(() => ({
   syncOpen,
   toggleHelp,
 }));
+
+function isDetailsVisibleOpen(el: HTMLDetailsElement): boolean {
+  if (!el.open) {
+    return false;
+  }
+  return el.parentElement?.closest("details:not([open])") === null;
+}
+
+function closeLastOpenDetails(selector: string): boolean {
+  const root = settingsRootRef.value;
+  if (!root) {
+    return false;
+  }
+  const openDetails = Array.from(root.querySelectorAll<HTMLDetailsElement>(selector)).filter(isDetailsVisibleOpen);
+  const target = openDetails[openDetails.length - 1];
+  if (!target) {
+    return false;
+  }
+  target.open = false;
+  return true;
+}
+
+function handleSettingsAndroidBack(): boolean {
+  if (clearHelp()) {
+    return true;
+  }
+  if (closeLastOpenDetails("details.probe-hint[open]")) {
+    return true;
+  }
+  if (runAndroidSubLayers("settings")) {
+    return true;
+  }
+  if (closeLastOpenDetails("details.probe-stage[open]")) {
+    return true;
+  }
+  return closeLatestSection();
+}
+
+let unregisterAndroidBack: (() => void) | null = null;
+onMounted(() => {
+  unregisterAndroidBack = registerAndroidBackHandler("settings", handleSettingsAndroidBack);
+});
+onBeforeUnmount(() => {
+  unregisterAndroidBack?.();
+  unregisterAndroidBack = null;
+});
 </script>
 
 <template>
-  <section class="settings-view-root" :class="platform === 'desktop' ? 'space-y-4' : 'space-y-3'" @click="$emit('auto-save')" @focusout="$emit('auto-save')">
+  <section ref="settingsRootRef" class="settings-view-root" :class="platform === 'desktop' ? 'space-y-4' : 'space-y-3'" @click="$emit('auto-save')" @focusout="$emit('auto-save')">
     <SettingsGeneralDomain
       :app-info="appInfo"
       :colo-dictionary-processing="coloDictionaryProcessing"

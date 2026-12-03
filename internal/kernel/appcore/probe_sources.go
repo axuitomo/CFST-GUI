@@ -101,8 +101,11 @@ func (s *Service) processProbeSource(ctx context.Context, cfg probecore.ProbeCon
 				Context: ctx, Raw: raw, Source: source, Config: cfg, DefaultIPLimit: limit,
 				Resolver: resolver, ColoDictionaryPaths: paths,
 				MCISRunner: func(tokens []string, source contracts.Source, cfg probecore.ProbeConfig, limit int) ([]probecore.MCISCandidate, []string, error) {
-					return sources.RunMCISSearchCandidatesContextWithProgress(ctx, tokens, source, cfg, limit, func(progress mcisengine.Progress) {
-						s.emitMCISProgress(taskID, source, progress)
+					return sources.RunMCISSearchCandidatesContextWithOptions(ctx, tokens, source, cfg, limit, sources.MCISSearchOptions{
+						ColoDictionaryPaths: paths,
+						OnProgress: func(progress mcisengine.Progress) {
+							s.emitMCISProgress(taskID, source, progress)
+						},
 					})
 				},
 			})

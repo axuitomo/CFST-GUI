@@ -9,6 +9,7 @@ export interface NavigationDeps {
   configHydrated: () => boolean;
   draftRestoring: () => boolean;
   isAndroidApp: () => boolean;
+  isViewHidden?: (view: ViewName) => boolean;
   saveSourcePageBeforeLeave: () => Promise<boolean>;
   selectedView: Ref<ViewName>;
   sourcePageHasUnsavedChanges: () => boolean;
@@ -19,13 +20,14 @@ export function useNavigation(deps: NavigationDeps) {
   let sourceLeaveSaveTarget: ViewName | null = null;
 
   function applyNavigation(view: ViewName) {
-    if (deps.isAndroidApp() || view === deps.selectedView.value || window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof document.startViewTransition !== "function") {
-      deps.selectedView.value = view;
+    const resolvedView: ViewName = deps.isViewHidden?.(view) ? "dashboard" : view;
+    if (deps.isAndroidApp() || resolvedView === deps.selectedView.value || window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof document.startViewTransition !== "function") {
+      deps.selectedView.value = resolvedView;
       return;
     }
     void document
       .startViewTransition(() => {
-        deps.selectedView.value = view;
+        deps.selectedView.value = resolvedView;
       })
       .finished.catch(() => {});
   }

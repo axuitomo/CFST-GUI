@@ -44,6 +44,7 @@ export interface ProbeEventApplyDeps {
   showToast: (message: string, tone?: ToastTone) => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
   pushActivity: (title: string, detail: string) => void;
+  onUpdateProgress?: (payload: Record<string, unknown>) => void;
 }
 
 export interface ProbeEventContext {

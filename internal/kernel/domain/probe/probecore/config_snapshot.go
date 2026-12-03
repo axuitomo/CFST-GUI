@@ -137,7 +137,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 	if options.IncludePortPolicy {
 		probe["port_policy"] = options.PortPolicy
 	}
-	ui := map[string]any{"auto_detect_source_name": true, "settings_mode": "basic"}
+	ui := map[string]any{"auto_detect_source_name": true, "hide_dns_view": false, "settings_mode": "basic"}
 	if options.IncludeTheme {
 		ui["theme_dark_start"] = options.ThemeDarkStart
 		ui["theme_light_start"] = options.ThemeLightStart

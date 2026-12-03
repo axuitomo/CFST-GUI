@@ -2,6 +2,7 @@ import type { ColoFilterMode, TelegramRecipientMode } from "../../lib/bridge";
 
 export interface SettingsUpdateState {
   assetName: string;
+  bytesDownloaded: number;
   checkedAt: string;
   dockerImage: string;
   downloadPath: string;
@@ -11,8 +12,10 @@ export interface SettingsUpdateState {
   latestVersion: string;
   message: string;
   nextAction: string;
+  progressPercent: number;
   releaseUrl: string;
   status: "idle" | "checking" | "available" | "latest" | "installing" | "ready" | "failed";
+  totalBytes: number;
   updateAvailable: boolean;
 }
 
@@ -23,7 +26,7 @@ export interface SettingsTimestampFormatOptions {
   includeSeconds?: boolean;
 }
 
-export type SettingsSectionKey = "updates" | "viewport" | "appearance" | "storage" | "colo" | "backup" | "sources" | "cloudflare" | "probe" | "canaryOps" | "export" | "github" | "postPush" | "protection" | "debug" | "telegram" | "tls" | "dns" | "webhook";
+export type SettingsSectionKey = "updates" | "viewport" | "appearance" | "storage" | "colo" | "hideUi" | "backup" | "sources" | "cloudflare" | "probe" | "canaryOps" | "export" | "github" | "postPush" | "protection" | "debug" | "telegram" | "tls" | "dns" | "webhook";
 
 export interface SettingsSectionController {
   isOpen: (section: SettingsSectionKey) => boolean;

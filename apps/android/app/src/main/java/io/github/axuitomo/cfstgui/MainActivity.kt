@@ -12,6 +12,7 @@ import android.view.WindowManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
@@ -27,6 +28,7 @@ class MainActivity : BridgeActivity() {
     private var resumed = false
     private val windowInsetsState = AndroidWindowInsetsState()
     private var insetHost: View? = null
+    private lateinit var backCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
@@ -60,6 +62,8 @@ class MainActivity : BridgeActivity() {
         File(cacheDir, "export").listFiles()?.forEach { it.delete() }
         configureEdgeToEdgeAndInsets()
         applyWebViewPolicies()
+        backCallback = createAndroidBackCallback(this) { bridge?.webView == null || rendererGone }
+        onBackPressedDispatcher.addCallback(this, backCallback)
         // Capacitor 内置 SystemBars.load() 会向主线程投递一次 setStyle()，
         // 这里在下一帧同步表面色与图标明暗。
         insetHost?.post { refreshSurfaceColors() }
@@ -209,5 +213,37 @@ class MainActivity : BridgeActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+    }
+}
+
+private fun createAndroidBackCallback(
+    activity: BridgeActivity,
+    shouldFallbackImmediately: () -> Boolean,
+): OnBackPressedCallback {
+    return object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            val webView = activity.bridge?.webView
+            if (webView == null || shouldFallbackImmediately()) {
+                dispatchAndroidSystemBack(activity, this)
+                return
+            }
+            val script = "window.__cfstHandleAndroidBack ? Boolean(window.__cfstHandleAndroidBack()) : false"
+            webView.evaluateJavascript(script) { result ->
+                if (result?.trim() != "true" && !activity.isFinishing && !activity.isDestroyed) {
+                    activity.runOnUiThread { dispatchAndroidSystemBack(activity, this) }
+                }
+            }
+        }
+    }
+}
+
+private fun dispatchAndroidSystemBack(activity: BridgeActivity, callback: OnBackPressedCallback) {
+    callback.isEnabled = false
+    try {
+        activity.onBackPressedDispatcher.onBackPressed()
+    } finally {
+        if (!activity.isFinishing && !activity.isDestroyed) {
+            callback.isEnabled = true
+        }
     }
 }

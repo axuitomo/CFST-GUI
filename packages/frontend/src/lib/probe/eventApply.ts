@@ -13,6 +13,10 @@ import type { ProbeEventApplyDeps, ProbeEventContext } from "./eventApply/types"
 export type { ProbeEventApplyDeps } from "./eventApply/types";
 
 export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventApplyDeps) {
+  if (event.event === "update.progress") {
+    deps.onUpdateProgress?.(event.payload);
+    return;
+  }
   const { task, mcisProgress, shouldRefreshProgressUI, notifyUploadResult, eventDebugLogDisplayPath, eventDebugLogOpenTarget, eventTraceFailureSummary, reconcileTaskData, appendLog, setStatus, pushActivity } = deps;
   const incomingTaskId = asString(event.task_id).trim();
   const currentTaskId = task.taskId.trim();

@@ -51,6 +51,7 @@ type CloudflareIPData struct {
 	MCISPrefixOK      int
 	MCISPrefixFail    int
 	lossRate          float32
+	TestPort          int
 	HeadDelay         time.Duration
 	DownloadSpeed     float64
 	MaxDownloadSpeed  float64
@@ -100,22 +101,25 @@ func (cf *CloudflareIPData) toString() []string {
 }
 
 func (cf *CloudflareIPData) toCSVString() []string {
-	result := make([]string, 11)
+	result := make([]string, 12)
 	result[0] = cf.IP.String()
-	result[1] = strconv.Itoa(cf.Sended)
-	result[2] = strconv.Itoa(cf.Received)
-	result[3] = strconv.FormatFloat(float64(cf.getLossRate()), 'f', 2, 32)
-	result[4] = strconv.FormatFloat(cf.Delay.Seconds()*1000, 'f', 2, 32)
-	result[5] = strconv.FormatFloat(cf.DownloadSpeed/1024/1024, 'f', 2, 32)
-	result[6] = strconv.FormatFloat(cf.maxDownloadSpeed()/1024/1024, 'f', 2, 32)
-	if cf.Colo == "" {
-		result[7] = "N/A"
-	} else {
-		result[7] = cf.Colo
+	if cf.TestPort > 0 {
+		result[1] = strconv.Itoa(cf.TestPort)
 	}
-	result[8] = ColoCountryName(result[7])
-	result[9] = strconv.FormatFloat(DurationMilliseconds(cf.HeadDelay), 'f', 2, 64)
-	result[10] = cf.Note
+	result[2] = strconv.Itoa(cf.Sended)
+	result[3] = strconv.Itoa(cf.Received)
+	result[4] = strconv.FormatFloat(float64(cf.getLossRate()), 'f', 2, 32)
+	result[5] = strconv.FormatFloat(cf.Delay.Seconds()*1000, 'f', 2, 32)
+	result[6] = strconv.FormatFloat(cf.DownloadSpeed/1024/1024, 'f', 2, 32)
+	result[7] = strconv.FormatFloat(cf.maxDownloadSpeed()/1024/1024, 'f', 2, 32)
+	if cf.Colo == "" {
+		result[8] = "N/A"
+	} else {
+		result[8] = cf.Colo
+	}
+	result[9] = ColoCountryName(result[8])
+	result[10] = strconv.FormatFloat(DurationMilliseconds(cf.HeadDelay), 'f', 2, 64)
+	result[11] = cf.Note
 	return result
 }
 
@@ -211,9 +215,9 @@ func (writer CSVWriter) ExportContext(ctx context.Context, data []CloudflareIPDa
 	if writer.Append {
 		if info, statErr := os.Stat(writer.Path); statErr == nil && info.Size() > 0 {
 			writeHeader = false
-			// 旧版 CSV 没有「国家/地区」列：先把历史行补齐再追加，避免新行比旧表头多一列。
+			// 旧版 CSV 可能缺少「测速端口」或「国家/地区」列：先把历史行补齐再追加，避免新行比旧表头错列。
 			if err := alignCSVCountryColumn(writer.Path); err != nil {
-				return fmt.Errorf("补齐 CSV 国家/地区列失败：%w", err)
+				return fmt.Errorf("补齐 CSV 历史列失败：%w", err)
 			}
 		}
 	}
@@ -242,7 +246,7 @@ func encodeCSVContextWithEncoding(ctx context.Context, data []CloudflareIPData, 
 	}
 	w := csv.NewWriter(&buffer)
 	if writeHeader {
-		if err := w.Write([]string{"IP 地址", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}); err != nil {
+		if err := w.Write([]string{"IP 地址", "测速端口", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}); err != nil {
 			return nil, err
 		}
 	}

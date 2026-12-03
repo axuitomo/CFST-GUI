@@ -11,12 +11,26 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/github/githubdownload"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/updatecore"
 )
 
+type UpdateDownloadProgress struct {
+	BytesRead  int64
+	TotalBytes int64
+	Percent    int
+}
+
+const updateProgressThrottle = 100 * time.Millisecond
+
 func downloadAndInstallUpdate(ctx context.Context, info UpdateInfo, downloadDir string) (UpdateInstallResult, error) {
+	return downloadAndInstallUpdateWithProgress(ctx, info, downloadDir, nil)
+}
+
+func downloadAndInstallUpdateWithProgress(ctx context.Context, info UpdateInfo, downloadDir string, onProgress func(UpdateDownloadProgress)) (UpdateInstallResult, error) {
 	result := UpdateInstallResult{UpdateInfo: info}
 	safeName, err := updatecore.ValidateAssetFileName(info.AssetName)
 	if err != nil {
@@ -42,7 +56,7 @@ func downloadAndInstallUpdate(ctx context.Context, info UpdateInfo, downloadDir 
 	if err != nil || !filepath.IsLocal(relPath) {
 		return result, fmt.Errorf("更新包目标路径越界: %s", info.AssetName)
 	}
-	if err := downloadFile(ctx, info.DownloadURL, targetPath, normalizedSHA); err != nil {
+	if err := downloadFileWithProgress(ctx, info.DownloadURL, targetPath, normalizedSHA, onProgress); err != nil {
 		return result, err
 	}
 	result.DownloadedPath = targetPath
@@ -59,6 +73,10 @@ func downloadAndInstallUpdate(ctx context.Context, info UpdateInfo, downloadDir 
 }
 
 func downloadFile(ctx context.Context, sourceURL, targetPath, expectedSHA256 string) error {
+	return downloadFileWithProgress(ctx, sourceURL, targetPath, expectedSHA256, nil)
+}
+
+func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expectedSHA256 string, onProgress func(UpdateDownloadProgress)) error {
 	normalizedSHA, err := updatecore.ParseSHA256Digest(expectedSHA256)
 	if err != nil {
 		return err
@@ -71,13 +89,15 @@ func downloadFile(ctx context.Context, sourceURL, targetPath, expectedSHA256 str
 	if len(candidates) == 0 {
 		return errors.New("缺少更新包下载地址")
 	}
+	tracker := &updateProgressTracker{onProgress: onProgress}
+	tracker.emit(0, 0, true)
 	raceCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := make(chan updateDownloadResult, len(candidates))
 	for index, candidate := range candidates {
 		tempPath := fmt.Sprintf("%s.%d.part", targetPath, index)
 		go func(candidate, tempPath string) {
-			err := downloadCandidateFile(raceCtx, candidate, tempPath, expectedSHA256)
+			err := downloadCandidateFile(raceCtx, candidate, tempPath, expectedSHA256, tracker)
 			results <- updateDownloadResult{candidate: candidate, tempPath: tempPath, err: err}
 		}(candidate, tempPath)
 	}
@@ -99,6 +119,7 @@ func downloadFile(ctx context.Context, sourceURL, targetPath, expectedSHA256 str
 			_ = os.Remove(result.tempPath)
 			return err
 		}
+		tracker.complete()
 		for remaining := 0; remaining < len(candidates)-len(errs)-1; remaining++ {
 			loser := <-results
 			_ = os.Remove(loser.tempPath)
@@ -108,13 +129,70 @@ func downloadFile(ctx context.Context, sourceURL, targetPath, expectedSHA256 str
 	return errors.Join(errs...)
 }
 
+type updateProgressTracker struct {
+	mu         sync.Mutex
+	maxBytes   int64
+	totalBytes int64
+	lastEmitAt time.Time
+	lastPct    int
+	onProgress func(UpdateDownloadProgress)
+}
+
+func (t *updateProgressTracker) emit(bytesRead, totalBytes int64, force bool) {
+	if t == nil || t.onProgress == nil {
+		return
+	}
+	t.mu.Lock()
+	if totalBytes > t.totalBytes {
+		t.totalBytes = totalBytes
+	}
+	if bytesRead < t.maxBytes {
+		t.mu.Unlock()
+		return
+	}
+	t.maxBytes = bytesRead
+	effectiveTotal := t.totalBytes
+	percent := -1
+	if effectiveTotal > 0 {
+		percent = int((bytesRead * 100) / effectiveTotal)
+		if percent > 100 {
+			percent = 100
+		}
+	}
+	now := time.Now()
+	if !force && percent == t.lastPct && now.Sub(t.lastEmitAt) < updateProgressThrottle {
+		t.mu.Unlock()
+		return
+	}
+	t.lastEmitAt = now
+	t.lastPct = percent
+	cb := t.onProgress
+	t.mu.Unlock()
+	cb(UpdateDownloadProgress{BytesRead: bytesRead, TotalBytes: effectiveTotal, Percent: percent})
+}
+
+func (t *updateProgressTracker) complete() {
+	if t == nil || t.onProgress == nil {
+		return
+	}
+	t.mu.Lock()
+	bytesRead := t.maxBytes
+	totalBytes := t.totalBytes
+	if totalBytes > bytesRead {
+		bytesRead = totalBytes
+	}
+	cb := t.onProgress
+	t.mu.Unlock()
+	cb(UpdateDownloadProgress{BytesRead: bytesRead, TotalBytes: totalBytes, Percent: 100})
+}
+
 type updateDownloadResult struct {
 	candidate string
 	tempPath  string
 	err       error
 }
 
-func downloadCandidateFile(ctx context.Context, candidate, tempPath, expectedSHA256 string) error {
+func downloadCandidateFile(ctx context.Context, candidate, tempPath, expectedSHA256 string, tracker *updateProgressTracker) error {
 	requestCtx, cancel := context.WithTimeout(ctx, updateDownloadTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, candidate, nil)
@@ -134,7 +212,7 @@ func downloadCandidateFile(ctx context.Context, candidate, tempPath, expectedSHA
 	if err != nil {
 		return err
 	}
-	_, copyErr := io.Copy(output, res.Body)
+	copyErr := copyWithProgress(output, res.Body, res.ContentLength, tracker)
 	closeErr := output.Close()
 	if copyErr != nil {
 		_ = os.Remove(tempPath)
@@ -149,6 +227,37 @@ func downloadCandidateFile(ctx context.Context, candidate, tempPath, expectedSHA
 		return fmt.Errorf("%s: %w", candidate, err)
 	}
 	return nil
+}
+
+func copyWithProgress(dst io.Writer, src io.Reader, totalBytes int64, tracker *updateProgressTracker) error {
+	buf := make([]byte, 32*1024)
+	var written int64
+	if totalBytes > 0 {
+		tracker.emit(0, totalBytes, true)
+	}
+	for {
+		nr, er := src.Read(buf)
+		if nr > 0 {
+			nw, ew := dst.Write(buf[:nr])
+			if nw > 0 {
+				written += int64(nw)
+				tracker.emit(written, totalBytes, false)
+			}
+			if ew != nil {
+				return ew
+			}
+			if nr != nw {
+				return io.ErrShortWrite
+			}
+		}
+		if er != nil {
+			if errors.Is(er, io.EOF) {
+				tracker.emit(written, totalBytes, true)
+				return nil
+			}
+			return er
+		}
+	}
 }
 
 func verifySHA256(path, expected string) error {

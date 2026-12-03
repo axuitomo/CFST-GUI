@@ -29,12 +29,28 @@ object AndroidUpdateInstallFlow {
 
     @JvmStatic
     fun commandForDownloadAndInstall(context: Context, appVersion: String?): JSObject {
+        return commandForDownloadAndInstall(context, appVersion, null)
+    }
+
+    @JvmStatic
+    fun commandForDownloadAndInstall(
+        context: Context,
+        appVersion: String?,
+        progressListener: AndroidUpdateDownloads.DownloadProgressListener?,
+    ): JSObject {
         return commandForDownloadAndInstall(
             context,
             appVersion,
             UpdatePayloadReader { version -> AndroidUpdateRelease.updateInstallPayload(version) },
             ApkDownloader { downloadContext, rawURL, fileName, expectedSHA256, version ->
-                AndroidUpdateDownloads.downloadUpdatePackage(downloadContext, rawURL, fileName, expectedSHA256, version)
+                AndroidUpdateDownloads.downloadUpdatePackage(
+                    downloadContext,
+                    rawURL,
+                    fileName,
+                    expectedSHA256,
+                    version,
+                    progressListener,
+                )
             },
             ApkInstaller { targetContext, uri -> AndroidUpdateInstaller.startInstall(targetContext, uri) },
             CleanupScheduler { cleanupContext, updatePackage -> AndroidUpdateInstaller.schedulePackageCleanup(cleanupContext, updatePackage) },

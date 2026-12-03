@@ -1,5 +1,5 @@
 <script setup vapor lang="ts">
-import { computed, defineAsyncComponent, reactive, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch } from "vue";
 
 import { applyProbeEventFrom, type ProbeEventApplyDeps } from "./lib/probe/eventApply";
 import { showAndroidNotification, requestNotificationPermission, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
@@ -15,6 +15,7 @@ import { useTheme } from "./composables/useTheme";
 import { useNavigation } from "./composables/useNavigation";
 import { useViewport, VIEWPORT_PRESETS } from "./composables/useViewport";
 import { useAndroidSelectPicker } from "./composables/useAndroidSelectPicker";
+import { dispatchAndroidBack, installAndroidBackBridge } from "./composables/useAndroidBackHandler";
 import { useDownloadSpeed } from "./composables/useDownloadSpeed";
 import { useAndroidRuntime } from "./composables/useAndroidRuntime";
 import { useSources } from "./composables/useSources";
@@ -134,7 +135,7 @@ const {
 
 const { showToast, toasts } = useToasts();
 const appUpdateApi = useAppUpdate({ appendLog, showToast });
-const { appInfo, isAndroidApp, updateState, refreshAppInfo, checkOnlineUpdate, installOnlineUpdate, openOnlineReleasePage } = appUpdateApi;
+const { appInfo, isAndroidApp, updateState, refreshAppInfo, applyUpdateProgress, checkOnlineUpdate, installOnlineUpdate, openOnlineReleasePage } = appUpdateApi;
 
 const { maskedTokenHint, applyDNSProvidersFromSnapshot, primaryCloudflareProvider, enabledDNSProviders } = useDnsProviders({ settings });
 const { applyThemeMode, detachThemeMediaListener, installThemeTracking, stopThemeRefreshTimer } = useTheme(settings);
@@ -143,10 +144,12 @@ const { applyNavigation, changeSingleView, navigateTo } = useNavigation({
   configHydrated: () => configPersistenceApi.configHydrated(),
   draftRestoring: () => configPersistenceApi.draftRestoring(),
   isAndroidApp: () => isAndroidApp.value,
+  isViewHidden: (view) => view === "dns" && settings.hideDnsView,
   saveSourcePageBeforeLeave: () => saveSourcePageBeforeLeave(),
   selectedView,
   sourcePageHasUnsavedChanges: () => sourcePageHasUnsavedChanges(),
 });
+const visibleViews = computed(() => (settings.hideDnsView ? views.filter((view) => view.id !== "dns") : views));
 const dnsRecordsApi = useDnsRecords({ settings, buildConfigSnapshot, appendLog, showToast, setStatus, pushActivity, navigateTo, selectedView: () => selectedView.value });
 const { dnsReadName, dnsReadProviderId, dnsReadScope, dnsRecordType, dnsRecords, dnsSubdomainErrors, dnsSubdomainsByProvider, dnsSubdomainsLoading, isLoadingDns, dnsReadProviders, dnsReadZoneName, dnsProviderTargetLabel, dnsProviderResolvedRecordName, fetchDnsRecords, loadDnsProviderSubdomains } = dnsRecordsApi;
 const dnsSelfTestApi = useDnsSelfTest({ settings, buildConfigSnapshot, enabledDNSProviders, targetLabel: dnsProviderTargetLabel, resolvedRecordName: dnsProviderResolvedRecordName, zoneName: dnsRecordsApi.dnsProviderZoneName, probeWarnings, pushWarningTrace, appendLog, showToast, setStatus, pushActivity });
@@ -527,6 +530,7 @@ const probeEventApplyDeps: ProbeEventApplyDeps = {
   showToast,
   setStatus,
   pushActivity,
+  onUpdateProgress: applyUpdateProgress,
 };
 
 function applyProbeEvent(event: ProbeEventEnvelope) {
@@ -544,16 +548,43 @@ watch(
   { deep: true },
 );
 
+let uninstallAndroidBackBridge: (() => void) | null = null;
+
 watch(
   isAndroidApp,
   (android) => {
     if (!android) {
       uninstallAndroidViewportTracking();
+      uninstallAndroidBackBridge?.();
+      uninstallAndroidBackBridge = null;
       return;
     }
     installAndroidViewportTracking();
+    if (!uninstallAndroidBackBridge) {
+      uninstallAndroidBackBridge = installAndroidBackBridge(() =>
+        dispatchAndroidBack({
+          activeView: selectedView.value,
+          selectPickerOpen: androidSelectPicker.open,
+          closeSelectPicker: closeAndroidSelectPicker,
+        }),
+      );
+    }
   },
   { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  uninstallAndroidBackBridge?.();
+  uninstallAndroidBackBridge = null;
+});
+
+watch(
+  () => settings.hideDnsView,
+  (hidden) => {
+    if (hidden && selectedView.value === "dns") {
+      applyNavigation("dashboard");
+    }
+  },
 );
 
 watch(selectedView, (view, previousView) => {
@@ -641,7 +672,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
 </script>
 
 <template>
-  <DesktopShell v-if="desktopLayout" :current-version="appInfo.current_version" :route-title="routeTitles[selectedView]" :save-state="saveState" :selected-view="selectedView" :views="views" @change-view="changeSingleView">
+  <DesktopShell v-if="desktopLayout" :current-version="appInfo.current_version" :route-title="routeTitles[selectedView]" :save-state="saveState" :selected-view="selectedView" :views="visibleViews" @change-view="changeSingleView">
     <DashboardView
       v-if="selectedView === 'dashboard'"
       :activity-feed="activityFeed"
@@ -843,7 +874,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
     />
   </DesktopShell>
 
-  <MobileShell v-else :route-title="routeTitles[selectedView]" :save-state="saveState" :selected-view="selectedView" :views="views" @change-view="changeSingleView">
+  <MobileShell v-else :route-title="routeTitles[selectedView]" :save-state="saveState" :selected-view="selectedView" :views="visibleViews" @change-view="changeSingleView">
     <DashboardView
       v-if="selectedView === 'dashboard'"
       :activity-feed="activityFeed"

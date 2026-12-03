@@ -11,10 +11,13 @@ import (
 	"strings"
 )
 
-const csvCountryHeader = "国家/地区"
+const (
+	csvTestPortHeader = "测速端口"
+	csvCountryHeader  = "国家/地区"
+)
 
-// alignCSVCountryColumn 在追加前把缺少「国家/地区」列的旧版 CSV 补齐：表头插入新列，
-// 历史行按各自的「地区码」补上国家名，其余列保持原顺序，这样新行和旧行始终对齐。
+// alignCSVCountryColumn 在追加前把缺少「测速端口」或「国家/地区」列的旧版 CSV 补齐：
+// 表头分别在「IP 地址」右侧与「地区码」右侧插入缺失列，历史行按各自字段补齐，其余列保持原顺序。
 // 只读表头判断，已对齐的文件不会被重读；空文件或无法解析的旧文件一律原样保留。
 func alignCSVCountryColumn(path string) error {
 	info, err := os.Stat(path)
@@ -25,7 +28,9 @@ func alignCSVCountryColumn(path string) error {
 	if err != nil || len(header) == 0 {
 		return nil
 	}
-	if _, aligned := csvCountryInsertColumn(header); aligned {
+	_, portAligned := csvTestPortInsertColumn(header)
+	_, countryAligned := csvCountryInsertColumn(header)
+	if portAligned && countryAligned {
 		return nil
 	}
 
@@ -42,16 +47,24 @@ func alignCSVCountryColumn(path string) error {
 		return nil
 	}
 
-	insertAt, _ := csvCountryInsertColumn(records[0])
-	// 新列插在「地区码」之后，所以先取旧表头的地区码下标，插入后它仍然有效。
-	coloIndex := coloIndexOf(records[0])
-	records[0] = insertCSVCell(records[0], insertAt, csvCountryHeader)
-	for index := 1; index < len(records); index++ {
-		country := "N/A"
-		if coloIndex >= 0 && coloIndex < len(records[index]) {
-			country = ColoCountryName(records[index][coloIndex])
+	if insertPortAt, aligned := csvTestPortInsertColumn(records[0]); !aligned {
+		records[0] = insertCSVCell(records[0], insertPortAt, csvTestPortHeader)
+		for index := 1; index < len(records); index++ {
+			records[index] = insertCSVCell(records[index], insertPortAt, "")
 		}
-		records[index] = insertCSVCell(records[index], insertAt, country)
+	}
+
+	if insertAt, aligned := csvCountryInsertColumn(records[0]); !aligned {
+		// 新列插在「地区码」之后，所以先取当前表头的地区码下标，插入后它仍然有效。
+		coloIndex := csvHeaderColumnIndex(records[0], "地区码")
+		records[0] = insertCSVCell(records[0], insertAt, csvCountryHeader)
+		for index := 1; index < len(records); index++ {
+			country := "N/A"
+			if coloIndex >= 0 && coloIndex < len(records[index]) {
+				country = ColoCountryName(records[index][coloIndex])
+			}
+			records[index] = insertCSVCell(records[index], insertAt, country)
+		}
 	}
 
 	var buffer bytes.Buffer
@@ -82,13 +95,22 @@ func readCSVHeaderLine(path string) ([]string, error) {
 	return records, nil
 }
 
+// csvTestPortInsertColumn 返回「测速端口」应写入的列下标；aligned 为 true 表示表头已有该列。
+func csvTestPortInsertColumn(header []string) (index int, aligned bool) {
+	if csvHeaderColumnIndex(header, csvTestPortHeader) >= 0 {
+		return 0, true
+	}
+	if ipIndex := csvHeaderColumnIndex(header, "IP 地址"); ipIndex >= 0 {
+		return ipIndex + 1, false
+	}
+	return 1, false
+}
+
 // csvCountryInsertColumn 返回「国家/地区」应写入的列下标；aligned 为 true 表示表头已有该列。
 func csvCountryInsertColumn(header []string) (index int, aligned bool) {
-	coloIndex := coloIndexOf(header)
-	for _, name := range header {
-		if strings.TrimSpace(strings.TrimPrefix(name, "\ufeff")) == csvCountryHeader {
-			return 0, true
-		}
+	coloIndex := csvHeaderColumnIndex(header, "地区码")
+	if csvHeaderColumnIndex(header, csvCountryHeader) >= 0 {
+		return 0, true
 	}
 	if coloIndex >= 0 {
 		return coloIndex + 1, false
@@ -96,9 +118,9 @@ func csvCountryInsertColumn(header []string) (index int, aligned bool) {
 	return len(header), false
 }
 
-func coloIndexOf(header []string) int {
+func csvHeaderColumnIndex(header []string, target string) int {
 	for index, name := range header {
-		if strings.TrimSpace(strings.TrimPrefix(name, "\ufeff")) == "地区码" {
+		if strings.TrimSpace(strings.TrimPrefix(name, "\ufeff")) == target {
 			return index
 		}
 	}

@@ -146,8 +146,11 @@ func RunProbeStages(req StageWorkflowRequest, adapter StageWorkflowAdapter) (Sta
 		resultData = limited
 	}
 	rows := make([]ProbeRow, 0, len(resultData))
-	for _, item := range resultData {
-		rows = append(rows, ConvertProbeRow(item, sourcePortForIP(req.SourcePorts, item.IP.String()), req.Config.TCPPort))
+	for index := range resultData {
+		if resultData[index].TestPort <= 0 && req.Config.TCPPort > 0 {
+			resultData[index].TestPort = req.Config.TCPPort
+		}
+		rows = append(rows, ConvertProbeRow(resultData[index], sourcePortForIP(req.SourcePorts, resultData[index].IP.String()), resultData[index].TestPort))
 	}
 
 	taskContext := req.TaskContext

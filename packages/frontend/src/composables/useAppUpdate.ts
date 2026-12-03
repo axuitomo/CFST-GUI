@@ -1,7 +1,7 @@
 // 应用信息与在线更新域（重构计划 §4.2）：从 App.vue 原样迁出。
 import { computed, reactive, ref } from "vue";
 import { checkForUpdates, downloadAndInstallUpdate, getAppInfo, openReleasePage, type AppInfo, type UpdateInfo } from "../lib/bridge";
-import { asBoolean, asRecord, asString } from "../lib/app/valueCoerce";
+import { asBoolean, asCount, asRecord, asString } from "../lib/app/valueCoerce";
 import type { ToastTone } from "../lib/app/types";
 
 export interface AppUpdateDeps {
@@ -20,6 +20,7 @@ export function useAppUpdate(deps: AppUpdateDeps) {
   const isAndroidApp = computed(() => appInfo.value.platform === "android");
   const updateState = reactive({
     assetName: "",
+    bytesDownloaded: 0,
     checkedAt: "",
     dockerImage: "",
     downloadPath: "",
@@ -29,8 +30,10 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     latestVersion: "",
     message: "尚未检查更新。",
     nextAction: "",
+    progressPercent: 0,
     releaseUrl: "",
     status: "idle" as "idle" | "checking" | "available" | "latest" | "installing" | "ready" | "failed",
+    totalBytes: 0,
     updateAvailable: false,
   });
 
@@ -101,9 +104,28 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     }
   }
 
+  function applyUpdateProgress(payload: Record<string, unknown>) {
+    if (!updateState.installing && updateState.status !== "installing") {
+      return;
+    }
+    const bytesRead = asCount(payload.bytes_read ?? payload.bytesRead, 0);
+    const totalBytes = asCount(payload.total_bytes ?? payload.totalBytes, 0);
+    const rawPercent = payload.percent;
+    const percent = typeof rawPercent === "number" && Number.isFinite(rawPercent) ? Math.trunc(rawPercent) : totalBytes > 0 ? Math.min(100, Math.round((bytesRead / totalBytes) * 100)) : -1;
+    updateState.bytesDownloaded = bytesRead;
+    updateState.totalBytes = totalBytes;
+    updateState.progressPercent = totalBytes > 0 ? Math.max(0, Math.min(100, percent)) : -1;
+    if (bytesRead > 0) {
+      updateState.message = totalBytes > 0 ? `正在下载更新包（${updateState.progressPercent}%）。` : "正在下载更新包。";
+    }
+  }
+
   async function installOnlineUpdate() {
     updateState.status = "installing";
     updateState.installing = true;
+    updateState.bytesDownloaded = 0;
+    updateState.totalBytes = 0;
+    updateState.progressPercent = 0;
     updateState.message = "正在下载更新包。";
     try {
       const result = await downloadAndInstallUpdate({});
@@ -117,6 +139,10 @@ export function useAppUpdate(deps: AppUpdateDeps) {
       applyUpdateInfo(result.data || {});
       updateState.downloadPath = asString(asRecord(result.data).downloaded_path || asRecord(result.data).downloadedPath);
       updateState.status = "ready";
+      updateState.progressPercent = 100;
+      if (updateState.totalBytes > 0) {
+        updateState.bytesDownloaded = updateState.totalBytes;
+      }
       const installStarted = asBoolean(asRecord(result.data).install_started || asRecord(result.data).installStarted, false);
       updateState.message = result.message || (installStarted ? "更新安装流程已启动。" : "更新包已下载，请按当前平台说明手动部署。");
       showToast(installStarted ? "更新安装流程已启动" : "更新包已下载", "success");
@@ -141,5 +167,5 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     }
   }
 
-  return { appInfo, isAndroidApp, updateState, applyAppInfo, applyUpdateInfo, refreshAppInfo, checkOnlineUpdate, installOnlineUpdate, openOnlineReleasePage };
+  return { appInfo, isAndroidApp, updateState, applyAppInfo, applyUpdateInfo, applyUpdateProgress, refreshAppInfo, checkOnlineUpdate, installOnlineUpdate, openOnlineReleasePage };
 }

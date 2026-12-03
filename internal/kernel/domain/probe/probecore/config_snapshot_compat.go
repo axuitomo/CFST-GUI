@@ -12,6 +12,7 @@ var configSnapshotFieldAliases = map[string][]string{
 	"api_token":                         {"apiToken"},
 	"api_base_url":                      {"apiBaseUrl", "apiHost"},
 	"auto_detect_source_name":           {"autoDetectSourceName"},
+	"hide_dns_view":                     {"hideDnsView"},
 	"settings_mode":                     {"settingsMode"},
 	"auto_dns_push":                     {"autoDnsPush"},
 	"auto_github_export":                {"autoGithubExport"},

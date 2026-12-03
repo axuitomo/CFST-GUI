@@ -37,10 +37,23 @@ type SourceProfileSelectRequest struct {
 	ProfileID string `json:"profile_id"`
 }
 
+func (s *Service) readSourceProfiles() CommandResult {
+	_, store, result := s.loadSourceProfileContext()
+	if !result.OK {
+		return result
+	}
+	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, "输入组已加载。", true, nil, nil)
+}
+
 func (s *Service) LoadSourceProfiles() CommandResult {
 	_, store, result := s.loadSourceProfileContext()
 	if !result.OK {
 		return result
+	}
+	if sources.EnsureDefaultSourceProfiles(&store, s.now().Format(time.RFC3339)) {
+		if err := s.saveSourceProfiles(store); err != nil {
+			return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
+		}
 	}
 	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, "输入组已加载。", true, nil, nil)
 }

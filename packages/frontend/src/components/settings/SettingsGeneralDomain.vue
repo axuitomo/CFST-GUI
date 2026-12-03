@@ -1,6 +1,6 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhArrowSquareOut, PhArrowsClockwise, PhCaretDown, PhDownload, PhGauge, PhGlobeHemisphereWest, PhMoon, PhQuestion } from "@phosphor-icons/vue";
+import { PhArrowSquareOut, PhArrowsClockwise, PhCaretDown, PhDownload, PhEyeSlash, PhGauge, PhGlobeHemisphereWest, PhMoon, PhQuestion } from "@phosphor-icons/vue";
 import type { AppInfo, ColoDictionaryStatus } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import type { ViewportPreset, ViewportSize } from "../../lib/app/types";
@@ -36,6 +36,27 @@ defineEmits<{
 
 const updateRequiresManualInstall = computed(() => props.updateState.installMode === "docker_compose" || props.updateState.nextAction === "manual");
 const updateRequiresWebUIDeployGuide = computed(() => props.updateState.installMode === "docker_compose");
+
+const updateProgressVisible = computed(() => props.updateState.installing || props.updateState.status === "installing" || (props.updateState.status === "ready" && props.updateState.progressPercent > 0));
+const updateProgressIndeterminate = computed(() => props.updateState.installing && props.updateState.totalBytes <= 0 && props.updateState.progressPercent < 0);
+const updateProgressPercentLabel = computed(() => (props.updateState.progressPercent >= 0 ? `${props.updateState.progressPercent}%` : "下载中"));
+
+function formatUpdateBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+const updateProgressBytesLabel = computed(() => {
+  if (props.updateState.totalBytes > 0) {
+    return `${formatUpdateBytes(props.updateState.bytesDownloaded)} / ${formatUpdateBytes(props.updateState.totalBytes)}`;
+  }
+  if (props.updateState.bytesDownloaded > 0) {
+    return `已下载 ${formatUpdateBytes(props.updateState.bytesDownloaded)}`;
+  }
+  return props.updateState.status === "ready" ? "下载完成" : "正在连接下载源...";
+});
 
 const updateStatusLabel = computed(() => {
   const labels: Record<SettingsUpdateState["status"], string> = {
@@ -132,6 +153,19 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
             <p v-if="updateState.downloadPath" class="mt-2 break-all font-mono text-xs text-slate-500">{{ updateState.downloadPath }}</p>
             <p v-if="updateRequiresWebUIDeployGuide" class="mt-2 text-xs text-slate-500">Linux WebUI 发行包仅提供下载；请解压后按 Docker Compose 或 `run-local.sh` 的方式手动部署。</p>
             <p v-else-if="updateRequiresManualInstall" class="mt-2 text-xs text-slate-500">当前平台未触发自动覆盖安装；请在下载完成后按系统提示手动安装或替换现有文件。</p>
+            <div v-if="updateProgressVisible" class="mt-3 space-y-1.5">
+              <div class="dashboard-progress-track h-2.5 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  class="h-full rounded-full bg-primary transition-transform duration-200"
+                  :class="updateProgressIndeterminate ? 'w-1/2 animate-pulse' : 'w-full origin-left'"
+                  :style="updateProgressIndeterminate ? undefined : { transform: `scaleX(${Math.max(0, Math.min(100, updateState.progressPercent)) / 100})` }"
+                ></div>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
+                <span>{{ updateProgressBytesLabel }}</span>
+                <span class="font-mono font-medium">{{ updateProgressPercentLabel }}</span>
+              </div>
+            </div>
           </div>
           <div class="grid gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
             <button type="button" class="ui-button ui-button-ghost" :disabled="loading || updateState.status === 'checking'" @click="$emit('check-update')">
@@ -298,6 +332,30 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
             <p class="break-all">IPv6：{{ coloDictionaryStatus?.colo_ipv6_path || "cloudflare-colos-ipv6.csv" }}</p>
             <p>更新词典只拉取原始文件；处理词典会读取本地文件生成综合、IPv4、IPv6 COLO。未覆盖仅表示 GEOFEED 行暂未派生出 COLO，不代表测速失败。</p>
           </div>
+        </div>
+      </details>
+
+      <details :open="sections.isOpen('hideUi')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('hideUi', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+          <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
+            <PhEyeSlash class="mr-2 shrink-0 text-slate-600" size="20" />
+            隐藏界面
+          </h3>
+          <div class="flex shrink-0 items-center gap-3">
+            <span class="ui-pill ui-pill-subtle">{{ settings.hideDnsView ? "已隐藏 DNS" : "全部显示" }}</span>
+            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('hideUi') ? 'rotate-180' : ''" size="18" />
+          </div>
+        </summary>
+        <div v-if="sections.isMounted('hideUi')" class="border-t border-slate-100 p-3 sm:p-4 lg:p-4">
+          <button type="button" class="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-left" role="switch" :aria-checked="settings.hideDnsView" @click="settings.hideDnsView = !settings.hideDnsView">
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-slate-700">隐藏 DNS 记录读取页面</span>
+              <span class="text-xs text-slate-400">开启后从侧边栏与底部导航中隐藏“DNS 读取”页面；可在通用设置随时重新显示。</span>
+            </span>
+            <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="settings.hideDnsView ? 'bg-primary' : 'bg-slate-300'">
+              <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="settings.hideDnsView ? 'translate-x-5' : 'translate-x-0'"></span>
+            </span>
+          </button>
         </div>
       </details>
     </div>

@@ -18,6 +18,7 @@ function loadExpandedSections(): Record<SettingsSectionKey, boolean> {
     protection: false,
     sources: false,
     colo: false,
+    hideUi: false,
     storage: false,
     telegram: false,
     tls: false,
@@ -58,10 +59,19 @@ export function useSettingsSections() {
 
   // 折叠的分区不构建表单内容：进入设置页只挂摘要，首次展开才创建，之后保持挂载。
   const mountedSections = ref(new Set<SettingsSectionKey>());
+  const openOrder = ref<SettingsSectionKey[]>((Object.keys(expandedSections.value) as SettingsSectionKey[]).filter((key) => expandedSections.value[key]));
   const pinnedHelpSection = ref<string | null>(null);
 
   function toggleHelp(key: string) {
     pinnedHelpSection.value = pinnedHelpSection.value === key ? null : key;
+  }
+
+  function clearHelp() {
+    if (pinnedHelpSection.value === null) {
+      return false;
+    }
+    pinnedHelpSection.value = null;
+    return true;
   }
 
   function isOpen(section: SettingsSectionKey) {
@@ -79,11 +89,36 @@ export function useSettingsSections() {
       // 挂载时浏览器会把已恢复的 open 属性再回放一次 toggle，那不是用户操作。
       return;
     }
-    if (open) mountedSections.value.add(section);
+    if (open) {
+      mountedSections.value.add(section);
+      openOrder.value = [...openOrder.value.filter((item) => item !== section), section];
+    } else {
+      openOrder.value = openOrder.value.filter((item) => item !== section);
+    }
     expandedSections.value[section] = open;
   }
 
+  function closeLatestSection() {
+    for (let index = openOrder.value.length - 1; index >= 0; index -= 1) {
+      const key = openOrder.value[index];
+      if (expandedSections.value[key]) {
+        expandedSections.value[key] = false;
+        openOrder.value.splice(index, 1);
+        return true;
+      }
+    }
+    for (const key of (Object.keys(expandedSections.value) as SettingsSectionKey[]).reverse()) {
+      if (expandedSections.value[key]) {
+        expandedSections.value[key] = false;
+        return true;
+      }
+    }
+    return false;
+  }
+
   return {
+    clearHelp,
+    closeLatestSection,
     isMounted,
     isOpen,
     pinnedHelpSection,

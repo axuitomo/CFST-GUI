@@ -124,6 +124,9 @@ func TestCSVRowsFromAnyAndBOMEncoding(t *testing.T) {
 	if !strings.HasPrefix(string(body), "\xEF\xBB\xBF") {
 		t.Fatalf("CSV body does not start with BOM: %q", string(body[:3]))
 	}
+	if !strings.Contains(string(body), "IP 地址,测速端口,已发送,") || !strings.Contains(string(body), "1.1.1.1,2053,0,") {
+		t.Fatalf("CSV body missing 测速端口 column right of IP: %q", string(body))
+	}
 	if got := CountCSVDataRows(body); got != 1 {
 		t.Fatalf("CountCSVDataRows = %d, want 1", got)
 	}

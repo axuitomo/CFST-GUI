@@ -1,9 +1,16 @@
 package sources
 
 import (
+	"context"
+	"net/netip"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 )
@@ -218,5 +225,213 @@ func TestBuildMCISEngineConfigMapsColoFilters(t *testing.T) {
 				t.Fatalf("ColoBlock = %v, want %v", engineCfg.ColoBlock, tt.wantBlock)
 			}
 		})
+	}
+}
+
+func writeMCISTestColoDictionary(t *testing.T) colodict.Paths {
+	t.Helper()
+	paths := colodict.DefaultPaths(filepath.Join(t.TempDir(), "colo"))
+	if err := os.MkdirAll(filepath.Dir(paths.Colo), 0o700); err != nil {
+		t.Fatalf("create colo dir: %v", err)
+	}
+	raw, err := colodict.EncodeColoEntries([]colodict.ColoEntry{
+		{Prefix: netip.MustParsePrefix("104.16.0.0/14"), Colo: "NRT", Country: "JP", City: "Tokyo"},
+		{Prefix: netip.MustParsePrefix("104.20.0.0/14"), Colo: "KIX", Country: "JP", City: "Osaka"},
+		{Prefix: netip.MustParsePrefix("104.24.0.0/14"), Colo: "LHR", Country: "GB", City: "London"},
+		{Prefix: netip.MustParsePrefix("104.28.0.0/14"), Colo: "HKG", Country: "HK", City: "Hong Kong"},
+	})
+	if err != nil {
+		t.Fatalf("EncodeColoEntries returned error: %v", err)
+	}
+	if err := os.WriteFile(paths.Colo, raw, 0o600); err != nil {
+		t.Fatalf("write colo file: %v", err)
+	}
+	return paths
+}
+
+func TestBuildMCISEngineConfigWithColoPathsExpandsCountryCodes(t *testing.T) {
+	paths := writeMCISTestColoDictionary(t)
+	missing := colodict.DefaultPaths(filepath.Join(t.TempDir(), "missing"))
+
+	t.Run("pure colo codes work without dictionary", func(t *testing.T) {
+		cfg := probecore.DefaultProbeConfig()
+		cfg.TraceCFColo = "hkg, nrt"
+		got, err := BuildMCISEngineConfigWithColoPaths(cfg, 20, missing)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := []string{"HKG", "NRT"}; !reflect.DeepEqual(got.ColoAllow, want) {
+			t.Fatalf("ColoAllow = %v, want %v", got.ColoAllow, want)
+		}
+	})
+
+	t.Run("country and mixed codes expand via dictionary", func(t *testing.T) {
+		cfg := probecore.DefaultProbeConfig()
+		cfg.TraceCFColo = "HKG,jp,uk"
+		got, err := BuildMCISEngineConfigWithColoPaths(cfg, 20, paths)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := []string{"HKG", "KIX", "LHR", "NRT"}; !reflect.DeepEqual(got.ColoAllow, want) {
+			t.Fatalf("ColoAllow = %v, want %v", got.ColoAllow, want)
+		}
+	})
+
+	t.Run("deny mode expands country codes to ColoBlock", func(t *testing.T) {
+		cfg := probecore.DefaultProbeConfig()
+		cfg.TraceCFColo = "JP"
+		cfg.TraceCFColoMode = task.ColoFilterModeDeny
+		got, err := BuildMCISEngineConfigWithColoPaths(cfg, 20, paths)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if want := []string{"KIX", "NRT"}; !reflect.DeepEqual(got.ColoBlock, want) || len(got.ColoAllow) != 0 {
+			t.Fatalf("ColoAllow/ColoBlock = %v/%v, want []/%v", got.ColoAllow, got.ColoBlock, want)
+		}
+	})
+
+	t.Run("country code requires dictionary", func(t *testing.T) {
+		cfg := probecore.DefaultProbeConfig()
+		cfg.TraceCFColo = "JP"
+		_, err := BuildMCISEngineConfigWithColoPaths(cfg, 20, missing)
+		if err == nil || !strings.Contains(err.Error(), "COLO 文件不存在") {
+			t.Fatalf("err = %v, want missing COLO dictionary error", err)
+		}
+	})
+
+	t.Run("unmatched token returns error", func(t *testing.T) {
+		cfg := probecore.DefaultProbeConfig()
+		cfg.TraceCFColo = "HKG,TOOLONG"
+		_, err := BuildMCISEngineConfigWithColoPaths(cfg, 20, paths)
+		if err == nil || !strings.Contains(err.Error(), "未匹配") {
+			t.Fatalf("err = %v, want unmatched token error", err)
+		}
+	})
+}
+
+func TestResolveMCISSourceColoFilters(t *testing.T) {
+	paths := writeMCISTestColoDictionary(t)
+
+	tests := []struct {
+		name           string
+		phase          string
+		globalRaw      string
+		globalMode     string
+		sourceRaw      string
+		sourceMode     string
+		wantAllow      []string
+		wantBlock      []string
+		wantImpossible bool
+	}{
+		{
+			name:       "stage2 allow intersection expands country codes",
+			phase:      probecore.SourceColoFilterPhaseStage2,
+			globalRaw:  "JP,HKG",
+			globalMode: task.ColoFilterModeAllow,
+			sourceRaw:  "JP",
+			sourceMode: task.ColoFilterModeAllow,
+			wantAllow:  []string{"KIX", "NRT"},
+		},
+		{
+			name:           "stage2 disjoint allow returns impossible",
+			phase:          probecore.SourceColoFilterPhaseStage2,
+			globalRaw:      "JP",
+			globalMode:     task.ColoFilterModeAllow,
+			sourceRaw:      "HKG",
+			sourceMode:     task.ColoFilterModeAllow,
+			wantImpossible: true,
+		},
+		{
+			name:       "stage2 global allow minus source deny",
+			phase:      probecore.SourceColoFilterPhaseStage2,
+			globalRaw:  "JP",
+			globalMode: task.ColoFilterModeAllow,
+			sourceRaw:  "KIX",
+			sourceMode: task.ColoFilterModeDeny,
+			wantAllow:  []string{"NRT"},
+		},
+		{
+			name:       "stage2 global deny plus source allow",
+			phase:      probecore.SourceColoFilterPhaseStage2,
+			globalRaw:  "NRT",
+			globalMode: task.ColoFilterModeDeny,
+			sourceRaw:  "JP",
+			sourceMode: task.ColoFilterModeAllow,
+			wantAllow:  []string{"KIX"},
+		},
+		{
+			name:       "stage2 deny union",
+			phase:      probecore.SourceColoFilterPhaseStage2,
+			globalRaw:  "HKG",
+			globalMode: task.ColoFilterModeDeny,
+			sourceRaw:  "JP",
+			sourceMode: task.ColoFilterModeDeny,
+			wantBlock:  []string{"HKG", "KIX", "NRT"},
+		},
+		{
+			name:       "precheck phase keeps only global filter for MCIS",
+			phase:      probecore.SourceColoFilterPhasePrecheck,
+			globalRaw:  "JP",
+			globalMode: task.ColoFilterModeAllow,
+			sourceRaw:  "HKG",
+			sourceMode: task.ColoFilterModeAllow,
+			wantAllow:  []string{"KIX", "NRT"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := probecore.DefaultProbeConfig()
+			cfg.SourceColoFilterPhase = tt.phase
+			cfg.TraceCFColo = tt.globalRaw
+			cfg.TraceCFColoMode = tt.globalMode
+			source := contracts.Source{Name: "mcis", ColoFilter: tt.sourceRaw, ColoFilterMode: tt.sourceMode}
+
+			allow, block, impossible, err := resolveMCISSourceColoFilters(cfg, source, paths)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if impossible != tt.wantImpossible {
+				t.Fatalf("impossible = %v, want %v", impossible, tt.wantImpossible)
+			}
+			if !reflect.DeepEqual(allow, tt.wantAllow) {
+				t.Fatalf("allow = %v, want %v", allow, tt.wantAllow)
+			}
+			if !reflect.DeepEqual(block, tt.wantBlock) {
+				t.Fatalf("block = %v, want %v", block, tt.wantBlock)
+			}
+		})
+	}
+}
+
+func TestRunMCISSearchCandidatesContextWithOptionsHandlesDictionaryAndEmptyIntersection(t *testing.T) {
+	paths := writeMCISTestColoDictionary(t)
+	missing := colodict.DefaultPaths(filepath.Join(t.TempDir(), "missing"))
+
+	cfg := probecore.DefaultProbeConfig()
+	cfg.TraceCFColo = "JP"
+	_, _, err := RunMCISSearchCandidatesContextWithOptions(context.Background(), []string{"1.1.1.0/24"}, contracts.Source{Name: "cf"}, cfg, 10, MCISSearchOptions{
+		ColoDictionaryPaths: missing,
+	})
+	if err == nil || !strings.Contains(err.Error(), "COLO 文件不存在") {
+		t.Fatalf("err = %v, want missing COLO dictionary error", err)
+	}
+
+	cfg.SourceColoFilterPhase = probecore.SourceColoFilterPhaseStage2
+	candidates, warnings, err := RunMCISSearchCandidatesContextWithOptions(context.Background(), []string{"1.1.1.0/24"}, contracts.Source{
+		Name:           "cf",
+		ColoFilter:     "HKG",
+		ColoFilterMode: task.ColoFilterModeAllow,
+	}, cfg, 10, MCISSearchOptions{
+		ColoDictionaryPaths: paths,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error for empty intersection: %v", err)
+	}
+	if len(candidates) != 0 {
+		t.Fatalf("candidates = %#v, want empty", candidates)
+	}
+	if !strings.Contains(strings.Join(warnings, "\n"), "交集为空") {
+		t.Fatalf("warnings = %#v, want empty intersection warning", warnings)
 	}
 }

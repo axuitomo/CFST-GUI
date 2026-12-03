@@ -28,6 +28,12 @@
       - text: ""
     - text: 综合 0 行
     - img
+  - group:
+    - heading "隐藏界面" [level=3]:
+      - img
+      - text: ""
+    - text: 全部显示
+    - img
   - heading "数据与存储 查看说明" [level=3]:
     - text: ""
     - button "查看说明":

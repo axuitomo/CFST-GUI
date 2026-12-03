@@ -1,8 +1,9 @@
 <script setup vapor lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { PhCaretDown } from "@phosphor-icons/vue";
 import type { AppInfo } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
+import { registerAndroidSubLayer } from "../../composables/useAndroidBackHandler";
 
 const props = defineProps<{
   appInfo: AppInfo;
@@ -10,7 +11,23 @@ const props = defineProps<{
 }>();
 
 const PROBE_SPEED_PRESETS = [5, 15, 50] as const;
+const stageDetailsRef = ref<HTMLDetailsElement | null>(null);
 const probeStage3TuningOpen = ref(false);
+let unregisterBackSubLayer: (() => void) | null = null;
+onMounted(() => {
+  unregisterBackSubLayer = registerAndroidSubLayer("settings", () => {
+    const stageDetails = stageDetailsRef.value;
+    if (!probeStage3TuningOpen.value || !stageDetails?.open || stageDetails.parentElement?.closest("details:not([open])")) {
+      return false;
+    }
+    probeStage3TuningOpen.value = false;
+    return true;
+  });
+});
+onBeforeUnmount(() => {
+  unregisterBackSubLayer?.();
+  unregisterBackSubLayer = null;
+});
 const probeMinSpeedMbps = computed(() => Math.round(props.settings.minDownloadMBs * 8));
 
 const isAndroidApp = computed(() => props.appInfo.platform === "android");
@@ -31,7 +48,7 @@ const downloadProtocolHint = computed(() => {
 </script>
 
 <template>
-  <details class="probe-stage border-b border-slate-200 last:border-b-0">
+  <details ref="stageDetailsRef" class="probe-stage border-b border-slate-200 last:border-b-0">
     <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
       <span class="min-w-0">
         <span class="block text-sm font-semibold text-slate-800">第三阶段 · 文件测速与结果</span>

@@ -79,7 +79,7 @@ func EncodeProbeRowsCSVWithEncoding(rows []probecore.ProbeRow, csvEncoding strin
 		buffer.Write(bom)
 	}
 	writer := csv.NewWriter(buffer)
-	if err := writer.Write([]string{"IP 地址", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}); err != nil {
+	if err := writer.Write([]string{"IP 地址", "测速端口", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}); err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
@@ -92,6 +92,7 @@ func EncodeProbeRowsCSVWithEncoding(rows []probecore.ProbeRow, csvEncoding strin
 		}
 		record := []string{
 			row.IP,
+			formatOptionalInt(row.TestPort),
 			strconv.Itoa(row.Sended),
 			strconv.Itoa(row.Received),
 			strconv.FormatFloat(row.LossRate, 'f', 2, 64),

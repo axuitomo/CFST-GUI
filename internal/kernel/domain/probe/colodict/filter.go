@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -53,6 +54,28 @@ func LookupColo(entries []ColoEntry, rawIP string) string {
 		}
 	}
 	return ""
+}
+
+// ResolveConfiguredColos 解析并校验配置中的国家/COLO 筛选词，将 2 位国家码（含 UK->GB）
+// 展开为 COLO 列表并与直接指定的 3 位机场码去重排序后返回。
+func ResolveConfiguredColos(paths Paths, raw string, label string) ([]string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	resolved, unmatched, err := ResolveTokensToColos(paths, raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s需要先更新/处理 COLO 词典：%w", label, err)
+	}
+	if len(unmatched) > 0 {
+		slices.Sort(unmatched)
+		return nil, fmt.Errorf("%s包含未匹配的国家/COLO 筛选词：%s", label, strings.Join(unmatched, ", "))
+	}
+	result := make([]string, 0, len(resolved))
+	for code := range resolved {
+		result = append(result, code)
+	}
+	slices.Sort(result)
+	return result, nil
 }
 
 func ResolveTokensToColos(paths Paths, raw string) (map[string]struct{}, []string, error) {

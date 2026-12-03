@@ -433,11 +433,38 @@ func TestExportCsvAppendAlignsLegacyRowWithoutCountryColumn(t *testing.T) {
 	if !strings.HasSuffix(lines[0], "地区码,国家/地区,追踪延迟(ms),备注") {
 		t.Fatalf("header was not aligned:\n%s", lines[0])
 	}
-	if want := "1.1.1.1,4,4,0.00,10.00,20.00,25.00,SJC,美国,5.00,旧备注"; lines[1] != want {
+	if !strings.HasPrefix(lines[0], "IP 地址,测速端口,已发送,") {
+		t.Fatalf("header missing test port column right of IP:\n%s", lines[0])
+	}
+	if want := "1.1.1.1,,4,4,0.00,10.00,20.00,25.00,SJC,美国,5.00,旧备注"; lines[1] != want {
 		t.Fatalf("legacy row = %q, want %q", lines[1], want)
 	}
-	if want := "104.16.9.9,4,4,0.00,99.00,50.00,60.00,HKG,中国香港,12.00,"; lines[2] != want {
+	if want := "104.16.9.9,,4,4,0.00,99.00,50.00,60.00,HKG,中国香港,12.00,"; lines[2] != want {
 		t.Fatalf("appended row = %q, want %q", lines[2], want)
+	}
+}
+
+func TestExportCsvWritesTestPortRightOfIPAddress(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "port.csv")
+	item := csvTestData("1.1.1.1")
+	item.TestPort = 2053
+	writer := CSVWriter{Path: output, Encoding: CSVEncodingUTF8}
+	if err := writer.ExportContext(context.Background(), []CloudflareIPData{item}); err != nil {
+		t.Fatalf("ExportContext returned error: %v", err)
+	}
+	raw, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatalf("ReadFile returned error: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("line count = %d, want 2\n%s", len(lines), string(raw))
+	}
+	if !strings.HasPrefix(lines[0], "IP 地址,测速端口,已发送,") {
+		t.Fatalf("header = %q, want IP 地址,测速端口 prefix", lines[0])
+	}
+	if !strings.HasPrefix(lines[1], "1.1.1.1,2053,3,") {
+		t.Fatalf("row = %q, want 1.1.1.1,2053 prefix", lines[1])
 	}
 }
 

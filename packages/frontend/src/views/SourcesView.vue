@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { PhCaretDown, PhCaretUp, PhDatabase, PhDotsThreeVertical, PhEye, PhFloppyDisk, PhFolderOpen, PhTrash } from "@phosphor-icons/vue";
+import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
 import { sourceUrlCdnSwitch } from "../lib/sources/urls";
 import type { ColoFilterMode, SourceIPMode, SourceKind } from "../lib/bridge";
 import type { SourceGroupIPMode } from "../lib/sources/groups";
@@ -380,13 +381,46 @@ function handleWindowScroll(event: Event) {
   }
 }
 
+let unregisterAndroidBack: (() => void) | null = null;
+
+function handleSourcesAndroidBack(): boolean {
+  if (openMenuId.value) {
+    openMenuId.value = null;
+    return true;
+  }
+  if (expandedSourceIds.value.size > 0) {
+    const expandedList = [...expandedSourceIds.value];
+    const lastId = expandedList[expandedList.length - 1];
+    if (lastId) {
+      setSourceExpanded(lastId, false);
+      return true;
+    }
+  }
+  if (visiblePreviewSourceIds.value.size > 0) {
+    visiblePreviewSourceIds.value = new Set();
+    return true;
+  }
+  if (sourceGroupExpanded.value) {
+    sourceGroupExpanded.value = false;
+    return true;
+  }
+  if (sourceProfilesExpanded.value) {
+    sourceProfilesExpanded.value = false;
+    return true;
+  }
+  return false;
+}
+
 onMounted(() => {
   window.addEventListener("pointerdown", handleWindowPointerDown, true);
   window.addEventListener("keydown", handleWindowKeydown, true);
   window.addEventListener("scroll", handleWindowScroll, true);
+  unregisterAndroidBack = registerAndroidBackHandler("sources", handleSourcesAndroidBack);
 });
 
 onBeforeUnmount(() => {
+  unregisterAndroidBack?.();
+  unregisterAndroidBack = null;
   closeAllSourceMenus();
   window.removeEventListener("pointerdown", handleWindowPointerDown, true);
   window.removeEventListener("keydown", handleWindowKeydown, true);

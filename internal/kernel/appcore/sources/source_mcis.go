@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	mcisengine "github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/mcis/engine"
 	mcisprobe "github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/mcis/probe"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
@@ -40,7 +41,19 @@ func RunMCISSearchCandidatesContext(ctx context.Context, tokens []string, source
 	return RunMCISSearchCandidatesContextWithProgress(ctx, tokens, source, cfg, limit, nil)
 }
 
+// MCISSearchOptions 控制 MICS 抽样执行时的附加配置与进度回调。
+type MCISSearchOptions struct {
+	ColoDictionaryPaths colodict.Paths
+	OnProgress          func(mcisengine.Progress)
+}
+
 func RunMCISSearchCandidatesContextWithProgress(ctx context.Context, tokens []string, source contracts.Source, cfg probecore.ProbeConfig, limit int, onProgress func(mcisengine.Progress)) ([]probecore.MCISCandidate, []string, error) {
+	return RunMCISSearchCandidatesContextWithOptions(ctx, tokens, source, cfg, limit, MCISSearchOptions{
+		OnProgress: onProgress,
+	})
+}
+
+func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []string, source contracts.Source, cfg probecore.ProbeConfig, limit int, options MCISSearchOptions) ([]probecore.MCISCandidate, []string, error) {
 	if limit <= 0 {
 		return nil, nil, nil
 	}
@@ -49,8 +62,14 @@ func RunMCISSearchCandidatesContextWithProgress(ctx context.Context, tokens []st
 		return nil, nil, errors.New("MICS抽样没有可用的 CIDR/IP 输入")
 	}
 
-	mcisCfg := BuildMCISEngineConfigForCIDRs(cfg, limit, cidrs)
-	mcisCfg.OnProgress = onProgress
+	mcisCfg, impossible, err := buildMCISEngineConfigForSource(cfg, source, limit, cidrs, options.ColoDictionaryPaths)
+	if err != nil {
+		return nil, nil, err
+	}
+	if impossible {
+		return nil, []string{fmt.Sprintf("输入源 %s 的 MICS抽样 COLO 筛选条件交集为空，未抽取候选。", SourceName(source))}, nil
+	}
+	mcisCfg.OnProgress = options.OnProgress
 	probeCfg, warnings := BuildMCISProbeConfig(cfg)
 	engine := mcisengine.New(mcisCfg, probeCfg)
 
@@ -92,7 +111,27 @@ func BuildMCISEngineConfig(cfg probecore.ProbeConfig, limit int) mcisengine.Conf
 	return BuildMCISEngineConfigForCIDRs(cfg, limit, nil)
 }
 
+func BuildMCISEngineConfigWithColoPaths(cfg probecore.ProbeConfig, limit int, coloPaths colodict.Paths) (mcisengine.Config, error) {
+	return BuildMCISEngineConfigForCIDRsWithColoPaths(cfg, limit, nil, coloPaths)
+}
+
 func BuildMCISEngineConfigForCIDRs(cfg probecore.ProbeConfig, limit int, cidrs []string) mcisengine.Config {
+	mcisCfg := buildMCISEngineConfigBase(cfg, limit, cidrs)
+	applyMCISColoFilter(&mcisCfg, cfg.TraceCFColoMode, task.ParseColoAllowList(cfg.TraceCFColo))
+	return mcisCfg
+}
+
+func BuildMCISEngineConfigForCIDRsWithColoPaths(cfg probecore.ProbeConfig, limit int, cidrs []string, coloPaths colodict.Paths) (mcisengine.Config, error) {
+	mcisCfg := buildMCISEngineConfigBase(cfg, limit, cidrs)
+	colos, err := colodict.ResolveConfiguredColos(coloPaths, cfg.TraceCFColo, "MICS抽样全局 COLO 筛选")
+	if err != nil {
+		return mcisengine.Config{}, err
+	}
+	applyMCISColoFilter(&mcisCfg, cfg.TraceCFColoMode, colos)
+	return mcisCfg, nil
+}
+
+func buildMCISEngineConfigBase(cfg probecore.ProbeConfig, limit int, cidrs []string) mcisengine.Config {
 	mcisCfg := mcisengine.DefaultConfig()
 	mcisCfg.TopN = limit
 	mcisCfg.Budget = mcisSamplingBudget(cfg.MCISBudget, limit, cidrs)
@@ -102,12 +141,6 @@ func BuildMCISEngineConfigForCIDRs(cfg probecore.ProbeConfig, limit int, cidrs [
 	}
 	mcisCfg.Heads = clampInt(maxInt(limit/256, 4), 4, 8)
 	mcisCfg.Beam = clampInt(maxInt(limit/64, 24), 24, 48)
-	colos := task.ParseColoAllowList(cfg.TraceCFColo)
-	if task.NormalizeColoFilterMode(cfg.TraceCFColoMode) == task.ColoFilterModeDeny {
-		mcisCfg.ColoBlock = colos
-	} else {
-		mcisCfg.ColoAllow = colos
-	}
 	mcisCfg.Verbose = false
 	return mcisCfg
 }

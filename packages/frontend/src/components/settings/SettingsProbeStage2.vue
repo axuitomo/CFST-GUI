@@ -4,24 +4,16 @@ import { PhCaretDown } from "@phosphor-icons/vue";
 import type { TraceColoMode } from "../../lib/bridge";
 import { deriveTraceURL } from "../../lib/config/settingsForm";
 import type { SettingsForm } from "../../lib/config/settingsForm";
+import { appendRegionPresetCodes, parseRegionCodes } from "../../lib/results/regionPresets";
+import RegionPresetChips from "../ui/RegionPresetChips.vue";
 import { coloModeLabel } from "./types";
 
 const props = defineProps<{
   settings: SettingsForm;
 }>();
 
-const PROBE_REGION_PRESETS = [
-  { label: "亚太优选", codes: ["JP", "HKG", "SG", "TW", "KR"] },
-  { label: "美西", codes: ["LAX", "SJC", "SEA"] },
-] as const;
-
 const probeRegionDraft = ref("");
-const probeRegionCodes = computed(() =>
-  props.settings.probeTraceCfColo
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .map((code) => code.toUpperCase()),
-);
+const probeRegionCodes = computed(() => parseRegionCodes(props.settings.probeTraceCfColo));
 
 function switchProbeTraceColoMode(mode: TraceColoMode) {
   props.settings.probeTraceColoMode = mode;
@@ -64,7 +56,7 @@ function removeProbeRegionCode(code: string) {
 }
 
 function applyProbeRegionPreset(codes: readonly string[]) {
-  setProbeRegionCodes([...probeRegionCodes.value, ...codes]);
+  props.settings.probeTraceCfColo = appendRegionPresetCodes(props.settings.probeTraceCfColo, codes);
 }
 </script>
 
@@ -186,7 +178,7 @@ function applyProbeRegionPreset(codes: readonly string[]) {
               <button type="button" class="rounded-full px-3 py-1.5 text-xs font-semibold transition" :class="settings.probeTraceCfColoMode === 'allow' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'" @click="settings.probeTraceCfColoMode = 'allow'">白名单</button>
               <button type="button" class="rounded-full px-3 py-1.5 text-xs font-semibold transition" :class="settings.probeTraceCfColoMode === 'deny' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'" @click="settings.probeTraceCfColoMode = 'deny'">黑名单</button>
             </span>
-            <button v-for="preset in PROBE_REGION_PRESETS" :key="preset.label" type="button" class="probe-chip" @click="applyProbeRegionPreset(preset.codes)">+ {{ preset.label }}</button>
+            <RegionPresetChips @select="applyProbeRegionPreset" />
           </div>
         </div>
         <div class="probe-tags">

@@ -1,8 +1,10 @@
 <script setup vapor lang="ts">
 import type { ColoFilterMode, SourceIPMode } from "../../lib/bridge";
 import type { SourceGroupIPMode } from "../../lib/sources/groups";
+import { appendRegionPresetCodes } from "../../lib/results/regionPresets";
+import RegionPresetChips from "./RegionPresetChips.vue";
 
-defineProps<{ mode: SourceGroupIPMode; canCopy: boolean; coloFilter: string; coloFilterMode: ColoFilterMode | "" }>();
+const props = defineProps<{ mode: SourceGroupIPMode; canCopy: boolean; coloFilter: string; coloFilterMode: ColoFilterMode | "" }>();
 const emit = defineEmits<{
   (event: "mode-change", mode: SourceIPMode): void;
   (event: "colo-filter-change", filter: string): void;
@@ -19,6 +21,9 @@ function changeColoMode(mode: ColoFilterMode) {
 function changeColoFilter(event: Event) {
   emit("colo-filter-change", (event.target as HTMLInputElement).value);
 }
+function applyRegionPreset(codes: readonly string[]) {
+  emit("colo-filter-change", appendRegionPresetCodes(props.coloFilter, codes));
+}
 </script>
 
 <template>
@@ -31,10 +36,13 @@ function changeColoFilter(event: Event) {
         <option value="mcis">MICS 抽样</option>
       </select>
     </label>
-    <label class="min-w-0">
-      <span class="ui-label">节点筛选（可选）</span>
-      <input :value="coloFilter" placeholder="JP,HKG,NRT,US,UK" type="text" class="ui-field h-11 font-mono" @input="changeColoFilter" />
-    </label>
+    <div class="min-w-0 space-y-2">
+      <label class="block min-w-0">
+        <span class="ui-label">节点筛选（可选）</span>
+        <input :value="coloFilter" placeholder="JP,HKG,NRT,US,UK" type="text" class="ui-field h-11 font-mono" @input="changeColoFilter" />
+      </label>
+      <RegionPresetChips @select="applyRegionPreset" />
+    </div>
     <div class="flex min-w-0 items-center justify-between gap-3">
       <div class="flex shrink-0 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1" role="group" aria-label="节点筛选模式">
         <button type="button" class="ui-button h-9 px-3" :class="coloFilterMode === 'allow' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'" @click="changeColoMode('allow')">白名单</button>
