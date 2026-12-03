@@ -2,6 +2,17 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [2.2.6] - 2026-12-03
+
+本版聚焦桌面/移动视图切换无叠影与并发竞态治理、跨端在线更新平台校验与高 DPI 端隔离、Android targetSDK 37 原生生命周期与存储安全加固，以及构建与 CI 工具链稳健性提升。
+
+### 修复
+
+- **视图切换重影与并发竞态修复**：隔离 `ViewTransition` 的 `root` 组默认交叉动画并仅保留内容区单向无叠影过渡，切页前中断未完成过渡并等待 `nextTick` 落定 DOM；为 `useNavigation` 增加递增序列号防止离页自动保存后倒挂覆盖目标页，桌面端切页自动复位滚动区 `scrollTop` 并升级 `scrollbar-gutter: stable both-edges`；为 DNS 记录/子域名查询与结果页分页加载补齐请求令牌与并发锁。
+- **跨端在线更新适配与端隔离**：修正 `updatecore.DefaultReleaseAssetName("android", "arm64")` 为 `cfst-gui-android-arm64-v8a-release.apk`；在单次 `/releases/latest` 检查中根据资产列表标记当前平台是否受支持（`platform_supported`），对 Linux/Docker 等非直装资产平台在前端禁用直装按钮并引导前往发布页或 Docker 镜像更新；Android 端隐藏「UI 尺寸设置」面板并跳过对应返回键折叠，同时校准桌面高 DPI 视口同步口径。
+- **Android 生命周期、手势返回与存储安全加固**：同步维护前端 `canInterceptBack` 状态驱动 `OnBackPressedCallback.isEnabled`（含非首页 Tab 回退至看板），改用纯 CSS `safe-area-inset`（辅以原生 dp 兜底）处理全面屏安全区；`ProbeForegroundService` 实现 `onTimeout` 与 `onDestroy` 终态事件补发，捕获 `ForegroundServiceStartNotAllowedException`，并在前端切回前台时与原生运行态对账消除假运行状态；收敛 `AndroidTargetOpener.openLocalDirectory` 避免越界触发 `FileProvider`，为应用内 APK 安装补齐 `canRequestPackageInstalls()` 引导与 `MainActivity.onResume()` 一次性续接，并在持久化新 SAF 目录授权时释放过期旧授权。
+- **16KB 页对齐检测与 CI 构建重试**：修复 `check-android-page-alignment.sh` 仅匹配单个 `LOAD` 段的假阳性问题并扫描 APK 内全部原生 `.so`；Android Gradle 仓库与许可报告脚本优先接入 Google Maven Central GCS 镜像，构建脚本统一通过 `cfst_run_gradlew_with_retry` 对瞬态网络与 429 限流执行指数退避重试。
+
 ## [2.2.5] - 2026-12-03
 
 本版上线三级金丝雀运维调度、默认 IPv4/IPv6 输入组、CSV 测速端口列与在线更新进度反馈，并对输入源管理交互、全站浮层与弹窗一致性、并发保存竞态以及 Android 返回手势与软键盘避让进行了全面重构与加固。
