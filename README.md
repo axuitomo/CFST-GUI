@@ -3,7 +3,7 @@
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261103-f36f45?style=flat-square)](https://wails.io/)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-%E9%A2%91%E9%81%93%E7%A7%81%E4%BF%A1-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/axuitomo_pindao?direct)
+[![Telegram](https://img.shields.io/badge/Telegram-%E9%A2%91%E9%81%93%E7%A7%81%E4%BF%A1-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/CFSTGUI)
 
 **简体中文** | [English](README.en.md)
 
@@ -165,7 +165,7 @@ bash scripts/checks/release-preflight.sh <version>   # 发版前检查
 
 ## 联系方式
 
-Telegram 频道私信：<https://t.me/axuitomo_pindao?direct>
+Telegram 频道私信：<https://t.me/CFSTGUI>
 
 ## 致谢与参考
 

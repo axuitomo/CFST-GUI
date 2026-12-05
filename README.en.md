@@ -3,7 +3,7 @@
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261103-f36f45?style=flat-square)](https://wails.io/)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-Channel%20DM-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/axuitomo_pindao?direct)
+[![Telegram](https://img.shields.io/badge/Telegram-Channel%20DM-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/CFSTGUI)
 
 [简体中文](README.md) | **English**
 
@@ -164,7 +164,7 @@ Fields missing from old configs are filled with current defaults on read. Unknow
 
 ## Contact
 
-Telegram channel direct message: <https://t.me/axuitomo_pindao?direct>
+Telegram channel direct message: <https://t.me/CFSTGUI>
 
 ## Acknowledgements
 
