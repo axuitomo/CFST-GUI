@@ -846,6 +846,7 @@ pre {
     }
   }
 }
+
 /* 折叠/展开只过渡容器高度，避免内容淡入与布局变化叠加造成闪烁。 */
 details.ui-collapse {
   interpolate-size: allow-keywords;
