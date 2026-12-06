@@ -805,6 +805,7 @@ func (fn roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) 
 func TestUploadNotificationStatusLabelsUseIcons(t *testing.T) {
 	cases := map[string]string{
 		notify.UploadNotificationStatusCompleted:   "✅ 成功",
+		notify.UploadNotificationStatusHalfSuccess: "🟡 半成功",
 		notify.UploadNotificationStatusFailed:      "❌ 失败",
 		notify.UploadNotificationStatusPartial:     "⚠️ 部分成功",
 		notify.UploadNotificationStatusAborted:     "🚫 熔断/终止",
@@ -819,6 +820,27 @@ func TestUploadNotificationStatusLabelsUseIcons(t *testing.T) {
 	// 旧配置/旧代码写进来的取消状态按终止处理，不再显示成「跳过」。
 	if got := notify.NormalizeUploadNotificationStatus("cancelled"); got != notify.UploadNotificationStatusAborted {
 		t.Fatalf("normalize(cancelled) = %q, want aborted", got)
+	}
+}
+
+func TestUploadNotificationHalfSuccessOverallAndNoFailureAlert(t *testing.T) {
+	notification := notify.BuildUploadNotification(notify.UploadNotificationInput{
+		CreatedAt: time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC),
+		Providers: []contracts.UploadProviderResult{
+			{Label: "Cloudflare", Provider: DNSProviderCloudflare, Status: notify.UploadNotificationStatusHalfSuccess, UploadCount: 2},
+			{Label: "GitHub", Provider: "github", Status: notify.UploadNotificationStatusCompleted, UploadCount: 2},
+		},
+		Source: notify.UploadNotificationSourcePostProbePush,
+	})
+	if notification.Status != notify.UploadNotificationStatusHalfSuccess {
+		t.Fatalf("Status = %q, want half_success", notification.Status)
+	}
+	if notify.UploadNotificationHasFailure(notification) {
+		t.Fatal("half_success notification must not trigger failure alert")
+	}
+	text := notify.UploadNotificationText(notification)
+	if !strings.Contains(text, "状态：🟡 半成功") || !strings.Contains(text, "上传流程半成功（实际推送数量低于设定目标）。") {
+		t.Fatalf("notification text = %q, want half_success status and message", text)
 	}
 }
 

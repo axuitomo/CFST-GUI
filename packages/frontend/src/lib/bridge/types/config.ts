@@ -1,5 +1,5 @@
 import type { CloudflareRoutingRuleSnapshot, DNSProviderSnapshot } from "./dns";
-import type { CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, TelegramRecipientMode, ThemeMode, TraceColoMode } from "./enums";
+import type { CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, TelegramRecipientMode, ThemeMode, TraceColoMode } from "./enums";
 import type { ProbeNumericTriple, ProbeStageLimits, ProbeThresholds, ProbeTimeouts } from "./probe";
 import type { SourceConfig } from "./sources";
 import type { UploadNotification } from "./task";
@@ -125,6 +125,7 @@ export interface ConfigSnapshot {
     format?: string;
     github: GitHubConfigSnapshot;
     overwrite?: string;
+    port_policy: ExportPortPolicy;
     target_dir: string;
     target_uri?: string;
   };
@@ -197,6 +198,7 @@ export interface ConfigSnapshot {
     auto_github_export: boolean;
     config_source: string;
     cooldown_minutes: number;
+    disable_level3_during_peak_hours: boolean;
     enabled: boolean;
     level1_fail_threshold: number;
     level1_interval_minutes: number;

@@ -9,6 +9,7 @@ import (
 	"net"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -273,6 +274,11 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 		return result, nil
 	}
 
+	type reconcileMutation struct {
+		operation string
+		record    Record
+	}
+	mutations := make([]reconcileMutation, 0, len(desired))
 	obsolete := make([]Record, 0)
 	for _, recordType := range []string{RecordTypeA, RecordTypeAAAA} {
 		existingOfType := recordsByType(existing, recordType)
@@ -283,18 +289,12 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 		for _, record := range recordsByType(desired, recordType) {
 			matches := byContent[record.Content]
 			if len(matches) == 0 {
-				if _, err := backend.CreateRecord(ctx, record); err != nil {
-					return result, &OperationError{Operation: OperationCreate, Err: err}
-				}
-				result.Summary.Created++
+				mutations = append(mutations, reconcileMutation{operation: OperationCreate, record: record})
 				continue
 			}
 			keep := matches[0]
 			if !backend.EquivalentRecord(keep, record) {
-				if _, err := backend.UpdateRecord(ctx, mergeRecord(keep, record)); err != nil {
-					return result, &OperationError{Operation: OperationUpdate, Err: err}
-				}
-				result.Summary.Updated++
+				mutations = append(mutations, reconcileMutation{operation: OperationUpdate, record: mergeRecord(keep, record)})
 			}
 			obsolete = append(obsolete, matches[1:]...)
 			delete(byContent, record.Content)
@@ -303,13 +303,95 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 			obsolete = append(obsolete, matches...)
 		}
 	}
-	for _, record := range obsolete {
-		if err := backend.DeleteRecord(ctx, record); err != nil {
-			return result, &OperationError{Operation: OperationDelete, Err: err}
+
+	const maxReconcileConcurrency = 4
+	if err := runParallelMutations(ctx, maxReconcileConcurrency, len(mutations), func(runCtx context.Context, index int) *OperationError {
+		item := mutations[index]
+		if item.operation == OperationCreate {
+			if _, err := backend.CreateRecord(runCtx, item.record); err != nil {
+				return &OperationError{Operation: OperationCreate, Err: err}
+			}
+			return nil
 		}
+		if _, err := backend.UpdateRecord(runCtx, item.record); err != nil {
+			return &OperationError{Operation: OperationUpdate, Err: err}
+		}
+		return nil
+	}, func(index int) {
+		if mutations[index].operation == OperationCreate {
+			result.Summary.Created++
+		} else {
+			result.Summary.Updated++
+		}
+	}); err != nil {
+		return result, err
+	}
+	if err := runParallelMutations(ctx, maxReconcileConcurrency, len(obsolete), func(runCtx context.Context, index int) *OperationError {
+		if err := backend.DeleteRecord(runCtx, obsolete[index]); err != nil {
+			return &OperationError{Operation: OperationDelete, Err: err}
+		}
+		return nil
+	}, func(int) {
 		result.Summary.Deleted++
+	}); err != nil {
+		return result, err
 	}
 	return result, nil
+}
+
+func runParallelMutations(parent context.Context, limit, count int, fn func(context.Context, int) *OperationError, onSuccess func(int)) error {
+	if count <= 0 {
+		return nil
+	}
+	if count == 1 || limit <= 1 {
+		for index := 0; index < count; index++ {
+			if opErr := fn(parent, index); opErr != nil {
+				return opErr
+			}
+			onSuccess(index)
+		}
+		return nil
+	}
+	runCtx, cancel := context.WithCancel(parent)
+	defer cancel()
+	workers := min(count, limit)
+	jobs := make(chan int, count)
+	for index := 0; index < count; index++ {
+		jobs <- index
+	}
+	close(jobs)
+
+	var mu sync.Mutex
+	var firstErr *OperationError
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for worker := 0; worker < workers; worker++ {
+		go func() {
+			defer wg.Done()
+			for index := range jobs {
+				if runCtx.Err() != nil {
+					return
+				}
+				opErr := fn(runCtx, index)
+				mu.Lock()
+				if opErr != nil {
+					if firstErr == nil {
+						firstErr = opErr
+						cancel()
+					}
+					mu.Unlock()
+					return
+				}
+				onSuccess(index)
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return firstErr
+	}
+	return nil
 }
 
 // mergeRecord keeps the platform identity of the existing record while taking

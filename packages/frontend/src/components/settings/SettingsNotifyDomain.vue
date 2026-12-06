@@ -31,7 +31,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? `
             <PhQuestion size="13" />
           </button>
         </h3>
-        <p class="settings-domain-copy">Telegram、Webhook 和邮件可报告手动推送、测速后自动上传及定时任务的上传结论；也可提示任务失败。</p>
+        <p class="settings-domain-copy">Telegram、Webhook 和邮件可报告手动推送、测速后自动上传及定时任务的上传结论（含成功、半成功、部分成功、跳过、失败、熔断/终止）；也可提示任务失败。</p>
       </div>
     </div>
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

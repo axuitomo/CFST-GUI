@@ -9,6 +9,7 @@ export type { CloudflareRoutingRuleSnapshot, DNSProviderSnapshot, DNSSubdomainLi
 export type { ConfigSnapshot, GitHubConfigSnapshot, SchedulerStatus, SourceProfileItem, SourceProfileStore, SourceProfileUpdatePayload } from "./types/config";
 export type {
   CSVEncoding,
+  ExportPortPolicy,
   ColoFilterMode,
   DNSProviderKind,
   DebugLogMode,

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -41,6 +42,7 @@ func TestPushReconcilesRecordsAtResolvedDomain(t *testing.T) {
 		{RecordID: 13, Name: "www", Type: "A", Value: "9.9.9.9", TTL: 600, Line: DefaultLine},
 	}
 	var created, updated, deleted int
+	var mu sync.Mutex
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), algorithm+" Credential=test-id/") {
 			t.Errorf("unexpected authorization: %q", r.Header.Get("Authorization"))
@@ -57,24 +59,32 @@ func TestPushReconcilesRecordsAtResolvedDomain(t *testing.T) {
 			if body["Domain"] != "example.com" {
 				t.Errorf("Domain = %v", body["Domain"])
 			}
+			mu.Lock()
+			snapshot := append([]apiRecord(nil), records...)
+			mu.Unlock()
 			writeResponse(t, w, map[string]any{
-				"RecordCountInfo": map[string]any{"TotalCount": len(records)},
-				"RecordList":      records,
+				"RecordCountInfo": map[string]any{"TotalCount": len(snapshot)},
+				"RecordList":      snapshot,
 			})
 		case "CreateRecord":
-			created++
 			if body["SubDomain"] != "api" || body["Domain"] != "example.com" || body["RecordLine"] != DefaultLine {
 				t.Errorf("CreateRecord body: %#v", body)
 			}
+			mu.Lock()
+			created++
 			id := int64(100 + created)
 			records = append(records, apiRecord{RecordID: id, Name: "api", Type: str(body["RecordType"]), Value: str(body["Value"]), TTL: int(body["TTL"].(float64)), Line: DefaultLine})
+			mu.Unlock()
 			writeResponse(t, w, map[string]any{"RecordId": id})
 		case "ModifyRecord":
+			mu.Lock()
 			updated++
+			mu.Unlock()
 			writeResponse(t, w, map[string]any{"RecordId": body["RecordId"]})
 		case "DeleteRecord":
-			deleted++
 			id := int64(body["RecordId"].(float64))
+			mu.Lock()
+			deleted++
 			filtered := make([]apiRecord, 0, len(records))
 			for _, record := range records {
 				if record.RecordID != id {
@@ -82,9 +92,10 @@ func TestPushReconcilesRecordsAtResolvedDomain(t *testing.T) {
 				}
 			}
 			records = filtered
+			mu.Unlock()
 			writeResponse(t, w, map[string]any{})
 		default:
-			t.Fatalf("unexpected action %q", action)
+			t.Errorf("unexpected action %q", action)
 		}
 	}))
 	defer server.Close()

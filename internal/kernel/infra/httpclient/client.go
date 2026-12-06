@@ -432,7 +432,9 @@ func newTCPTransport(opts Options, forceHTTP2 bool) *http.Transport {
 	}
 	tlsConfig := opts.tlsConfigOverride
 	if tlsConfig == nil {
-		tlsConfig = tlsConfigForProfile(opts.Profile, nextProtos)
+		// Clone keeps the shared ClientSessionCache warm while giving each
+		// http.Transport its own NextProtos slice for net/http's HTTP/2 setup.
+		tlsConfig = tlsConfigForProfile(opts.Profile, nextProtos).Clone()
 	}
 	transport := &http.Transport{
 		DialContext:           dialContextForOptions(opts),

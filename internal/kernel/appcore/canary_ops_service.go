@@ -212,6 +212,7 @@ func (s *Service) runCanaryInspection(
 	prunedTotal := 0
 	for _, target := range activeTargets {
 		deletedInTarget := 0
+		unlock := s.lockDNSPushTarget(dnsProviderTargetLockKeyForRecord(target.provider, target.recordName))
 		for _, rec := range target.addrRecords {
 			ip := canonicalIPString(rec.Content)
 			if !pruneIPs[ip] {
@@ -224,6 +225,7 @@ func (s *Service) runCanaryInspection(
 			deletedInTarget++
 			prunedTotal++
 		}
+		unlock()
 		remaining := len(target.addrRecords) - deletedInTarget
 		if remaining < cfg.MinKeepIPs {
 			needsWakeup = true
@@ -242,6 +244,18 @@ func (s *Service) runCanaryInspection(
 			status.LastMessage = fmt.Sprintf(
 				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，处于冷却期至 %s，已跳过自动唤醒。",
 				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs, cooldownUntil.Format(time.RFC3339),
+			)
+			rearmCanarySchedulerStatus(&status, cfg, now)
+			_ = s.SaveSchedulerStatus(status)
+			return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
+		}
+		if cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(now, cfg) {
+			status.LastProbeStatus = "completed"
+			status.WorkflowStage = "completed"
+			status.LastWakeupTriggered = false
+			status.LastMessage = fmt.Sprintf(
+				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，当前处于高峰期（19:30 至次日 01:00），已跳过 3 级补货。",
+				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs,
 			)
 			rearmCanarySchedulerStatus(&status, cfg, now)
 			_ = s.SaveSchedulerStatus(status)

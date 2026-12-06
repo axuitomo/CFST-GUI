@@ -136,6 +136,7 @@ object AndroidUploadNotificationState {
     private fun statusLabel(status: String): String {
         return when (status.trim()) {
             "completed" -> "完成"
+            "half_success" -> "半成功"
             "failed" -> "失败"
             "partial" -> "部分完成"
             "aborted" -> "熔断/终止"

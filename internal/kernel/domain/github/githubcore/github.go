@@ -42,6 +42,7 @@ type Config struct {
 	CommitMessageTemplate string
 	LastExportAt          string
 	CSVEncoding           string
+	CSVPortPolicy         string
 	Format                string
 	CSVHeaderTemplate     string
 	CSVRowTemplate        string
@@ -126,6 +127,7 @@ func ParseConfigFromSnapshot(config map[string]any, defaults ConfigDefaults) (Co
 		CommitMessageTemplate: strings.TrimSpace(configvalue.String(configvalue.FirstNonNil(githubCfg["commit_message_template"], githubCfg["commitMessageTemplate"]), DefaultCommitMessageTemplate)),
 		LastExportAt:          strings.TrimSpace(configvalue.String(configvalue.FirstNonNil(githubCfg["last_export_at"], githubCfg["lastExportAt"]), "")),
 		CSVEncoding:           utils.NormalizeCSVEncoding(configvalue.String(configvalue.FirstNonNil(exportCfg["csv_encoding"], exportCfg["csvEncoding"]), utils.CSVEncodingUTF8)),
+		CSVPortPolicy:         utils.NormalizeCSVPortPolicy(configvalue.String(configvalue.FirstNonNil(exportCfg["port_policy"], exportCfg["portPolicy"]), utils.CSVPortPolicySeparateColumn)),
 		Format:                NormalizeGitHubExportFormat(configvalue.String(configvalue.FirstNonNil(githubCfg["format"], githubCfg["github_format"], exportCfg["github_format"]), "csv")),
 		CSVHeaderTemplate:     configvalue.String(configvalue.FirstNonNil(githubCfg["csv_header_template"], githubCfg["csvHeaderTemplate"]), ""),
 		CSVRowTemplate:        configvalue.String(configvalue.FirstNonNil(githubCfg["csv_row_template"], githubCfg["csvRowTemplate"]), ""),
@@ -167,6 +169,15 @@ func CSVEncodingFromPayload(payload map[string]any) string {
 	}
 	exportCfg := configvalue.Map(config["export"])
 	return utils.NormalizeCSVEncoding(configvalue.String(configvalue.FirstNonNil(exportCfg["csv_encoding"], exportCfg["csvEncoding"]), utils.CSVEncodingUTF8))
+}
+
+func CSVPortPolicyFromPayload(payload map[string]any) string {
+	config := configvalue.Map(configvalue.FirstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
+	if len(config) == 0 {
+		config = payload
+	}
+	exportCfg := configvalue.Map(config["export"])
+	return utils.NormalizeCSVPortPolicy(configvalue.String(configvalue.FirstNonNil(exportCfg["port_policy"], exportCfg["portPolicy"]), utils.CSVPortPolicySeparateColumn))
 }
 
 func NewClient(token string) *Client {

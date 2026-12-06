@@ -186,7 +186,7 @@ DNS 读取区可按所选平台读取 Cloudflare、DNSHE、阿里云 DNS 或 DNS
 
 各平台的 Top N 在 `dns_providers[].top_n`；GitHub 的 Top N 在顶层 `github.top_n`。旧 `upload.cloudflare.top_n`、`upload.github.top_n` 仍兼容读取。
 
-DNS 推送会按平台汇总几类结论：筛选后没有可推送 IP 时为跳过（`skipped`），任务被终止或冷却熔断、上传链路没跑完时为 `aborted`，所有平台失败时为失败，部分平台成功时为 `partial`。金丝雀运维状态、上传通知、Webhook 和 Telegram 通知都按平台列表输出（`providers`），Android 常驻通知同样展示每个平台的状态和条数。通知文案把这几类结论显示为 `✅ 成功`、`⚠️ 部分成功`、`⏭️ 跳过`、`❌ 失败`、`🚫 熔断/终止`，并在正文里附上「扫描 → 候选 → 通过 → 达标」的测速漏斗、本机时区的时间和本次测速总耗时。
+DNS 推送会按平台汇总几类结论：筛选后没有可推送 IP 时为跳过（`skipped`），任务被终止或冷却熔断、上传链路没跑完时为 `aborted`，所有平台失败时为失败（`failed`），部分平台失败/部分成功时为 `partial`，推送成功但实际 IP 数少于目标阈值（Top N、阶段 3 成功 IP 数或金丝雀最低保留数）时为 `half_success`（依然正常推送，不触发失败告警）。金丝雀运维状态、上传通知、Webhook 和 Telegram 通知都按平台列表输出（`providers`），Android 常驻通知同样展示每个平台的状态和条数。通知文案把这几类结论显示为 `✅ 成功`、`🟡 半成功`、`⚠️ 部分成功`、`⏭️ 跳过`、`❌ 失败`、`🚫 熔断/终止`，并在正文里附上「扫描 → 候选 → 通过 → 达标」的测速漏斗、本机时区的时间和本次测速总耗时。DNS 推送阶段支持按平台、分流目标与非 CNAME 记录变更并发执行（带上限控制与同目标互斥锁）。
 
 DNS 读取页不执行推送，因此不走该筛选器。
 
@@ -197,6 +197,7 @@ DNS 读取页不执行推送，因此不走该筛选器。
 | `file_name` | `result.csv` | 默认导出文件名。 |
 | `file_name_template` | 空 | 文件名模板；支持 `{date}`、`{time}`、`{profile}`、`{task_id}`。 |
 | `format` | `csv` | 当前导出格式。 |
+| `port_policy` | `separate_column` | CSV 端口策略：`separate_column`（独立「测速端口」列）或 `same_column`（`IP:端口` 与 IP 同列，IPv6 为 `[IP]:端口`）。 |
 | `overwrite` | `replace_on_start` | 覆盖策略；值为 `append` 时追加写入。 |
 | `target_dir` | 空 | 桌面/WebUI 文件系统导出目录；空时使用默认导出目录。 |
 | `target_uri` | 空 | Android SAF 导出目录 URI；Android 导出 CSV、测速文件和调试日志前需要选择该目录。 |
@@ -371,6 +372,7 @@ Android 端固定从 app 私有运行时目录读取配置、档案、任务快�
 | `level2_min_download_mb_s` | `0` | 2 级最低下载速度阈值（MB/s）。 |
 | `level3_interval_minutes` | `0` | 3 级（全量补货 / 原定时任务）固定间隔分钟数，`0` 表示不按间隔触发。 |
 | `level3_daily_times` | `[]` | 3 级每日固定触发时间列表。 |
+| `disable_level3_during_peak_hours` | `false` | 高峰期（本地时间当天 19:30 至次日 01:00）关闭 3 级补货及 3 级定时模式，仅保留 1·2 级巡检与剔除。 |
 | `min_keep_ips` | `1` | 单域名最低保留有效 `A/AAAA` 记录数，低于阈值时自动唤醒 3 级补货。 |
 | `cooldown_minutes` | `30` | 3 级冷却期分钟数，冷却期内禁止 1·2 级自动唤醒 3 级。 |
 | `skip_if_active` | `true` | 当前已有任务运行或暂停时是否跳过本次调度。 |
@@ -383,7 +385,7 @@ Android 端固定从 app 私有运行时目录读取配置、档案、任务快�
 
 - 旧配置中的 `scheduler` 段在加载时会自动平滑迁移至 `canary_ops` 的 3 级调度；保存时会同步写回兼容的 `scheduler` 镜像字段。
 - `allow_cname` 边界：未开启 `allow_cname` 时，纯 `CNAME` 域名严格跳过不修改；开启后视作 `0` 条有效 `A/AAAA` 记录并触发 3 级补货替换。
-- 当 3 级全量测速未获得任何合格 IP 时，会强制进入冷却期并发送任务失败告警通知。
+- 当 3 级全量测速未获得任何合格 IP，或测速有结果但过滤后无可用 IP 时，会强制进入冷却期并发送任务失败告警通知。
 - `auto_dns_push = false` 会跳过 3 级定期任务的 DNS 推送（1·2 级低于保留阈值自动唤醒补货仍会执行 DNS 推送）。
 - `auto_github_export = false` 会跳过本次 3 级任务的 GitHub 导出。
 - 定时测速被终止（手动终止或连续失败冷却熔断）时，`last_probe_status` 与本次启用的下游渠道记为 `aborted`，并照常发送一条带测速漏斗的「熔断/终止」通知，用来区分「没有可推送结果」和「链路没跑完」。

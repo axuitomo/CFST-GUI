@@ -117,17 +117,21 @@ export async function pushCurrentResultsToCloudflare(options: CloudflarePushOpti
 
     if (asBoolean(providerReport.routing_enabled || data.routing_enabled || data.routingEnabled, false)) {
       const detail = asString(providerReport.message) || result.message || `${platformLabel} 分流推送完成。`;
-      const partial = asString(providerReport.status) === "partial";
+      const providerStatus = asString(providerReport.status);
+      const partial = providerStatus === "partial";
+      const halfSuccess = providerStatus === "half_success";
+      const title = partial ? `${platformLabel} 推送部分完成` : halfSuccess ? `${platformLabel} 推送半成功` : `${platformLabel} 推送完成`;
       setStatus({
         detail,
-        title: partial ? `${platformLabel} 推送部分完成` : `${platformLabel} 推送完成`,
-        tone: partial ? "partial" : "completed",
+        title,
+        tone: partial || halfSuccess ? "partial" : "completed",
       });
-      pushActivity(partial ? `${platformLabel} 推送部分完成` : `${platformLabel} 推送完成`, detail);
-      showToast(partial ? `${platformLabel} 部分目标推送完成` : `已推送到 ${platformLabel}`, partial ? "info" : "success");
+      pushActivity(title, detail);
+      showToast(partial ? `${platformLabel} 部分目标推送完成` : halfSuccess ? `${platformLabel} 推送半成功` : `已推送到 ${platformLabel}`, partial || halfSuccess ? "info" : "success");
       return;
     }
 
+    const halfSuccess = asBoolean(providerReport.status === "half_success" || data.half_success, false);
     const summaryRecord = asRecord(providerReport.summary ?? data.summary);
     const created = asCount(summaryRecord.created);
     const updated = asCount(summaryRecord.updated);
@@ -135,13 +139,14 @@ export async function pushCurrentResultsToCloudflare(options: CloudflarePushOpti
     const ignored = asCount(summaryRecord.ignored);
     const uploadCount = asCount(providerReport.upload_count || data.upload_count || data.uploadCount, selectedRows.length);
     const detail = `已推送 ${uploadCount} 条到 ${platformLabel} ${recordName}：创建 ${created}、更新 ${updated}、删除 ${deleted}、忽略 ${ignored}。`;
+    const title = halfSuccess ? `${platformLabel} 推送半成功` : `${platformLabel} 推送完成`;
     setStatus({
       detail,
-      title: `${platformLabel} 推送完成`,
-      tone: "completed",
+      title,
+      tone: halfSuccess ? "partial" : "completed",
     });
-    pushActivity(`${platformLabel} 推送完成`, result.message || detail);
-    showToast(`已推送到 ${platformLabel}`, "success");
+    pushActivity(title, result.message || detail);
+    showToast(halfSuccess ? `${platformLabel} 推送半成功` : `已推送到 ${platformLabel}`, halfSuccess ? "info" : "success");
   } finally {
     cloudflarePushing.value = false;
   }

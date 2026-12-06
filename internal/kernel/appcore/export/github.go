@@ -28,6 +28,10 @@ func GitHubCSVEncodingFromPayload(payload map[string]any) string {
 	return githubcore.CSVEncodingFromPayload(payload)
 }
 
+func GitHubCSVPortPolicyFromPayload(payload map[string]any) string {
+	return githubcore.CSVPortPolicyFromPayload(payload)
+}
+
 func GitHubExportCSVTargetFileName(payload map[string]any, targetValue string, fallback string) string {
 	return githubcore.ExportCSVTargetFileName(payload, targetValue, fallback)
 }

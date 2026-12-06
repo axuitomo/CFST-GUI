@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
@@ -76,6 +77,7 @@ func TestPushCloudflareFiltersRowsByRecordType(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
+			var mu sync.Mutex
 			created := make([]string, 0, 2)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
@@ -85,26 +87,31 @@ func TestPushCloudflareFiltersRowsByRecordType(t *testing.T) {
 				case http.MethodPost:
 					var record map[string]any
 					if err := json.NewDecoder(r.Body).Decode(&record); err != nil {
-						t.Fatalf("decode created record: %v", err)
+						t.Errorf("decode created record: %v", err)
+						return
 					}
 					createdType := stringValue(record["type"], "")
+					mu.Lock()
 					created = append(created, createdType)
+					newID := fmt.Sprintf("new-%d", len(created))
+					mu.Unlock()
 					response, err := json.Marshal(map[string]any{
 						"success": true,
 						"result": map[string]any{
 							"content": stringValue(record["content"], ""),
-							"id":      fmt.Sprintf("new-%d", len(created)),
+							"id":      newID,
 							"name":    "edge.example.com",
 							"ttl":     300,
 							"type":    createdType,
 						},
 					})
 					if err != nil {
-						t.Fatalf("encode created response: %v", err)
+						t.Errorf("encode created response: %v", err)
+						return
 					}
 					_, _ = w.Write(response)
 				default:
-					t.Fatalf("unexpected cloudflare method %s", r.Method)
+					t.Errorf("unexpected cloudflare method %s", r.Method)
 				}
 			}))
 			defer server.Close()
@@ -121,6 +128,9 @@ func TestPushCloudflareFiltersRowsByRecordType(t *testing.T) {
 					"ttl":         300,
 					"zone_id":     "zone-1",
 				},
+				"upload": map[string]any{
+					"cloudflare": map[string]any{"top_n": 2},
+				},
 			}
 			result := service.pushCloudflareDNSRecordsContext(context.Background(), map[string]any{
 				"config": snapshot,
@@ -129,11 +139,18 @@ func TestPushCloudflareFiltersRowsByRecordType(t *testing.T) {
 					{Colo: "LAX", DownloadSpeedMB: 10, IP: "2001:db8::1"},
 				},
 			})
-			if !result.OK || result.Code != "DNS_PUSH_COMPLETED" {
-				t.Fatalf("result = %+v, want completed push", result)
+			wantCode := "DNS_PUSH_COMPLETED"
+			if len(testCase.want) < 2 {
+				wantCode = "DNS_PUSH_HALF_SUCCESS"
 			}
-			if !slices.Equal(created, testCase.want) {
-				t.Fatalf("created types = %#v, want %#v", created, testCase.want)
+			if !result.OK || result.Code != wantCode {
+				t.Fatalf("result = %+v, want %s", result, wantCode)
+			}
+			slices.Sort(created)
+			want := append([]string(nil), testCase.want...)
+			slices.Sort(want)
+			if !slices.Equal(created, want) {
+				t.Fatalf("created types = %#v, want %#v", created, want)
 			}
 			if uploadCount := intValue(mapValue(result.Data)["upload_count"], 0); uploadCount != len(testCase.want) {
 				t.Fatalf("upload_count = %d, want %d", uploadCount, len(testCase.want))

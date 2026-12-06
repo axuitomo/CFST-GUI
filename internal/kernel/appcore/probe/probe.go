@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"slices"
 	"strconv"
@@ -74,9 +75,16 @@ func QueryProbeResultRowsFromCSV(path string, request contracts.TaskResultsReque
 }
 
 func probeResultRowFromCSVRecord(record []string, header map[string]int) (contracts.ProbeResultRow, bool) {
-	address := csvField(record, header, "IP 地址", "ip", "address")
-	if strings.TrimSpace(address) == "" {
+	address := strings.TrimSpace(csvField(record, header, "IP 地址", "ip", "address"))
+	if address == "" {
 		return contracts.ProbeResultRow{}, false
+	}
+	testPort := csvIntPtr(csvField(record, header, "测速端口", "测试端口", "实际测速端口", "test_port", "testPort"))
+	if host, portStr, err := net.SplitHostPort(address); err == nil && strings.TrimSpace(host) != "" {
+		address = strings.TrimSpace(host)
+		if testPort == nil {
+			testPort = csvIntPtr(portStr)
+		}
 	}
 	downloadSpeed := csvFloatPtr(csvField(record, header, "平均速率(MB/s)", "下载速度(MB/s)", "downloadSpeedMb", "download_mbps"))
 	maxDownloadSpeed := csvFloatPtr(csvField(record, header, "最高速率(MB/s)", "maxDownloadSpeedMb", "max_download_mbps", "maxDownloadMbps"))
@@ -84,7 +92,7 @@ func probeResultRowFromCSVRecord(record []string, header map[string]int) (contra
 		maxDownloadSpeed = downloadSpeed
 	}
 	return contracts.ProbeResultRow{
-		Address:         strings.TrimSpace(address),
+		Address:         address,
 		Colo:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "地区码", "colo"))),
 		DownloadMbps:    downloadSpeed,
 		ExportStatus:    "exported",
@@ -93,7 +101,7 @@ func probeResultRowFromCSVRecord(record []string, header map[string]int) (contra
 		Note:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "备注", "note"))),
 		SourcePort:      csvIntPtr(csvField(record, header, "输入源端口", "source_port", "sourcePort")),
 		TCPLatencyMS:    csvFloatPtr(csvField(record, header, "TCP延迟(ms)", "平均延迟", "delayMs", "tcp_latency_ms")),
-		TestPort:        csvIntPtr(csvField(record, header, "测速端口", "测试端口", "实际测速端口", "test_port", "testPort")),
+		TestPort:        testPort,
 		TraceLatencyMS:  csvFloatPtr(csvField(record, header, "追踪延迟(ms)", "traceDelayMs", "trace_latency_ms")),
 	}, true
 }

@@ -2,7 +2,6 @@
 import { computed } from "vue";
 import { PhActivity, PhPause, PhPlay, PhPlayCircle, PhStopCircle } from "@phosphor-icons/vue";
 import { taskActionLabels } from "../lib/app/labels";
-import { formatAddressWithPort } from "../lib/results/copy";
 import type { TaskTone } from "../lib/bridge";
 import type { DownloadSpeedRow } from "../lib/results/downloadSpeedRows";
 import type { MCISProgressState } from "../composables/useProbeTask";
@@ -246,14 +245,6 @@ function resolvedPortPolicy() {
   return policy || probeConfig.portPolicy || "fixed_global";
 }
 
-function formatDownloadTarget(ip: string, port?: number | null) {
-  const trimmed = (ip || "").trim();
-  if (!trimmed) {
-    return "";
-  }
-  return port && port > 0 ? formatAddressWithPort(trimmed, port) : trimmed;
-}
-
 function normalizedPositivePort(value: number | null | undefined) {
   const numeric = Number(value);
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
@@ -387,7 +378,7 @@ function normalizedPositivePort(value: number | null | undefined) {
           </thead>
           <tbody>
             <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
-              <td class="truncate py-1 pr-3 font-mono text-xs text-slate-700" :title="formatDownloadTarget(row.ip, row.port)">{{ formatDownloadTarget(row.ip, row.port) }}</td>
+              <td class="truncate py-1 pr-3 font-mono text-xs text-slate-700" :title="row.ip">{{ row.ip }}</td>
               <td class="truncate py-1 pr-3 text-xs text-slate-600">{{ row.colo || "-" }}</td>
               <td class="whitespace-nowrap py-1 pr-3 text-xs font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>
               <td class="whitespace-nowrap py-1 text-xs font-semibold tabular-nums text-emerald-600">{{ formatSpeed(row.averageSpeedMbS) }}</td>
@@ -401,7 +392,7 @@ function normalizedPositivePort(value: number | null | undefined) {
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <div class="min-w-0">
             <p class="text-sm font-medium text-slate-500">IP</p>
-            <strong class="mt-1 block truncate text-base font-semibold text-slate-800">{{ downloadSpeedState.active || downloadSpeedState.ip ? formatDownloadTarget(downloadSpeedState.ip, downloadSpeedState.port) || "-" : "-" }}</strong>
+            <strong class="mt-1 block truncate text-base font-semibold text-slate-800">{{ downloadSpeedState.active || downloadSpeedState.ip ? downloadSpeedState.ip || "-" : "-" }}</strong>
           </div>
           <div class="min-w-0">
             <p class="text-sm font-medium text-slate-500">COLO</p>
@@ -591,7 +582,7 @@ function normalizedPositivePort(value: number | null | undefined) {
           </thead>
           <tbody>
             <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
-              <td class="truncate py-1 pr-1.5 font-mono text-xs text-slate-700" :title="formatDownloadTarget(row.ip, row.port)">{{ formatDownloadTarget(row.ip, row.port) }}</td>
+              <td class="truncate py-1 pr-1.5 font-mono text-xs text-slate-700" :title="row.ip">{{ row.ip }}</td>
               <td class="truncate py-1 pr-1.5 text-xs text-slate-600">{{ row.colo || "-" }}</td>
               <td class="whitespace-nowrap py-1 pr-1.5 text-[11px] font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>
               <td class="whitespace-nowrap py-1 text-[11px] font-semibold tabular-nums text-emerald-600">{{ formatSpeed(row.averageSpeedMbS) }}</td>
@@ -605,7 +596,7 @@ function normalizedPositivePort(value: number | null | undefined) {
         <div class="grid grid-cols-2 gap-3">
           <div class="min-w-0">
             <p class="text-xs font-medium text-slate-500">IP</p>
-            <strong class="mt-1 block truncate text-base font-semibold text-slate-800">{{ downloadSpeedState.active || downloadSpeedState.ip ? formatDownloadTarget(downloadSpeedState.ip, downloadSpeedState.port) || "-" : "-" }}</strong>
+            <strong class="mt-1 block truncate text-base font-semibold text-slate-800">{{ downloadSpeedState.active || downloadSpeedState.ip ? downloadSpeedState.ip || "-" : "-" }}</strong>
           </div>
           <div class="min-w-0">
             <p class="text-xs font-medium text-slate-500">COLO</p>

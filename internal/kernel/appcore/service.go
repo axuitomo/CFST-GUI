@@ -81,6 +81,8 @@ type Service struct {
 	schedulerRunMu    sync.Mutex
 	schedulerStatusMu sync.Mutex
 	dnsSelfTestMu     sync.Mutex
+	dnsTargetLocksMu  sync.Mutex
+	dnsTargetLocks    map[string]*sync.Mutex
 	resultHistoryMu   sync.Mutex
 	cleaner           *runtimecleanup.Cleaner
 	maintenanceState  *storageMaintenance
@@ -89,6 +91,25 @@ type Service struct {
 	coloWarmupArmed   bool
 	coloWarmupRoot    string
 	coloWarmupFailure string
+}
+
+func (s *Service) lockDNSPushTarget(key string) func() {
+	normalized := strings.ToLower(strings.TrimSpace(key))
+	if normalized == "" {
+		return func() {}
+	}
+	s.dnsTargetLocksMu.Lock()
+	if s.dnsTargetLocks == nil {
+		s.dnsTargetLocks = make(map[string]*sync.Mutex)
+	}
+	targetMu, exists := s.dnsTargetLocks[normalized]
+	if !exists {
+		targetMu = &sync.Mutex{}
+		s.dnsTargetLocks[normalized] = targetMu
+	}
+	s.dnsTargetLocksMu.Unlock()
+	targetMu.Lock()
+	return targetMu.Unlock
 }
 
 func (s *Service) SetRuntimeCleanupHooks(busy func() bool, cleanup func()) {

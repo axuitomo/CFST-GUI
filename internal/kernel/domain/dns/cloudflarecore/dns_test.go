@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -143,6 +144,7 @@ func TestPushRecordsManagesBothAddressFamiliesFromInputPool(t *testing.T) {
 			{ID: "aaaa-1", Type: RecordTypeAAAA, Name: "edge.example.com", Content: "2606:4700:4700::1111", TTL: 60},
 		},
 	}
+	var mu sync.Mutex
 	var createdCount, updatedCount, deletedCount int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -150,37 +152,50 @@ func TestPushRecordsManagesBothAddressFamiliesFromInputPool(t *testing.T) {
 			recordType := r.URL.Query().Get("type")
 			if recordType == "" {
 				if r.URL.Query().Get("name") != "edge.example.com" {
-					t.Fatalf("unexpected query: %s", r.URL.RawQuery)
+					t.Errorf("unexpected query: %s", r.URL.RawQuery)
+					return
 				}
+				mu.Lock()
+				allRecords := allCloudflareCoreRecords(records)
+				mu.Unlock()
 				writeCloudflareCoreResponse(w, map[string]any{
 					"success":     true,
-					"result":      allCloudflareCoreRecords(records),
+					"result":      allRecords,
 					"result_info": map[string]any{"page": 1, "total_pages": 1},
 				})
 				return
 			}
 			assertCloudflareCoreListQuery(t, r)
+			mu.Lock()
+			listRecords := append([]Record(nil), records[recordType]...)
+			mu.Unlock()
 			writeCloudflareCoreResponse(w, map[string]any{
 				"success":     true,
-				"result":      records[recordType],
+				"result":      listRecords,
 				"result_info": map[string]any{"page": 1, "total_pages": 1},
 			})
 		case http.MethodPatch:
+			mu.Lock()
 			updatedCount++
-			t.Fatalf("unexpected PATCH request")
+			mu.Unlock()
+			t.Errorf("unexpected PATCH request")
 		case http.MethodPost:
-			createdCount++
 			record := decodeCloudflareCoreRecord(t, r)
+			mu.Lock()
+			createdCount++
 			record.ID = strings.ToLower(record.Type) + "-created-" + strconv.Itoa(createdCount)
 			records[record.Type] = append(records[record.Type], record)
+			mu.Unlock()
 			writeCloudflareCoreResponse(w, map[string]any{"success": true, "result": record})
 		case http.MethodDelete:
-			deletedCount++
 			id := pathBaseForCoreTest(r.URL.Path)
+			mu.Lock()
+			deletedCount++
 			deleteCloudflareCoreRecord(records, id)
+			mu.Unlock()
 			writeCloudflareCoreResponse(w, map[string]any{"success": true, "result": map[string]string{"id": id}})
 		default:
-			t.Fatalf("unexpected method %s", r.Method)
+			t.Errorf("unexpected method %s", r.Method)
 		}
 	}))
 	defer server.Close()
@@ -203,8 +218,10 @@ func TestPushRecordsManagesBothAddressFamiliesFromInputPool(t *testing.T) {
 	if createdCount != 3 || updatedCount != 0 || deletedCount != 3 {
 		t.Fatalf("operation counts = created %d updated %d deleted %d, want 3, 0, 3", createdCount, updatedCount, deletedCount)
 	}
-	if got := cloudflareCoreContents(records[RecordTypeA]); !slices.Equal(got, []string{"2.2.2.2", "3.3.3.3"}) {
-		t.Fatalf("A contents = %#v", got)
+	gotA := cloudflareCoreContents(records[RecordTypeA])
+	slices.Sort(gotA)
+	if !slices.Equal(gotA, []string{"2.2.2.2", "3.3.3.3"}) {
+		t.Fatalf("A contents = %#v", gotA)
 	}
 	if got := cloudflareCoreContents(records[RecordTypeAAAA]); !slices.Equal(got, []string{"2606:4700:4700::2222"}) {
 		t.Fatalf("AAAA contents = %#v", got)

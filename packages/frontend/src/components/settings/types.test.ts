@@ -15,6 +15,7 @@ describe("settings status & workflow formatters", () => {
 
   it("maps execution statuses to Chinese labels", () => {
     expect(statusText("completed")).toBe("完成");
+    expect(statusText("half_success")).toBe("半成功");
     expect(statusText("skipped")).toBe("跳过");
     expect(statusText("aborted")).toBe("熔断/终止");
     expect(statusText("canceled")).toBe("已终止");

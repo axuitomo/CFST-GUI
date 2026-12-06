@@ -300,6 +300,13 @@ function toggleProviderSelection(providerId: string) {
             </span>
           </label>
         </template>
+        <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 md:col-span-2">
+          <input v-model="settings.canaryDisableLevel3DuringPeakHours" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+          <span class="min-w-0">
+            <span class="block text-sm font-medium text-slate-700">高峰期关闭 3 级补货及 3 级模式</span>
+            <span class="text-xs text-slate-500">高峰期时间段：当天 19:30 至次日 01:00（本地时间）。开启后，此时段内仅保留 1·2 级巡检与剔除，跳过 3 级全量测速与自动补货；默认取消勾选。</span>
+          </span>
+        </label>
       </div>
 
       <div class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition-opacity md:grid-cols-2" :class="{ 'opacity-60': !settings.schedulerEnabled }">

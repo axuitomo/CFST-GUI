@@ -37,6 +37,9 @@
     - button "降序（点击切到升序）":
       - img
     - img
+    - button "导出 CSV" [disabled]:
+      - img
+      - text: ""
     - combobox "复制数量":
       - option "不限" [selected]
       - option "Top 5"
@@ -44,11 +47,8 @@
       - option /Top \d+/
       - option "自定义"
     - button "复制 IP (0)" [disabled]
-    - checkbox "带端口" [checked]
-    - text: 带端口
-    - button "导出" [disabled]:
-      - img
-      - text: ""
+    - checkbox "复制带端口" [checked]
+    - text: 复制带端口
   - paragraph: 还没有测速结果。
   - paragraph: 先添加输入源，再回到任务看板点击“启动”。
   - button "去添加输入源"

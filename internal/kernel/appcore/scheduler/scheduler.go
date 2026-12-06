@@ -37,23 +37,24 @@ type SchedulerConfig struct {
 }
 
 type CanaryOpsConfig struct {
-	Enabled                    bool     `json:"enabled"`
-	ProviderIDs                []string `json:"provider_ids"`
-	Level1IntervalMinutes      int      `json:"level1_interval_minutes"`
-	Level1FailThreshold        int      `json:"level1_fail_threshold"`
-	Level2IntervalMinutes      int      `json:"level2_interval_minutes"`
-	Level2DailyTimes           []string `json:"level2_daily_times"`
-	Level2MinDownloadMBs       float64  `json:"level2_min_download_mb_s"`
-	Level3IntervalMinutes      int      `json:"level3_interval_minutes"`
-	Level3DailyTimes           []string `json:"level3_daily_times"`
-	MinKeepIPs                 int      `json:"min_keep_ips"`
-	CooldownMinutes            int      `json:"cooldown_minutes"`
-	AutoDNSPush                bool     `json:"auto_dns_push"`
-	AutoGitHubExport           bool     `json:"auto_github_export"`
-	SkipIfActive               bool     `json:"skip_if_active"`
-	ConfigSource               string   `json:"config_source"`
-	PostRunSourceProfileAction string   `json:"post_run_source_profile_action"`
-	UTCOffsetMinutes           *int     `json:"-"`
+	Enabled                      bool     `json:"enabled"`
+	ProviderIDs                  []string `json:"provider_ids"`
+	Level1IntervalMinutes        int      `json:"level1_interval_minutes"`
+	Level1FailThreshold          int      `json:"level1_fail_threshold"`
+	Level2IntervalMinutes        int      `json:"level2_interval_minutes"`
+	Level2DailyTimes             []string `json:"level2_daily_times"`
+	Level2MinDownloadMBs         float64  `json:"level2_min_download_mb_s"`
+	Level3IntervalMinutes        int      `json:"level3_interval_minutes"`
+	Level3DailyTimes             []string `json:"level3_daily_times"`
+	DisableLevel3DuringPeakHours bool     `json:"disable_level3_during_peak_hours"`
+	MinKeepIPs                   int      `json:"min_keep_ips"`
+	CooldownMinutes              int      `json:"cooldown_minutes"`
+	AutoDNSPush                  bool     `json:"auto_dns_push"`
+	AutoGitHubExport             bool     `json:"auto_github_export"`
+	SkipIfActive                 bool     `json:"skip_if_active"`
+	ConfigSource                 string   `json:"config_source"`
+	PostRunSourceProfileAction   string   `json:"post_run_source_profile_action"`
+	UTCOffsetMinutes             *int     `json:"-"`
 }
 
 func (c CanaryOpsConfig) HasAnySchedule() bool {
@@ -175,22 +176,23 @@ func CanaryOpsConfigFromSnapshot(snapshot map[string]any, defaults SchedulerConf
 		minSpeed = 0
 	}
 	parsed := CanaryOpsConfig{
-		Enabled:                    configvalue.Bool(rawCanary["enabled"], defaults.Enabled),
-		ProviderIDs:                schedulerStringSlice(configvalue.FirstNonNil(rawCanary["provider_ids"], rawCanary["providerIds"], rawCanary["providerIDs"]), nil),
-		Level1IntervalMinutes:      max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["level1_interval_minutes"], rawCanary["level1IntervalMinutes"]), 0)),
-		Level1FailThreshold:        max(1, configvalue.Int(configvalue.FirstNonNil(rawCanary["level1_fail_threshold"], rawCanary["level1FailThreshold"]), probecore.DefaultCanaryLevel1FailThreshold)),
-		Level2IntervalMinutes:      max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["level2_interval_minutes"], rawCanary["level2IntervalMinutes"]), 0)),
-		Level2DailyTimes:           schedulerStringSlice(configvalue.FirstNonNil(rawCanary["level2_daily_times"], rawCanary["level2DailyTimes"]), nil),
-		Level2MinDownloadMBs:       minSpeed,
-		Level3IntervalMinutes:      max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["level3_interval_minutes"], rawCanary["level3IntervalMinutes"]), defaults.IntervalMinutes)),
-		Level3DailyTimes:           schedulerStringSlice(configvalue.FirstNonNil(rawCanary["level3_daily_times"], rawCanary["level3DailyTimes"]), defaults.DailyTimes),
-		MinKeepIPs:                 max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["min_keep_ips"], rawCanary["minKeepIps"], rawCanary["minKeepIPs"]), probecore.DefaultCanaryMinKeepIPs)),
-		CooldownMinutes:            max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["cooldown_minutes"], rawCanary["cooldownMinutes"]), probecore.DefaultCanaryCooldownMinutes)),
-		AutoDNSPush:                configvalue.Bool(configvalue.FirstNonNil(rawCanary["auto_dns_push"], rawCanary["autoDnsPush"]), defaults.AutoDNSPush),
-		AutoGitHubExport:           configvalue.Bool(configvalue.FirstNonNil(rawCanary["auto_github_export"], rawCanary["autoGithubExport"]), defaults.AutoGitHubExport),
-		SkipIfActive:               configvalue.Bool(configvalue.FirstNonNil(rawCanary["skip_if_active"], rawCanary["skipIfActive"]), defaults.SkipIfActive),
-		ConfigSource:               schedulerString(configvalue.FirstNonNil(rawCanary["config_source"], rawCanary["configSource"]), defaults.ConfigSource),
-		PostRunSourceProfileAction: schedulerString(configvalue.FirstNonNil(rawCanary["post_run_source_profile_action"], rawCanary["postRunSourceProfileAction"]), defaults.PostRunSourceProfileAction),
+		Enabled:                      configvalue.Bool(rawCanary["enabled"], defaults.Enabled),
+		ProviderIDs:                  schedulerStringSlice(configvalue.FirstNonNil(rawCanary["provider_ids"], rawCanary["providerIds"], rawCanary["providerIDs"]), nil),
+		Level1IntervalMinutes:        max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["level1_interval_minutes"], rawCanary["level1IntervalMinutes"]), 0)),
+		Level1FailThreshold:          max(1, configvalue.Int(configvalue.FirstNonNil(rawCanary["level1_fail_threshold"], rawCanary["level1FailThreshold"]), probecore.DefaultCanaryLevel1FailThreshold)),
+		Level2IntervalMinutes:        max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["level2_interval_minutes"], rawCanary["level2IntervalMinutes"]), 0)),
+		Level2DailyTimes:             schedulerStringSlice(configvalue.FirstNonNil(rawCanary["level2_daily_times"], rawCanary["level2DailyTimes"]), nil),
+		Level2MinDownloadMBs:         minSpeed,
+		Level3IntervalMinutes:        max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["level3_interval_minutes"], rawCanary["level3IntervalMinutes"]), defaults.IntervalMinutes)),
+		Level3DailyTimes:             schedulerStringSlice(configvalue.FirstNonNil(rawCanary["level3_daily_times"], rawCanary["level3DailyTimes"]), defaults.DailyTimes),
+		DisableLevel3DuringPeakHours: configvalue.Bool(configvalue.FirstNonNil(rawCanary["disable_level3_during_peak_hours"], rawCanary["disableLevel3DuringPeakHours"], rawCanary["peak_hours_disable_level3"], rawCanary["peakHoursDisableLevel3"]), false),
+		MinKeepIPs:                   max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["min_keep_ips"], rawCanary["minKeepIps"], rawCanary["minKeepIPs"]), probecore.DefaultCanaryMinKeepIPs)),
+		CooldownMinutes:              max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["cooldown_minutes"], rawCanary["cooldownMinutes"]), probecore.DefaultCanaryCooldownMinutes)),
+		AutoDNSPush:                  configvalue.Bool(configvalue.FirstNonNil(rawCanary["auto_dns_push"], rawCanary["autoDnsPush"]), defaults.AutoDNSPush),
+		AutoGitHubExport:             configvalue.Bool(configvalue.FirstNonNil(rawCanary["auto_github_export"], rawCanary["autoGithubExport"]), defaults.AutoGitHubExport),
+		SkipIfActive:                 configvalue.Bool(configvalue.FirstNonNil(rawCanary["skip_if_active"], rawCanary["skipIfActive"]), defaults.SkipIfActive),
+		ConfigSource:                 schedulerString(configvalue.FirstNonNil(rawCanary["config_source"], rawCanary["configSource"]), defaults.ConfigSource),
+		PostRunSourceProfileAction:   schedulerString(configvalue.FirstNonNil(rawCanary["post_run_source_profile_action"], rawCanary["postRunSourceProfileAction"]), defaults.PostRunSourceProfileAction),
 	}
 	if !parsed.Enabled && !parsed.HasAnySchedule() {
 		if legacy := legacyFromScheduler(); legacy.Enabled {
@@ -206,6 +208,23 @@ func CanaryOpsConfigFromSnapshot(snapshot map[string]any, defaults SchedulerConf
 		}
 	}
 	return parsed
+}
+
+func NextCanaryPeakEnd(now time.Time, cfg CanaryOpsConfig) time.Time {
+	localNow := resolveCanaryScheduleNow(now, cfg)
+	day := localNow
+	if localNow.Hour() >= 19 {
+		day = localNow.AddDate(0, 0, 1)
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), 1, 0, 0, 0, localNow.Location())
+}
+
+// IsCanaryPeakHours reports whether local wall clock at now falls inside
+// the daily peak window (19:30 today to 01:00 tomorrow).
+func IsCanaryPeakHours(now time.Time, cfg CanaryOpsConfig) bool {
+	localNow := resolveCanaryScheduleNow(now, cfg)
+	minutesOfDay := localNow.Hour()*60 + localNow.Minute()
+	return minutesOfDay >= 19*60+30 || minutesOfDay < 1*60
 }
 
 func resolveCanaryScheduleNow(now time.Time, cfg CanaryOpsConfig) time.Time {
@@ -263,6 +282,9 @@ func ComputeCanarySchedule(now time.Time, status SchedulerStatus, cfg CanaryOpsC
 			IntervalMinutes: cfg.Level3IntervalMinutes,
 			DailyTimes:      cfg.Level3DailyTimes,
 		}),
+	}
+	if cfg.DisableLevel3DuringPeakHours && !plan.Level3NextRunAt.IsZero() && IsCanaryPeakHours(plan.Level3NextRunAt, cfg) {
+		plan.Level3NextRunAt = NextCanaryPeakEnd(plan.Level3NextRunAt, cfg)
 	}
 	candidates := []struct {
 		level string
@@ -390,6 +412,8 @@ func SchedulerCompletionMessage(prefix, dnsStatus, githubStatus string) string {
 		switch dnsStatus {
 		case "completed":
 			return base + "定时测速、DNS 推送与 GitHub 导出流程已完成。"
+		case "half_success":
+			return base + "定时测速与 GitHub 导出流程已完成，DNS 推送半成功。"
 		case "partial":
 			return base + "定时测速与 GitHub 导出流程已完成，DNS 推送部分完成。"
 		case "failed":
@@ -399,10 +423,27 @@ func SchedulerCompletionMessage(prefix, dnsStatus, githubStatus string) string {
 		default:
 			return base + "定时测速与 GitHub 导出流程已完成。"
 		}
+	case "half_success":
+		switch dnsStatus {
+		case "completed":
+			return base + "定时测速与 DNS 推送流程已完成，GitHub 导出半成功。"
+		case "half_success":
+			return base + "定时测速已完成，DNS 推送与 GitHub 导出半成功。"
+		case "partial":
+			return base + "定时测速已完成，DNS 推送部分完成，GitHub 导出半成功。"
+		case "failed":
+			return base + "定时测速已完成，DNS 推送失败，GitHub 导出半成功。"
+		case "skipped":
+			return base + "定时测速已完成，DNS 推送已跳过，GitHub 导出半成功。"
+		default:
+			return base + "定时测速已完成，GitHub 导出半成功。"
+		}
 	case "failed":
 		switch dnsStatus {
 		case "completed":
 			return base + "定时测速与 DNS 推送流程已完成，GitHub 导出失败。"
+		case "half_success":
+			return base + "定时测速流程已完成，DNS 推送半成功，GitHub 导出失败。"
 		case "partial":
 			return base + "定时测速流程已完成，DNS 推送部分完成，GitHub 导出失败。"
 		case "failed":
@@ -416,6 +457,8 @@ func SchedulerCompletionMessage(prefix, dnsStatus, githubStatus string) string {
 		switch dnsStatus {
 		case "completed":
 			return base + "定时测速与 DNS 推送流程已完成，GitHub 导出已跳过。"
+		case "half_success":
+			return base + "定时测速流程已完成，DNS 推送半成功，GitHub 导出已跳过。"
 		case "partial":
 			return base + "定时测速流程已完成，DNS 推送部分完成，GitHub 导出已跳过。"
 		case "failed":
@@ -429,6 +472,8 @@ func SchedulerCompletionMessage(prefix, dnsStatus, githubStatus string) string {
 		switch dnsStatus {
 		case "completed":
 			return base + "定时测速与 DNS 推送流程已完成。"
+		case "half_success":
+			return base + "定时测速流程已完成，DNS 推送半成功。"
 		case "partial":
 			return base + "定时测速流程已完成，DNS 推送部分完成。"
 		case "failed":
@@ -440,7 +485,7 @@ func SchedulerCompletionMessage(prefix, dnsStatus, githubStatus string) string {
 }
 
 func ShouldOverwriteSchedulerDNSMessage(dnsStatus, githubStatus string, autoDNSPush, autoGitHubExport bool) bool {
-	if !autoDNSPush || (dnsStatus != "failed" && dnsStatus != "partial") {
+	if !autoDNSPush || (dnsStatus != "failed" && dnsStatus != "partial" && dnsStatus != "half_success") {
 		return true
 	}
 	return autoGitHubExport && githubStatus == "failed"

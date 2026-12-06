@@ -282,6 +282,10 @@ func NormalizeCloudflareRecordType(raw string) string {
 	}
 }
 
+func UploadSelectionConfigFromSnapshot(snapshot map[string]any) UploadSelectionConfig {
+	return uploadSelectionConfigFromSnapshot(snapshot)
+}
+
 func uploadSelectionConfigFromSnapshot(snapshot map[string]any) UploadSelectionConfig {
 	upload := mapValue(snapshot["upload"])
 	legacyCloudflare := mapValue(upload["cloudflare"])

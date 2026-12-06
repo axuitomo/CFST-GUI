@@ -545,3 +545,37 @@ func TestAlignCSVCountryColumnLeavesUnparsableFileAlone(t *testing.T) {
 		t.Fatalf("unparsable file was modified: %q", raw)
 	}
 }
+
+func TestCSVWriterSameColumnPortPolicyIPv4AndIPv6AndAppend(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "same-col.csv")
+	v4 := csvTestData("1.1.1.1")
+	v4.TestPort = 443
+	v6 := csvTestData("2606:4700:4700::1111")
+	v6.TestPort = 8443
+
+	writer := CSVWriter{Path: output, Append: true, Encoding: CSVEncodingUTF8, PortPolicy: CSVPortPolicySameColumn}
+	if err := writer.ExportContext(context.Background(), []CloudflareIPData{v4}); err != nil {
+		t.Fatalf("initial ExportContext returned error: %v", err)
+	}
+	if err := writer.ExportContext(context.Background(), []CloudflareIPData{v6}); err != nil {
+		t.Fatalf("append ExportContext returned error: %v", err)
+	}
+
+	raw, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatalf("ReadFile returned error: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("line count = %d, want 3\n%s", len(lines), string(raw))
+	}
+	if strings.Contains(lines[0], "测速端口") {
+		t.Fatalf("header unexpectedly contains separate port column: %s", lines[0])
+	}
+	if !strings.HasPrefix(lines[1], "1.1.1.1:443,") {
+		t.Fatalf("IPv4 row = %s, want 1.1.1.1:443 prefix", lines[1])
+	}
+	if !strings.HasPrefix(lines[2], "[2606:4700:4700::1111]:8443,") {
+		t.Fatalf("IPv6 row = %s, want bracketed host:port prefix", lines[2])
+	}
+}

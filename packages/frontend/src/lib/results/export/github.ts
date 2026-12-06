@@ -2,7 +2,7 @@
 import type { Ref } from "vue";
 import { exportResultsToGitHub, normalizeConfigSnapshot, testGitHubExport, type ProbeResult, type TaskTone } from "../../bridge";
 import type { SettingsForm } from "../../config/settingsForm";
-import { asRecord, asString, nonNegativeCount } from "../../app/valueCoerce";
+import { asBoolean, asRecord, asString, nonNegativeCount } from "../../app/valueCoerce";
 import type { ToastTone, ViewName } from "../../app/types";
 import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../../config/snapshotBuild";
 
@@ -77,15 +77,17 @@ export async function exportCurrentResultsToGitHub(options: GithubExportOptions)
     }
 
     settings.githubLastExportAt = asString(data.exported_at || data.exportedAt).trim() || new Date().toISOString();
+    const halfSuccess = asBoolean(data.half_success || data.halfSuccess, false);
     const targetPath = asString(data.path).trim();
     const htmlURL = asString(data.html_url || data.htmlURL).trim();
+    const title = halfSuccess ? "GitHub 导出半成功" : "GitHub 导出完成";
     setStatus({
       detail: targetPath ? `已写入 GitHub：${targetPath}` : result.message || "测速结果已导出到 GitHub。",
-      title: "GitHub 导出完成",
-      tone: "completed",
+      title,
+      tone: halfSuccess ? "partial" : "completed",
     });
-    pushActivity("GitHub 导出完成", htmlURL || targetPath || result.message || "测速结果 CSV 已写入目标仓库。");
-    showToast("已导出到 GitHub", "success");
+    pushActivity(title, htmlURL || targetPath || result.message || "测速结果 CSV 已写入目标仓库。");
+    showToast(halfSuccess ? "已导出到 GitHub（低于目标数量）" : "已导出到 GitHub", halfSuccess ? "info" : "success");
   } finally {
     githubExporting.value = false;
   }

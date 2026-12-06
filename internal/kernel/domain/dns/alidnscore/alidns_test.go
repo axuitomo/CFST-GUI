@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -44,6 +45,7 @@ func TestPushReconcilesRecordsAtResolvedZone(t *testing.T) {
 		{RecordID: "12", RR: "api", Type: "A", Value: "1.0.0.1", TTL: 600, DomainName: "example.com"},
 		{RecordID: "13", RR: "www", Type: "A", Value: "9.9.9.9", TTL: 600, DomainName: "example.com"},
 	}
+	var mu sync.Mutex
 	var created, updated, deleted int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
@@ -61,23 +63,31 @@ func TestPushReconcilesRecordsAtResolvedZone(t *testing.T) {
 			if query.Get("DomainName") != "example.com" {
 				t.Errorf("DomainName = %q", query.Get("DomainName"))
 			}
+			mu.Lock()
+			snapshot := append([]apiRecord(nil), records...)
+			mu.Unlock()
 			writeJSON(t, w, map[string]any{
 				"RequestId":     "r2",
-				"TotalCount":    len(records),
-				"DomainRecords": map[string]any{"Record": records},
+				"TotalCount":    len(snapshot),
+				"DomainRecords": map[string]any{"Record": snapshot},
 			})
 		case "AddDomainRecord":
-			created++
 			if query.Get("RR") != "api" || query.Get("TTL") != "600" {
 				t.Errorf("AddDomainRecord params: %v", query)
 			}
 			id := "100"
+			mu.Lock()
+			created++
 			records = append(records, apiRecord{RecordID: id, RR: "api", Type: query.Get("Type"), Value: query.Get("Value"), TTL: 600, DomainName: "example.com"})
+			mu.Unlock()
 			writeJSON(t, w, map[string]any{"RequestId": "r3", "RecordId": id})
 		case "UpdateDomainRecord":
+			mu.Lock()
 			updated++
+			mu.Unlock()
 			writeJSON(t, w, map[string]any{"RequestId": "r4", "RecordId": query.Get("RecordId")})
 		case "DeleteDomainRecord":
+			mu.Lock()
 			deleted++
 			filtered := make([]apiRecord, 0, len(records))
 			for _, record := range records {
@@ -86,9 +96,10 @@ func TestPushReconcilesRecordsAtResolvedZone(t *testing.T) {
 				}
 			}
 			records = filtered
+			mu.Unlock()
 			writeJSON(t, w, map[string]any{"RequestId": "r5"})
 		default:
-			t.Fatalf("unexpected action %q", query.Get("Action"))
+			t.Errorf("unexpected action %q", query.Get("Action"))
 		}
 	}))
 	defer server.Close()

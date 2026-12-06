@@ -209,6 +209,16 @@ func (s *Service) runCanaryLevel3(
 	clearSchedulerProgress(&status)
 	_ = s.SaveSchedulerStatus(status)
 
+	if cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(now, cfg) {
+		status.LastProbeStatus = "skipped"
+		status.WorkflowStage = "skipped"
+		status.LastMessage = "当前处于高峰期（19:30 至次日 01:00），已按配置跳过 3 级全量测速。"
+		markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+		rearmCanarySchedulerStatus(&status, cfg, now)
+		_ = s.SaveSchedulerStatus(status)
+		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
+	}
+
 	if cfg.SkipIfActive && s.hasActiveProbeRuntime() {
 		status.LastProbeStatus = "skipped"
 		status.LastMessage = "已有探测任务运行或暂停，本次定时任务已跳过。"
@@ -322,10 +332,14 @@ func (s *Service) runCanaryLevel3(
 		if len(probeResult.Results) == 0 {
 			status.LastDNSStatus = "skipped"
 		} else {
-			dnsResult := s.PushDNSProviders(ctx, map[string]any{"config": snapshot, "results": probeResult.Results})
+			dnsResult := s.PushDNSProviders(ctx, map[string]any{
+				"canary_min_keep_ips": cfg.MinKeepIPs,
+				"config":              snapshot,
+				"results":             probeResult.Results,
+			})
 			status.LastDNSStatus = schedulerDNSStatus(dnsResult)
 			status.DNSProviders = DNSProviderReportsFromCommandData(dnsResult.Data)
-			if !dnsResult.OK || status.LastDNSStatus == notify.UploadNotificationStatusPartial {
+			if !dnsResult.OK || status.LastDNSStatus == notify.UploadNotificationStatusPartial || status.LastDNSStatus == notify.UploadNotificationStatusHalfSuccess {
 				status.LastMessage = dnsResult.Message
 			}
 			if uploadCount := intValue(mapValue(dnsResult.Data)["upload_count"], -1); uploadCount >= 0 {
@@ -339,12 +353,17 @@ func (s *Service) runCanaryLevel3(
 		case !notify.GitHubProviderEnabledFromSnapshot(snapshot), len(selectionResult.GitHubRows) == 0:
 			status.LastGitHubStatus = "skipped"
 		default:
-			_, exportErr := s.ExportProbeRowsToGitHub(ctx, snapshot, taskID, selectionResult.GitHubRows)
+			exportRes, exportErr := s.ExportProbeRowsToGitHub(ctx, snapshot, taskID, selectionResult.GitHubRows)
 			if exportErr != nil {
 				status.LastGitHubStatus = "failed"
 				status.LastMessage = fmt.Sprintf("%s GitHub 错误：%v", schedulerCompletionMessage(status.LastDNSStatus, status.LastGitHubStatus, cfg.ToSchedulerConfig()), exportErr)
 			} else {
-				status.LastGitHubStatus = "completed"
+				selectionCfg := notify.UploadSelectionConfigFromSnapshot(snapshot)
+				if _, halfSuccess := dnsTargetHalfSuccess(exportRes.WrittenRows, selectionCfg.GitHubTopN, effectiveProbeDownloadLimit(probeResult.Config), cfg.MinKeepIPs); halfSuccess {
+					status.LastGitHubStatus = notify.UploadNotificationStatusHalfSuccess
+				} else {
+					status.LastGitHubStatus = "completed"
+				}
 			}
 		}
 	}
@@ -354,13 +373,13 @@ func (s *Service) runCanaryLevel3(
 	}
 
 	var alertWarnings []string
-	if len(probeResult.Results) == 0 {
-		// 全量测速无任何合格 IP：强制进入冷却期并发送失败告警，防止“剔光->补货失败->再唤醒”死循环。
-		forcedCooldown := effectiveForcedCooldownMinutes(cfg.CooldownMinutes)
+	forcedCooldown := effectiveForcedCooldownMinutes(cfg.CooldownMinutes)
+	if alertReason := canaryLevel3NoUsableIPsReason(len(probeResult.Results), selectionResult, status, pushDNS, cfg.AutoGitHubExport, forcedCooldown); alertReason != "" {
+		// 全量测速无合格 IP 或过滤后无可用 IP：强制进入冷却期并发送失败告警，防止“剔光->补货失败->再唤醒”死循环。
 		status.CooldownUntil = now.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
 		status.LastAlertAt = now.Format(time.RFC3339)
-		status.LastAlertMessage = fmt.Sprintf("金丝雀 3 级全量补货未获得任何合格 IP，已强制进入 %d 分钟冷却期。", forcedCooldown)
-		if wokenUp {
+		status.LastAlertMessage = alertReason
+		if wokenUp || len(probeResult.Results) > 0 {
 			status.LastMessage = status.LastAlertMessage
 		}
 		alertWarnings = s.sendCanaryFailureAlert(context.WithoutCancel(ctx), snapshot, taskID, status.LastAlertMessage)
@@ -374,6 +393,25 @@ func (s *Service) runCanaryLevel3(
 	rearmCanarySchedulerStatus(&status, cfg, now)
 	allWarnings := append(append([]string(nil), probeResult.Warnings...), alertWarnings...)
 	return finalize(NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, allWarnings))
+}
+
+func canaryLevel3NoUsableIPsReason(probeCount int, selection notify.UploadSelectionResult, status SchedulerStatus, pushDNS, autoGitHub bool, forcedCooldown int) string {
+	if probeCount == 0 {
+		return fmt.Sprintf("金丝雀 3 级全量补货未获得任何合格 IP，已强制进入 %d 分钟冷却期。", forcedCooldown)
+	}
+	if len(selection.FilteredRows) == 0 {
+		return fmt.Sprintf("金丝雀 3 级全量补货测速有结果（%d 条），但过滤后无可用 IP，已强制进入 %d 分钟冷却期。", probeCount, forcedCooldown)
+	}
+	hasDNSTargets := pushDNS && len(status.DNSProviders) > 0
+	dnsEmpty := !hasDNSTargets || status.LastDNSStatus == "skipped"
+	gitHubEnabled := autoGitHub && len(selection.GitHubRows) == 0
+	if hasDNSTargets && status.LastDNSStatus == "skipped" && (!autoGitHub || status.LastGitHubStatus == "skipped") {
+		return fmt.Sprintf("金丝雀 3 级全量补货测速有结果（%d 条），但按平台过滤后无可用 IP，已强制进入 %d 分钟冷却期。", probeCount, forcedCooldown)
+	}
+	if !hasDNSTargets && gitHubEnabled && dnsEmpty {
+		return fmt.Sprintf("金丝雀 3 级全量补货测速有结果（%d 条），但过滤后无可用 IP，已强制进入 %d 分钟冷却期。", probeCount, forcedCooldown)
+	}
+	return ""
 }
 
 func (s *Service) selectSchedulerRunConfig(request SchedulerRunRequest) (scheduler.SchedulerConfigSelection, error) {
@@ -436,7 +474,10 @@ func (s *Service) hasActiveProbeRuntime() bool {
 
 func schedulerDNSStatus(result CommandResult) string {
 	if result.Code == "DNS_PUSH_PARTIAL" {
-		return "partial"
+		return notify.UploadNotificationStatusPartial
+	}
+	if result.Code == "DNS_PUSH_HALF_SUCCESS" {
+		return notify.UploadNotificationStatusHalfSuccess
 	}
 	if result.OK {
 		return "completed"

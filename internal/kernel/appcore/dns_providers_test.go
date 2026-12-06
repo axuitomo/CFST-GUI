@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/notify"
@@ -13,6 +14,7 @@ import (
 )
 
 func TestPushDNSProvidersWritesAliyunAndDNSPodPlatforms(t *testing.T) {
+	var mu sync.Mutex
 	aliyunCreated := 0
 	aliyunServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -26,7 +28,9 @@ func TestPushDNSProvidersWritesAliyunAndDNSPodPlatforms(t *testing.T) {
 		case "DescribeDomainRecords":
 			fmt.Fprint(w, `{"TotalCount":0,"DomainRecords":{"Record":[]}}`)
 		case "AddDomainRecord":
+			mu.Lock()
 			aliyunCreated++
+			mu.Unlock()
 			fmt.Fprint(w, `{"RecordId":"71"}`)
 		default:
 			t.Errorf("unexpected aliyun action %q", query.Get("Action"))
@@ -43,7 +47,9 @@ func TestPushDNSProvidersWritesAliyunAndDNSPodPlatforms(t *testing.T) {
 		case "DescribeRecordList":
 			fmt.Fprint(w, `{"Response":{"RecordCountInfo":{"TotalCount":0},"RecordList":[]}}`)
 		case "CreateRecord":
+			mu.Lock()
 			dnspodCreated++
+			mu.Unlock()
 			fmt.Fprint(w, `{"Response":{"RecordId":81}}`)
 		default:
 			t.Errorf("unexpected dnspod action %q", r.Header.Get("X-TC-Action"))
@@ -58,8 +64,8 @@ func TestPushDNSProvidersWritesAliyunAndDNSPodPlatforms(t *testing.T) {
 	})
 	snapshot := map[string]any{
 		"dns_providers": []any{
-			map[string]any{"enabled": true, "id": "ali", "label": "阿里云主站", "provider": "aliyun", "api_key": "ak", "api_secret": "secret", "record_name": "api.example.com", "record_type": "A", "ttl": 600, "top_n": 5},
-			map[string]any{"enabled": true, "id": "dp", "provider": "dnspod", "api_key": "secret-id", "api_secret": "secret-key", "record_name": "edge.example.com", "record_type": "A", "ttl": 600, "top_n": 5},
+			map[string]any{"enabled": true, "id": "ali", "label": "阿里云主站", "provider": "aliyun", "api_key": "ak", "api_secret": "secret", "record_name": "api.example.com", "record_type": "A", "ttl": 600, "top_n": 1},
+			map[string]any{"enabled": true, "id": "dp", "provider": "dnspod", "api_key": "secret-id", "api_secret": "secret-key", "record_name": "edge.example.com", "record_type": "A", "ttl": 600, "top_n": 1},
 		},
 	}
 	result := service.PushDNSProviders(context.Background(), map[string]any{
@@ -116,6 +122,7 @@ func TestPushDNSProvidersReportsMissingAliyunCredentials(t *testing.T) {
 }
 
 func TestPushDNSHERoutingTargetsWriteEveryRecordName(t *testing.T) {
+	var mu sync.Mutex
 	records := make([]map[string]any, 0)
 	createdNames := make(map[string]int)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -124,23 +131,29 @@ func TestPushDNSHERoutingTargetsWriteEveryRecordName(t *testing.T) {
 		case "subdomains.list":
 			fmt.Fprint(w, `{"success":true,"subdomains":[{"id":9,"subdomain":"edge","rootdomain":"example.com","full_domain":"edge.example.com"}]}`)
 		case "dns_records.list":
-			payload, _ := json.Marshal(map[string]any{"success": true, "records": records})
+			mu.Lock()
+			snapshot := append([]map[string]any(nil), records...)
+			mu.Unlock()
+			payload, _ := json.Marshal(map[string]any{"success": true, "records": snapshot})
 			w.Write(payload)
 		case "dns_records.create":
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-				t.Fatalf("decode create body: %v", err)
+				t.Errorf("decode create body: %v", err)
+				return
 			}
 			name := fmt.Sprint(body["name"])
-			createdNames[name]++
 			fullName := "edge.example.com"
 			if name != "@" {
 				fullName = name + ".edge.example.com"
 			}
+			mu.Lock()
+			createdNames[name]++
 			records = append(records, map[string]any{"id": len(records) + 1, "name": fullName, "type": body["type"], "content": body["content"], "ttl": body["ttl"]})
+			mu.Unlock()
 			fmt.Fprint(w, `{"success":true}`)
 		default:
-			t.Fatalf("unexpected dnshe request %s", r.URL.RawQuery)
+			t.Errorf("unexpected dnshe request %s", r.URL.RawQuery)
 		}
 	}))
 	defer server.Close()
@@ -149,11 +162,11 @@ func TestPushDNSHERoutingTargetsWriteEveryRecordName(t *testing.T) {
 	snapshot := map[string]any{
 		"dns_providers": []any{map[string]any{
 			"enabled": true, "id": "he", "provider": "dnshe", "api_key": "key-1", "api_secret": "secret-1",
-			"subdomain": "edge", "record_type": "A", "ttl": 600, "top_n": 5,
+			"subdomain": "edge", "record_type": "A", "ttl": 600, "top_n": 3,
 			"routing_enabled": true,
 			"routing_rules": []any{
-				map[string]any{"enabled": true, "name": "LAX", "filter_tokens": "LAX", "record_name": "lax.edge.example.com", "record_type": "A", "top_n": 5},
-				map[string]any{"enabled": true, "name": "NRT", "filter_tokens": "NRT", "record_name": "nrt.edge.example.com", "record_type": "A", "top_n": 5},
+				map[string]any{"enabled": true, "name": "LAX", "filter_tokens": "LAX", "record_name": "lax.edge.example.com", "record_type": "A", "top_n": 1},
+				map[string]any{"enabled": true, "name": "NRT", "filter_tokens": "NRT", "record_name": "nrt.edge.example.com", "record_type": "A", "top_n": 1},
 			},
 		}},
 	}
@@ -181,6 +194,7 @@ func TestPushDNSHERoutingTargetsWriteEveryRecordName(t *testing.T) {
 }
 
 func TestPushAliyunRoutingWithoutPrimaryRecord(t *testing.T) {
+	var mu sync.Mutex
 	createdRR := make(map[string]int)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -191,7 +205,9 @@ func TestPushAliyunRoutingWithoutPrimaryRecord(t *testing.T) {
 		case "DescribeDomainRecords":
 			fmt.Fprint(w, `{"TotalCount":0,"DomainRecords":{"Record":[]}}`)
 		case "AddDomainRecord":
+			mu.Lock()
 			createdRR[query.Get("RR")]++
+			mu.Unlock()
 			fmt.Fprint(w, `{"RecordId":"71"}`)
 		default:
 			t.Errorf("unexpected aliyun action %q", query.Get("Action"))
@@ -203,11 +219,11 @@ func TestPushAliyunRoutingWithoutPrimaryRecord(t *testing.T) {
 	snapshot := map[string]any{
 		"dns_providers": []any{map[string]any{
 			"enabled": true, "id": "ali", "provider": "aliyun", "api_key": "ak", "api_secret": "secret",
-			"record_type": "A", "ttl": 600, "top_n": 5,
+			"record_type": "A", "ttl": 600, "top_n": 1,
 			"routing_enabled": true,
 			"routing_rules": []any{
-				map[string]any{"enabled": true, "name": "LAX", "filter_tokens": "LAX", "record_name": "lax.example.com", "record_type": "A", "top_n": 5},
-				map[string]any{"enabled": true, "name": "NRT", "filter_tokens": "NRT", "record_name": "nrt.example.com", "record_type": "A", "top_n": 5},
+				map[string]any{"enabled": true, "name": "LAX", "filter_tokens": "LAX", "record_name": "lax.example.com", "record_type": "A", "top_n": 1},
+				map[string]any{"enabled": true, "name": "NRT", "filter_tokens": "NRT", "record_name": "nrt.example.com", "record_type": "A", "top_n": 1},
 			},
 		}},
 	}

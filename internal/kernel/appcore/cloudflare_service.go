@@ -81,7 +81,7 @@ func (s *Service) pushCloudflareDNSRecordsContext(ctx context.Context, payload m
 	warnings = append(warnings, selection.Warnings...)
 	if routes, routeWarnings := notify.BuildCloudflareRouteSelections(config, selection.FilteredRows, probeCfg.DownloadSpeedMetric, s.ColoPaths()); len(routes) > 0 {
 		warnings = append(warnings, routeWarnings...)
-		return s.pushCloudflareDNSCombinedSelections(ctx, cfg, selection, routes, warnings, cloudflarePayloadHasRecordName(payload))
+		return s.pushCloudflareDNSCombinedSelections(ctx, config, probeCfg, cfg, selection, routes, warnings, cloudflarePayloadHasRecordName(payload))
 	}
 	rows = notify.FilterRowsForCloudflareRecordType(selection.CloudflareRows, cfg.RecordType)
 	if len(rows) == 0 {
@@ -90,6 +90,8 @@ func (s *Service) pushCloudflareDNSRecordsContext(ctx context.Context, payload m
 	ipsRaw := probeRowsIPList(rows)
 	requestCtx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
+	unlock := s.lockDNSPushTarget(cloudflareTargetLockKey(cfg))
+	defer unlock()
 	pushResult, err := dns.PushCloudflareDNSRecords(requestCtx, s.newCloudflareClient(cfg.APIToken), cfg, ipsRaw)
 	if err != nil {
 		warnings = append(warnings, pushResult.Warnings...)
@@ -106,66 +108,132 @@ func (s *Service) pushCloudflareDNSRecordsContext(ctx context.Context, payload m
 		data["summary"] = dns.CloudflareSummaryMap(pushResult.Summary)
 		return NewCommandResult("DNS_INPUT_EMPTY", data, "没有可推送的有效 IP。", false, nil, warnings)
 	}
-	return NewCommandResult("DNS_PUSH_COMPLETED", map[string]any{
-		"ignored_entries": pushResult.IgnoredEntries, "records_after": pushResult.RecordsAfter,
-		"summary": dns.CloudflareSummaryMap(pushResult.Summary), "upload_count": len(normalizeDNSPushIPsForCount(ipsRaw)),
-	}, fmt.Sprintf("Cloudflare DNS replacement completed: created %d, updated %d, deleted %d, ignored %d.", pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored), true, nil, notify.DedupeStrings(warnings))
+	uploadCount := len(normalizeDNSPushIPsForCount(ipsRaw))
+	selectionCfg := notify.UploadSelectionConfigFromSnapshot(config)
+	targetCount, halfSuccess := dnsTargetHalfSuccess(uploadCount, selectionCfg.CloudflareTopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(config))
+	code := "DNS_PUSH_COMPLETED"
+	message := fmt.Sprintf("Cloudflare DNS replacement completed: created %d, updated %d, deleted %d, ignored %d.", pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+	if halfSuccess {
+		code = "DNS_PUSH_HALF_SUCCESS"
+		message = fmt.Sprintf("Cloudflare 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", targetCount, uploadCount, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+	}
+	return NewCommandResult(code, map[string]any{
+		"half_success": halfSuccess, "ignored_entries": pushResult.IgnoredEntries, "records_after": pushResult.RecordsAfter,
+		"summary": dns.CloudflareSummaryMap(pushResult.Summary), "target_count": targetCount, "upload_count": uploadCount,
+	}, message, true, nil, notify.DedupeStrings(warnings))
 }
 
-func (s *Service) pushCloudflareDNSCombinedSelections(parent context.Context, baseCfg dns.CloudflareDNSConfig, selection notify.UploadSelectionResult, routes []notify.UploadCloudflareRouteSelection, warnings []string, includePrimary bool) CommandResult {
+func (s *Service) pushCloudflareDNSCombinedSelections(parent context.Context, snapshot map[string]any, probeCfg probecore.ProbeConfig, baseCfg dns.CloudflareDNSConfig, selection notify.UploadSelectionResult, routes []notify.UploadCloudflareRouteSelection, warnings []string, includePrimary bool) CommandResult {
 	ctx, cancel := context.WithTimeout(parent, time.Minute)
 	defer cancel()
 	client := s.newCloudflareClient(baseCfg.APIToken)
+	selectionCfg := notify.UploadSelectionConfigFromSnapshot(snapshot)
+	canaryMinKeepIPs := dnsCanaryMinKeepIPs(snapshot)
 	targets := make([]map[string]any, 0, len(routes)+1)
-	totalUploadCount, successCount, failureCount, skippedCount := 0, 0, 0, 0
+	totalUploadCount, successCount, failureCount, skippedCount, halfSuccessCount := 0, 0, 0, 0, 0
 
-	addTarget := func(cfg dns.CloudflareDNSConfig, rows []probecore.ProbeRow, label, kind string, route *notify.UploadCloudflareRouteSelection) {
+	type cloudflareTargetJob struct {
+		cfg        dns.CloudflareDNSConfig
+		rows       []probecore.ProbeRow
+		targetTopN int
+		label      string
+		kind       string
+		route      *notify.UploadCloudflareRouteSelection
+	}
+	type cloudflareTargetOutcome struct {
+		target      map[string]any
+		warnings    []string
+		uploadCount int
+		ok          bool
+		skipped     bool
+		halfSuccess bool
+	}
+
+	executeTarget := func(job cloudflareTargetJob) cloudflareTargetOutcome {
 		var target map[string]any
 		var ok, skipped bool
 		var uploadCount int
 		var targetWarnings []string
-		if route != nil && route.Skipped {
-			target = s.skippedCloudflareDNSTarget(cfg, route.Warnings, label, kind)
+		if job.route != nil && job.route.Skipped {
+			target = s.skippedCloudflareDNSTarget(job.cfg, job.route.Warnings, job.label, job.kind)
 			skipped = true
 		} else {
-			target, ok, skipped, uploadCount, targetWarnings = s.pushCloudflareDNSTarget(ctx, client, cfg, rows, label, kind)
+			target, ok, skipped, uploadCount, targetWarnings = s.pushCloudflareDNSTarget(ctx, client, job.cfg, job.rows, job.label, job.kind)
 		}
-		if route != nil {
-			target["filtered_count"] = route.FilteredCount
-			target["input_count"] = route.InputCount
-			target["rule_name"] = route.Rule.Name
-			target["selected_count"] = len(route.Rows)
-			if len(route.Warnings) > 0 && !route.Skipped {
-				targetWarnings = append(route.Warnings, targetWarnings...)
+		targetCount, halfSuccess := dnsTargetHalfSuccess(uploadCount, job.targetTopN, effectiveProbeDownloadLimit(probeCfg), canaryMinKeepIPs)
+		if ok && halfSuccess {
+			target["half_success"] = true
+			target["status"] = notify.UploadNotificationStatusHalfSuccess
+			target["target_count"] = targetCount
+		}
+		if job.route != nil {
+			target["filtered_count"] = job.route.FilteredCount
+			target["input_count"] = job.route.InputCount
+			target["rule_name"] = job.route.Rule.Name
+			target["selected_count"] = len(job.route.Rows)
+			if len(job.route.Warnings) > 0 && !job.route.Skipped {
+				targetWarnings = append(job.route.Warnings, targetWarnings...)
 				target["warnings"] = notify.DedupeStrings(targetWarnings)
 			}
 		}
-		targets = append(targets, target)
-		warnings = append(warnings, targetWarnings...)
-		if ok {
-			successCount++
-			totalUploadCount += uploadCount
-		} else if skipped {
-			skippedCount++
-		} else {
-			failureCount++
+		return cloudflareTargetOutcome{
+			target:      target,
+			warnings:    targetWarnings,
+			uploadCount: uploadCount,
+			ok:          ok,
+			skipped:     skipped,
+			halfSuccess: ok && halfSuccess,
 		}
 	}
 
+	jobs := make([]cloudflareTargetJob, 0, len(routes)+1)
 	if includePrimary {
 		rows := notify.FilterRowsForCloudflareRecordType(selection.CloudflareRows, baseCfg.RecordType)
-		addTarget(baseCfg, rows, cloudflareTargetLabel("主目标", baseCfg.RecordName), "primary", nil)
+		jobs = append(jobs, cloudflareTargetJob{
+			cfg:        baseCfg,
+			rows:       rows,
+			targetTopN: selectionCfg.CloudflareTopN,
+			label:      cloudflareTargetLabel("主目标", baseCfg.RecordName),
+			kind:       "primary",
+		})
 	}
 	for index := range routes {
 		route := routes[index]
 		cfg := baseCfg
 		cfg.RecordName, cfg.RecordType = route.Rule.RecordName, route.Rule.RecordType
 		rows := notify.FilterRowsForCloudflareRecordType(route.Rows, cfg.RecordType)
-		addTarget(cfg, rows, cloudflareTargetLabel("分流目标", cloudflareRouteLabel(route.Rule)), "route", &route)
+		jobs = append(jobs, cloudflareTargetJob{
+			cfg:        cfg,
+			rows:       rows,
+			targetTopN: route.Rule.TopN,
+			label:      cloudflareTargetLabel("分流目标", cloudflareRouteLabel(route.Rule)),
+			kind:       "route",
+			route:      &route,
+		})
+	}
+	outcomes := make([]cloudflareTargetOutcome, len(jobs))
+	runBoundedParallel(len(jobs), maxDNSPushConcurrency, func(index int) {
+		outcomes[index] = executeTarget(jobs[index])
+	})
+	for _, outcome := range outcomes {
+		targets = append(targets, outcome.target)
+		warnings = append(warnings, outcome.warnings...)
+		if outcome.ok {
+			successCount++
+			totalUploadCount += outcome.uploadCount
+			if outcome.halfSuccess {
+				halfSuccessCount++
+			}
+		} else if outcome.skipped {
+			skippedCount++
+		} else {
+			failureCount++
+		}
 	}
 	data := map[string]any{
 		"cloudflare_count": totalUploadCount, "failed_targets": failureCount, "filtered_count": len(selection.FilteredRows),
-		"input_count": len(selection.InputRows), "routing_enabled": len(routes) > 0, "skipped_targets": skippedCount,
+		"half_success": failureCount == 0 && halfSuccessCount > 0, "input_count": len(selection.InputRows),
+		"routing_enabled": len(routes) > 0, "skipped_targets": skippedCount,
 		"success_targets": successCount, "targets": targets, "upload_count": totalUploadCount,
 	}
 	if successCount == 0 {
@@ -176,6 +244,9 @@ func (s *Service) pushCloudflareDNSCombinedSelections(parent context.Context, ba
 	}
 	if failureCount > 0 {
 		return NewCommandResult("DNS_PUSH_PARTIAL", data, fmt.Sprintf("Cloudflare 推送部分完成：成功 %d 个目标，失败 %d 个目标，跳过 %d 个目标。", successCount, failureCount, skippedCount), true, nil, notify.DedupeStrings(warnings))
+	}
+	if halfSuccessCount > 0 {
+		return NewCommandResult("DNS_PUSH_HALF_SUCCESS", data, fmt.Sprintf("Cloudflare 推送半成功：成功 %d 个目标（含 %d 个低于目标），跳过 %d 个目标。", successCount, halfSuccessCount, skippedCount), true, nil, notify.DedupeStrings(warnings))
 	}
 	return NewCommandResult("DNS_PUSH_COMPLETED", data, fmt.Sprintf("Cloudflare push completed: %d succeeded, %d skipped.", successCount, skippedCount), true, nil, notify.DedupeStrings(warnings))
 }
@@ -205,6 +276,8 @@ func (s *Service) pushCloudflareDNSTarget(ctx context.Context, client *cloudflar
 		s.logCloudflarePushTarget("cloudflare.push.target_skipped", kind, cfg, 0, message, nil, nil)
 		return target, false, true, 0, []string{message}
 	}
+	unlock := s.lockDNSPushTarget(cloudflareTargetLockKey(cfg))
+	defer unlock()
 	result, err := dns.PushCloudflareDNSRecords(ctx, client, cfg, probeRowsIPList(rows))
 	if err != nil {
 		message := fmt.Sprintf("Cloudflare %s推送失败：%s", label, err)
@@ -218,6 +291,14 @@ func (s *Service) pushCloudflareDNSTarget(ctx context.Context, client *cloudflar
 	target["records_after"], target["skipped"], target["summary"], target["warnings"] = result.RecordsAfter, false, dns.CloudflareSummaryMap(result.Summary), notify.DedupeStrings(warnings)
 	s.logCloudflarePushTarget("cloudflare.push.target_completed", kind, cfg, len(rows), message, result.Summary, nil)
 	return target, true, false, len(rows), warnings
+}
+
+func cloudflareTargetLockKey(cfg dns.CloudflareDNSConfig) string {
+	recordName := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(cfg.RecordName)), ".")
+	if recordName == "" {
+		return ""
+	}
+	return DNSProviderCloudflare + ":" + strings.ToLower(strings.TrimSpace(cfg.ZoneID)) + ":" + recordName
 }
 
 func cloudflareDNSListOptionsFromPayload(payload map[string]any, cfg dns.CloudflareDNSConfig) (cloudflarecore.ListOptions, error) {

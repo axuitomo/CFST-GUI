@@ -30,6 +30,30 @@ func TestReadProbeResultRowsFromCSVHandlesBOMHeader(t *testing.T) {
 	}
 }
 
+func TestReadProbeResultRowsFromCSVParsesSameColumnPort(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "result.csv")
+	raw := "IP 地址,已发送,已接收,丢包率,TCP延迟(ms),平均速率(MB/s),最高速率(MB/s),地区码,国家/地区,追踪延迟(ms),数据中心\n" +
+		"1.1.1.1:443,3,3,0.00,12.34,56.78,78.90,HKG,中国香港,34.56,HKG\n" +
+		"[2606:4700::1111]:8443,3,3,0.00,15.00,40.00,50.00,NRT,日本,20.00,NRT\n"
+	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+		t.Fatalf("write csv: %v", err)
+	}
+
+	rows, err := ReadProbeResultRowsFromCSV(path)
+	if err != nil {
+		t.Fatalf("ReadProbeResultRowsFromCSV returned error: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("len(rows) = %d, want 2", len(rows))
+	}
+	if rows[0].Address != "1.1.1.1" || rows[0].TestPort == nil || *rows[0].TestPort != 443 {
+		t.Fatalf("row[0] = %#v, want IP=1.1.1.1 TestPort=443", rows[0])
+	}
+	if rows[1].Address != "2606:4700::1111" || rows[1].TestPort == nil || *rows[1].TestPort != 8443 {
+		t.Fatalf("row[1] = %#v, want IP=2606:4700::1111 TestPort=8443", rows[1])
+	}
+}
+
 func TestQueryProbeResultRowsFromCSVStreamsAndPaginates(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "result.csv")
 	raw := "IP 地址,平均速率(MB/s)\n1.1.1.1,10\n2.2.2.2,20\n3.3.3.3,30\n"

@@ -81,6 +81,7 @@ const downloadProtocolHint = computed(() => {
               <input v-model.number="settings.probeDownloadSuccessLimit" min="0" type="number" class="ui-field" />
               <span v-if="settings.probeDownloadSuccessLimit === 0" class="ui-input-unit-label">不限制</span>
             </span>
+            <p class="mt-1 text-xs text-slate-400">可小于推送平台目标数量，达到上限或测完后仍会正常自动推送（数量不足目标时通知标为「半成功」）。</p>
           </div>
           <div>
             <span class="ui-label"

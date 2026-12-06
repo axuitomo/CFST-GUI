@@ -115,4 +115,24 @@ class AndroidUploadNotificationStateTest {
             AndroidUploadNotificationState.notificationText(context),
         )
     }
+
+    @Test
+    fun halfSuccessStatusIsFormattedAsHalfSuccess() {
+        val context = RuntimeEnvironment.getApplication()
+        val recorded = AndroidUploadNotificationState.recordFromEvent(
+            context,
+            """
+            {"event":"upload.notification","payload":{"source":"post_probe_push","status":"half_success","providers":[
+              {"provider":"cloudflare","label":"Cloudflare","status":"half_success","upload_count":2},
+              {"provider":"github","label":"GitHub","status":"completed","upload_count":2}
+            ]}}
+            """.trimIndent(),
+        )
+
+        assertTrue(recorded)
+        assertEquals(
+            "最近上传：测速后自动上传 半成功；Cloudflare 半成功 2条，GitHub 完成 2条",
+            AndroidUploadNotificationState.notificationText(context),
+        )
+    }
 }

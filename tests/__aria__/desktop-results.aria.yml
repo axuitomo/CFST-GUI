@@ -75,8 +75,8 @@
     - button "复制 IP (0)" [disabled]:
       - img
       - text: ""
-    - checkbox "带端口" [checked]
-    - text: 带端口
+    - checkbox "复制带端口" [checked]
+    - text: 复制带端口
     - button "导出 CSV" [disabled]:
       - img
       - text: ""

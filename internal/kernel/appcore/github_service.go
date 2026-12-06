@@ -45,7 +45,11 @@ func (s *Service) invokeResultsCSVExport(payloadJSON string) CommandResult {
 		return NewCommandResult("RESULTS_CSV_EXPORT_PAYLOAD_INVALID", nil, err.Error(), false, nil, nil)
 	}
 	taskID := strings.TrimSpace(stringValue(firstNonNil(payload["task_id"], payload["taskId"]), ""))
-	body, rowCount, err := s.githubExportBodyFromPayload(payload, githubcore.Config{Format: "csv", CSVEncoding: export.GitHubCSVEncodingFromPayload(payload)})
+	body, rowCount, err := s.githubExportBodyFromPayload(payload, githubcore.Config{
+		Format:        "csv",
+		CSVEncoding:   export.GitHubCSVEncodingFromPayload(payload),
+		CSVPortPolicy: export.GitHubCSVPortPolicyFromPayload(payload),
+	})
 	if err != nil {
 		return NewCommandResult("RESULTS_CSV_EXPORT_INPUT_INVALID", nil, err.Error(), false, stringPtr(taskID), nil)
 	}
@@ -130,7 +134,23 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 	if err != nil {
 		return NewCommandResult("GITHUB_EXPORT_FAILED", nil, err.Error(), false, stringPtr(taskID), warnings)
 	}
-	return NewCommandResult("GITHUB_EXPORT_OK", result, fmt.Sprintf("Exported %d probe results to GitHub.", rowCount), true, stringPtr(taskID), warnings)
+	config := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
+	probeCfg, _ := s.probeConfigFromSnapshot(config)
+	selectionCfg := notify.UploadSelectionConfigFromSnapshot(config)
+	targetCount, halfSuccess := dnsTargetHalfSuccess(rowCount, selectionCfg.GitHubTopN, effectiveProbeDownloadLimit(probeCfg), 0)
+	return NewCommandResult("GITHUB_EXPORT_OK", map[string]any{
+		"branch":       result.Branch,
+		"commit_sha":   result.CommitSHA,
+		"content_sha":  result.ContentSHA,
+		"exported_at":  result.ExportedAt,
+		"half_success": halfSuccess,
+		"html_url":     result.HTMLURL,
+		"owner":        result.Owner,
+		"path":         result.Path,
+		"repo":         result.Repo,
+		"target_count": targetCount,
+		"written_rows": result.WrittenRows,
+	}, fmt.Sprintf("Exported %d probe results to GitHub.", rowCount), true, stringPtr(taskID), warnings)
 }
 
 func (s *Service) ExportProbeRowsToGitHub(ctx context.Context, snapshot map[string]any, taskID string, rows []probecore.ProbeRow) (githubcore.ExportResult, error) {

@@ -385,3 +385,138 @@ func TestCanaryLevel3NoQualifiedResultsForcesCooldownAndSendsAlert(t *testing.T)
 		t.Fatalf("expected task_failure webhook alert, got %#v", alertPayloads)
 	}
 }
+
+func TestCanaryLevel3FilteredEmptyResultsForcesCooldownAndSendsAlert(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, nil)
+	var alertMu sync.Mutex
+	var alertPayloads []map[string]any
+	webhookServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		alertMu.Lock()
+		alertPayloads = append(alertPayloads, body)
+		alertMu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer webhookServer.Close()
+
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		HTTPClient:           webhookServer.Client(),
+		Storage:              StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				input[0].Colo = "LAX"
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["canary_ops"])["cooldown_minutes"] = 0
+	providers := snapshot["dns_providers"].([]map[string]any)
+	// 主域名只允许 IPv6（AAAA），分流规则仅匹配 NRT，而本次探测只产出 LAX 的 IPv4 结果，从而过滤后无可用 IP。
+	providers[0]["record_type"] = "AAAA"
+	mapValue(mapValue(snapshot["notifications"])["webhook"])["enabled"] = true
+	mapValue(mapValue(snapshot["notifications"])["webhook"])["urls"] = []string{webhookServer.URL}
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel1})
+	st := res.Data.(SchedulerStatus)
+	if st.CooldownUntil == "" || st.LastAlertAt == "" || !strings.Contains(st.LastAlertMessage, "过滤后无可用 IP") {
+		t.Fatalf("expected forced cooldown and filtered-empty alert, got %#v", st)
+	}
+	foundFailureAlert := false
+	alertMu.Lock()
+	for _, payload := range alertPayloads {
+		if payload["event"] == "task_failure" {
+			foundFailureAlert = true
+		}
+	}
+	alertMu.Unlock()
+	if !foundFailureAlert {
+		t.Fatalf("expected task_failure webhook alert, got %#v", alertPayloads)
+	}
+}
+
+func TestCanaryPeakHoursDisableLevel3ReplenishmentAndScheduledMode(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	now := time.Date(2026, 12, 6, 20, 0, 0, 0, loc)
+	fakeCF := newFakeCloudflareZoneServer(t, nil)
+	level3Calls := 0
+
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				level3Calls++
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				input[0].Colo = "NRT"
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["canary_ops"])["disable_level3_during_peak_hours"] = true
+	mapValue(snapshot["canary_ops"])["level3_interval_minutes"] = 15
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := service.CanaryOpsConfig(snapshot)
+	if !scheduler.IsCanaryPeakHours(time.Date(2026, 12, 6, 19, 30, 0, 0, loc), cfg) {
+		t.Fatal("expected 19:30 to be inside peak window")
+	}
+	if !scheduler.IsCanaryPeakHours(time.Date(2026, 12, 7, 0, 59, 0, 0, loc), cfg) {
+		t.Fatal("expected 00:59 to be inside peak window")
+	}
+	if scheduler.IsCanaryPeakHours(time.Date(2026, 12, 6, 19, 29, 0, 0, loc), cfg) {
+		t.Fatal("expected 19:29 to be outside peak window")
+	}
+	if scheduler.IsCanaryPeakHours(time.Date(2026, 12, 7, 1, 0, 0, 0, loc), cfg) {
+		t.Fatal("expected 01:00 to be outside peak window")
+	}
+
+	plan := scheduler.ComputeCanarySchedule(now, SchedulerStatus{}, cfg)
+	wantPeakEnd := time.Date(2026, 12, 7, 1, 0, 0, 0, loc)
+	if !plan.Level3NextRunAt.Equal(wantPeakEnd) {
+		t.Fatalf("Level3NextRunAt = %v, want %v", plan.Level3NextRunAt, wantPeakEnd)
+	}
+
+	// 高峰期内：1 级巡检发现有效 IP 不足但跳过 3 级补货。
+	l1Res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel1})
+	l1Status := l1Res.Data.(SchedulerStatus)
+	if l1Status.LastWakeupTriggered || level3Calls != 0 || !strings.Contains(l1Status.LastMessage, "高峰期") {
+		t.Fatalf("expected level1 wakeup skipped in peak hours, calls=%d status=%#v", level3Calls, l1Status)
+	}
+
+	// 高峰期内：3 级定时模式也应跳过。
+	l3Res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	if l3Res.Code != "SCHEDULER_RUN_SKIPPED" || level3Calls != 0 {
+		t.Fatalf("expected level3 skipped in peak hours, calls=%d res=%#v", level3Calls, l3Res)
+	}
+
+	// 过了次日 01:00 后恢复执行，且 1 条 IP < min_keep_ips(2) 仍正常推送并标记 half_success。
+	now = wantPeakEnd
+	l3After := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	afterStatus := l3After.Data.(SchedulerStatus)
+	if level3Calls != 1 || afterStatus.LastDNSStatus != "half_success" {
+		t.Fatalf("expected level3 to execute at 01:00 with half_success, calls=%d status=%#v", level3Calls, afterStatus)
+	}
+}

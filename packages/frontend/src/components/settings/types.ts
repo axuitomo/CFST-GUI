@@ -65,6 +65,7 @@ export function statusText(value: string) {
     cancelled: "已终止",
     completed: "完成",
     failed: "失败",
+    half_success: "半成功",
     no_results: "无合格结果",
     partial: "部分成功",
     running: "执行中",

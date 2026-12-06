@@ -122,6 +122,7 @@
 | `level1_interval_minutes` / `level1_fail_threshold` | 1 级边缘巡检间隔（分钟）与连续 `403 (1034)` 防抖阈值（默认 3） |
 | `level2_interval_minutes` / `level2_daily_times` / `level2_min_download_mb_s` | 2 级线上 IP 完整测速间隔、每日时间与最低下载速度（MB/s） |
 | `level3_interval_minutes` / `level3_daily_times` | 3 级全量补货间隔（分钟）与每日固定触发时间列表 |
+| `disable_level3_during_peak_hours` | 高峰期（19:30 至次日 01:00）关闭 3 级补货及 3 级定时模式，默认 `false` |
 | `min_keep_ips` / `cooldown_minutes` | 单域名最低保留有效 IP 数（默认 1）与 3 级冷却时间（默认 30 分钟） |
 | `skip_if_active` | 当前已有任务运行时是否跳过本次调度；判定与启动之间若被其他探测抢占，本次同样按跳过记录，不标记为失败 |
 | `auto_dns_push` | 3 级任务完成后是否自动执行 DNS 推送 |

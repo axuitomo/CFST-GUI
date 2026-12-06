@@ -104,6 +104,7 @@ func ConfigSnapshotToProbeConfig(config map[string]any, options ConfigSnapshotOp
 	}
 	cfg.ExportAppend = strings.EqualFold(strings.TrimSpace(configSnapshotStringValue(exportCfg["overwrite"], "")), "append")
 	cfg.CSVEncoding = configSnapshotStringValue(firstConfigSnapshotNonNil(exportCfg["csv_encoding"], exportCfg["csvEncoding"]), cfg.CSVEncoding)
+	cfg.CSVPortPolicy = configSnapshotStringValue(firstConfigSnapshotNonNil(exportCfg["port_policy"], exportCfg["portPolicy"]), cfg.CSVPortPolicy)
 
 	normalized, normalizeWarnings := NormalizeProbeConfig(cfg, options.ProbeNormalizeOptions)
 	warnings = append(warnings, normalizeWarnings...)

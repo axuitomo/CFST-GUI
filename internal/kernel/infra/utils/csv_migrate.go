@@ -20,23 +20,33 @@ const (
 // 表头分别在「IP 地址」右侧与「地区码」右侧插入缺失列，历史行按各自字段补齐，其余列保持原顺序。
 // 只读表头判断，已对齐的文件不会被重读；空文件或无法解析的旧文件一律原样保留。
 func alignCSVCountryColumn(path string) error {
+	_, err := alignCSVCountryColumnWithPortPolicy(path, CSVPortPolicySeparateColumn)
+	return err
+}
+
+func alignCSVCountryColumnWithPortPolicy(path string, portPolicy string) (string, error) {
+	normalizedPolicy := NormalizeCSVPortPolicy(portPolicy)
 	info, err := os.Stat(path)
 	if err != nil || info.Size() == 0 {
-		return nil
+		return normalizedPolicy, nil
 	}
 	header, err := readCSVHeaderLine(path)
 	if err != nil || len(header) == 0 {
-		return nil
+		return normalizedPolicy, nil
 	}
 	_, portAligned := csvTestPortInsertColumn(header)
 	_, countryAligned := csvCountryInsertColumn(header)
-	if portAligned && countryAligned {
-		return nil
+	if portAligned {
+		normalizedPolicy = CSVPortPolicySeparateColumn
+	}
+	needsPortAlign := normalizedPolicy == CSVPortPolicySeparateColumn && !portAligned
+	if !needsPortAlign && countryAligned {
+		return normalizedPolicy, nil
 	}
 
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return normalizedPolicy, err
 	}
 	hasBOM := bytes.HasPrefix(raw, []byte(utf8BOM))
 	reader := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(raw, []byte(utf8BOM))))
@@ -44,13 +54,15 @@ func alignCSVCountryColumn(path string) error {
 	records, err := reader.ReadAll()
 	if err != nil || len(records) == 0 {
 		// 读不懂的旧文件不重写：列不齐也比重写一份用户看不懂的内容安全。
-		return nil
+		return normalizedPolicy, nil
 	}
 
-	if insertPortAt, aligned := csvTestPortInsertColumn(records[0]); !aligned {
-		records[0] = insertCSVCell(records[0], insertPortAt, csvTestPortHeader)
-		for index := 1; index < len(records); index++ {
-			records[index] = insertCSVCell(records[index], insertPortAt, "")
+	if needsPortAlign {
+		if insertPortAt, aligned := csvTestPortInsertColumn(records[0]); !aligned {
+			records[0] = insertCSVCell(records[0], insertPortAt, csvTestPortHeader)
+			for index := 1; index < len(records); index++ {
+				records[index] = insertCSVCell(records[index], insertPortAt, "")
+			}
 		}
 	}
 
@@ -72,9 +84,9 @@ func alignCSVCountryColumn(path string) error {
 		buffer.WriteString(utf8BOM)
 	}
 	if err := csv.NewWriter(&buffer).WriteAll(records); err != nil {
-		return err
+		return normalizedPolicy, err
 	}
-	return replaceFileAtomically(path, buffer.Bytes(), info.Mode())
+	return normalizedPolicy, replaceFileAtomically(path, buffer.Bytes(), info.Mode())
 }
 
 func readCSVHeaderLine(path string) ([]string, error) {

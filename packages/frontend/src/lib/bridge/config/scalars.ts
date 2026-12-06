@@ -1,6 +1,6 @@
 // 标量字段（枚举、时间、数值区间）的归一化工具。
 import { clampInteger, positiveInteger, toInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
-import type { ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
+import type { ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
 import { DEFAULT_FILE_TEST_URL, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_UTC_OFFSET_MINUTES, LEGACY_FILE_TEST_URLS } from "./defaults";
 
 export function downloadSpeedSampleIntervalMs(probe: Record<string, unknown>) {
@@ -136,6 +136,17 @@ export function normalizeCSVEncoding(value: unknown): CSVEncoding {
     return "utf-8-bom";
   }
   return "utf-8";
+}
+
+export function normalizeExportPortPolicy(value: unknown): ExportPortPolicy {
+  const normalized = toStringValue(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (normalized === "same_column" || normalized === "samecolumn" || normalized === "inline" || normalized === "with_ip" || normalized === "withip") {
+    return "same_column";
+  }
+  return "separate_column";
 }
 
 export function normalizeStrategy(value: unknown): ProbeStrategy {

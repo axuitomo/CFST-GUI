@@ -104,7 +104,15 @@ const exportTargetDisplay = computed(() => {
             </select>
             <p class="mt-2 text-xs text-slate-500">追加写入会复用已有 CSV 表头，空文件会自动补表头。</p>
           </label>
-          <label class="md:col-span-2">
+          <label>
+            <span class="ui-label">端口策略</span>
+            <select v-model="settings.exportPortPolicy" class="ui-field">
+              <option value="separate_column">新增一列（独立测速端口列）</option>
+              <option value="same_column">与 IP 同列（IP:端口）</option>
+            </select>
+            <p class="mt-2 text-xs text-slate-500">控制 CSV 导出时测速端口的写入方式；与 IP 同列时 IPv6 自动使用 [IP]:端口。</p>
+          </label>
+          <label>
             <span class="ui-label">CSV 编码</span>
             <select v-model="settings.exportCSVEncoding" class="ui-field">
               <option value="utf-8">UTF-8</option>

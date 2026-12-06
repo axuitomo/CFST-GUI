@@ -28,6 +28,7 @@ describe("createDefaultSettingsForm", () => {
       {
         "autoCheckUpdates": true,
         "canaryCooldownMinutes": 30,
+        "canaryDisableLevel3DuringPeakHours": false,
         "canaryLevel1FailThreshold": 3,
         "canaryLevel1IntervalMinutes": 0,
         "canaryLevel1IntervalMinutesDraft": 5,
@@ -53,6 +54,7 @@ describe("createDefaultSettingsForm", () => {
         "exportFileName": "",
         "exportFileNameTemplate": "",
         "exportOverwrite": "replace_on_start",
+        "exportPortPolicy": "separate_column",
         "exportTargetDir": "",
         "exportTargetUri": "",
         "githubAPIBaseURL": "",

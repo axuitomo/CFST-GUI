@@ -152,13 +152,14 @@ test("keeps every concurrent IP row inside the Android 200ms throttle window", a
   for (const ip of ["1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4"]) {
     await expect(table).toContainText(ip);
   }
-  for (const [target, colo] of [
-    ["1.1.1.1:443", "LAX"],
-    ["2.2.2.2:8443", "SJC"],
-    ["3.3.3.3:2053", "HKG"],
-    ["4.4.4.4:443", "NRT"],
-  ]) {
-    await expect(table.getByText(target, { exact: true })).toBeVisible();
+  for (const [ip, port, colo] of [
+    ["1.1.1.1", 443, "LAX"],
+    ["2.2.2.2", 8443, "SJC"],
+    ["3.3.3.3", 2053, "HKG"],
+    ["4.4.4.4", 443, "NRT"],
+  ] as const) {
+    await expect(table.getByText(ip, { exact: true })).toBeVisible();
+    await expect(table.getByText(`${ip}:${port}`)).toHaveCount(0);
     await expect(table.getByText(colo, { exact: true })).toBeVisible();
   }
 
@@ -172,7 +173,7 @@ test("keeps every concurrent IP row inside the Android 200ms throttle window", a
   await expect(processPanel.getByText("3.3.3.3:2053#HKG 4.90 MB/s", { exact: true })).toHaveCount(0);
 });
 
-test("mobile dashboard shows port on IP and preserves speed trace across cancel cooling", async ({ page }) => {
+test("mobile dashboard shows pure IP in speed table and port in process trace across cancel cooling", async ({ page }) => {
   test.setTimeout(30000);
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -265,7 +266,8 @@ test("mobile dashboard shows port on IP and preserves speed trace across cancel 
   await page.goto("/");
 
   const table = page.getByRole("table", { name: "实时测速详情" });
-  await expect(table.getByText("1.1.1.1:8443", { exact: true })).toBeVisible();
+  await expect(table.getByText("1.1.1.1", { exact: true })).toBeVisible();
+  await expect(table.getByText("1.1.1.1:8443")).toHaveCount(0);
   await expect(page.getByText("任务进入冷却", { exact: true })).toBeVisible();
   await expect(page.getByText("取消请求", { exact: true })).toBeVisible();
   await expect(page.getByText("cancel requested", { exact: true })).toHaveCount(0);

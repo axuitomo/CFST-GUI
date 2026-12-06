@@ -26,6 +26,7 @@ export type {
   DNSSubdomainSnapshot,
   DownloadHTTPProtocol,
   DownloadSpeedMetric,
+  ExportPortPolicy,
   ExportRecord,
   GitHubConfigSnapshot,
   PathSelectionPayload,

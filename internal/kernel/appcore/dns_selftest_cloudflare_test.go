@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/cloudflarecore"
@@ -16,11 +17,14 @@ import (
 // fake Cloudflare API. It pins the adapter wiring (list / create / patch / delete
 // paths, CNAME blocking and cleanup) without touching a real zone.
 func TestRunDNSPlatformSelfTestAgainstCloudflareAPI(t *testing.T) {
+	var mu sync.Mutex
 	records := map[string]cloudflarecore.Record{}
 	nextID := 1
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		mu.Lock()
+		defer mu.Unlock()
 		switch {
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/dns_records"):
 			name := r.URL.Query().Get("name")

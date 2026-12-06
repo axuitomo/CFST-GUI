@@ -237,7 +237,7 @@ func (s *Service) exportProbeResultsNoPause(ctx context.Context, cfg probecore.P
 	if err := os.MkdirAll(filepath.Dir(outputFile), 0o755); err != nil {
 		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("创建导出目录失败：%v", err)}}, nil
 	}
-	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding}
+	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding, PortPolicy: cfg.CSVPortPolicy}
 	if err := writer.ExportContext(ctx, rows, nil); err != nil {
 		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("结果导出失败：%v", err)}}, nil
 	}
@@ -258,7 +258,7 @@ func (s *Service) exportProbeResults(ctx context.Context, cfg probecore.ProbeCon
 	if err := os.MkdirAll(filepath.Dir(outputFile), 0o755); err != nil {
 		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("创建导出目录失败：%v", err)}}, nil
 	}
-	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding}
+	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding, PortPolicy: cfg.CSVPortPolicy}
 	if err := writer.ExportContext(ctx, rows, func() { s.waitProbePaused(taskID, "export", "") }); err != nil {
 		if errors.Is(err, context.Canceled) {
 			return probecore.WorkflowExportResult{}, probecore.ErrProbeCanceled

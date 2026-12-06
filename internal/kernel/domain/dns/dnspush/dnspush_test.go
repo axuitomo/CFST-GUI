@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 )
 
@@ -84,6 +85,7 @@ func TestDesiredRecordsSkipsDuplicatesAndInvalidInput(t *testing.T) {
 }
 
 type recordingBackend struct {
+	mu      sync.Mutex
 	creates int
 	deletes int
 	updates int
@@ -91,10 +93,14 @@ type recordingBackend struct {
 }
 
 func (b *recordingBackend) ListRecords(context.Context) ([]Record, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	return append([]Record(nil), b.records...), nil
 }
 
 func (b *recordingBackend) CreateRecord(_ context.Context, record Record) (Record, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	b.creates++
 	record.ID = "new-" + strconv.Itoa(b.creates)
 	b.records = append(b.records, record)
@@ -102,6 +108,8 @@ func (b *recordingBackend) CreateRecord(_ context.Context, record Record) (Recor
 }
 
 func (b *recordingBackend) UpdateRecord(_ context.Context, record Record) (Record, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	b.updates++
 	for index, existing := range b.records {
 		if existing.ID == record.ID {
@@ -113,6 +121,8 @@ func (b *recordingBackend) UpdateRecord(_ context.Context, record Record) (Recor
 }
 
 func (b *recordingBackend) DeleteRecord(_ context.Context, record Record) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	b.deletes++
 	for index, existing := range b.records {
 		if existing.ID == record.ID {

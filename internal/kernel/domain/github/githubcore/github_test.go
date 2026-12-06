@@ -398,3 +398,37 @@ func TestParseConfigAndClientSupportCustomAPIBaseURL(t *testing.T) {
 		t.Fatalf("last requestedPath = %q, want /api/v3 prefix preserved", requestedPath)
 	}
 }
+
+func TestEncodeProbeRowsCSVWithSameColumnPortPolicy(t *testing.T) {
+	cfg, _, err := ParseConfigFromSnapshot(map[string]any{
+		"export": map[string]any{
+			"csv_encoding": "utf-8",
+			"port_policy":  "same_column",
+		},
+		"github": map[string]any{
+			"owner": "octo",
+			"repo":  "demo",
+			"token": "pat-secret",
+		},
+	}, ConfigDefaults{})
+	if err != nil {
+		t.Fatalf("ParseConfigFromSnapshot returned error: %v", err)
+	}
+	if cfg.CSVPortPolicy != "same_column" {
+		t.Fatalf("CSVPortPolicy = %q, want same_column", cfg.CSVPortPolicy)
+	}
+	encoded, err := EncodeProbeRowsCSVWithOptions([]probecore.ProbeRow{
+		{IP: "1.1.1.1", TestPort: 443, Colo: "LAX", DownloadSpeedMB: 20},
+		{IP: "2606:4700::1111", TestPort: 8443, Colo: "NRT", DownloadSpeedMB: 15},
+	}, cfg.CSVEncoding, cfg.CSVPortPolicy)
+	if err != nil {
+		t.Fatalf("EncodeProbeRowsCSVWithOptions returned error: %v", err)
+	}
+	encodedText := string(encoded)
+	if strings.Contains(encodedText, "测速端口") {
+		t.Fatalf("encoded CSV unexpectedly has 测速端口 header:\n%s", encodedText)
+	}
+	if !strings.Contains(encodedText, "1.1.1.1:443,") || !strings.Contains(encodedText, "[2606:4700::1111]:8443,") {
+		t.Fatalf("encoded CSV missing IP:port values:\n%s", encodedText)
+	}
+}

@@ -27,6 +27,9 @@ const (
 	CSVEncodingUTF8    = "utf-8"
 	CSVEncodingUTF8BOM = "utf-8-bom"
 	utf8BOM            = "\xEF\xBB\xBF"
+
+	CSVPortPolicySeparateColumn = "separate_column"
+	CSVPortPolicySameColumn     = "same_column"
 )
 
 type PingData struct {
@@ -65,9 +68,10 @@ type FilterConfig struct {
 }
 
 type CSVWriter struct {
-	Path     string
-	Append   bool
-	Encoding string
+	Path       string
+	Append     bool
+	Encoding   string
+	PortPolicy string
 }
 
 // 计算丢包率
@@ -101,6 +105,29 @@ func (cf *CloudflareIPData) toString() []string {
 }
 
 func (cf *CloudflareIPData) toCSVString() []string {
+	return cf.toCSVStringWithPortPolicy(CSVPortPolicySeparateColumn)
+}
+
+func (cf *CloudflareIPData) toCSVStringWithPortPolicy(portPolicy string) []string {
+	colo := "N/A"
+	if cf.Colo != "" {
+		colo = cf.Colo
+	}
+	if NormalizeCSVPortPolicy(portPolicy) == CSVPortPolicySameColumn {
+		result := make([]string, 11)
+		result[0] = FormatCSVAddressWithPort(cf.IP.String(), cf.TestPort)
+		result[1] = strconv.Itoa(cf.Sended)
+		result[2] = strconv.Itoa(cf.Received)
+		result[3] = strconv.FormatFloat(float64(cf.getLossRate()), 'f', 2, 32)
+		result[4] = strconv.FormatFloat(cf.Delay.Seconds()*1000, 'f', 2, 32)
+		result[5] = strconv.FormatFloat(cf.DownloadSpeed/1024/1024, 'f', 2, 32)
+		result[6] = strconv.FormatFloat(cf.maxDownloadSpeed()/1024/1024, 'f', 2, 32)
+		result[7] = colo
+		result[8] = ColoCountryName(colo)
+		result[9] = strconv.FormatFloat(DurationMilliseconds(cf.HeadDelay), 'f', 2, 64)
+		result[10] = cf.Note
+		return result
+	}
 	result := make([]string, 12)
 	result[0] = cf.IP.String()
 	if cf.TestPort > 0 {
@@ -112,12 +139,8 @@ func (cf *CloudflareIPData) toCSVString() []string {
 	result[5] = strconv.FormatFloat(cf.Delay.Seconds()*1000, 'f', 2, 32)
 	result[6] = strconv.FormatFloat(cf.DownloadSpeed/1024/1024, 'f', 2, 32)
 	result[7] = strconv.FormatFloat(cf.maxDownloadSpeed()/1024/1024, 'f', 2, 32)
-	if cf.Colo == "" {
-		result[8] = "N/A"
-	} else {
-		result[8] = cf.Colo
-	}
-	result[9] = ColoCountryName(result[8])
+	result[8] = colo
+	result[9] = ColoCountryName(colo)
 	result[10] = strconv.FormatFloat(DurationMilliseconds(cf.HeadDelay), 'f', 2, 64)
 	result[11] = cf.Note
 	return result
@@ -142,6 +165,44 @@ func NormalizeDownloadSpeedMetric(value string) string {
 	default:
 		return DownloadSpeedMetricAverage
 	}
+}
+
+func NormalizeCSVPortPolicy(value string) string {
+	switch normalizedCSVEncodingKey(value) {
+	case "same-column", "samecolumn", "inline", "with-ip", "withip":
+		return CSVPortPolicySameColumn
+	default:
+		return CSVPortPolicySeparateColumn
+	}
+}
+
+func IsKnownCSVPortPolicy(value string) bool {
+	switch normalizedCSVEncodingKey(value) {
+	case "", "separate-column", "separatecolumn", "new-column", "newcolumn", "same-column", "samecolumn", "inline", "with-ip", "withip":
+		return true
+	default:
+		return false
+	}
+}
+
+func FormatCSVAddressWithPort(ip string, port int) string {
+	trimmed := strings.TrimSpace(ip)
+	if trimmed == "" || port <= 0 {
+		return trimmed
+	}
+	if strings.HasPrefix(trimmed, "[") {
+		if strings.Contains(trimmed, "]:") {
+			return trimmed
+		}
+		if strings.Contains(trimmed, "]") {
+			return trimmed + ":" + strconv.Itoa(port)
+		}
+		return "[" + trimmed + "]:" + strconv.Itoa(port)
+	}
+	if strings.Contains(trimmed, ":") {
+		return "[" + trimmed + "]:" + strconv.Itoa(port)
+	}
+	return trimmed + ":" + strconv.Itoa(port)
 }
 
 func NormalizeCSVEncoding(value string) string {
@@ -212,16 +273,19 @@ func (writer CSVWriter) ExportContext(ctx context.Context, data []CloudflareIPDa
 		flags |= os.O_TRUNC
 	}
 	writeHeader := true
+	effectivePortPolicy := NormalizeCSVPortPolicy(writer.PortPolicy)
 	if writer.Append {
 		if info, statErr := os.Stat(writer.Path); statErr == nil && info.Size() > 0 {
 			writeHeader = false
 			// 旧版 CSV 可能缺少「测速端口」或「国家/地区」列：先把历史行补齐再追加，避免新行比旧表头错列。
-			if err := alignCSVCountryColumn(writer.Path); err != nil {
-				return fmt.Errorf("补齐 CSV 历史列失败：%w", err)
+			resolvedPolicy, alignErr := alignCSVCountryColumnWithPortPolicy(writer.Path, effectivePortPolicy)
+			if alignErr != nil {
+				return fmt.Errorf("补齐 CSV 历史列失败：%w", alignErr)
 			}
+			effectivePortPolicy = resolvedPolicy
 		}
 	}
-	raw, err := encodeCSVContextWithEncoding(ctx, data, writeHeader, writer.Encoding, checkpoints)
+	raw, err := encodeCSVContextWithOptions(ctx, data, writeHeader, writer.Encoding, effectivePortPolicy, checkpoints)
 	if err != nil {
 		return err
 	}
@@ -240,13 +304,22 @@ func (writer CSVWriter) ExportContext(ctx context.Context, data []CloudflareIPDa
 }
 
 func encodeCSVContextWithEncoding(ctx context.Context, data []CloudflareIPData, writeHeader bool, encoding string, checkpoints []func()) ([]byte, error) {
+	return encodeCSVContextWithOptions(ctx, data, writeHeader, encoding, CSVPortPolicySeparateColumn, checkpoints)
+}
+
+func encodeCSVContextWithOptions(ctx context.Context, data []CloudflareIPData, writeHeader bool, encoding, portPolicy string, checkpoints []func()) ([]byte, error) {
 	var buffer bytes.Buffer
 	if writeHeader {
 		buffer.Write(CSVEncodingBOM(encoding))
 	}
 	w := csv.NewWriter(&buffer)
+	normalizedPolicy := NormalizeCSVPortPolicy(portPolicy)
 	if writeHeader {
-		if err := w.Write([]string{"IP 地址", "测速端口", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}); err != nil {
+		header := []string{"IP 地址", "测速端口", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}
+		if normalizedPolicy == CSVPortPolicySameColumn {
+			header = []string{"IP 地址", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}
+		}
+		if err := w.Write(header); err != nil {
 			return nil, err
 		}
 	}
@@ -259,7 +332,7 @@ func encodeCSVContextWithEncoding(ctx context.Context, data []CloudflareIPData, 
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if err := w.Write(item.toCSVString()); err != nil {
+		if err := w.Write(item.toCSVStringWithPortPolicy(normalizedPolicy)); err != nil {
 			return nil, err
 		}
 	}

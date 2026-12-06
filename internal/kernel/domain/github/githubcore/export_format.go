@@ -70,16 +70,25 @@ func CompactProbeRows(rows []probecore.ProbeRow) []probecore.ProbeRow {
 }
 
 func EncodeProbeRowsCSV(rows []probecore.ProbeRow) ([]byte, error) {
-	return EncodeProbeRowsCSVWithEncoding(rows, utils.CSVEncodingUTF8)
+	return EncodeProbeRowsCSVWithOptions(rows, utils.CSVEncodingUTF8, utils.CSVPortPolicySeparateColumn)
 }
 
 func EncodeProbeRowsCSVWithEncoding(rows []probecore.ProbeRow, csvEncoding string) ([]byte, error) {
+	return EncodeProbeRowsCSVWithOptions(rows, csvEncoding, utils.CSVPortPolicySeparateColumn)
+}
+
+func EncodeProbeRowsCSVWithOptions(rows []probecore.ProbeRow, csvEncoding, portPolicy string) ([]byte, error) {
 	buffer := &bytes.Buffer{}
 	if bom := utils.CSVEncodingBOM(csvEncoding); len(bom) > 0 {
 		buffer.Write(bom)
 	}
 	writer := csv.NewWriter(buffer)
-	if err := writer.Write([]string{"IP 地址", "测速端口", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}); err != nil {
+	sameColumn := utils.NormalizeCSVPortPolicy(portPolicy) == utils.CSVPortPolicySameColumn
+	header := []string{"IP 地址", "测速端口", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}
+	if sameColumn {
+		header = []string{"IP 地址", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}
+	}
+	if err := writer.Write(header); err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
@@ -90,19 +99,36 @@ func EncodeProbeRowsCSVWithEncoding(rows []probecore.ProbeRow, csvEncoding strin
 		if colo == "" {
 			colo = "N/A"
 		}
-		record := []string{
-			row.IP,
-			formatOptionalInt(row.TestPort),
-			strconv.Itoa(row.Sended),
-			strconv.Itoa(row.Received),
-			strconv.FormatFloat(row.LossRate, 'f', 2, 64),
-			strconv.FormatFloat(row.DelayMS, 'f', 2, 64),
-			strconv.FormatFloat(row.DownloadSpeedMB, 'f', 2, 64),
-			strconv.FormatFloat(probeRowMaxDownloadSpeedMB(row), 'f', 2, 64),
-			colo,
-			utils.ColoCountryName(colo),
-			strconv.FormatFloat(row.TraceDelayMS, 'f', 2, 64),
-			strings.TrimSpace(row.Note),
+		var record []string
+		if sameColumn {
+			record = []string{
+				utils.FormatCSVAddressWithPort(row.IP, row.TestPort),
+				strconv.Itoa(row.Sended),
+				strconv.Itoa(row.Received),
+				strconv.FormatFloat(row.LossRate, 'f', 2, 64),
+				strconv.FormatFloat(row.DelayMS, 'f', 2, 64),
+				strconv.FormatFloat(row.DownloadSpeedMB, 'f', 2, 64),
+				strconv.FormatFloat(probeRowMaxDownloadSpeedMB(row), 'f', 2, 64),
+				colo,
+				utils.ColoCountryName(colo),
+				strconv.FormatFloat(row.TraceDelayMS, 'f', 2, 64),
+				strings.TrimSpace(row.Note),
+			}
+		} else {
+			record = []string{
+				row.IP,
+				formatOptionalInt(row.TestPort),
+				strconv.Itoa(row.Sended),
+				strconv.Itoa(row.Received),
+				strconv.FormatFloat(row.LossRate, 'f', 2, 64),
+				strconv.FormatFloat(row.DelayMS, 'f', 2, 64),
+				strconv.FormatFloat(row.DownloadSpeedMB, 'f', 2, 64),
+				strconv.FormatFloat(probeRowMaxDownloadSpeedMB(row), 'f', 2, 64),
+				colo,
+				utils.ColoCountryName(colo),
+				strconv.FormatFloat(row.TraceDelayMS, 'f', 2, 64),
+				strings.TrimSpace(row.Note),
+			}
 		}
 		if err := writer.Write(record); err != nil {
 			return nil, err
@@ -131,7 +157,7 @@ func EncodeProbeRowsForGitHub(rows []probecore.ProbeRow, cfg Config) ([]byte, in
 		return encodeProbeRowsTXTWithTemplate(rows, cfg.TXTRowTemplate), len(rows), nil
 	}
 	if strings.TrimSpace(cfg.CSVHeaderTemplate) == "" && strings.TrimSpace(cfg.CSVRowTemplate) == "" {
-		body, err := EncodeProbeRowsCSVWithEncoding(rows, cfg.CSVEncoding)
+		body, err := EncodeProbeRowsCSVWithOptions(rows, cfg.CSVEncoding, cfg.CSVPortPolicy)
 		return body, len(rows), err
 	}
 	return encodeProbeRowsCSVWithTemplate(rows, cfg.CSVHeaderTemplate, cfg.CSVRowTemplate), len(rows), nil

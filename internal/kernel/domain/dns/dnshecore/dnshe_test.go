@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ func TestPushReconcilesRecordsAtResolvedSubdomain(t *testing.T) {
 		{ID: 12, Name: "edge.example.com", Type: "A", Content: "1.0.0.1", TTL: 600},
 		{ID: 13, Name: "other.example.com", Type: "A", Content: "9.9.9.9", TTL: 600},
 	}
+	var mu sync.Mutex
 	var created, updated, deleted int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-API-Key") != "key-1" || r.Header.Get("X-API-Secret") != "s1" {
@@ -36,24 +38,32 @@ func TestPushReconcilesRecordsAtResolvedSubdomain(t *testing.T) {
 			if r.URL.Query().Get("subdomain_id") != "8" {
 				t.Errorf("subdomain_id = %s, want 8", r.URL.Query().Get("subdomain_id"))
 			}
-			writeJSON(t, w, map[string]any{"success": true, "records": records})
+			mu.Lock()
+			snapshot := append([]apiRecord(nil), records...)
+			mu.Unlock()
+			writeJSON(t, w, map[string]any{"success": true, "records": snapshot})
 		case "dns_records.create":
-			created++
 			body := decodeBody(t, r)
 			if body["subdomain_id"] != float64(8) {
 				t.Errorf("create subdomain_id = %v", body["subdomain_id"])
 			}
+			mu.Lock()
+			created++
 			id := 100 + created
 			record := apiRecord{ID: id, Name: "edge.example.com", Type: str(body["type"]), Content: str(body["content"]), TTL: int(body["ttl"].(float64))}
 			records = append(records, record)
+			mu.Unlock()
 			writeJSON(t, w, map[string]any{"success": true, "id": id, "record_id": "provider-" + strconv.Itoa(id)})
 		case "dns_records.update":
+			mu.Lock()
 			updated++
+			mu.Unlock()
 			writeJSON(t, w, map[string]any{"success": true})
 		case "dns_records.delete":
-			deleted++
 			body := decodeBody(t, r)
 			id := int(body["id"].(float64))
+			mu.Lock()
+			deleted++
 			filtered := make([]apiRecord, 0, len(records))
 			for _, record := range records {
 				if record.ID != id {
@@ -61,9 +71,10 @@ func TestPushReconcilesRecordsAtResolvedSubdomain(t *testing.T) {
 				}
 			}
 			records = filtered
+			mu.Unlock()
 			writeJSON(t, w, map[string]any{"success": true})
 		default:
-			t.Fatalf("unexpected request %s %s", endpoint, action)
+			t.Errorf("unexpected request %s %s", endpoint, action)
 		}
 	}))
 	defer server.Close()

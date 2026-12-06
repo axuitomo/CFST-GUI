@@ -136,11 +136,13 @@ func TaskFailureNotificationText(input TaskFailureNotificationInput) string {
 }
 
 // UploadNotificationStatusLabel 是所有通知渠道共用的状态文案：图标 + 一句话，
-// 让收到通知的人不必先看具体条目就知道这次是成功、部分成功、跳过、失败还是被终止。
+// 让收到通知的人不必先看具体条目就知道这次是成功、半成功、部分成功、跳过、失败还是被终止。
 func UploadNotificationStatusLabel(status string) string {
 	switch normalizeUploadNotificationStatus(status) {
 	case UploadNotificationStatusCompleted:
 		return "✅ 成功"
+	case UploadNotificationStatusHalfSuccess:
+		return "🟡 半成功"
 	case UploadNotificationStatusFailed:
 		return "❌ 失败"
 	case UploadNotificationStatusPartial:

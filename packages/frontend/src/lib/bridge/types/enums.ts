@@ -9,6 +9,7 @@ export type DebugLogVerbosity = "simple" | "detailed";
 export type DownloadHTTPProtocol = "auto" | "h1" | "h2" | "h3";
 export type DownloadSpeedMetric = "average" | "max";
 export type CSVEncoding = "utf-8" | "utf-8-bom";
+export type ExportPortPolicy = "separate_column" | "same_column";
 export type SourceKind = "inline" | "file" | "url";
 export type SourceIPMode = "traverse" | "mcis";
 export type ThemeMode = "light" | "dark" | "auto_system_time" | "auto_time";

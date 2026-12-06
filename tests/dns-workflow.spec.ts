@@ -146,7 +146,7 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
   await expect(canarySection.getByText("运行状态")).toBeVisible();
 
   // 状态枚举与旧文案映射：不暴露原始英文 probe 或「定时任务未启用。」
-  await expect(canarySection.getByText("3 级全量测速")).toBeVisible();
+  await expect(canarySection.getByText("3 级全量测速", { exact: true })).toBeVisible();
   await expect(canarySection.getByText("金丝雀运维未启用。")).toBeVisible();
 
   // 关闭态条件显隐：1 级和 2 级默认关闭时不展示子参数；开启 1 级后自动填充正整数间隔
@@ -163,6 +163,10 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
 
   await canarySection.getByLabel("3 级触发方式").selectOption("disabled");
   await expect(canarySection.getByText("测速成功后自动推送 DNS 记录")).toHaveCount(0);
+  const peakCheckbox = canarySection.getByRole("checkbox", { name: /高峰期关闭 3 级补货及 3 级模式/ });
+  await expect(peakCheckbox).toBeVisible();
+  await expect(peakCheckbox).not.toBeChecked();
+  await expect(canarySection.getByText(/当天 19:30 至次日 01:00/)).toBeVisible();
 
   // 总开关开启且未勾选平台时展示内联提示
   await canarySection.getByRole("button", { name: /启用金丝雀运维/ }).click();

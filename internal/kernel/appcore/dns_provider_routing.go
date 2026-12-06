@@ -35,96 +35,161 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 	defer cancel()
 
 	targets := make([]map[string]any, 0, len(routes)+1)
-	totalUpload, successCount, failureCount, skippedCount := 0, 0, 0, 0
+	totalUpload, successCount, failureCount, skippedCount, halfSuccessCount := 0, 0, 0, 0, 0
+	canaryMinKeepIPs := dnsCanaryMinKeepIPs(snapshot)
 	totalSummary := dnspush.Summary{}
 	ignored := make([]string, 0)
 	recordsAfter := []dnspush.Record{}
 	var firstErr error
 
-	pushTarget := func(cfg DNSProviderConfig, targetRows []probecore.ProbeRow, kind, targetLabel string, route *notify.UploadCloudflareRouteSelection) {
+	type routingPushJob struct {
+		cfg         DNSProviderConfig
+		rows        []probecore.ProbeRow
+		kind        string
+		targetLabel string
+		route       *notify.UploadCloudflareRouteSelection
+	}
+	type routingPushOutcome struct {
+		target       map[string]any
+		warnings     []string
+		ignored      []string
+		recordsAfter []dnspush.Record
+		summary      dnspush.Summary
+		uploadCount  int
+		ok           bool
+		skipped      bool
+		halfSuccess  bool
+		err          error
+	}
+
+	executeTarget := func(job routingPushJob) routingPushOutcome {
 		target := map[string]any{
-			"kind":         kind,
-			"record_name":  cfg.RecordName,
-			"record_type":  cfg.RecordType,
-			"top_n":        cfg.TopN,
+			"kind":         job.kind,
+			"record_name":  job.cfg.RecordName,
+			"record_type":  job.cfg.RecordType,
+			"top_n":        job.cfg.TopN,
 			"summary":      dnspush.SummaryMap(dnspush.Summary{}),
 			"upload_count": 0,
 		}
-		if route != nil {
-			target["filtered_count"] = route.FilteredCount
-			target["input_count"] = route.InputCount
-			target["rule_name"] = route.Rule.Name
-			target["selected_count"] = len(route.Rows)
+		if job.route != nil {
+			target["filtered_count"] = job.route.FilteredCount
+			target["input_count"] = job.route.InputCount
+			target["rule_name"] = job.route.Rule.Name
+			target["selected_count"] = len(job.route.Rows)
 		}
-		if route != nil && route.Skipped {
-			message := fmt.Sprintf("%s 分流目标 %s 已跳过：筛选后没有匹配 IP。", label, targetLabel)
+		if job.route != nil && job.route.Skipped {
+			message := fmt.Sprintf("%s 分流目标 %s 已跳过：筛选后没有匹配 IP。", label, job.targetLabel)
 			target["message"], target["ok"], target["skipped"] = message, false, true
-			target["warnings"] = notify.DedupeStrings(route.Warnings)
-			targets = append(targets, target)
-			skippedCount++
-			warnings = append(warnings, route.Warnings...)
-			return
+			target["warnings"] = notify.DedupeStrings(job.route.Warnings)
+			return routingPushOutcome{target: target, warnings: job.route.Warnings, skipped: true}
 		}
-		if len(targetRows) == 0 {
-			message := fmt.Sprintf("%s 目标 %s：记录类型 %s 没有匹配 IP，已跳过。", label, targetLabel, cfg.RecordType)
+		if len(job.rows) == 0 {
+			message := fmt.Sprintf("%s 目标 %s：记录类型 %s 没有匹配 IP，已跳过。", label, job.targetLabel, job.cfg.RecordType)
 			target["message"], target["ok"], target["skipped"], target["warnings"] = message, false, true, []string{message}
-			targets = append(targets, target)
-			skippedCount++
-			warnings = append(warnings, message)
-			return
+			return routingPushOutcome{target: target, warnings: []string{message}, skipped: true}
 		}
 		targetCtx, targetCancel := context.WithTimeout(pushCtx, time.Minute)
-		result, pushErr := push(targetCtx, cfg, targetRows)
-		targetCancel()
-		warnings = append(warnings, result.Warnings...)
-		if route != nil && len(route.Warnings) > 0 {
-			warnings = append(warnings, route.Warnings...)
+		defer targetCancel()
+		unlock := s.lockDNSPushTarget(dnsProviderTargetLockKey(job.cfg))
+		defer unlock()
+		result, pushErr := push(targetCtx, job.cfg, job.rows)
+		targetWarnings := append([]string(nil), result.Warnings...)
+		if job.route != nil && len(job.route.Warnings) > 0 {
+			targetWarnings = append(targetWarnings, job.route.Warnings...)
 		}
 		if pushErr != nil {
-			message := fmt.Sprintf("%s 目标 %s 推送失败：%v", label, targetLabel, pushErr)
+			message := fmt.Sprintf("%s 目标 %s 推送失败：%v", label, job.targetLabel, pushErr)
 			target["message"], target["ok"], target["skipped"], target["error"] = message, false, false, pushErr.Error()
-			target["warnings"] = notify.DedupeStrings(append(routeWarningsFromRoute(route), result.Warnings...))
-			targets = append(targets, target)
-			failureCount++
-			if firstErr == nil {
-				firstErr = pushErr
+			target["warnings"] = notify.DedupeStrings(append(routeWarningsFromRoute(job.route), result.Warnings...))
+			return routingPushOutcome{
+				target:   target,
+				warnings: append(targetWarnings, message),
+				err:      pushErr,
 			}
-			warnings = append(warnings, message)
-			return
 		}
-		message := fmt.Sprintf("%s 目标 %s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", label, targetLabel, result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
-		target["message"], target["ok"], target["skipped"] = message, true, false
-		target["summary"], target["upload_count"] = dnspush.SummaryMap(result.Summary), len(targetRows)
+		targetCount, halfSuccess := dnsTargetHalfSuccess(len(job.rows), job.cfg.TopN, effectiveProbeDownloadLimit(probeCfg), canaryMinKeepIPs)
+		message := fmt.Sprintf("%s 目标 %s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", label, job.targetLabel, result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
+		status := notify.UploadNotificationStatusCompleted
+		if halfSuccess {
+			status = notify.UploadNotificationStatusHalfSuccess
+			message = fmt.Sprintf("%s 目标 %s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", label, job.targetLabel, targetCount, len(job.rows), result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
+		}
+		target["message"], target["ok"], target["skipped"], target["status"] = message, true, false, status
+		target["half_success"], target["target_count"] = halfSuccess, targetCount
+		target["summary"], target["upload_count"] = dnspush.SummaryMap(result.Summary), len(job.rows)
 		target["records_after"] = result.RecordsAfter
-		target["warnings"] = notify.DedupeStrings(append(routeWarningsFromRoute(route), result.Warnings...))
-		targets = append(targets, target)
-		successCount++
-		totalUpload += len(targetRows)
-		totalSummary.Created += result.Summary.Created
-		totalSummary.Updated += result.Summary.Updated
-		totalSummary.Deleted += result.Summary.Deleted
-		totalSummary.Ignored += result.Summary.Ignored
-		ignored = append(ignored, result.IgnoredEntries...)
-		if len(result.RecordsAfter) > 0 {
-			recordsAfter = result.RecordsAfter
+		target["warnings"] = notify.DedupeStrings(append(routeWarningsFromRoute(job.route), result.Warnings...))
+		return routingPushOutcome{
+			target:       target,
+			warnings:     append(targetWarnings, message),
+			ignored:      result.IgnoredEntries,
+			recordsAfter: result.RecordsAfter,
+			summary:      result.Summary,
+			uploadCount:  len(job.rows),
+			ok:           true,
+			halfSuccess:  halfSuccess,
 		}
-		warnings = append(warnings, message)
 	}
 
+	jobs := make([]routingPushJob, 0, len(routes)+1)
 	if dnsProviderHasPrimaryTarget(provider) {
 		primaryRows := notify.FilterRowsForCloudflareRecordType(notify.LimitUploadRows(selection.FilteredRows, provider.TopN, probeCfg.DownloadSpeedMetric), provider.RecordType)
-		pushTarget(provider, primaryRows, "primary", cloudflareTargetLabel("主目标", dnsProviderPrimaryTargetLabel(provider)), nil)
+		jobs = append(jobs, routingPushJob{
+			cfg:         provider,
+			rows:        primaryRows,
+			kind:        "primary",
+			targetLabel: cloudflareTargetLabel("主目标", dnsProviderPrimaryTargetLabel(provider)),
+		})
 	}
 	for index := range routes {
 		route := routes[index]
 		cfg := provider
 		cfg.RecordName, cfg.RecordType, cfg.TopN = route.Rule.RecordName, route.Rule.RecordType, route.Rule.TopN
 		routeRows := notify.FilterRowsForCloudflareRecordType(route.Rows, cfg.RecordType)
-		pushTarget(cfg, routeRows, "route", cloudflareTargetLabel("分流目标", cloudflareRouteLabel(route.Rule)), &route)
+		jobs = append(jobs, routingPushJob{
+			cfg:         cfg,
+			rows:        routeRows,
+			kind:        "route",
+			targetLabel: cloudflareTargetLabel("分流目标", cloudflareRouteLabel(route.Rule)),
+			route:       &route,
+		})
+	}
+
+	outcomes := make([]routingPushOutcome, len(jobs))
+	runBoundedParallel(len(jobs), maxDNSPushConcurrency, func(index int) {
+		outcomes[index] = executeTarget(jobs[index])
+	})
+	for _, outcome := range outcomes {
+		targets = append(targets, outcome.target)
+		warnings = append(warnings, outcome.warnings...)
+		switch {
+		case outcome.skipped:
+			skippedCount++
+		case outcome.ok:
+			successCount++
+			if outcome.halfSuccess {
+				halfSuccessCount++
+			}
+			totalUpload += outcome.uploadCount
+			totalSummary.Created += outcome.summary.Created
+			totalSummary.Updated += outcome.summary.Updated
+			totalSummary.Deleted += outcome.summary.Deleted
+			totalSummary.Ignored += outcome.summary.Ignored
+			ignored = append(ignored, outcome.ignored...)
+			if len(outcome.recordsAfter) > 0 {
+				recordsAfter = outcome.recordsAfter
+			}
+		default:
+			failureCount++
+			if firstErr == nil {
+				firstErr = outcome.err
+			}
+		}
 	}
 
 	data := map[string]any{
 		"failed_targets":  failureCount,
+		"half_success":    failureCount == 0 && halfSuccessCount > 0,
 		"ignored_entries": notify.DedupeStrings(ignored),
 		"records_after":   recordsAfter,
 		"routing_enabled": true,
@@ -142,6 +207,8 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 		return NewCommandResult("DNS_INPUT_EMPTY", data, fmt.Sprintf("%s 分流推送已跳过：没有目标可写。", label), false, nil, notify.DedupeStrings(warnings))
 	case failureCount > 0:
 		return NewCommandResult("DNS_PUSH_PARTIAL", data, fmt.Sprintf("%s 分流推送部分完成：成功 %d 个目标，失败 %d 个，跳过 %d 个。", label, successCount, failureCount, skippedCount), true, nil, notify.DedupeStrings(warnings))
+	case halfSuccessCount > 0:
+		return NewCommandResult("DNS_PUSH_HALF_SUCCESS", data, fmt.Sprintf("%s 分流推送半成功：成功 %d 个目标（含 %d 个低于目标），跳过 %d 个，共推送 %d 条。", label, successCount, halfSuccessCount, skippedCount, totalUpload), true, nil, notify.DedupeStrings(warnings))
 	default:
 		return NewCommandResult("DNS_PUSH_COMPLETED", data, fmt.Sprintf("%s 分流推送完成：成功 %d 个目标，跳过 %d 个，共推送 %d 条。", label, successCount, skippedCount, totalUpload), true, nil, notify.DedupeStrings(warnings))
 	}

@@ -85,6 +85,7 @@ type ProbeConfig struct {
 	WriteOutput                   bool    `json:"writeOutput"`
 	ExportAppend                  bool    `json:"exportAppend"`
 	CSVEncoding                   string  `json:"csvEncoding"`
+	CSVPortPolicy                 string  `json:"csvPortPolicy"`
 	DisableDownload               bool    `json:"disableDownload"`
 	TestAll                       bool    `json:"testAll"`
 	RetryMaxAttempts              int     `json:"retryMaxAttempts"`
@@ -157,6 +158,7 @@ func DefaultProbeConfig() ProbeConfig {
 		WriteOutput:                   true,
 		ExportAppend:                  false,
 		CSVEncoding:                   utils.CSVEncodingUTF8,
+		CSVPortPolicy:                 utils.CSVPortPolicySeparateColumn,
 		DisableDownload:               true,
 		TestAll:                       false,
 		RetryMaxAttempts:              0,
@@ -471,6 +473,11 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 	cfg.CSVEncoding = utils.NormalizeCSVEncoding(rawCSVEncoding)
 	if rawCSVEncoding != "" && !utils.IsKnownCSVEncoding(rawCSVEncoding) {
 		warn("未知 CSV 编码 %q，已改为 %s。", rawCSVEncoding, utils.CSVEncodingUTF8)
+	}
+	rawCSVPortPolicy := strings.TrimSpace(cfg.CSVPortPolicy)
+	cfg.CSVPortPolicy = utils.NormalizeCSVPortPolicy(rawCSVPortPolicy)
+	if rawCSVPortPolicy != "" && !utils.IsKnownCSVPortPolicy(rawCSVPortPolicy) {
+		warn("未知导出端口策略 %q，已改为 %s。", rawCSVPortPolicy, utils.CSVPortPolicySeparateColumn)
 	}
 	cfg.DebugCaptureAddress = strings.TrimSpace(cfg.DebugCaptureAddress)
 	if cfg.DebugCaptureAddress == "" {

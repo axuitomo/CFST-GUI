@@ -5,7 +5,7 @@ import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy } from ".
 import { buildCopyQueue, normalizeCopyCount, readResultCopySettings, RESULT_COPY_CUSTOM_MAX, RESULT_COPY_TOP_OPTIONS, saveResultCopySettings, type ResultCopySettings, type ResultCopyTopMode } from "../lib/results/copy";
 import { RESULT_TIME_RANGE_OPTIONS, type ResultCountryOption, type ResultTimeRange } from "../lib/results/history";
 
-// 结果页工具栏：窄屏三行（数据源 / IP+国家 / 排序+复制导出），桌面（lg+）两行（数据源+筛选 / 排序+复制导出）。控件不带上行标签，
+// 结果页工具栏：窄屏四行（数据源 / IP+国家 / 排序+导出 / 复制与复制带端口），桌面（lg+）两行（数据源+筛选 / 排序+复制+导出）。控件不带上行标签，
 // 语义交给控件自身文案、分段按钮，以及 aria-label / title。
 // 表单控件继承根节点字号：styles.css 的 `font: inherit` 重置是无层的，会压过所有 text-* 工具类。
 const props = withDefaults(
@@ -198,46 +198,58 @@ function toggleOrder() {
       </div>
     </div>
 
-    <div class="flex min-w-0 flex-wrap items-center justify-center gap-1 lg:gap-2">
-      <!-- 排序与方向合成一个控件：箭头就地切换升降序，右侧保留下拉箭头。 -->
-      <div class="relative flex h-9 min-w-[5.25rem] flex-1 items-center lg:h-8 lg:w-32 lg:flex-none">
-        <select v-model="sortByModel" class="ui-field h-9 w-full appearance-none rounded-lg py-0 pr-7 pl-1.5 lg:h-8" aria-label="排序" title="排序">
-          <option v-for="option in resultSortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>
-        <button type="button" class="absolute top-1/2 right-4.5 -translate-y-1/2 rounded px-0.5 text-[var(--text-secondary)] transition-colors hover:text-primary" :aria-label="orderLabel" :title="orderLabel" @click="toggleOrder">
-          <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
-          <PhArrowDown v-else size="12" weight="bold" />
-        </button>
-        <PhCaretDown class="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 text-[var(--text-secondary)]" size="12" />
-      </div>
-      <div class="flex min-w-0 items-stretch">
-        <select v-model="copyTopMode" class="ui-field h-9 w-16 shrink-0 rounded-l-lg rounded-r-none py-0 pr-1 pl-2 lg:h-8 lg:w-20" aria-label="复制数量" title="复制数量">
-          <option v-for="option in RESULT_COPY_TOP_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </select>
-        <input
-          v-if="copyTopMode === 'custom'"
-          v-model.number="copyCustomCount"
-          type="number"
-          min="1"
-          :max="RESULT_COPY_CUSTOM_MAX"
-          class="ui-field h-9 w-11 min-w-0 shrink-0 rounded-none border-x-0 [appearance:textfield] px-0.5 py-0 text-center lg:h-8"
-          aria-label="自定义复制条数"
-          title="自定义复制条数"
-          @change="normalizeCopyCountInput"
-        />
-        <button type="button" class="ui-button ui-button-primary h-9 w-[5.75rem] shrink-0 justify-center gap-1 overflow-hidden rounded-l-none rounded-r-lg px-1 py-0 whitespace-nowrap tabular-nums lg:h-8 lg:w-36 lg:gap-1.5 lg:px-2.5" :disabled="copyDisabled" @click="copyAllAddresses">
-          <PhCopy class="hidden lg:inline" size="14" />
-          {{ copyButtonLabel }}
+    <div class="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-center">
+      <div class="flex min-w-0 items-center gap-2">
+        <!-- 排序与方向合成一个控件：箭头就地切换升降序，右侧保留下拉箭头。 -->
+        <div class="relative flex h-9 min-w-[5.25rem] flex-1 items-center lg:h-8 lg:w-32 lg:flex-none">
+          <select v-model="sortByModel" class="ui-field h-9 w-full appearance-none rounded-lg py-0 pr-7 pl-1.5 lg:h-8" aria-label="排序" title="排序">
+            <option v-for="option in resultSortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+          <button type="button" class="absolute top-1/2 right-4.5 -translate-y-1/2 rounded px-0.5 text-[var(--text-secondary)] transition-colors hover:text-primary" :aria-label="orderLabel" :title="orderLabel" @click="toggleOrder">
+            <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
+            <PhArrowDown v-else size="12" weight="bold" />
+          </button>
+          <PhCaretDown class="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 text-[var(--text-secondary)]" size="12" />
+        </div>
+        <button type="button" class="ui-button ui-button-secondary h-9 shrink-0 justify-center gap-1.5 overflow-hidden px-2.5 py-0 whitespace-nowrap lg:hidden" :disabled="exportDisabled" @click="emit('export-csv')">
+          <PhFileCsv size="14" />
+          {{ csvExporting ? "导出中" : "导出 CSV" }}
         </button>
       </div>
-      <label class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-1.5 font-semibold text-[var(--text-secondary)] select-none lg:h-8" title="复制单条或批量 IP 时附带端口（优先测速端口，其次源端口）">
-        <input type="checkbox" class="h-3.5 w-3.5 accent-primary" :checked="copyIncludePort" @change="onCopyIncludePortChange" />
-        带端口
-      </label>
-      <button type="button" class="ui-button ui-button-secondary h-9 min-w-12 shrink-0 justify-center gap-1 overflow-hidden px-1.5 py-0 whitespace-nowrap lg:h-8 lg:min-w-24 lg:gap-1.5 lg:px-2.5" :disabled="exportDisabled" @click="emit('export-csv')">
-        <PhFileCsv size="14" />
-        {{ csvExporting ? "导出中" : "导出" }}<span class="hidden lg:inline"> CSV</span>
-      </button>
+
+      <div class="flex min-w-0 items-center gap-1.5 lg:gap-2 lg:border-l lg:border-[var(--border-default)] lg:pl-2.5">
+        <div class="flex min-w-0 flex-1 items-stretch lg:flex-none">
+          <select v-model="copyTopMode" class="ui-field h-9 w-16 shrink-0 rounded-l-lg rounded-r-none py-0 pr-1 pl-2 lg:h-8 lg:w-20" aria-label="复制数量" title="复制数量">
+            <option v-for="option in RESULT_COPY_TOP_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+          <input
+            v-if="copyTopMode === 'custom'"
+            v-model.number="copyCustomCount"
+            type="number"
+            min="1"
+            :max="RESULT_COPY_CUSTOM_MAX"
+            class="ui-field h-9 w-11 min-w-0 shrink-0 rounded-none border-x-0 [appearance:textfield] px-0.5 py-0 text-center lg:h-8"
+            aria-label="自定义复制条数"
+            title="自定义复制条数"
+            @change="normalizeCopyCountInput"
+          />
+          <button type="button" class="ui-button ui-button-primary h-9 min-w-[5.25rem] flex-1 justify-center gap-1 overflow-hidden rounded-l-none rounded-r-lg px-2 py-0 whitespace-nowrap tabular-nums lg:h-8 lg:w-36 lg:flex-none lg:gap-1.5 lg:px-2.5" :disabled="copyDisabled" @click="copyAllAddresses">
+            <PhCopy class="hidden lg:inline" size="14" />
+            {{ copyButtonLabel }}
+          </button>
+        </div>
+        <label class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 font-semibold whitespace-nowrap text-[var(--text-secondary)] select-none lg:h-8" title="复制单条或批量 IP 时附带端口（优先测速端口，其次源端口）；不影响 CSV 导出">
+          <input type="checkbox" class="h-3.5 w-3.5 accent-primary" :checked="copyIncludePort" @change="onCopyIncludePortChange" />
+          复制带端口
+        </label>
+      </div>
+
+      <div class="hidden lg:flex lg:items-center lg:border-l lg:border-[var(--border-default)] lg:pl-2.5">
+        <button type="button" class="ui-button ui-button-secondary h-8 min-w-24 shrink-0 justify-center gap-1.5 overflow-hidden px-2.5 py-0 whitespace-nowrap" :disabled="exportDisabled" @click="emit('export-csv')">
+          <PhFileCsv size="14" />
+          {{ csvExporting ? "导出中" : "导出 CSV" }}
+        </button>
+      </div>
     </div>
   </div>
 </template>

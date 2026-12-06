@@ -76,6 +76,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.githubTXTRowTemplate = normalized.github.txt_row_template || "{ip}";
   settings.exportCSVEncoding = normalized.export.csv_encoding || "utf-8";
   settings.exportOverwrite = normalized.export.overwrite || "replace_on_start";
+  settings.exportPortPolicy = normalized.export.port_policy === "same_column" ? "same_column" : "separate_column";
   settings.exportTargetDir = normalized.export.target_dir || "";
   settings.exportTargetUri = normalized.export.target_uri || "";
   settings.maxTcpLatencyMs = asNullableNumber(normalized.probe.thresholds.max_tcp_latency_ms);
@@ -170,6 +171,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.canaryLevel2MinDownloadMBs = asNumber(canary.level2_min_download_mb_s, 0);
   settings.canaryMinKeepIPs = nonNegativeCount(canary.min_keep_ips, 1);
   settings.canaryCooldownMinutes = nonNegativeCount(canary.cooldown_minutes, 30);
+  settings.canaryDisableLevel3DuringPeakHours = canary.disable_level3_during_peak_hours;
   settings.schedulerAutoDnsPush = canary.auto_dns_push;
   settings.schedulerAutoGithubExport = canary.auto_github_export;
   if (canary.level3_daily_times.length > 0) {

@@ -162,7 +162,7 @@ test("ResultToolbar defaults includePort to checked and emits toggle updates", a
   app.mount(host);
   unmount = () => app.unmount();
 
-  const portCheckbox = page.getByRole("checkbox", { name: "带端口" });
+  const portCheckbox = page.getByRole("checkbox", { name: "复制带端口" });
   await expect.element(portCheckbox).toBeChecked();
   await portCheckbox.click();
   expect(onTogglePort).toHaveBeenCalledWith(false);

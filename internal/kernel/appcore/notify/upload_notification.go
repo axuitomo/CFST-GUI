@@ -21,6 +21,7 @@ const (
 	UploadNotificationStatusAborted     = "aborted"
 	UploadNotificationStatusCompleted   = "completed"
 	UploadNotificationStatusFailed      = "failed"
+	UploadNotificationStatusHalfSuccess = "half_success"
 	UploadNotificationStatusPartial     = "partial"
 	UploadNotificationStatusSkipped     = "skipped"
 	UploadNotificationStatusUnsupported = "unsupported"
@@ -167,6 +168,8 @@ func UploadProviderReportFromCommandResult(provider string, result CommandResult
 	}
 	if strings.Contains(result.Code, "PARTIAL") {
 		status = UploadNotificationStatusPartial
+	} else if strings.Contains(result.Code, "HALF_SUCCESS") || boolValue(commandResultDataMap(result.Data)["half_success"], false) {
+		status = UploadNotificationStatusHalfSuccess
 	}
 	return UploadProviderReport{
 		Status:      status,
@@ -244,6 +247,8 @@ func normalizeUploadNotificationStatus(status string) string {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case UploadNotificationStatusCompleted, "ok", "success", "succeeded":
 		return UploadNotificationStatusCompleted
+	case UploadNotificationStatusHalfSuccess, "half-success", "halfsuccess":
+		return UploadNotificationStatusHalfSuccess
 	case UploadNotificationStatusFailed, "error":
 		return UploadNotificationStatusFailed
 	case UploadNotificationStatusPartial:
@@ -259,12 +264,16 @@ func normalizeUploadNotificationStatus(status string) string {
 
 func uploadNotificationOverallStatus(statuses ...string) string {
 	success := 0
+	halfSuccess := 0
 	failed := 0
 	aborted := 0
 	for _, status := range statuses {
 		switch normalizeUploadNotificationStatus(status) {
 		case UploadNotificationStatusCompleted:
 			success++
+		case UploadNotificationStatusHalfSuccess:
+			success++
+			halfSuccess++
 		case UploadNotificationStatusPartial:
 			success++
 			failed++
@@ -281,6 +290,8 @@ func uploadNotificationOverallStatus(statuses ...string) string {
 		return UploadNotificationStatusFailed
 	case aborted > 0:
 		return UploadNotificationStatusAborted
+	case halfSuccess > 0:
+		return UploadNotificationStatusHalfSuccess
 	case success > 0:
 		return UploadNotificationStatusCompleted
 	default:
@@ -292,6 +303,8 @@ func uploadNotificationDefaultMessage(notification UploadNotification) string {
 	switch notification.Status {
 	case UploadNotificationStatusCompleted:
 		return "上传流程已完成。"
+	case UploadNotificationStatusHalfSuccess:
+		return "上传流程半成功（实际推送数量低于设定目标）。"
 	case UploadNotificationStatusPartial:
 		return "上传流程部分完成。"
 	case UploadNotificationStatusFailed:
