@@ -117,7 +117,7 @@ describe("applyProbeEventFrom 特征测试", () => {
     const h = makeHarness();
     applyProbeEventFrom(mk("probe.progress", { stage: "stage3_get", processed: 12, passed: 2, failed: 10, total: 2000, qualified_target: 5 }), h.deps);
     expect(h.summary).toMatchObject({ processed: 12, passed: 2, downloadTarget: 5, total: 2000 });
-    expect(h.deps.pushProcessTrace).toHaveBeenCalledWith(expect.objectContaining({ detail: expect.stringContaining("目标 2/5") }));
+    expect(h.deps.pushProcessTrace).toHaveBeenCalledWith(expect.objectContaining({ key: "progress:stage3_get", detail: expect.stringContaining("目标 2/5") }));
     applyProbeEventFrom(mk("probe.progress", { stage: "stage1_tcp", processed: 3, passed: 3, failed: 0, total: 10 }, 2), h.deps);
     expect(h.summary.downloadTarget).toBe(0);
   });
@@ -294,7 +294,7 @@ describe("applyProbeEventFrom 特征测试", () => {
     expect(h.deps.showToast).toHaveBeenCalledWith("探测任务已终止", "info");
   });
 
-  it("probe.cooling 可恢复：暂停动作收尾、清测速表", () => {
+  it("probe.cooling 可恢复：暂停动作收尾、清测速表并保留进程中的实时测速详情", () => {
     const h = makeHarness();
     applyProbeEventFrom(mk("probe.cooling", { recoverable: true, reason: "限速" }), h.deps);
     expect(h.deps.finishTaskAction).toHaveBeenCalledWith("pause");
@@ -302,8 +302,15 @@ describe("applyProbeEventFrom 特征测试", () => {
     expect(h.task.stage).toBe("cooling");
     expect(h.downloadSpeedState.active).toBe(false);
     expect(h.deps.stopDownloadSpeedRowPruneTimer).toHaveBeenCalled();
-    expect(h.deps.clearDownloadSpeedTraceEntries).toHaveBeenCalled();
+    expect(h.deps.clearDownloadSpeedTraceEntries).not.toHaveBeenCalled();
     expect(h.deps.pushProcessTrace).toHaveBeenCalledWith(expect.objectContaining({ title: "任务进入冷却", detail: "限速" }));
+  });
+
+  it("probe.cooling 将 cancel requested 映射为中文取消请求", () => {
+    const h = makeHarness();
+    applyProbeEventFrom(mk("probe.cooling", { recoverable: false, reason: "cancel requested" }), h.deps);
+    expect(h.deps.pushProcessTrace).toHaveBeenCalledWith(expect.objectContaining({ title: "任务进入冷却", detail: "取消请求" }));
+    expect(h.deps.setStatus).toHaveBeenCalledWith(expect.objectContaining({ title: "任务进入冷却", detail: "取消请求" }));
   });
 
   it("probe.partial_export：累计导出数并记 partial 历史", () => {

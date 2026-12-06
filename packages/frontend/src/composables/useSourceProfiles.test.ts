@@ -167,14 +167,18 @@ describe("switch / remove guards", () => {
     expect(toasts[toasts.length - 1]).toEqual({ message: "输入源保存失败，已取消切换", tone: "error" });
   });
 
-  it("switch applies store, sources and config path on success", async () => {
+  it("switch applies store, sources, baselines and config path on success", async () => {
     bridge.switchSourceProfile.mockResolvedValue({ ok: true, data: { source_profiles: STORE, sources: STORE.items[0].sources, config_snapshot: {}, configPath: "/new/config.json" }, message: "" });
-    const { deps, sources, sourceGroupIPMode, configPath } = makeDeps();
+    const markSourceSaveBaselines = vi.fn();
+    const syncSavedSnapshotSignature = vi.fn();
+    const { deps, sources, sourceGroupIPMode, configPath } = makeDeps({ markSourceSaveBaselines, syncSavedSnapshotSignature });
     const api = useSourceProfiles(deps);
     await api.switchToSourceProfile("p1");
     expect(sources.value).toHaveLength(1);
     expect(sourceGroupIPMode.value).toBe("mcis");
     expect(configPath.value).toBe("/new/config.json");
+    expect(markSourceSaveBaselines).toHaveBeenCalledTimes(1);
+    expect(syncSavedSnapshotSignature).toHaveBeenCalledTimes(1);
   });
 
   it("respects confirm callback before deleting", async () => {

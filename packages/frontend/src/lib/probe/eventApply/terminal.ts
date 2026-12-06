@@ -1,4 +1,5 @@
 // 任务终态与冷却事件处理器（completed / failed / cancelled / cooling）。
+import { coolingReasonLabel } from "../../app/labels";
 import { asBoolean, asCount, asString } from "../../app/valueCoerce";
 import { clearDownloadSpeedRows } from "../../results/downloadSpeedRows";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
@@ -152,7 +153,7 @@ export function handleCancelled(ctx: ProbeEventContext, deps: ProbeEventApplyDep
 }
 
 export function handleCooling(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
-  const { task, taskSessionState, finishTaskAction, downloadSpeedState, downloadSpeedRows, stopDownloadSpeedRowPruneTimer, clearDownloadSpeedTraceEntries, pushProcessTrace } = deps;
+  const { task, taskSessionState, finishTaskAction, downloadSpeedState, downloadSpeedRows, stopDownloadSpeedRowPruneTimer, pushProcessTrace } = deps;
   const { event } = ctx;
   const recoverable = asBoolean(event.payload.recoverable, true);
   if (recoverable) {
@@ -166,9 +167,8 @@ export function handleCooling(ctx: ProbeEventContext, deps: ProbeEventApplyDeps)
   downloadSpeedState.active = false;
   clearDownloadSpeedRows(downloadSpeedRows);
   stopDownloadSpeedRowPruneTimer();
-  clearDownloadSpeedTraceEntries();
   pushProcessTrace({
-    detail: asString(event.payload.reason || "当前任务进入冷却阶段。"),
+    detail: coolingReasonLabel(asString(event.payload.reason), "当前任务进入冷却阶段。"),
     stage: "cooling",
     title: "任务进入冷却",
     tone: "warning",

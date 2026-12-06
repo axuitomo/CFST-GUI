@@ -17,6 +17,7 @@ export function handleMcisProgress(ctx: ProbeEventContext, deps: ProbeEventApply
     const latestLabel = mcisProgress.lastIP ? `，最近 ${mcisProgress.lastIP}${mcisProgress.lastColo ? `(${mcisProgress.lastColo})` : ""}` : "";
     pushProcessTrace({
       detail: `${sourceLabel}，已完成 ${mcisProgress.completed}/${mcisProgress.total || "-"}，成功 ${mcisProgress.succeeded}，失败/超时 ${mcisProgress.failed}，候选 ${mcisProgress.candidateCount}${latestLabel}。`,
+      key: "progress:stage0_mcis",
       stage: "stage0_mcis",
       title: "MICS 抽样进行中",
       tone: "running",
@@ -75,6 +76,7 @@ export function handleProgress(ctx: ProbeEventContext, deps: ProbeEventApplyDeps
     const quotaSuffix = summary.downloadTarget > 0 ? `，目标 ${summary.passed}/${summary.downloadTarget}` : "";
     pushProcessTrace({
       detail: `${progressPrefix ? `${progressPrefix}，` : ""}已处理 ${summary.processed}/${summary.total || "-"}，通过 ${summary.passed}，失败 ${summary.failed}${quotaSuffix}。`,
+      key: `progress:${task.stage}`,
       stage: task.stage,
       title: `${stageTitle(task.stage)}进行中`,
       tone: "running",

@@ -25,6 +25,7 @@ export interface SourceProfilesDeps {
   showToast: (message: string, tone?: ToastTone) => void;
   markSourceSaveBaselines?: () => void;
   setLastSavedSourceProfileSignature: (signature: string) => void;
+  syncSavedSnapshotSignature?: () => void;
   confirm?: (message: string) => Promise<boolean>;
   cancelScheduledSourceAutoSave?: () => void;
   clearPendingEmptySources?: () => void;
@@ -64,7 +65,10 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
   function applySourceProfileStore(value: unknown, options: { keepGroupColoFilter?: boolean } = {}) {
     const currentColoFilter = sourceGroupColoFilter.value;
     const currentColoFilterMode = sourceGroupColoFilterMode.value;
-    sourceProfiles.value = normalizeSourceProfileStore(value);
+    const normalizedStore = normalizeSourceProfileStore(value);
+    if (snapshotSignature(normalizedStore) !== snapshotSignature(sourceProfiles.value)) {
+      sourceProfiles.value = normalizedStore;
+    }
     if (options.keepGroupColoFilter) {
       sourceGroupColoFilter.value = currentColoFilter;
       sourceGroupColoFilterMode.value = currentColoFilterMode;
@@ -133,6 +137,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
           sourceGroupColoFilterMode.value = coloFilterMode;
           sources.value = sourceDraftsFromProfileSources(payloadSources);
           deps.markSourceSaveBaselines?.();
+          deps.syncSavedSnapshotSignature?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
         showToast("输入组已保存", "success");
@@ -252,6 +257,8 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
           const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
           const hydrated = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
           sources.value = [...hydrated, ...unpersistedDrafts.filter((draft) => !hydrated.some((item) => item.id === draft.id))];
+          deps.markSourceSaveBaselines?.();
+          deps.syncSavedSnapshotSignature?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
         showToast("输入组已更新并保存", "success");
@@ -300,6 +307,8 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
           const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
           const hydrated = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
           sources.value = [...hydrated, ...unpersistedDrafts.filter((draft) => !hydrated.some((item) => item.id === draft.id))];
+          deps.markSourceSaveBaselines?.();
+          deps.syncSavedSnapshotSignature?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
         return true;
@@ -337,7 +346,9 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         const nextSources = Array.isArray(data.sources) ? data.sources : [];
         sourceGroupIPMode.value = resolveSourceGroupIPMode(sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id)?.ip_mode, sourceDraftsFromProfileSources(nextSources));
         sources.value = sourceDraftsFromProfileSources(nextSources);
+        deps.markSourceSaveBaselines?.();
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
+        deps.syncSavedSnapshotSignature?.();
         if (data.config_snapshot || data.configSnapshot) {
           configPath.value = asString(data.configPath || data.config_path || configPath.value);
         }
@@ -391,8 +402,12 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
           const nextSources = Array.isArray(data.sources) ? data.sources : activeProfile?.sources || [];
           sourceGroupIPMode.value = resolveSourceGroupIPMode(activeProfile?.ip_mode, sourceDraftsFromProfileSources(nextSources));
           sources.value = sourceDraftsFromProfileSources(nextSources);
+          deps.markSourceSaveBaselines?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
+        if (deletedActiveProfile) {
+          deps.syncSavedSnapshotSignature?.();
+        }
         showToast("输入组已删除", "success");
       } catch (error) {
         showToast(error instanceof Error ? error.message : "删除输入组失败", "error");

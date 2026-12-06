@@ -111,7 +111,7 @@ describe("autoSaveSourcePage", () => {
 });
 
 describe("saveSourcePageBeforeLeave", () => {
-  it("uses loud profile update and non-silent persist", async () => {
+  it("uses loud profile update and silentSuccess persist", async () => {
     const { deps, persistConfig, updateActiveSourceProfile, updateActiveSourceProfileQuietly } = makeDeps({
       activeSourceProfileSourceSignature: () => "different",
       sourcePageHasUnsavedChanges: () => true,
@@ -120,7 +120,7 @@ describe("saveSourcePageBeforeLeave", () => {
     expect(ok).toBe(true);
     expect(updateActiveSourceProfile).toHaveBeenCalledTimes(1);
     expect(updateActiveSourceProfileQuietly).not.toHaveBeenCalled();
-    expect(persistConfig).toHaveBeenCalledWith({ redirectOnMaskedToken: false });
+    expect(persistConfig).toHaveBeenCalledWith({ redirectOnMaskedToken: false, silentSuccess: true });
   });
 
   it("returns true when already consistent with baselines", async () => {

@@ -131,6 +131,7 @@ let pendingCollapseAnchor: {
   wasNearBottom: boolean;
 } | null = null;
 const inlineSummaryCache = new Map<string, { content: string; summary: string }>();
+let knownActiveProfileId = props.sourceProfiles.active_profile_id;
 let knownSourceIds = new Set(props.sources.map((source) => source.id));
 const activeSourceProfile = computed(() => props.sourceProfiles.items.find((profile) => profile.id === props.sourceProfiles.active_profile_id) || null);
 const openMenuSource = computed(() => (openMenuId.value ? props.sources.find((source) => source.id === openMenuId.value) || null : null));
@@ -677,73 +678,72 @@ function removeSource(sourceId: string) {
   emit("remove", sourceId);
 }
 
-watch(
-  () => props.sources.map((source) => source.id),
-  async (sourceIds) => {
-    const nextKnownSourceIds = new Set(sourceIds);
-    const nextExpandedSourceIds = new Set(expandedSourceIds.value);
-    const addedSourceIds = sourceIds.filter((sourceId) => !knownSourceIds.has(sourceId));
-    let newlyAddedId: string | null = null;
+watch([() => props.sourceProfiles.active_profile_id, () => props.sources.map((source) => source.id)], async ([activeProfileId, sourceIds]) => {
+  const profileSwitched = activeProfileId !== knownActiveProfileId;
+  knownActiveProfileId = activeProfileId;
+  const nextKnownSourceIds = new Set(sourceIds);
+  const nextExpandedSourceIds = new Set(expandedSourceIds.value);
+  const addedSourceIds = sourceIds.filter((sourceId) => !knownSourceIds.has(sourceId));
+  let newlyAddedId: string | null = null;
 
-    if (addedSourceIds.length === 1 && sourceIds.length > knownSourceIds.size) {
-      newlyAddedId = addedSourceIds[0];
-      nextExpandedSourceIds.add(newlyAddedId);
-      pendingScrollSourceId.value = newlyAddedId;
-      closeAllSourceMenus();
+  if (!profileSwitched && addedSourceIds.length === 1 && sourceIds.length > knownSourceIds.size) {
+    newlyAddedId = addedSourceIds[0];
+    nextExpandedSourceIds.add(newlyAddedId);
+    pendingScrollSourceId.value = newlyAddedId;
+    closeAllSourceMenus();
+  }
+
+  for (const sourceId of nextExpandedSourceIds) {
+    if (!nextKnownSourceIds.has(sourceId)) {
+      nextExpandedSourceIds.delete(sourceId);
     }
+  }
 
-    for (const sourceId of nextExpandedSourceIds) {
-      if (!nextKnownSourceIds.has(sourceId)) {
-        nextExpandedSourceIds.delete(sourceId);
-      }
+  const nextLeavingSourceIds = new Set(leavingSourceIds.value);
+  for (const sourceId of nextLeavingSourceIds) {
+    if (!nextKnownSourceIds.has(sourceId)) {
+      nextLeavingSourceIds.delete(sourceId);
     }
+  }
 
-    const nextLeavingSourceIds = new Set(leavingSourceIds.value);
-    for (const sourceId of nextLeavingSourceIds) {
-      if (!nextKnownSourceIds.has(sourceId)) {
-        nextLeavingSourceIds.delete(sourceId);
-      }
+  const nextVisiblePreviewSourceIds = new Set(visiblePreviewSourceIds.value);
+  for (const sourceId of nextVisiblePreviewSourceIds) {
+    if (!nextKnownSourceIds.has(sourceId)) {
+      nextVisiblePreviewSourceIds.delete(sourceId);
     }
+  }
 
-    const nextVisiblePreviewSourceIds = new Set(visiblePreviewSourceIds.value);
-    for (const sourceId of nextVisiblePreviewSourceIds) {
-      if (!nextKnownSourceIds.has(sourceId)) {
-        nextVisiblePreviewSourceIds.delete(sourceId);
-      }
+  const nextTouchedSourceIds = new Set(touchedSourceIds.value);
+  for (const sourceId of nextTouchedSourceIds) {
+    if (!nextKnownSourceIds.has(sourceId)) {
+      nextTouchedSourceIds.delete(sourceId);
     }
+  }
 
-    const nextTouchedSourceIds = new Set(touchedSourceIds.value);
-    for (const sourceId of nextTouchedSourceIds) {
-      if (!nextKnownSourceIds.has(sourceId)) {
-        nextTouchedSourceIds.delete(sourceId);
-      }
+  for (const cachedId of inlineSummaryCache.keys()) {
+    if (!nextKnownSourceIds.has(cachedId)) {
+      inlineSummaryCache.delete(cachedId);
     }
+  }
 
-    for (const cachedId of inlineSummaryCache.keys()) {
-      if (!nextKnownSourceIds.has(cachedId)) {
-        inlineSummaryCache.delete(cachedId);
-      }
+  if (openMenuId.value && !nextKnownSourceIds.has(openMenuId.value)) {
+    closeAllSourceMenus();
+  }
+
+  knownSourceIds = nextKnownSourceIds;
+  expandedSourceIds.value = nextExpandedSourceIds;
+  leavingSourceIds.value = nextLeavingSourceIds;
+  visiblePreviewSourceIds.value = nextVisiblePreviewSourceIds;
+  touchedSourceIds.value = nextTouchedSourceIds;
+
+  if (newlyAddedId) {
+    await nextTick();
+    scrollSourceCardIntoView(newlyAddedId);
+    if (leavingSourceIds.value.size === 0) {
+      pendingScrollSourceId.value = null;
     }
-
-    if (openMenuId.value && !nextKnownSourceIds.has(openMenuId.value)) {
-      closeAllSourceMenus();
-    }
-
-    knownSourceIds = nextKnownSourceIds;
-    expandedSourceIds.value = nextExpandedSourceIds;
-    leavingSourceIds.value = nextLeavingSourceIds;
-    visiblePreviewSourceIds.value = nextVisiblePreviewSourceIds;
-    touchedSourceIds.value = nextTouchedSourceIds;
-
-    if (newlyAddedId) {
-      await nextTick();
-      scrollSourceCardIntoView(newlyAddedId);
-      if (leavingSourceIds.value.size === 0) {
-        pendingScrollSourceId.value = null;
-      }
-    }
-  },
-);
+  }
+});
 
 const emit = defineEmits<{
   (event: "add", kind: SourceKind): void;
@@ -1039,13 +1039,7 @@ function updateActiveSourceProfile() {
     </div>
   </section>
 
-  <section
-    v-else
-    ref="sectionRef"
-    class="space-y-4 pb-[calc(5.5rem+max(0px,env(safe-area-inset-bottom,0px),var(--cfst-safe-bottom)))]"
-    :style="collapseCushionPx > 0 ? { paddingBottom: `calc(5.5rem + ${collapseCushionPx}px + max(0px,env(safe-area-inset-bottom,0px),var(--cfst-safe-bottom)))` } : undefined"
-    @focusout="handleSectionFocusOut"
-  >
+  <section v-else ref="sectionRef" class="space-y-4" :style="collapseCushionPx > 0 ? { paddingBottom: `${collapseCushionPx}px` } : undefined" @focusout="handleSectionFocusOut">
     <article class="ui-card overflow-hidden">
       <div class="flex items-center justify-between gap-3 px-3 py-2" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-slate-100' : ''">
         <div class="min-w-0">

@@ -18,6 +18,8 @@
 - **输入源检查预览保留 CIDR 与防卡死**：预览阶段启用 `PreserveCIDR` 直接保留 CIDR 不展开全部主机；补充后端 12s 与前端 15s 超时控制、Android 独立 `sourceExecutor` 双线程隔离，并将离页未保存改用后台异步保存去重，避免切换页面被阻塞。
 - **金丝雀二/三阶段每日固定时间与定时触发修复**：修复切换「每日固定时间」时旧间隔未清零、未启用总开关时失焦不校验保存时间、以及自动保存回水合覆盖正在编辑的多行草稿的问题；为调度器接入 `ui.utc_offset_minutes` 并修复宿主 `timer.C` 亚毫秒提前唤醒导致跳过整点触发的问题。
 - **测试目录污染与质量门禁解耦**：修复 `appcore` 单测未隔离存储根目录导致生成 `logs/error-log.txt` 的问题；拆分解耦核心不变量门禁（`pnpm gate` / `pre-commit`）与测试套件（`pnpm check:tests` / `fast -GateOnly|-TestsOnly`），修复 `format-check.ps1` Windows 命令行长度超限，并将外网依赖审计迁至独立工作流 `security-audit.yml`；同步更新 `README.md` 社区链接与研发文档。
+- **移动端实时测速详情与进程面板修复**：补齐移动端「实时测速详情」表格与单并发卡片在 IP 右侧显示测速端口（`IP:端口`）；实时测试进程改为按 `key` 去重使「第三阶段进行中」仅保留一栏，并在冷却/取消/完成/切换 IP 时保留达标（`>= 最低下载速度 / 2`）的 `IP:测速端口#地区码 速度` 详情记录；将「任务进入冷却」的 `cancel requested` 原因改为中文「取消请求」；移除移动端 `MobileShell` 与 `SourcesView` 多余底部占位消除进程面板下方空白区域。
+- **保存与切换视图抖动闪烁修复**：移除 `useNavigation` 与 `styles.css` 中的 `ViewTransition` 淡入闪白并改为离开设置页即时切页、后台异步保存；`saveSourcePageBeforeLeave` 补充 `silentSuccess` 避免离页后目标页按钮禁用闪烁与重复 Toast；`useConfigPersistence` 在返回快照与本地一致时跳过重复回写，并补齐输入组切换/更新/删除后的保存基线与 `SourcesView` 切组防误展开滚动。
 
 ## [2.2.6] - 2026-12-03
 

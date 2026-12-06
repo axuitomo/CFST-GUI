@@ -102,11 +102,7 @@ for (const platform of ["android", "webui"] as const) {
     await appInfo;
     await page.getByRole("button", { name: "当前结果", exact: true }).click();
     await expect(page.locator("header h1")).toHaveText("当前测速结果");
-    if (platform === "android") {
-      await expect(page.locator("html")).not.toHaveAttribute("data-transition-called", "true");
-    } else {
-      await expect(page.locator("html")).toHaveAttribute("data-transition-called", "true");
-    }
+    await expect(page.locator("html")).not.toHaveAttribute("data-transition-called", "true");
     await page.getByRole("button", { name: "系统配置", exact: true }).click();
     await expect(page.locator("header h1")).toHaveText("系统配置");
     await expect(page.getByRole("switch", { name: "高级设置" })).toHaveCount(0);

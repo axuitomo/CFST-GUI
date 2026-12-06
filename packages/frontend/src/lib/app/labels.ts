@@ -101,6 +101,21 @@ export function taskSessionLabel(session: string | null | undefined) {
   return sessionLabels[raw] || raw;
 }
 
+const coolingReasonLabels: Record<string, string> = {
+  "cancel requested": "取消请求",
+  cancel_requested: "取消请求",
+  "pause requested": "暂停请求",
+  pause_requested: "暂停请求",
+};
+
+export function coolingReasonLabel(reason: string | null | undefined, fallback = "冷却中") {
+  const trimmed = (reason || "").trim();
+  if (!trimmed) {
+    return fallback;
+  }
+  return coolingReasonLabels[trimmed.toLowerCase()] || trimmed;
+}
+
 // 探测过程轨迹的 stage 标题：与 taskStageLabel 是两套展示口径（措辞不同），各自独立。
 export function stageTitle(stage: string) {
   const labels: Record<string, string> = {

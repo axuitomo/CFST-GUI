@@ -1,5 +1,5 @@
 import { isObject, toInteger, toNumber, toObjectRecord, toOptionalInteger, toOptionalNumber, toStringValue, toUnknownArray } from "./values";
-import { stageSummaryDetail } from "../app/labels";
+import { coolingReasonLabel, stageSummaryDetail } from "../app/labels";
 import { SCHEMA_VERSION } from "./command";
 import type { DerivedTaskState, DnsRecordSnapshot, ProbeEventEnvelope, ProbeResult, TaskTone } from "./types";
 
@@ -235,7 +235,7 @@ export function deriveTaskStateFromProbeEvent(event: ProbeEventEnvelope): Derive
   }
 
   if (event.event === "probe.cooling") {
-    const reason = toStringValue(event.payload.reason) || "冷却中";
+    const reason = coolingReasonLabel(toStringValue(event.payload.reason), "冷却中");
 
     return {
       detail: `${reason}${event.payload.recoverable ? " 可以点击继续任务。" : ""}`,

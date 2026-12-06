@@ -354,6 +354,7 @@ const sourceProfilesApi = useSourceProfiles({
   showToast,
   markSourceSaveBaselines,
   setLastSavedSourceProfileSignature: sourcesApi.setLastSavedSourceProfileSignature,
+  syncSavedSnapshotSignature: () => setLastSavedSnapshotSignature(currentSnapshotSignature()),
   cancelScheduledSourceAutoSave: () => sourceAutoSaveApi.cancelScheduledSourceAutoSave(),
   clearPendingEmptySources: clearAllPendingEmptySources,
   isUnpersistedEmptySource,

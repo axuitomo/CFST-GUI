@@ -50,7 +50,7 @@ const iconMap: Record<ViewName, Component> = {
       </div>
     </header>
 
-    <main ref="mobileMain" class="mobile-main no-scrollbar min-h-0 flex-1 overflow-y-auto touch-bottom-buffer">
+    <main ref="mobileMain" class="mobile-main no-scrollbar min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto w-full max-w-[52rem] p-4 md:p-5">
         <div class="page-transition-content">
           <slot />

@@ -38,7 +38,7 @@ describe("useDownloadSpeed", () => {
     expect(speed.activeDownloadConcurrency.value).toBe(16);
   });
 
-  it("reset 清空状态与行并清理轨迹，可选保留身份", () => {
+  it("reset 清空状态与行但保留进程轨迹中的测速详情，可选保留身份", () => {
     const deps = makeDeps();
     const speed = useDownloadSpeed(deps);
     speed.downloadSpeedState.active = true;
@@ -52,7 +52,7 @@ describe("useDownloadSpeed", () => {
     expect(speed.downloadSpeedState.ip).toBe("1.1.1.1");
     expect(speed.downloadSpeedState.colo).toBe("SJC");
     expect(speed.downloadSpeedRows).toHaveLength(0);
-    expect(deps.clearDownloadSpeedTraceEntries).toHaveBeenCalledTimes(1);
+    expect(deps.clearDownloadSpeedTraceEntries).not.toHaveBeenCalled();
     speed.downloadSpeedState.ip = "2.2.2.2";
     speed.resetDownloadSpeedState();
     expect(speed.downloadSpeedState.ip).toBe("");

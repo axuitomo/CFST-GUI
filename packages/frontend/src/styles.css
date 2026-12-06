@@ -846,61 +846,6 @@ pre {
     }
   }
 }
-@supports (view-transition-name: page-content) {
-  .page-transition-content {
-    view-transition-name: page-content;
-  }
-
-  /* 禁用 root 组默认 250ms 交叉淡入淡出，保证顶栏标题与侧栏激活态同帧切换、不叠字不滞后。 */
-  ::view-transition-group(root) {
-    animation: none;
-    animation-duration: 0s;
-  }
-
-  ::view-transition-old(root) {
-    display: none;
-    animation: none;
-  }
-
-  ::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
-  }
-
-  /* 内容区仅做纯入场淡入且关闭几何插值与加色混合，杜绝新旧图层叠影与宽窄/高矮拉伸。 */
-  ::view-transition-group(page-content) {
-    animation: none;
-    animation-duration: 0s;
-  }
-
-  ::view-transition-image-pair(page-content) {
-    isolation: isolate;
-  }
-
-  ::view-transition-old(page-content) {
-    display: none;
-    animation: none;
-  }
-
-  ::view-transition-new(page-content) {
-    animation: page-content-in 75ms ease-out both;
-    mix-blend-mode: normal;
-  }
-}
-
-@keyframes page-content-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(page-content),
-  ::view-transition-new(page-content) {
-    animation: none !important;
-  }
-}
-
 /* 折叠/展开只过渡容器高度，避免内容淡入与布局变化叠加造成闪烁。 */
 details.ui-collapse {
   interpolate-size: allow-keywords;
@@ -1055,10 +1000,6 @@ details.ui-collapse[open]::details-content {
 
   .desktop-data-table tbody tr:first-child > td {
     border-top: 1px solid var(--border-subtle);
-  }
-
-  .touch-bottom-buffer {
-    padding-bottom: calc(5.5rem + max(0px, env(safe-area-inset-bottom, 0px), var(--cfst-safe-bottom)));
   }
 
   .source-card-scroll-target {

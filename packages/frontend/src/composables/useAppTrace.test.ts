@@ -110,6 +110,20 @@ describe("useAppTrace", () => {
     expect(trace.processTrace.value.map((entry) => entry.key)).toEqual([undefined]);
   });
 
+  it("dedupes keyed progress traces across interleaved speed/warning entries", () => {
+    const trace = useAppTrace(makeDeps());
+    trace.pushProcessTrace({ detail: "已处理 1/10", key: "progress:stage3_get", stage: "stage3_get", title: "第三阶段进行中", tone: "running", ts: "t1" });
+    trace.updateDownloadSpeedTrace("1.1.1.1", "NRT", "t2", { port: 443, speedMbS: 12 });
+    trace.pushProcessTrace({ detail: "403", stage: "stage3_get", title: "HTTP 403 拒绝", tone: "warning", ts: "t3" });
+    trace.pushProcessTrace({ detail: "已处理 5/10", key: "progress:stage3_get", stage: "stage3_get", title: "第三阶段进行中", tone: "running", ts: "t4" });
+
+    const stage3Progress = trace.processTrace.value.filter((entry) => entry.key === "progress:stage3_get");
+    expect(stage3Progress).toHaveLength(1);
+    expect(stage3Progress[0]).toMatchObject({ detail: "已处理 5/10", ts: "t4" });
+    expect(trace.processTrace.value[0]).toMatchObject({ detail: "已处理 5/10", key: "progress:stage3_get" });
+    expect(trace.processTrace.value.some((entry) => entry.detail === "1.1.1.1:443#NRT 12.00 MB/s")).toBe(true);
+  });
+
   it("summarizes duplicate and invalid counts", () => {
     const trace = useAppTrace(makeDeps());
     expect(trace.summarizeFailureSummary(null)).toBe("");

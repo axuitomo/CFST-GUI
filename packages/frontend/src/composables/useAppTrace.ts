@@ -109,6 +109,19 @@ export function useAppTrace(deps: AppTraceDeps) {
 
   function pushProcessTrace(entry: Omit<ProcessTraceEntry, "id">) {
     const entries = processTrace.value;
+    if (entry.key) {
+      const existingIndex = entries.findIndex((item) => item.key === entry.key);
+      if (existingIndex >= 0) {
+        const existing = entries[existingIndex];
+        if (existingIndex === 0) {
+          entries[0] = { ...entry, id: existing.id };
+          return;
+        }
+        entries.splice(existingIndex, 1);
+        entries.unshift({ ...entry, id: existing.id });
+        return;
+      }
+    }
     const lastEntry = entries[0];
     if (lastEntry && lastEntry.stage === entry.stage && lastEntry.title === entry.title && lastEntry.tone === entry.tone) {
       entries[0] = { ...entry, id: lastEntry.id };

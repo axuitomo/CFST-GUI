@@ -318,8 +318,9 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       }
 
       const normalizedSnapshot = normalizeConfigSnapshot(data.config_snapshot || data.configSnapshot || snapshot);
+      const normalizedSignature = snapshotSignature(normalizedSnapshot);
       const currentStillMatchesRequest = currentSnapshotSignature() === requestedSignature && currentSourceSignature() === requestedSourceSignature;
-      if (currentStillMatchesRequest) {
+      if (currentStillMatchesRequest && normalizedSignature !== requestedSignature) {
         const unpersistedDrafts = deps.isUnpersistedEmptySource ? sources.value.filter((item) => deps.isUnpersistedEmptySource?.(item)) : [];
         applyConfigSnapshot(normalizedSnapshot);
         if (unpersistedDrafts.length > 0) {

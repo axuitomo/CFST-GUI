@@ -233,7 +233,7 @@ func (s *Service) PauseProbe(request ProbeControlRequest) CommandResult {
 	if transition.Unavailable {
 		return NewCommandResult("PROBE_PAUSE_UNAVAILABLE", nil, "no pausable probe task is running", false, stringPtr(taskID), nil)
 	}
-	payload := map[string]any{"reason": "pause requested", "recoverable": true}
+	payload := map[string]any{"reason": "暂停请求", "recoverable": true}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cooling", TaskID: taskID, Payload: payload})
 	return NewCommandResult("PROBE_PAUSE_REQUESTED", nil, "probe pause requested", true, stringPtr(taskID), nil)
 }
@@ -248,7 +248,7 @@ func (s *Service) CancelProbe(request ProbeControlRequest) CommandResult {
 		}
 		return NewCommandResult("PROBE_CANCEL_UNAVAILABLE", nil, "no cancellable probe task is running", false, stringPtr(taskID), nil)
 	}
-	payload := map[string]any{"reason": "cancel requested", "recoverable": false}
+	payload := map[string]any{"reason": "取消请求", "recoverable": false}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cooling", TaskID: taskID, Payload: payload})
 	if transition.WasPaused {
 		s.mu.RLock()

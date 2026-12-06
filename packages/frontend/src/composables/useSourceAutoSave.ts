@@ -165,7 +165,7 @@ export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
       }
 
       if (currentSourceSignature() !== deps.lastSavedSourceSignature() || currentSourceProfileSignature() !== deps.lastSavedSourceProfileSignature()) {
-        return persistConfig({ redirectOnMaskedToken: false });
+        return persistConfig({ redirectOnMaskedToken: false, silentSuccess: true });
       }
 
       return true;

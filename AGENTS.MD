@@ -38,3 +38,10 @@
 4. Routed `docs/dev/agent-*.md` details.
 
 When rules appear to conflict, keep safety and compatibility first, then choose the simpler maintainable path that best fits the existing codebase.
+
+## CHANGELOG & Git Commit Rules
+
+- **事实来源**：更新 `CHANGELOG.md` 前严禁仅凭对话记忆总结，必须先执行：`git status`、`git log $(git describe --tags --abbrev=0 2>/dev/null || echo HEAD~10)..HEAD --stat` 以及排除锁文件的 `git diff --stat -- . ':(exclude)*lock*' ':(exclude)*.sum' ':(exclude)dist/*'`。
+- **禁止笼统合并**：必须按改动文件/模块逐条核对独立修复点，禁止使用“修复若干已知问题”“优化稳定性”等泛化描述覆盖具体修复内容。
+- **增量追加原则**：编辑 `CHANGELOG.md` 仅允许在当前版本或 `Unreleased` 区块中新增条目，严禁删除、重写或覆盖已有历史条目及未发布的旧条目。
+- **推送前自检**：执行 `commit` 和 `push` 前，必须运行 `git diff CHANGELOG.md` 确认没有非预期的删行（`-`），并在回复中列出“改动文件 -> 对应日志条目”的映射核对表。

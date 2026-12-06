@@ -17,10 +17,10 @@ export interface DownloadSpeedState {
 }
 
 export interface DownloadSpeedDeps {
-  clearDownloadSpeedTraceEntries: () => void;
+  clearDownloadSpeedTraceEntries?: () => void;
 }
 
-export function useDownloadSpeed(deps: DownloadSpeedDeps) {
+export function useDownloadSpeed(_deps: DownloadSpeedDeps = {}) {
   const downloadSpeedState = reactive<DownloadSpeedState>({
     active: false,
     averageSpeedMbS: null,
@@ -70,7 +70,6 @@ export function useDownloadSpeed(deps: DownloadSpeedDeps) {
     downloadSpeedState.elapsedMs = 0;
     clearDownloadSpeedRows(downloadSpeedRows);
     stopDownloadSpeedRowPruneTimer();
-    deps.clearDownloadSpeedTraceEntries();
     if (clearIdentity) {
       downloadSpeedState.colo = "";
       downloadSpeedState.ip = "";
