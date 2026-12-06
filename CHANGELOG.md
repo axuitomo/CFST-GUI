@@ -2,7 +2,9 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
-## [Unreleased]
+## [2.2.7] - 2026-12-06
+
+本版新增结果页「复制带端口」开关与剪贴板兼容回退、输入组 `CFST1:` 无状态分享与导入、CSV 导出端口策略配置、DNS/GitHub「半成功」状态通知与有界并发 DNS 推送、GitHub 自定义 API Base URL、启动自动检测稳定版更新、第三阶段提前终止保存与推送询问以及金丝雀高峰期关闭 3 级补货控制；同步修复输入源预览保留 CIDR 防卡死、金丝雀每日固定时间与 UTC 偏移唤醒、实时测速详情/进程展示、视图切换闪烁与质量门禁解耦等系列问题。
 
 ### 新增
 
@@ -12,6 +14,9 @@
 - **自动检测更新（仅稳定版）**：新增启动自动检查更新（`ui.auto_check_updates`），仅识别非草稿、非预发布的稳定正式版，弹窗提供「跳到发行版更新」「跳过当前版本（`ui.skipped_update_version`）」「不再推送更新」三选一操作。
 - **第三阶段提前截止导出与推送询问**：手动提前终止第三阶段下载测速时保留已测结果、立即落盘 CSV 并持久化任务快照（未落盘时不写入虚构导出记录），前端对账后弹窗询问推送 DNS、上传 GitHub 或导出 CSV。
 - **第三阶段实时测速详情展示**：`probe.speed` 事件透传 `port`/`test_port`，任务看板与实时进程详情展示 `IP:端口#地区码 速率`，按 `>= 最低下载速度 / 2` 过滤低速噪声样本且不受进度节流窗口吞并。
+- **CSV 导出端口策略与结果工具栏优化**：在「自动化与导出」新增 `export.port_policy` 配置（支持 `separate_column` 独立「测速端口」列与 `same_column` 与 IP 同列 `IP:端口`/`[IP]:端口`，覆盖本地 CSV 追加对齐与 GitHub CSV 导出）；结果页工具栏重构为窄屏四行/桌面两行分区排版，并将勾选文案明确为「复制带端口」。
+- **DNS / GitHub 推送「半成功」状态与并发目标锁**：当推送成功条数大于 `0` 但低于设定目标（`top_n`、阶段 3 下载目标或金丝雀最低保留数）时记为 `half_success`（通知显示 `🟡 半成功`，不触发失败告警）；跨平台 DNS、Cloudflare 分流规则及非 CNAME 记录变更支持有界并发执行（上限 4），并引入同目标互斥锁防止并发写冲突。
+- **金丝雀高峰期关闭 3 级补货控制**：新增 `canary_ops.disable_level3_during_peak_hours` 开关（本地时间当天 19:30 至次日 01:00 仅保留 1·2 级巡检与剔除，跳过 3 级全量测速与自动补货）；扩展 3 级强制冷却与告警判定，测速有结果但过滤或分流后无可用 IP 时同样触发冷却与失败告警。
 
 ### 修复
 
@@ -20,6 +25,7 @@
 - **测试目录污染与质量门禁解耦**：修复 `appcore` 单测未隔离存储根目录导致生成 `logs/error-log.txt` 的问题；拆分解耦核心不变量门禁（`pnpm gate` / `pre-commit`）与测试套件（`pnpm check:tests` / `fast -GateOnly|-TestsOnly`），修复 `format-check.ps1` Windows 命令行长度超限，并将外网依赖审计迁至独立工作流 `security-audit.yml`；同步更新 `README.md` 社区链接与研发文档。
 - **移动端实时测速详情与进程面板修复**：补齐移动端「实时测速详情」表格与单并发卡片在 IP 右侧显示测速端口（`IP:端口`）；实时测试进程改为按 `key` 去重使「第三阶段进行中」仅保留一栏，并在冷却/取消/完成/切换 IP 时保留达标（`>= 最低下载速度 / 2`）的 `IP:测速端口#地区码 速度` 详情记录；将「任务进入冷却」的 `cancel requested` 原因改为中文「取消请求」；移除移动端 `MobileShell` 与 `SourcesView` 多余底部占位消除进程面板下方空白区域。
 - **保存与切换视图抖动闪烁修复**：移除 `useNavigation` 与 `styles.css` 中的 `ViewTransition` 淡入闪白并改为离开设置页即时切页、后台异步保存；`saveSourcePageBeforeLeave` 补充 `silentSuccess` 避免离页后目标页按钮禁用闪烁与重复 Toast；`useConfigPersistence` 在返回快照与本地一致时跳过重复回写，并补齐输入组切换/更新/删除后的保存基线与 `SourcesView` 切组防误展开滚动。
+- **剪贴板兼容性回退、输入组分享优化与看板纯 IP 恢复**：新增共享 `copyTextToClipboard` 工具（支持 WebView 与非 HTTPS 局域网环境的 `textarea` + `execCommand("copy")` 回退）；修复 `deflate-raw` 压缩/解压大容量内联 IP 列表时先写后读可能引发的流阻塞，空输入组禁止分享，生成口令后始终弹出可见结果弹窗并优化输入组控制栏与管理卡片的桌面/移动端防折行排版；任务看板实时测速速率行恢复仅显示纯 IP。
 
 ## [2.2.6] - 2026-12-03
 
