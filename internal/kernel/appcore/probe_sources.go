@@ -92,6 +92,10 @@ func (s *Service) prepareProbeSources(ctx context.Context, payload contracts.Pro
 }
 
 func (s *Service) processProbeSource(ctx context.Context, cfg probecore.ProbeConfig, source contracts.Source, client *http.Client, now time.Time, taskID string) (sources.SourceProcessResult, error) {
+	return s.processProbeSourceWithOptions(ctx, cfg, source, client, now, taskID, false)
+}
+
+func (s *Service) processProbeSourceWithOptions(ctx context.Context, cfg probecore.ProbeConfig, source contracts.Source, client *http.Client, now time.Time, taskID string, preserveCIDR bool) (sources.SourceProcessResult, error) {
 	return sources.ProcessSource(source, cfg, client, now,
 		func(source contracts.Source, cfg probecore.ProbeConfig, client *http.Client) (sources.SourceContentResult, error) {
 			return sources.LoadSourceContentContext(ctx, source, cfg, client, sharedSourceContentLoadOptions())
@@ -111,7 +115,7 @@ func (s *Service) processProbeSource(ctx context.Context, cfg probecore.ProbeCon
 			resolver := s.sourceResolver(cfg)
 			return sources.BuildSourceEntriesWithConfig(sources.SourceEntryBuildOptions{
 				Context: ctx, Raw: raw, Source: source, Config: cfg, DefaultIPLimit: limit,
-				Resolver: resolver, ColoDictionaryPaths: paths,
+				Resolver: resolver, ColoDictionaryPaths: paths, PreserveCIDR: preserveCIDR,
 				MCISRunner: func(tokens []string, source contracts.Source, cfg probecore.ProbeConfig, limit int) ([]probecore.MCISCandidate, []string, error) {
 					return sources.RunMCISSearchCandidatesContextWithOptions(ctx, tokens, source, cfg, limit, sources.MCISSearchOptions{
 						ColoDictionaryPaths: paths,

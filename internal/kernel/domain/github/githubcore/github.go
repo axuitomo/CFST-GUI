@@ -33,6 +33,7 @@ var ErrContentNotFound = errors.New("github content not found")
 
 type Config struct {
 	Enabled               bool
+	APIBaseURL            string
 	Owner                 string
 	Repo                  string
 	Branch                string
@@ -116,6 +117,7 @@ func ParseConfigFromSnapshot(config map[string]any, defaults ConfigDefaults) (Co
 	}
 	cfg := Config{
 		Enabled:               configvalue.Bool(githubCfg["enabled"], false),
+		APIBaseURL:            strings.TrimSpace(configvalue.String(configvalue.FirstNonNil(githubCfg["api_base_url"], githubCfg["apiBaseUrl"], githubCfg["apiHost"]), "")),
 		Owner:                 strings.TrimSpace(configvalue.String(githubCfg["owner"], defaults.Owner)),
 		Repo:                  strings.TrimSpace(configvalue.String(githubCfg["repo"], defaults.Repo)),
 		Branch:                strings.TrimSpace(configvalue.String(githubCfg["branch"], DefaultBranch)),
@@ -139,6 +141,13 @@ func ParseConfigFromSnapshot(config map[string]any, defaults ConfigDefaults) (Co
 		cfg.CommitMessageTemplate = DefaultCommitMessageTemplate
 	}
 	warnings := make([]string, 0)
+	if cfg.APIBaseURL != "" {
+		normalizedBaseURL, baseErr := NormalizeAPIBaseURL(cfg.APIBaseURL)
+		if baseErr != nil {
+			return cfg, warnings, baseErr
+		}
+		cfg.APIBaseURL = normalizedBaseURL
+	}
 	if cfg.Owner == "" {
 		return cfg, warnings, errors.New("缺少 GitHub owner")
 	}
@@ -367,6 +376,27 @@ func normalizeConfigDefaults(defaults ConfigDefaults) ConfigDefaults {
 		defaults.Repo = DefaultRepo
 	}
 	return defaults
+}
+
+func NormalizeAPIBaseURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("GitHub API Base URL 格式无效：%w", err)
+	}
+	scheme := strings.ToLower(strings.TrimSpace(parsed.Scheme))
+	if scheme != "http" && scheme != "https" {
+		return "", errors.New("GitHub API Base URL 必须使用 http:// 或 https://")
+	}
+	if strings.TrimSpace(parsed.Host) == "" {
+		return "", errors.New("GitHub API Base URL 缺少主机名")
+	}
+	parsed.RawQuery = ""
+	parsed.Fragment = ""
+	return strings.TrimRight(parsed.String(), "/"), nil
 }
 
 func isMaskedSecret(value string) bool {

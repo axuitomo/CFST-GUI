@@ -80,6 +80,7 @@ export interface SettingsForm {
   uploadGitHubTopN: number;
   exportFileName: string;
   exportFileNameTemplate: string;
+  githubAPIBaseURL: string;
   githubBranch: string;
   githubCSVHeaderTemplate: string;
   githubCSVRowTemplate: string;
@@ -174,7 +175,9 @@ export interface SettingsForm {
   schedulerSkipIfActive: boolean;
   schedulerTriggerMode: SchedulerTriggerMode;
   maintenanceCompletedTaskRetentionDays: number;
+  autoCheckUpdates: boolean;
   hideDnsView: boolean;
+  skippedUpdateVersion: string;
   sourceAutoDetectName: boolean;
   themeDarkStart: string;
   themeLightStart: string;
@@ -258,6 +261,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     uploadGitHubTopN: 20,
     exportFileName: "",
     exportFileNameTemplate: "",
+    githubAPIBaseURL: "",
     githubBranch: "main",
     githubCSVHeaderTemplate: "",
     githubCSVRowTemplate: "",
@@ -352,7 +356,9 @@ export function createDefaultSettingsForm(): SettingsForm {
     schedulerSkipIfActive: true,
     schedulerTriggerMode: "interval",
     maintenanceCompletedTaskRetentionDays: 7,
+    autoCheckUpdates: true,
     hideDnsView: false,
+    skippedUpdateVersion: "",
     sourceAutoDetectName: true,
     themeDarkStart: "19:00",
     themeLightStart: "07:00",

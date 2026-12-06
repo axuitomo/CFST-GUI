@@ -1,12 +1,20 @@
 // 应用信息与在线更新域（重构计划 §4.2）：从 App.vue 原样迁出。
 import { computed, reactive, ref } from "vue";
 import { checkForUpdates, downloadAndInstallUpdate, getAppInfo, openReleasePage, type AppInfo, type UpdateInfo } from "../lib/bridge";
+import { requestChoice } from "./useAppDialog";
 import { asBoolean, asCount, asRecord, asString } from "../lib/app/valueCoerce";
+import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ToastTone } from "../lib/app/types";
 
 export interface AppUpdateDeps {
   appendLog: (event: string, payload: unknown) => void;
+  persistUpdatePreferences?: () => Promise<boolean>;
+  settings?: Pick<SettingsForm, "autoCheckUpdates" | "skippedUpdateVersion">;
   showToast: (message: string, tone?: ToastTone) => void;
+}
+
+export function normalizeUpdateVersion(raw: string): string {
+  return (raw || "").trim().replace(/^[vV]/, "").toLowerCase();
 }
 
 export function useAppUpdate(deps: AppUpdateDeps) {
@@ -174,5 +182,63 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     }
   }
 
-  return { appInfo, isAndroidApp, updateState, applyAppInfo, applyUpdateInfo, applyUpdateProgress, refreshAppInfo, checkOnlineUpdate, installOnlineUpdate, openOnlineReleasePage };
+  let startupAutoUpdateChecked = false;
+
+  async function autoCheckForUpdatesOnStartup(): Promise<boolean> {
+    if (startupAutoUpdateChecked || !deps.settings?.autoCheckUpdates) {
+      return false;
+    }
+    startupAutoUpdateChecked = true;
+    try {
+      const result = await checkForUpdates({});
+      appendLog("bridge.check_updates.auto", result);
+      if (!result.ok || !result.data) {
+        return false;
+      }
+      applyUpdateInfo(result.data);
+      if (!updateState.updateAvailable) {
+        updateState.status = "latest";
+        updateState.message = result.message || "当前已是最新版本。";
+        return false;
+      }
+      updateState.status = "available";
+      updateState.message = result.message || `发现新版本 ${updateState.latestVersion}。`;
+      const skipped = normalizeUpdateVersion(deps.settings.skippedUpdateVersion);
+      const latest = normalizeUpdateVersion(updateState.latestVersion);
+      if (skipped && latest && skipped === latest) {
+        appendLog("update.auto_check.skipped_version", { latestVersion: updateState.latestVersion });
+        return false;
+      }
+      const action = await requestChoice({
+        cancelText: "不再推送更新",
+        confirmText: "跳到发行版更新",
+        message: `检测到新的稳定版本 ${updateState.latestVersion}（当前版本 ${appInfo.value.current_version || "1.0"}）。请选择操作：`,
+        secondaryText: "跳过当前版本",
+        title: "发现新版本",
+        tone: "primary",
+      });
+      if (action === "confirm") {
+        await openOnlineReleasePage();
+        return true;
+      }
+      if (action === "secondary") {
+        deps.settings.skippedUpdateVersion = updateState.latestVersion.trim();
+        await deps.persistUpdatePreferences?.();
+        showToast(`已跳过版本 ${deps.settings.skippedUpdateVersion}`, "info");
+        return true;
+      }
+      if (action === "cancel") {
+        deps.settings.autoCheckUpdates = false;
+        await deps.persistUpdatePreferences?.();
+        showToast("已关闭自动更新推送，可在设置页重新开启", "info");
+        return true;
+      }
+      return false;
+    } catch (error) {
+      appendLog("bridge.check_updates.auto.failed", error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
+
+  return { appInfo, isAndroidApp, updateState, applyAppInfo, applyUpdateInfo, applyUpdateProgress, refreshAppInfo, checkOnlineUpdate, autoCheckForUpdatesOnStartup, installOnlineUpdate, openOnlineReleasePage };
 }

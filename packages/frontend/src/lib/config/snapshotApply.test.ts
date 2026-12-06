@@ -79,6 +79,61 @@ describe("hydration defaults", () => {
     expect(sources.value[0].id).toBe("s1");
     expect(applyDNSProvidersFromSnapshot).toHaveBeenCalledWith(normalized);
   });
+
+  it("hydrates githubAPIBaseURL, update preferences, and preserves editing daily draft mode", () => {
+    const { deps, settings } = makeDeps();
+    settings.schedulerTriggerMode = "daily";
+    settings.schedulerDailyTimes = "07:30";
+    settings.canaryLevel2TriggerMode = "daily";
+    settings.canaryLevel2DailyTimes = "08:00";
+
+    applyConfigSnapshotFrom(
+      normalizeConfigSnapshot({
+        canary_ops: {
+          enabled: true,
+          level2_interval_minutes: 0,
+          level2_daily_times: [],
+          level3_interval_minutes: 0,
+          level3_daily_times: [],
+        },
+        github: { api_base_url: "https://ghe.example.com/api/v3" },
+        scheduler: { enabled: true, interval_minutes: 0, daily_times: [] },
+        ui: { auto_check_updates: false, skipped_update_version: "2.4.1" },
+      }),
+      deps,
+    );
+
+    expect(settings.githubAPIBaseURL).toBe("https://ghe.example.com/api/v3");
+    expect(settings.autoCheckUpdates).toBe(false);
+    expect(settings.skippedUpdateVersion).toBe("2.4.1");
+    expect(settings.schedulerTriggerMode).toBe("daily");
+    expect(settings.schedulerDailyTimes).toBe("07:30");
+    expect(settings.canaryLevel2TriggerMode).toBe("daily");
+    expect(settings.canaryLevel2DailyTimes).toBe("08:00");
+  });
+
+  it("preserves unfinished second daily time draft when saved list matches current valid lines", () => {
+    const { deps, settings } = makeDeps();
+    settings.schedulerTriggerMode = "daily";
+    settings.schedulerDailyTimes = "09:00\n18:";
+    settings.canaryLevel2TriggerMode = "daily";
+    settings.canaryLevel2DailyTimes = "06:00\n12:";
+
+    applyConfigSnapshotFrom(
+      normalizeConfigSnapshot({
+        canary_ops: {
+          enabled: true,
+          level2_daily_times: ["06:00"],
+          level3_daily_times: ["09:00"],
+        },
+        scheduler: { enabled: true, daily_times: ["09:00"] },
+      }),
+      deps,
+    );
+
+    expect(settings.schedulerDailyTimes).toBe("09:00\n18:");
+    expect(settings.canaryLevel2DailyTimes).toBe("06:00\n12:");
+  });
 });
 
 describe("download speed capture gating", () => {

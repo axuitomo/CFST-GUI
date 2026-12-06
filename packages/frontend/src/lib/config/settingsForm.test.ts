@@ -26,6 +26,7 @@ describe("createDefaultSettingsForm", () => {
   it("锁定设置默认值契约（字段集与取值）", () => {
     expect(createDefaultSettingsForm()).toMatchInlineSnapshot(`
       {
+        "autoCheckUpdates": true,
         "canaryCooldownMinutes": 30,
         "canaryLevel1FailThreshold": 3,
         "canaryLevel1IntervalMinutes": 0,
@@ -54,6 +55,7 @@ describe("createDefaultSettingsForm", () => {
         "exportOverwrite": "replace_on_start",
         "exportTargetDir": "",
         "exportTargetUri": "",
+        "githubAPIBaseURL": "",
         "githubBranch": "main",
         "githubCSVHeaderTemplate": "",
         "githubCSVRowTemplate": "",
@@ -135,6 +137,7 @@ describe("createDefaultSettingsForm", () => {
         "schedulerIntervalMinutesDraft": 60,
         "schedulerSkipIfActive": true,
         "schedulerTriggerMode": "interval",
+        "skippedUpdateVersion": "",
         "sourceAutoDetectName": true,
         "telegramAPIBaseURL": "",
         "telegramBotToken": "",

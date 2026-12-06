@@ -1,6 +1,8 @@
 ﻿param(
     [switch]$SkipInstall,
-    [switch]$SkipWailsGenerate
+    [switch]$SkipWailsGenerate,
+    [switch]$TestsOnly,
+    [switch]$SkipBuild
 )
 
 . (Join-Path $PSScriptRoot "../lib/common.ps1")
@@ -25,28 +27,37 @@ finally {
 }
 
 Install-CfstFrontend -Skip:$SkipInstall
-& (Join-Path $PSScriptRoot "frontend-boundary.ps1")
-if ($LASTEXITCODE -ne 0) { throw "Frontend boundary check failed" }
-Write-CfstStep "Running frontend Vapor mode check"
-node (Join-Path $PSScriptRoot "vapor-mode.mjs")
-Assert-CfstLastExit "vapor mode check"
-Write-CfstStep "Running no-string-code check"
-node (Join-Path $PSScriptRoot "no-string-code.mjs")
-Assert-CfstLastExit "no-string-code check"
-Write-CfstStep "Running DNS provider kind consistency check"
-node (Join-Path $PSScriptRoot "dns-provider-kinds.mjs")
-Assert-CfstLastExit "DNS provider kind consistency check"
+if (-not $TestsOnly) {
+    & (Join-Path $PSScriptRoot "frontend-boundary.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "Frontend boundary check failed" }
+    Write-CfstStep "Running frontend Vapor mode check"
+    node (Join-Path $PSScriptRoot "vapor-mode.mjs")
+    Assert-CfstLastExit "vapor mode check"
+    Write-CfstStep "Running no-string-code check"
+    node (Join-Path $PSScriptRoot "no-string-code.mjs")
+    Assert-CfstLastExit "no-string-code check"
+    Write-CfstStep "Running DNS provider kind consistency check"
+    node (Join-Path $PSScriptRoot "dns-provider-kinds.mjs")
+    Assert-CfstLastExit "DNS provider kind consistency check"
+}
 Push-Location $script:CfstFrontend
 try {
     Write-CfstStep "Running frontend unit tests"
     pnpm run test
     Assert-CfstLastExit "pnpm test"
-    Write-CfstStep "Running frontend typecheck"
-    pnpm run typecheck
-    Assert-CfstLastExit "pnpm typecheck"
-    Write-CfstStep "Running frontend production build"
-    pnpm run build
-    Assert-CfstLastExit "pnpm build"
+    if ($TestsOnly -or $SkipBuild) {
+        if (-not $TestsOnly) {
+            Write-CfstStep "Running frontend typecheck"
+            pnpm run typecheck
+            Assert-CfstLastExit "pnpm typecheck"
+        }
+    }
+    else {
+        # pnpm build already executes vue-tsc --noEmit && vite build; avoid duplicate typecheck pass.
+        Write-CfstStep "Running frontend typecheck and production build"
+        pnpm run build
+        Assert-CfstLastExit "pnpm build"
+    }
 }
 finally {
     Pop-Location

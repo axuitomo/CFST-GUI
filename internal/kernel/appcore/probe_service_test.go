@@ -2,9 +2,11 @@ package appcore
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -346,5 +348,126 @@ func TestRunProbeWarnsWhenWorkerPanics(t *testing.T) {
 	}
 	if !strings.Contains(warning, "1 个") {
 		t.Fatalf("warnings = %#v, want one worker panic warning", result.Warnings)
+	}
+}
+
+func TestRunProbeCancelledInStage3PersistsPartialResultsAndPublishesEvent(t *testing.T) {
+	events := make([]ProbeEvent, 0, 16)
+	var service *Service
+	service = NewService(ServiceOptions{
+		EventSink: EventSinkFunc(func(_ context.Context, event ProbeEvent) { events = append(events, event) }),
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP:   func(*task.Engine) (utils.PingDelaySet, error) { return probeSampleForTest(), nil },
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				service.runtime.Cancel("task-cancel-stage3")
+				item := input[0]
+				item.DownloadSpeed = 12 * 1024 * 1024
+				item.MaxDownloadSpeed = 14 * 1024 * 1024
+				item.Colo = "HKG"
+				return utils.DownloadSpeedSet{item}
+			},
+		},
+		Storage: StorageLayout{Root: t.TempDir()},
+	})
+
+	exportDir := filepath.Join(t.TempDir(), "exports")
+	payload := probePayloadForCoreTest("task-cancel-stage3", exportDir)
+	probeConfig := payload.Config["probe"].(map[string]any)
+	probeConfig["strategy"] = "full"
+	probeConfig["disable_download"] = false
+
+	result, err := service.RunProbe(payload)
+	if !errors.Is(err, probecore.ErrProbeCanceled) {
+		t.Fatalf("err = %v, want ErrProbeCanceled", err)
+	}
+	if len(result.Results) != 1 || result.FailureStage != probecore.StageDownload {
+		t.Fatalf("result = %#v, want 1 partial result in stage3_get", result)
+	}
+	if _, statErr := os.Stat(result.OutputFile); statErr != nil {
+		t.Fatalf("expected partial CSV exported at %q: %v", result.OutputFile, statErr)
+	}
+
+	cancelEvent := probeEventForTest(t, events, "probe.cancelled")
+	if cancelEvent.Payload["has_partial_results"] != true || cancelEvent.Payload["result_count"] != 1 {
+		t.Fatalf("probe.cancelled payload = %#v", cancelEvent.Payload)
+	}
+	if cancelEvent.Payload["target_path"] != result.OutputFile || cancelEvent.Payload["android_export_uri"] != "content://exports/result.csv" {
+		t.Fatalf("probe.cancelled export metadata = %#v", cancelEvent.Payload)
+	}
+
+	snapshot, ok, snapErr := service.taskStoreSnapshot("task-cancel-stage3")
+	if snapErr != nil || !ok || snapshot.ExportRecord == nil || snapshot.ExportRecord.WrittenCount != 1 || filepath.Join(snapshot.ExportRecord.TargetDir, snapshot.ExportRecord.FileName) != result.OutputFile {
+		t.Fatalf("snapshot = %#v, ok=%v, err=%v", snapshot, ok, snapErr)
+	}
+	page, queryErr := service.QueryTaskResults(contracts.TaskResultsRequest{TaskID: "task-cancel-stage3"})
+	if queryErr != nil || page.TotalCount != 1 {
+		t.Fatalf("QueryTaskResults = %#v, err=%v", page, queryErr)
+	}
+
+	// 验证未落盘 CSV 时 PersistCancelledProbe 不会写入虚构 ExportRecord
+	noExportResult := result
+	noExportResult.OutputFile = ""
+	if err := service.PersistCancelledProbe("task-cancel-no-export", noExportResult); err != nil {
+		t.Fatalf("PersistCancelledProbe no-export failed: %v", err)
+	}
+	if snap, ok, _ := service.taskStoreSnapshot("task-cancel-no-export"); !ok || snap.ExportRecord != nil {
+		t.Fatalf("no-export cancelled snapshot should not have ExportRecord: ok=%v, snap=%#v", ok, snap)
+	}
+}
+
+func TestRunProbeCancelledBeforeStage3DoesNotPersistPartialResults(t *testing.T) {
+	events := make([]ProbeEvent, 0, 8)
+	var service *Service
+	service = NewService(ServiceOptions{
+		EventSink: EventSinkFunc(func(_ context.Context, event ProbeEvent) { events = append(events, event) }),
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				service.runtime.Cancel("task-cancel-stage1")
+				return probeSampleForTest(), nil
+			},
+			RunTrace: func(_ *task.Engine, _ utils.PingDelaySet) utils.PingDelaySet {
+				t.Fatal("RunTrace should not execute after stage1 cancel")
+				return nil
+			},
+		},
+		Storage: StorageLayout{Root: t.TempDir()},
+	})
+
+	payload := probePayloadForCoreTest("task-cancel-stage1", filepath.Join(t.TempDir(), "exports"))
+	payload.AndroidExportURI = ""
+	_, err := service.RunProbe(payload)
+	if !errors.Is(err, probecore.ErrProbeCanceled) {
+		t.Fatalf("err = %v, want ErrProbeCanceled", err)
+	}
+	cancelEvent := probeEventForTest(t, events, "probe.cancelled")
+	if _, exists := cancelEvent.Payload["has_partial_results"]; exists {
+		t.Fatalf("stage1 cancel should not include has_partial_results: %#v", cancelEvent.Payload)
+	}
+	if snap, ok, _ := service.taskStoreSnapshot("task-cancel-stage1"); ok && snap.ExportRecord != nil {
+		t.Fatalf("stage1 cancel should not persist export record: %#v", snap.ExportRecord)
+	}
+	if page, err := service.QueryTaskResults(contracts.TaskResultsRequest{TaskID: "task-cancel-stage1"}); err != nil || page.TotalCount != 0 {
+		t.Fatalf("stage1 cancel QueryTaskResults = %#v, err=%v, want 0 rows", page, err)
+	}
+}
+
+func TestEmitProbeSpeedPayloadIncludesPortAndTestPort(t *testing.T) {
+	events := make([]ProbeEvent, 0, 1)
+	service := NewService(ServiceOptions{
+		Storage:   StorageLayout{Root: t.TempDir()},
+		EventSink: EventSinkFunc(func(_ context.Context, event ProbeEvent) { events = append(events, event) }),
+	})
+	service.emitProbeSpeed("speed-task", task.DownloadSpeedSample{
+		IP:              "1.1.1.1",
+		Port:            8443,
+		Colo:            "NRT",
+		CurrentReady:    true,
+		CurrentSpeedMBs: 12.5,
+		Stage:           "stage3_get",
+	})
+	event := probeEventForTest(t, events, "probe.speed")
+	if event.Payload["port"] != 8443 || event.Payload["test_port"] != 8443 {
+		t.Fatalf("speed payload = %#v, want port=8443 test_port=8443", event.Payload)
 	}
 }

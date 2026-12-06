@@ -45,13 +45,16 @@ describe("useScheduler", () => {
     expect(deps.pushActivity).not.toHaveBeenCalled();
   });
 
-  it("每日时间失焦：未启用只 flush 草稿", async () => {
+  it("每日时间失焦：未启用总开关时也校验并持久化每日时间", async () => {
     const { deps, settings } = makeDeps();
     settings.schedulerEnabled = false;
+    settings.canaryLevel2TriggerMode = "daily";
+    settings.canaryLevel2DailyTimes = "7:30";
     const api = useScheduler(deps);
     await api.handleSchedulerDailyTimesBlur();
     expect(deps.flushDraftSave).toHaveBeenCalled();
-    expect(deps.persistCurrentConfig).not.toHaveBeenCalled();
+    expect(settings.canaryLevel2DailyTimes).toBe("07:30");
+    expect(deps.persistCurrentConfig).toHaveBeenCalled();
   });
 
   it("每日时间失焦：非法时间拦截，合法时间归一后保存并刷新", async () => {

@@ -57,7 +57,7 @@ describe("useNavigation", () => {
     expect(deps.autoSaveSettings).not.toHaveBeenCalled();
   });
 
-  it("离开 sources 有未保存改动时先保存，保存失败则留在原页", async () => {
+  it("离开 sources 有未保存改动时不阻塞切换并异步触发离页保存", async () => {
     const { deps, selectedView } = makeDeps({ sourcePageHasUnsavedChanges: () => true });
     selectedView.value = "sources";
     const { navigateTo } = useNavigation(deps);
@@ -67,11 +67,11 @@ describe("useNavigation", () => {
 
     vi.mocked(deps.saveSourcePageBeforeLeave).mockResolvedValue(false);
     selectedView.value = "sources";
-    await expect(navigateTo("results")).resolves.toBe(false);
-    expect(selectedView.value).toBe("sources");
+    await expect(navigateTo("results")).resolves.toBe(true);
+    expect(selectedView.value).toBe("results");
   });
 
-  it("保存进行中再次导航被去重拒绝", async () => {
+  it("保存进行中再次离开 sources 不阻止切换，同时对后台保存去重", async () => {
     let resolveSave: (value: boolean) => void = () => {};
     const savePromise = new Promise<boolean>((resolve) => {
       resolveSave = resolve;
@@ -82,13 +82,13 @@ describe("useNavigation", () => {
     });
     selectedView.value = "sources";
     const { navigateTo } = useNavigation(deps);
-    const first = navigateTo("results");
-    await expect(navigateTo("dns")).resolves.toBe(false);
-    resolveSave(true);
-    await expect(first).resolves.toBe(true);
-    // 原行为：target 在去重检查前被最后一次请求覆盖，保存完成后跳到最新目标。
+    await expect(navigateTo("results")).resolves.toBe(true);
+    expect(selectedView.value).toBe("results");
+    selectedView.value = "sources";
+    await expect(navigateTo("dns")).resolves.toBe(true);
     expect(selectedView.value).toBe("dns");
     expect(deps.saveSourcePageBeforeLeave).toHaveBeenCalledTimes(1);
+    resolveSave(true);
   });
 
   it("未 hydrate / 草稿恢复中 / 目标仍是 sources 时跳过离页保存", async () => {

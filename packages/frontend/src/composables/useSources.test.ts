@@ -188,4 +188,26 @@ describe("inspectSource", () => {
     expect(api.sourcePreviewStates[id].entries).toEqual(["1.1.1.1"]);
     expect(api.sourceRequestStates[id]).toBeUndefined();
   });
+
+  it("times out stalled preview after 15s and clears request state", async () => {
+    vi.useFakeTimers();
+    try {
+      bridge.previewSource.mockImplementation(() => new Promise(() => {}));
+      const { deps } = makeDeps();
+      const api = useSources(deps);
+      api.addSource("url");
+      api.sources.value[0].url = "https://slow.example/ips.txt";
+      const id = api.sources.value[0].id;
+
+      const inspectPromise = api.inspectSource(id);
+      expect(api.sourceRequestStates[id]).toBe("preview");
+      await vi.advanceTimersByTimeAsync(15_000);
+      await inspectPromise;
+
+      expect(api.sourcePreviewErrors[id]).toContain("超时");
+      expect(api.sourceRequestStates[id]).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

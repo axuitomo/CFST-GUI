@@ -19,6 +19,7 @@ type SourceEntryBuildOptions struct {
 	DefaultIPLimit      int
 	Resolver            sourceparse.Resolver
 	ColoDictionaryPaths colodict.Paths
+	PreserveCIDR        bool
 	MCISRunner          SourceMCISRunner
 }
 
@@ -36,6 +37,7 @@ func BuildSourceEntriesWithConfig(options SourceEntryBuildOptions) (probecore.So
 		ColoMode:              options.Source.ColoFilterMode,
 		ColoDictionaryPaths:   options.ColoDictionaryPaths,
 		SourceColoFilterPhase: options.Config.SourceColoFilterPhase,
+		PreserveCIDR:          options.PreserveCIDR,
 		MCISRunner: func(tokens []string, limit int) ([]probecore.MCISCandidate, []string, error) {
 			if options.MCISRunner == nil {
 				return nil, nil, nil

@@ -138,3 +138,16 @@ describe("strategy / scheduler mode mapping", () => {
     expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(0);
   });
 });
+
+describe("custom github api base url & startup auto-update preferences", () => {
+  it("serializes github.api_base_url, ui.auto_check_updates, and ui.skipped_update_version", () => {
+    const settings = createDefaultSettingsForm();
+    settings.githubAPIBaseURL = " https://github.enterprise.local/api/v3/ ";
+    settings.autoCheckUpdates = false;
+    settings.skippedUpdateVersion = " 2.4.0 ";
+    const snap = buildConfigSnapshot(makeInput({ settings }));
+    expect(snap.github.api_base_url).toBe("https://github.enterprise.local/api/v3/");
+    expect(snap.ui.auto_check_updates).toBe(false);
+    expect(snap.ui.skipped_update_version).toBe("2.4.0");
+  });
+});

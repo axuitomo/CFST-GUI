@@ -4,6 +4,7 @@ import { PhArrowsClockwise, PhCloud, PhCopy, PhFileCsv, PhGlobeHemisphereWest, P
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, TaskSnapshot } from "../lib/bridge";
 import { formatColoCountry, readColoCountryFormat, saveColoCountryFormat, type ColoCountryFormat } from "../lib/results/coloCountry";
 import ResultToolbar from "../components/ResultToolbar.vue";
+import { formatResultCopyTarget, readResultCopySettings } from "../lib/results/copy";
 import { type ResultCountryOption, type ResultDisplayRow, type ResultTimeRange } from "../lib/results/history";
 import { computeTableWindow } from "../lib/results/tableViewport";
 import { taskActionLabels, taskSessionLabel, taskStageLabel, taskStatusLabel } from "../lib/app/labels";
@@ -114,6 +115,7 @@ const countryFormatOptions: Array<{ label: string; value: ColoCountryFormat }> =
 // 国家列的显示口径是纯展示偏好，跟着浏览器配置走，不进后端配置。
 const countryFormat = ref<ColoCountryFormat>(readColoCountryFormat());
 watch(countryFormat, (value) => saveColoCountryFormat(value));
+const copyIncludePort = ref(readResultCopySettings().includePort);
 
 const countryFormatLabel = computed(() => optionLabel(countryFormatOptions, countryFormat.value));
 const countryFormatHint = computed(() => `切换国家/地区显示格式（当前：${countryFormatLabel.value}）`);
@@ -518,6 +520,7 @@ watch(
 
       <div class="border-b border-slate-200 px-5 py-2.5">
         <ResultToolbar
+          :copy-include-port="copyIncludePort"
           :csv-exporting="csvExporting"
           :export-disabled="resultActionDisabled"
           :merge-duplicate-ips="mergeDuplicateIps"
@@ -533,6 +536,7 @@ watch(
           :results-loading="resultsLoading"
           @export-csv="$emit('export-current-results-csv')"
           @refresh="$emit('refresh-results')"
+          @update-copy-include-port="copyIncludePort = $event"
           @update-country-filter="$emit('update-country-filter', $event)"
           @update-ip-filter="$emit('update-ip-filter', $event)"
           @update-merge-duplicates="$emit('update-merge-duplicates', $event)"
@@ -650,7 +654,7 @@ watch(
               <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.max_download_mbps) }}</td>
               <td class="px-4 py-3">
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
-                  <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5 text-xs" @click="$emit('copy-address', row.address)">
+                  <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5 text-xs" @click="$emit('copy-address', formatResultCopyTarget(row, copyIncludePort))">
                     <PhCopy size="14" />
                     复制
                   </button>
@@ -753,6 +757,7 @@ watch(
 
     <article class="ui-card p-2">
       <ResultToolbar
+        :copy-include-port="copyIncludePort"
         :csv-exporting="csvExporting"
         :export-disabled="resultActionDisabled"
         :merge-duplicate-ips="mergeDuplicateIps"
@@ -768,6 +773,7 @@ watch(
         :results-loading="resultsLoading"
         @export-csv="$emit('export-current-results-csv')"
         @refresh="$emit('refresh-results')"
+        @update-copy-include-port="copyIncludePort = $event"
         @update-country-filter="$emit('update-country-filter', $event)"
         @update-ip-filter="$emit('update-ip-filter', $event)"
         @update-merge-duplicates="$emit('update-merge-duplicates', $event)"
@@ -804,7 +810,7 @@ watch(
                     <span class="ui-pill ui-pill-subtle">测速端口 {{ formatPort(item.row.test_port) }}</span>
                   </div>
                 </div>
-                <button type="button" class="ui-button ui-button-ghost shrink-0 px-3 py-2 text-xs" @click="$emit('copy-address', item.row.address)">
+                <button type="button" class="ui-button ui-button-ghost shrink-0 px-3 py-2 text-xs" @click="$emit('copy-address', formatResultCopyTarget(item.row, copyIncludePort))">
                   <PhCopy size="14" />
                   复制
                 </button>

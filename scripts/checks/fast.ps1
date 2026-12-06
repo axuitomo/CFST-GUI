@@ -1,10 +1,11 @@
 ﻿param(
-    [string]$Base = ""
+    [string]$Base = "",
+    [switch]$GateOnly,
+    [switch]$TestsOnly
 )
 
-# 秒级报错闭环：按变更区域跑最小检查集（计划 docs/dev/refactor-plan.md §2.3）。
-# 前端三件套直调 node 二进制并行执行，规避 pnpm 壳开销；Go 侧 -short。
-# 全量门禁仍用 check.ps1 / CI Quality。
+# 秒级报错闭环：按变更区域跑最小门禁/受影响测试（测试与门禁可经 -GateOnly / -TestsOnly 解耦）。
+# 全量测试仍用 check.ps1；纯不变量门禁可用 gate.ps1。
 
 . (Join-Path $PSScriptRoot "../lib/common.ps1")
 
@@ -82,28 +83,47 @@ function Wait-FastNode([object[]]$Jobs, [string]$TimingName) {
     }
 }
 
-function Invoke-FastFrontend {
+function Invoke-FastFrontend([string[]]$FrontendChangedFiles, [bool]$RunGate, [bool]$RunTests) {
     if (-not (Test-Path -LiteralPath (Join-Path $script:CfstFrontend "node_modules/vue-tsc"))) {
         throw "packages/frontend/node_modules missing: run pnpm install --frozen-lockfile from repo root first"
     }
-    $jobs = @(
-        Start-FastNode "oxlint" @("node_modules/oxlint/bin/oxlint", "--deny-warnings", "src", "vite.config.ts", "capacitor.config.ts", "vitest.config.ts", "vitest.browser.config.ts") $script:CfstFrontend
-        Start-FastNode "vitest" @("node_modules/vitest/vitest.mjs", "run") $script:CfstFrontend
-        Start-FastNode "vue-tsc" @("node_modules/vue-tsc/bin/vue-tsc.js", "--noEmit") $script:CfstFrontend
-    )
+    $jobs = @()
+    if ($RunGate) {
+        $jobs += Start-FastNode "oxlint" @("node_modules/oxlint/bin/oxlint", "--deny-warnings", "src", "vite.config.ts", "capacitor.config.ts", "vitest.config.ts", "vitest.browser.config.ts") $script:CfstFrontend
+        $jobs += Start-FastNode "vue-tsc" @("node_modules/vue-tsc/bin/vue-tsc.js", "--noEmit") $script:CfstFrontend
+    }
+    if ($RunTests) {
+        $configChanged = @($FrontendChangedFiles | Where-Object {
+            $_ -match '^(package\.json|tsconfig.*\.json|vitest\.config\.ts|vite\.config\.ts)$'
+        }).Count -gt 0
+        $relatedInputs = @($FrontendChangedFiles | Where-Object {
+            $_ -match '^src/.*\.(ts|js|vue|css)$' -and $_ -notmatch '\.browser\.test\.ts$'
+        })
+        if ($FrontendChangedFiles.Count -gt 0 -and -not $configChanged -and $relatedInputs.Count -le 24) {
+            if ($relatedInputs.Count -gt 0) {
+                $jobs += Start-FastNode "vitest(related)" (@("node_modules/vitest/vitest.mjs", "related") + $relatedInputs + @("--run")) $script:CfstFrontend
+            }
+        } else {
+            $jobs += Start-FastNode "vitest" @("node_modules/vitest/vitest.mjs", "run") $script:CfstFrontend
+        }
+    }
     return $jobs
 }
 
-function Complete-FastFrontend([object[]]$Jobs) {
-    Wait-FastNode $Jobs "frontend(lint+test+tsc parallel)"
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    Push-Location $script:CfstRoot
-    try { node scripts/checks/vapor-mode.mjs } finally { Pop-Location }
-    if ($LASTEXITCODE -ne 0) { Add-FastFailure "vapor-mode" "see output above" }
-    & (Join-Path $PSScriptRoot "frontend-boundary.ps1")
-    if ($LASTEXITCODE -ne 0) { Add-FastFailure "frontend-boundary" "see output above" }
-    $sw.Stop()
-    Add-FastTiming "vapor+boundary" $sw.Elapsed.TotalSeconds
+function Complete-FastFrontend([object[]]$Jobs, [bool]$RunGate) {
+    if ($Jobs.Count -gt 0) {
+        Wait-FastNode $Jobs "frontend(parallel)"
+    }
+    if ($RunGate) {
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        Push-Location $script:CfstRoot
+        try { node scripts/checks/vapor-mode.mjs } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { Add-FastFailure "vapor-mode" "see output above" }
+        & (Join-Path $PSScriptRoot "frontend-boundary.ps1")
+        if ($LASTEXITCODE -ne 0) { Add-FastFailure "frontend-boundary" "see output above" }
+        $sw.Stop()
+        Add-FastTiming "vapor+boundary" $sw.Elapsed.TotalSeconds
+    }
 }
 
 function Start-FastBoundary {
@@ -141,24 +161,38 @@ finally { Pop-Location }
 $swChanged.Stop()
 Add-FastTiming "changed-set" $swChanged.Elapsed.TotalSeconds
 
-$goChanged = @($changed | Where-Object { $_ -match '\.go$' -or $_ -eq 'go.mod' -or $_ -eq 'go.sum' })
-$frontendChanged = @($changed | Where-Object { $_ -like 'packages/frontend/*' }).Count -gt 0
-$scriptChanged = @($changed | Where-Object { $_ -like 'scripts/*' -and $_ -match '\.sh$' })
+if ($GateOnly -and $TestsOnly) {
+    throw "-GateOnly and -TestsOnly are mutually exclusive"
+}
+$runGate = -not $TestsOnly
+$runTests = -not $GateOnly
 
-$frontendJobs = $null
+$goChanged = @($changed | Where-Object { $_ -match '\.go$' -or $_ -eq 'go.mod' -or $_ -eq 'go.sum' })
+$frontendChangedFiles = @($changed | Where-Object { $_ -like 'packages/frontend/*' } | ForEach-Object { $_ -replace '^packages/frontend/', '' })
+$frontendChanged = $frontendChangedFiles.Count -gt 0
+$frontendFormatFiles = @($frontendChangedFiles | Where-Object { $_ -match '^(src/.*|[^/]+\.(ts|json))$' -and $_ -match '\.(ts|vue|css|json)$' })
+$scriptChanged = @($changed | Where-Object { $_ -like 'scripts/*.sh' -or $_ -eq '.githooks/pre-commit' })
+
+$frontendJobs = @()
 $boundaryJob = $null
 if ($changed.Count -eq 0) {
-    Write-CfstStep "No changed files: minimal full sweep (go -short all + frontend trio)"
-    $frontendJobs = Invoke-FastFrontend
-    $pkgs = Get-CfstGoPackages
-    Invoke-FastGo "go-test-short(all)" (@("test", "-short", "-count=1") + $pkgs) | Out-Null
-    Complete-FastFrontend $frontendJobs
+    Write-CfstStep "No changed files: minimal full sweep"
+    $frontendJobs = Invoke-FastFrontend @() $runGate $runTests
+    if ($runTests) {
+        $pkgs = Get-CfstGoPackages
+        Invoke-FastGo "go-test-short(all)" (@("test", "-short", "-count=1") + $pkgs) | Out-Null
+    }
+    elseif ($runGate) {
+        $boundaryJob = Start-FastBoundary
+        Complete-FastBoundary $boundaryJob
+    }
+    Complete-FastFrontend $frontendJobs $runGate
 }
 else {
     Write-Host ("[fast] changed files: {0}" -f $changed.Count)
 
-    # 前端三件套先启动（非阻塞），与 Go 阶段完全并行。
-    if ($frontendChanged) { $frontendJobs = Invoke-FastFrontend }
+    # 前端先启动（非阻塞），与 Go 阶段并行。
+    if ($frontendChanged) { $frontendJobs = Invoke-FastFrontend $frontendChangedFiles $runGate $runTests }
 
     if ($goChanged.Count -gt 0) {
         $pkgs = @()
@@ -194,16 +228,23 @@ else {
             if ($pkgs.Count -eq 0) { Write-CfstWarning "changed Go files map to no testable package; skipping go test" }
         }
         if ($pkgs.Count -gt 0) {
-            $appcoreHit = @($pkgs | Where-Object { $_ -match 'internal/kernel/appcore/?$' }).Count -gt 0
-            if (-not $appcoreHit) { $boundaryJob = Start-FastBoundary }
-            Invoke-FastGo "go-test-short" (@("test", "-short", "-count=1") + $pkgs) | Out-Null
+            if ($runGate) {
+                $appcoreHit = @($pkgs | Where-Object { $_ -match 'internal/kernel/appcore/?$' }).Count -gt 0
+                if (-not $appcoreHit) { $boundaryJob = Start-FastBoundary }
+            }
+            if ($runTests) {
+                Invoke-FastGo "go-test-short" (@("test", "-short", "-count=1") + $pkgs) | Out-Null
+            }
+            elseif ($runGate) {
+                Invoke-FastGo "go-vet" (@("vet") + $pkgs) | Out-Null
+            }
             if ($boundaryJob) { Complete-FastBoundary $boundaryJob }
         }
     }
 
-    if ($frontendJobs) { Complete-FastFrontend $frontendJobs }
+    if ($frontendChanged) { Complete-FastFrontend $frontendJobs $runGate }
 
-    if ($scriptChanged.Count -gt 0) {
+    if ($runGate -and $scriptChanged.Count -gt 0) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $shellcheck = Get-Command shellcheck -ErrorAction SilentlyContinue
         $bashExe = Resolve-FastBash
@@ -231,29 +272,39 @@ else {
     }
 }
 
-# ---- no-string-code 守卫（refactor-plan §3.6，词法级全仓扫描） ----
-$swGuard = [System.Diagnostics.Stopwatch]::StartNew()
-Push-Location $script:CfstRoot
-try { node scripts/checks/no-string-code.mjs } finally { Pop-Location }
-if ($LASTEXITCODE -ne 0) { Add-FastFailure "no-string-code" "see output above" }
-$swGuard.Stop()
-Add-FastTiming "no-string-code" $swGuard.Elapsed.TotalSeconds
+if ($runGate) {
+    # ---- no-string-code 守卫（refactor-plan §3.6，词法级全仓扫描） ----
+    $swGuard = [System.Diagnostics.Stopwatch]::StartNew()
+    Push-Location $script:CfstRoot
+    try { node scripts/checks/no-string-code.mjs } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { Add-FastFailure "no-string-code" "see output above" }
+    $swGuard.Stop()
+    Add-FastTiming "no-string-code" $swGuard.Elapsed.TotalSeconds
 
-# ---- DNS 平台 kind 一致性守卫（Go 常量 / 前端联合类型 / registry 三处必须一致） ----
-$swKinds = [System.Diagnostics.Stopwatch]::StartNew()
-node (Join-Path $script:CfstRoot "scripts/checks/dns-provider-kinds.mjs")
-if ($LASTEXITCODE -ne 0) { Add-FastFailure "dns-provider-kinds" "see output above" }
-$swKinds.Stop()
-Add-FastTiming "dns-provider-kinds" $swKinds.Elapsed.TotalSeconds
+    # ---- DNS 平台 kind 一致性守卫（Go 常量 / 前端联合类型 / registry 三处必须一致） ----
+    $swKinds = [System.Diagnostics.Stopwatch]::StartNew()
+    node (Join-Path $script:CfstRoot "scripts/checks/dns-provider-kinds.mjs")
+    if ($LASTEXITCODE -ne 0) { Add-FastFailure "dns-provider-kinds" "see output above" }
+    $swKinds.Stop()
+    Add-FastTiming "dns-provider-kinds" $swKinds.Elapsed.TotalSeconds
+}
 
-# ---- 前端格式守卫（全量，与 check.ps1 的 format-check 同口径） ----
-# 只跑 lint 不查格式时，格式漂移要等到全量门禁才第一次红（2.1.6 出过两次）。
-$swFormat = [System.Diagnostics.Stopwatch]::StartNew()
-Push-Location $script:CfstFrontend
-try { node node_modules/oxfmt/bin/oxfmt --check "src/**/*.{ts,vue,css}" "*.{ts,json}" } finally { Pop-Location }
-if ($LASTEXITCODE -ne 0) { Add-FastFailure "format" "see output above" }
-$swFormat.Stop()
-Add-FastTiming "format" $swFormat.Elapsed.TotalSeconds
+# ---- 仅检查本次改动的前端格式（不阻塞 Go/Android 等无关改动；全量格式由 format-check 负责） ----
+if (-not $GateOnly -and -not $TestsOnly -and $frontendFormatFiles.Count -gt 0) {
+    $swFormat = [System.Diagnostics.Stopwatch]::StartNew()
+    Push-Location $script:CfstFrontend
+    try {
+        if ($frontendFormatFiles.Count -le 60) {
+            node node_modules/oxfmt/bin/oxfmt --check @frontendFormatFiles
+        }
+        else {
+            node node_modules/oxfmt/bin/oxfmt --check "src/**/*.{ts,vue,css}" "*.{ts,json}"
+        }
+    } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { Add-FastFailure "format" "see output above" }
+    $swFormat.Stop()
+    Add-FastTiming "format(changed)" $swFormat.Elapsed.TotalSeconds
+}
 
 # ---- 拆分红线警告（不阻断） ----
 foreach ($f in $changed) {

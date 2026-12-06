@@ -86,6 +86,9 @@ export function schedulerTriggerModeFromSnapshot(scheduler: ConfigSnapshot["sche
   if (scheduler.interval_minutes > 0) {
     return "interval";
   }
+  if (fallback === "daily") {
+    return "daily";
+  }
   if (hasLowerTierSchedule) {
     return "disabled";
   }

@@ -13,6 +13,7 @@ export interface DownloadSpeedState {
   currentSpeedMbS: number | null;
   elapsedMs: number;
   ip: string;
+  port?: number;
 }
 
 export interface DownloadSpeedDeps {
@@ -28,12 +29,14 @@ export function useDownloadSpeed(deps: DownloadSpeedDeps) {
     currentSpeedMbS: null,
     elapsedMs: 0,
     ip: "",
+    port: 0,
   });
   const downloadSpeedRows = reactive<DownloadSpeedRow[]>([]);
   // 任务启动时从配置快照里锁定，运行中改设置不影响当前任务的展示与行 TTL。
   const activeDownloadConcurrency = ref(1);
   const activeDownloadSampleIntervalMs = ref(1000);
   const activeDownloadEnabled = ref(false);
+  const activeMinDownloadMBs = ref(0);
   // 启动时已用 launchConfig 锁定过一次展示口径；之后只有空闲态重新加载配置才允许覆盖。
   let downloadSpeedTaskConfigCaptured = false;
   const DOWNLOAD_SPEED_ROW_PRUNE_INTERVAL_MS = 1000;
@@ -71,6 +74,7 @@ export function useDownloadSpeed(deps: DownloadSpeedDeps) {
     if (clearIdentity) {
       downloadSpeedState.colo = "";
       downloadSpeedState.ip = "";
+      downloadSpeedState.port = 0;
     }
   }
 
@@ -79,11 +83,14 @@ export function useDownloadSpeed(deps: DownloadSpeedDeps) {
       concurrency: { stage3: number };
       download_speed_sample_interval_ms: number;
       strategy: ProbeStrategy;
+      thresholds?: { min_download_mb_s?: number };
     };
   }) {
     activeDownloadConcurrency.value = positiveCount(snapshot.probe.concurrency.stage3, 1, 16);
     activeDownloadSampleIntervalMs.value = positiveCount(snapshot.probe.download_speed_sample_interval_ms, 1000);
     activeDownloadEnabled.value = snapshot.probe.strategy === "full";
+    const rawMinSpeed = Number(snapshot.probe.thresholds?.min_download_mb_s);
+    activeMinDownloadMBs.value = Number.isFinite(rawMinSpeed) && rawMinSpeed > 0 ? rawMinSpeed : 0;
     downloadSpeedTaskConfigCaptured = true;
   }
 
@@ -95,6 +102,7 @@ export function useDownloadSpeed(deps: DownloadSpeedDeps) {
     activeDownloadConcurrency,
     activeDownloadEnabled,
     activeDownloadSampleIntervalMs,
+    activeMinDownloadMBs,
     captureDownloadSpeedTaskConfig,
     downloadSpeedRows,
     downloadSpeedState,

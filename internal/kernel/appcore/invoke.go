@@ -116,7 +116,7 @@ func (s *Service) TryInvoke(command, payloadJSON string) (CommandResult, bool) {
 			} else if errors.Is(runErr, probecore.ErrProbeCanceled) {
 				code = "PROBE_CANCELLED"
 			}
-			return NewCommandResult(code, result, runErr.Error(), false, stringPtr(taskID), result.Warnings), true
+			return NewCommandResult(code, result, runErr.Error(), false, stringPtr(resultTaskID(result.TaskID, taskID, request.TaskID)), result.Warnings), true
 		}
 		return NewCommandResult("PROBE_COMPLETED", result, "探测任务已完成。", true, stringPtr(resultTaskID(result.TaskID, taskID, request.TaskID)), result.Warnings), true
 	case "probe.pause", "probe.cancel", "probe.resume", "task.get", "task.list", "task.results":

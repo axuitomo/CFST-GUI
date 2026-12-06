@@ -4,7 +4,10 @@
   "private": true,
   "scripts": {
     "build": "cd packages/frontend && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit && node node_modules/vite/bin/vite.js build",
+    "gate": "pwsh -NoProfile -File scripts/checks/gate.ps1",
+    "check:gate": "pwsh -NoProfile -File scripts/checks/gate.ps1 -All",
     "check:fast": "pwsh -NoProfile -File scripts/checks/fast.ps1",
+    "check:tests": "pwsh -NoProfile -File scripts/checks/check.ps1 -TestsOnly",
     "check:license": "node scripts/build/check-canonical-license.mjs",
     "check:vapor": "node scripts/checks/vapor-mode.mjs",
     "check:notices": "node scripts/build/generate-third-party-notices.mjs --check",

@@ -381,3 +381,45 @@ func stageWorkflowWarningsContain(warnings []string, needle string) bool {
 	}
 	return false
 }
+
+func TestRunProbeStagesPreservesStage3ResultsWhenCanceled(t *testing.T) {
+	result, err := RunProbeStages(StageWorkflowRequest{
+		Config: StageWorkflowConfig{
+			DownloadSpeedMetric: utils.DownloadSpeedMetricAverage,
+			PrintNum:            10,
+			Stage3Limit:         10,
+			TCPPort:             443,
+		},
+		Source: SourceSummary{
+			CandidateCount: 2,
+			ValidCount:     2,
+		},
+	}, StageWorkflowAdapter{
+		AfterStage: func(info StageInfo) error {
+			if info.Stage == StageDownload {
+				return ErrProbeCanceled
+			}
+			return nil
+		},
+		RunTCP: func() (utils.PingDelaySet, error) {
+			return makeProbeSetForStageWorkflow(2), nil
+		},
+		RunTrace: func(input utils.PingDelaySet) utils.PingDelaySet {
+			return input
+		},
+		RunDownload: func(input utils.PingDelaySet) utils.DownloadSpeedSet {
+			return utils.DownloadSpeedSet{
+				probeCoreTestData("1.1.1.1", 12*time.Millisecond, 18),
+			}
+		},
+	})
+	if !errors.Is(err, ErrProbeCanceled) {
+		t.Fatalf("err = %v, want ErrProbeCanceled", err)
+	}
+	if len(result.Results) != 1 || result.Results[0].IP != "1.1.1.1" {
+		t.Fatalf("Results = %#v, want partial stage3 result 1.1.1.1 preserved", result.Results)
+	}
+	if result.CurrentStage != StageDownload {
+		t.Fatalf("CurrentStage = %q, want %q", result.CurrentStage, StageDownload)
+	}
+}

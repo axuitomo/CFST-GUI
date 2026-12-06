@@ -118,6 +118,25 @@ class AndroidUpdateReleaseTest {
         assertEquals("GitHub Release 缺少 Android APK 资产。", error.message)
     }
 
+    @Test
+    fun checkPayloadIgnoresDraftPrereleaseAndUnstableTags() {
+        val draft = JSONObject().put("tag_name", "v2.5.0").put("draft", true)
+        val draftPayload = AndroidUpdateRelease.checkForUpdatesPayload("2.4.0", draft)
+        assertFalse(draftPayload.getBoolean("update_available", true) == true)
+
+        val prerelease = JSONObject().put("tag_name", "v2.5.0").put("prerelease", true)
+        val prereleasePayload = AndroidUpdateRelease.checkForUpdatesPayload("2.4.0", prerelease)
+        assertFalse(prereleasePayload.getBoolean("update_available", true) == true)
+
+        val rcTag = JSONObject().put("tag_name", "v2.5.0-rc.1")
+        val rcPayload = AndroidUpdateRelease.checkForUpdatesPayload("2.4.0", rcTag)
+        assertFalse(rcPayload.getBoolean("update_available", true) == true)
+
+        val betaTag = JSONObject().put("tag_name", "v2.5.0-beta")
+        val betaPayload = AndroidUpdateRelease.checkForUpdatesPayload("2.4.0", betaTag)
+        assertFalse(betaPayload.getBoolean("update_available", true) == true)
+    }
+
     private fun releaseAsset(name: String, digest: String): JSONObject = JSONObject().put(
         "assets",
         JSONArray().put(

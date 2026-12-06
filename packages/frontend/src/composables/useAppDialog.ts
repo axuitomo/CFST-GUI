@@ -1,5 +1,16 @@
 import { reactive } from "vue";
 
+export type ChoiceDialogResult = "cancel" | "confirm" | "dismiss" | "secondary";
+
+export interface ChoiceDialogOptions {
+  cancelText?: string;
+  confirmText?: string;
+  message: string;
+  secondaryText?: string;
+  title?: string;
+  tone?: "danger" | "primary" | "warning";
+}
+
 export interface ConfirmDialogOptions {
   cancelText?: string;
   confirmText?: string;
@@ -22,10 +33,11 @@ interface PendingDialog {
   cancelText: string;
   confirmText: string;
   inputType: "password" | "text";
-  kind: "confirm" | "prompt";
+  kind: "choice" | "confirm" | "prompt";
   message: string;
   placeholder: string;
-  resolve: (value: boolean | string | null) => void;
+  resolve: (value: boolean | ChoiceDialogResult | string | null) => void;
+  secondaryText: string;
   title: string;
   tone: "danger" | "primary" | "warning";
 }
@@ -38,10 +50,11 @@ export const appDialogState = reactive({
   confirmText: "确定",
   inputType: "text" as "password" | "text",
   inputValue: "",
-  kind: "confirm" as "confirm" | "prompt",
+  kind: "confirm" as "choice" | "confirm" | "prompt",
   message: "",
   open: false,
   placeholder: "",
+  secondaryText: "",
   title: "",
   tone: "primary" as "danger" | "primary" | "warning",
 });
@@ -58,6 +71,7 @@ function flushNextDialog() {
   appDialogState.title = next.title;
   appDialogState.message = next.message;
   appDialogState.confirmText = next.confirmText;
+  appDialogState.secondaryText = next.secondaryText;
   appDialogState.cancelText = next.cancelText;
   appDialogState.tone = next.tone;
   appDialogState.placeholder = next.placeholder;
@@ -72,15 +86,15 @@ export function setAppDialogMounted(mounted: boolean) {
     const current = activeDialog;
     activeDialog = null;
     appDialogState.open = false;
-    current.resolve(current.kind === "confirm" ? false : null);
+    current.resolve(current.kind === "choice" ? "dismiss" : current.kind === "confirm" ? false : null);
     while (dialogQueue.length > 0) {
       const queued = dialogQueue.shift()!;
-      queued.resolve(queued.kind === "confirm" ? false : null);
+      queued.resolve(queued.kind === "choice" ? "dismiss" : queued.kind === "confirm" ? false : null);
     }
   }
 }
 
-export function resolveAppDialog(accepted: boolean) {
+export function resolveAppDialog(accepted: boolean | ChoiceDialogResult) {
   const current = activeDialog;
   if (!current) {
     appDialogState.open = false;
@@ -88,13 +102,40 @@ export function resolveAppDialog(accepted: boolean) {
   }
   activeDialog = null;
   appDialogState.open = false;
-  if (current.kind === "confirm") {
-    current.resolve(accepted);
+  if (current.kind === "choice") {
+    const decision: ChoiceDialogResult = accepted === true || accepted === "confirm" ? "confirm" : accepted === "secondary" ? "secondary" : accepted === "cancel" ? "cancel" : "dismiss";
+    current.resolve(decision);
+  } else if (current.kind === "confirm") {
+    current.resolve(Boolean(accepted === true || accepted === "confirm"));
   } else {
-    current.resolve(accepted ? appDialogState.inputValue : null);
+    current.resolve(accepted === true || accepted === "confirm" ? appDialogState.inputValue : null);
   }
   appDialogState.inputValue = "";
   flushNextDialog();
+}
+
+export function requestChoice(options: ChoiceDialogOptions): Promise<ChoiceDialogResult> {
+  if (!dialogHostMounted) {
+    if (typeof window !== "undefined" && typeof window.confirm === "function") {
+      return Promise.resolve(window.confirm(options.message) ? "confirm" : "cancel");
+    }
+    return Promise.resolve("cancel");
+  }
+  return new Promise<ChoiceDialogResult>((resolve) => {
+    dialogQueue.push({
+      cancelText: options.cancelText || "取消",
+      confirmText: options.confirmText || "确定",
+      inputType: "text",
+      kind: "choice",
+      message: options.message,
+      placeholder: "",
+      resolve: (value) => resolve(value === "confirm" || value === "secondary" || value === "cancel" ? value : "dismiss"),
+      secondaryText: options.secondaryText || "",
+      title: options.title || "请选择",
+      tone: options.tone || "primary",
+    });
+    flushNextDialog();
+  });
 }
 
 export function requestConfirm(options: ConfirmDialogOptions): Promise<boolean> {
@@ -113,6 +154,7 @@ export function requestConfirm(options: ConfirmDialogOptions): Promise<boolean> 
       message: options.message,
       placeholder: "",
       resolve: (value) => resolve(Boolean(value)),
+      secondaryText: "",
       title: options.title || "请确认",
       tone: options.tone || "primary",
     });
@@ -136,6 +178,7 @@ export function requestPrompt(options: PromptDialogOptions): Promise<string | nu
       message: options.message || "",
       placeholder: options.defaultValue ?? "",
       resolve: (value) => resolve(typeof value === "string" ? value : null),
+      secondaryText: "",
       title: options.title,
       tone: "primary",
     };

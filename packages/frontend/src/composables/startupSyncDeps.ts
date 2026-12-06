@@ -87,4 +87,5 @@ export interface StartupSyncDeps {
   detachThemeMediaListener: ThemeState["detachThemeMediaListener"];
   stopThemeRefreshTimer: ThemeState["stopThemeRefreshTimer"];
   stopDownloadSpeedRowPruneTimer: ReturnType<typeof useDownloadSpeed>["stopDownloadSpeedRowPruneTimer"];
+  autoCheckForUpdatesOnStartup?: () => Promise<boolean>;
 }

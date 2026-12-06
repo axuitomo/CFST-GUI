@@ -8,25 +8,32 @@ import { RESULT_TIME_RANGE_OPTIONS, type ResultCountryOption, type ResultTimeRan
 // 结果页工具栏：窄屏三行（数据源 / IP+国家 / 排序+复制导出），桌面（lg+）两行（数据源+筛选 / 排序+复制导出）。控件不带上行标签，
 // 语义交给控件自身文案、分段按钮，以及 aria-label / title。
 // 表单控件继承根节点字号：styles.css 的 `font: inherit` 重置是无层的，会压过所有 text-* 工具类。
-const props = defineProps<{
-  csvExporting: boolean;
-  exportDisabled: boolean;
-  mergeDuplicateIps: boolean;
-  resultCountryFilter: string;
-  resultCountryFilterOptions: ResultCountryOption[];
-  resultIpFilter: ProbeResultIPFilter;
-  resultIpFilterOptions: Array<{ label: string; value: ProbeResultIPFilter }>;
-  resultOrder: ProbeResultOrder;
-  resultRows: Array<{ address: string }>;
-  resultSortBy: ProbeResultSortBy;
-  resultSortOptions: Array<{ label: string; value: ProbeResultSortBy }>;
-  resultTimeRange: ResultTimeRange;
-  resultsLoading: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    csvExporting: boolean;
+    exportDisabled: boolean;
+    mergeDuplicateIps: boolean;
+    resultCountryFilter: string;
+    resultCountryFilterOptions: ResultCountryOption[];
+    resultIpFilter: ProbeResultIPFilter;
+    resultIpFilterOptions: Array<{ label: string; value: ProbeResultIPFilter }>;
+    resultOrder: ProbeResultOrder;
+    resultRows: Array<{ address: string; source_port?: number | null; test_port?: number | null }>;
+    resultSortBy: ProbeResultSortBy;
+    resultSortOptions: Array<{ label: string; value: ProbeResultSortBy }>;
+    resultTimeRange: ResultTimeRange;
+    resultsLoading: boolean;
+    copyIncludePort?: boolean | null;
+  }>(),
+  {
+    copyIncludePort: null,
+  },
+);
 
 const emit = defineEmits<{
   (event: "export-csv"): void;
   (event: "refresh"): void;
+  (event: "update-copy-include-port", value: boolean): void;
   (event: "update-country-filter", value: string): void;
   (event: "update-ip-filter", filter: ProbeResultIPFilter): void;
   (event: "update-merge-duplicates", value: boolean): void;
@@ -56,9 +63,21 @@ const mergeDuplicatesHint = computed(() => (mergeDuplicatesDisabled.value ? "本
 const storedCopySettings = readResultCopySettings();
 const copyTopMode = ref<ResultCopyTopMode>(storedCopySettings.mode);
 const copyCustomCount = ref(storedCopySettings.customCount);
-const copySettings = computed<ResultCopySettings>(() => ({ customCount: normalizeCopyCount(copyCustomCount.value), mode: copyTopMode.value }));
-watch(copyTopMode, (mode) => saveResultCopySettings({ customCount: normalizeCopyCount(copyCustomCount.value), mode }));
-watch(copyCustomCount, (count) => saveResultCopySettings({ customCount: normalizeCopyCount(count), mode: copyTopMode.value }));
+const copyIncludePort = ref(typeof props.copyIncludePort === "boolean" ? props.copyIncludePort : storedCopySettings.includePort);
+watch(
+  () => props.copyIncludePort,
+  (value) => {
+    if (typeof value === "boolean" && value !== copyIncludePort.value) {
+      copyIncludePort.value = value;
+    }
+  },
+);
+const copySettings = computed<ResultCopySettings>(() => ({
+  customCount: normalizeCopyCount(copyCustomCount.value),
+  includePort: copyIncludePort.value,
+  mode: copyTopMode.value,
+}));
+watch([copyTopMode, copyCustomCount, copyIncludePort], ([mode, count, includePort]) => saveResultCopySettings({ customCount: normalizeCopyCount(count), includePort, mode }));
 const copyQueue = computed(() => buildCopyQueue(props.resultRows, copySettings.value));
 const copyDisabled = computed(() => copyQueue.value.length === 0);
 const copiedCount = ref(0);
@@ -121,6 +140,12 @@ function onCountryFilterChange(event: Event) {
 
 function onMergeDuplicatesChange(event: Event) {
   emit("update-merge-duplicates", (event.currentTarget as HTMLInputElement).checked);
+}
+
+function onCopyIncludePortChange(event: Event) {
+  const checked = (event.currentTarget as HTMLInputElement).checked;
+  copyIncludePort.value = checked;
+  emit("update-copy-include-port", checked);
 }
 
 function toggleOrder() {
@@ -205,6 +230,10 @@ function toggleOrder() {
           {{ copyButtonLabel }}
         </button>
       </div>
+      <label class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-1.5 font-semibold text-[var(--text-secondary)] select-none lg:h-8" title="复制单条或批量 IP 时附带端口（优先测速端口，其次源端口）">
+        <input type="checkbox" class="h-3.5 w-3.5 accent-primary" :checked="copyIncludePort" @change="onCopyIncludePortChange" />
+        带端口
+      </label>
       <button type="button" class="ui-button ui-button-secondary h-9 min-w-12 shrink-0 justify-center gap-1 overflow-hidden px-1.5 py-0 whitespace-nowrap lg:h-8 lg:min-w-24 lg:gap-1.5 lg:px-2.5" :disabled="exportDisabled" @click="emit('export-csv')">
         <PhFileCsv size="14" />
         {{ csvExporting ? "导出中" : "导出" }}<span class="hidden lg:inline"> CSV</span>

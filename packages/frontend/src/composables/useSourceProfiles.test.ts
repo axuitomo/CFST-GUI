@@ -6,18 +6,23 @@ import type { SourceDraft } from "./useSources";
 import type { SourceGroupIPMode } from "../lib/sources/groups";
 import type { ColoFilterMode } from "../lib/bridge";
 
-const { bridge } = vi.hoisted(() => ({
+const { bridge, dialog } = vi.hoisted(() => ({
   bridge: {
     deleteSourceProfile: vi.fn(),
     saveSourceProfile: vi.fn(),
     switchSourceProfile: vi.fn(),
     updateCurrentSourceProfile: vi.fn(),
   },
+  dialog: {
+    requestConfirm: vi.fn(async () => true),
+    requestPrompt: vi.fn(async () => null),
+  },
 }));
 vi.mock("../lib/bridge", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/bridge")>();
   return { ...actual, ...bridge };
 });
+vi.mock("./useAppDialog", () => dialog);
 
 const STORE = {
   active_profile_id: "p1",
@@ -223,5 +228,74 @@ describe("switch / remove guards", () => {
     expect(cancelScheduledSourceAutoSave).toHaveBeenCalled();
     expect(api.sourceProfiles.value.active_profile_id).toBe("p2");
     expect(sources.value.map((s) => s.id)).toEqual(["s2"]);
+  });
+});
+
+describe("share / import source groups", () => {
+  it("shareSourceProfile copies token to clipboard or falls back to prompt dialog", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const { deps, sources, sourceGroupIPMode, sourceGroupColoFilter, sourceGroupColoFilterMode, toasts } = makeDeps({
+      sourcePayloads: () => [{ ...STORE.items[0].sources[0], colo_filter_mode: "deny" as const, ip_mode: "mcis" as const, kind: "inline" as const, url: "", content: "1.1.1.1" }],
+    });
+    const api = useSourceProfiles(deps);
+    api.applySourceProfileStore(STORE);
+    sourceGroupIPMode.value = "mcis";
+    sourceGroupColoFilter.value = "HKG";
+    sourceGroupColoFilterMode.value = "deny";
+    sources.value = [{ ...STORE.items[0].sources[0], colo_filter_mode: "deny" as const, ip_mode: "mcis" as const, kind: "inline" as const, url: "", content: "1.1.1.1" }];
+
+    const token = await api.shareSourceProfile();
+    expect(token.startsWith("CFST1:")).toBe(true);
+    expect(writeText).toHaveBeenCalledWith(token);
+    expect(toasts[toasts.length - 1].tone).toBe("success");
+
+    writeText.mockRejectedValueOnce(new Error("clipboard blocked"));
+    const fallbackToken = await api.shareSourceProfile();
+    expect(fallbackToken.startsWith("CFST1:")).toBe(true);
+    expect(dialog.requestPrompt).toHaveBeenCalledWith(expect.objectContaining({ defaultValue: fallbackToken }));
+  });
+
+  it("importSharedSourceGroup creates a uniquely named new profile, switches to it, and marks baselines", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const markSourceSaveBaselines = vi.fn();
+    const { deps, sources, toasts } = makeDeps({
+      markSourceSaveBaselines,
+      sourcePayloads: () => [{ ...STORE.items[0].sources[0], colo_filter_mode: "deny" as const, ip_mode: "mcis" as const, kind: "inline" as const, url: "", content: "1.1.1.1" }],
+    });
+    const api = useSourceProfiles(deps);
+    api.applySourceProfileStore(STORE);
+
+    const token = await api.shareSourceProfile();
+    const importedStore = {
+      ...STORE,
+      active_profile_id: "p-imported",
+      items: [
+        ...STORE.items,
+        {
+          id: "p-imported",
+          name: "组一 (2)",
+          ip_mode: "mcis",
+          colo_filter: "LAX",
+          colo_filter_mode: "deny",
+          sources: [{ ...STORE.items[0].sources[0], id: "s-imp", kind: "inline", url: "", content: "1.1.1.1" }],
+          created_at: "",
+          updated_at: "",
+        },
+      ],
+    };
+    bridge.saveSourceProfile.mockResolvedValue({ ok: true, data: importedStore, message: "" });
+
+    const ok = await api.importSharedSourceGroup(token);
+    expect(ok).toBe(true);
+    expect(bridge.saveSourceProfile).toHaveBeenCalledWith(expect.objectContaining({ set_active: true, name: "组一 (2)" }));
+    expect(api.sourceProfiles.value.active_profile_id).toBe("p-imported");
+    expect(sources.value[0].kind).toBe("inline");
+    expect(markSourceSaveBaselines).toHaveBeenCalled();
+    expect(toasts[toasts.length - 1]).toEqual({ message: "已导入输入组“组一 (2)”并切换", tone: "success" });
+
+    await expect(api.importSharedSourceGroup("invalid-token")).resolves.toBe(false);
+    expect(toasts[toasts.length - 1].tone).toBe("error");
   });
 });

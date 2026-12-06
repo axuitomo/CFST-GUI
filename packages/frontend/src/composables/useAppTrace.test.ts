@@ -101,9 +101,9 @@ describe("useAppTrace", () => {
     const trace = useAppTrace(makeDeps());
     trace.updateDownloadSpeedTrace("1.1.1.1", "HKG", "t1");
     const [first] = trace.processTrace.value;
-    trace.updateDownloadSpeedTrace("1.1.1.1", "NRT", "t2");
+    trace.updateDownloadSpeedTrace("1.1.1.1", "NRT", "t2", { port: 443, speedMbS: 12.345 });
     expect(trace.processTrace.value).toHaveLength(1);
-    expect(trace.processTrace.value[0]).toMatchObject({ detail: "1.1.1.1(NRT) 正在测速中", id: first.id, key: "download-speed:1.1.1.1" });
+    expect(trace.processTrace.value[0]).toMatchObject({ detail: "1.1.1.1:443#NRT 12.35 MB/s", id: first.id, key: "download-speed:1.1.1.1" });
 
     trace.pushProcessTrace({ detail: "keep", stage: "stage2", title: "探测", tone: "info", ts: "t3" });
     trace.clearDownloadSpeedTraceEntries();

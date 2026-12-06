@@ -14,10 +14,11 @@ export const RESULT_COPY_TOP_OPTIONS: Array<{ label: string; value: ResultCopyTo
 
 export interface ResultCopySettings {
   customCount: number;
+  includePort: boolean;
   mode: ResultCopyTopMode;
 }
 
-const DEFAULT_SETTINGS: ResultCopySettings = { customCount: 10, mode: "all" };
+const DEFAULT_SETTINGS: ResultCopySettings = { customCount: 10, includePort: true, mode: "all" };
 
 function normalizeMode(value: unknown): ResultCopyTopMode {
   return RESULT_COPY_TOP_OPTIONS.some((option) => option.value === value) ? (value as ResultCopyTopMode) : DEFAULT_SETTINGS.mode;
@@ -38,7 +39,11 @@ export function readResultCopySettings(): ResultCopySettings {
       return { ...DEFAULT_SETTINGS };
     }
     const parsed = JSON.parse(raw) as Partial<ResultCopySettings>;
-    return { customCount: normalizeCopyCount(parsed.customCount), mode: normalizeMode(parsed.mode) };
+    return {
+      customCount: normalizeCopyCount(parsed.customCount),
+      includePort: typeof parsed.includePort === "boolean" ? parsed.includePort : DEFAULT_SETTINGS.includePort,
+      mode: normalizeMode(parsed.mode),
+    };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -46,7 +51,14 @@ export function readResultCopySettings(): ResultCopySettings {
 
 export function saveResultCopySettings(settings: ResultCopySettings) {
   try {
-    window.localStorage.setItem(RESULT_COPY_SETTINGS_KEY, JSON.stringify({ customCount: normalizeCopyCount(settings.customCount), mode: normalizeMode(settings.mode) }));
+    window.localStorage.setItem(
+      RESULT_COPY_SETTINGS_KEY,
+      JSON.stringify({
+        customCount: normalizeCopyCount(settings.customCount),
+        includePort: Boolean(settings.includePort),
+        mode: normalizeMode(settings.mode),
+      }),
+    );
   } catch {
     // 隐私模式或存储被禁用时只保留本次会话的选择。
   }
@@ -63,18 +75,60 @@ export function resolveCopyLimit(settings: ResultCopySettings): number {
   return Number(settings.mode);
 }
 
-/** 按当前展示顺序截取，同一 IP 只输出一次，一行一个。 */
-export function buildCopyQueue(rows: Array<{ address: string }>, settings: ResultCopySettings): string[] {
-  const limit = resolveCopyLimit(settings);
+export function normalizeCopyPort(port?: number | null): number | null {
+  return typeof port === "number" && Number.isFinite(port) && port > 0 ? Math.trunc(port) : null;
+}
+
+export function formatAddressWithPort(address: string, port?: number | null): string {
+  const trimmed = (address || "").trim();
+  if (!trimmed) {
+    return "";
+  }
+  const normalizedPort = normalizeCopyPort(port);
+  if (normalizedPort === null) {
+    return trimmed;
+  }
+  if (/\]:\d+$/.test(trimmed)) {
+    return trimmed;
+  }
+  const firstColon = trimmed.indexOf(":");
+  if (firstColon !== -1 && firstColon === trimmed.lastIndexOf(":") && /:\d+$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("[")) {
+    return trimmed.includes("]") ? `${trimmed}:${normalizedPort}` : `[${trimmed}]:${normalizedPort}`;
+  }
+  if (trimmed.includes(":")) {
+    return `[${trimmed}]:${normalizedPort}`;
+  }
+  return `${trimmed}:${normalizedPort}`;
+}
+
+export function formatResultCopyTarget(row: { address: string; source_port?: number | null; test_port?: number | null }, includePort: boolean): string {
+  const address = (row.address || "").trim();
+  if (!address) {
+    return "";
+  }
+  if (!includePort) {
+    return address;
+  }
+  const port = normalizeCopyPort(row.test_port) ?? normalizeCopyPort(row.source_port);
+  return formatAddressWithPort(address, port);
+}
+
+/** 按当前展示顺序截取，同一目标地址只输出一次，一行一个。 */
+export function buildCopyQueue(rows: Array<{ address: string; source_port?: number | null; test_port?: number | null }>, settings: Pick<ResultCopySettings, "customCount" | "mode"> & { includePort?: boolean }): string[] {
+  const limit = resolveCopyLimit({ customCount: settings.customCount, includePort: settings.includePort ?? true, mode: settings.mode });
+  const includePort = settings.includePort !== false;
   const queue: string[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
-    const address = (row.address || "").trim();
-    if (!address || seen.has(address)) {
+    const target = formatResultCopyTarget(row, includePort);
+    if (!target || seen.has(target)) {
       continue;
     }
-    seen.add(address);
-    queue.push(address);
+    seen.add(target);
+    queue.push(target);
     if (limit > 0 && queue.length >= limit) {
       break;
     }

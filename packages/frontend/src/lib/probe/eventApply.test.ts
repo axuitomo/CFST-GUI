@@ -31,6 +31,7 @@ function makeHarness(overrides: Partial<ProbeEventApplyDeps> = {}) {
     downloadSpeedRows,
     activeDownloadConcurrency: ref(1),
     activeDownloadSampleIntervalMs: ref(200),
+    activeMinDownloadMBs: ref(0),
     resetDownloadSpeedState: vi.fn(),
     ensureDownloadSpeedRowPruneTimer: vi.fn(),
     stopDownloadSpeedRowPruneTimer: vi.fn(),
@@ -200,12 +201,48 @@ describe("applyProbeEventFrom 特征测试", () => {
 
   it("probe.speed 正常采样：面板、实时行、trace 与动态全更新", () => {
     const h = makeHarness();
-    applyProbeEventFrom(mk("probe.speed", { ip: "1.1.1.1", colo: "SJC", current_speed_mb_s: 10, average_speed_mb_s: 8, bytes_read: 1000, elapsed_ms: 500, current_ready: true, average_ready: true }), h.deps);
-    expect(h.downloadSpeedState).toMatchObject({ active: true, ip: "1.1.1.1", colo: "SJC", currentSpeedMbS: 10, averageSpeedMbS: 8, bytesRead: 1000, elapsedMs: 500 });
+    applyProbeEventFrom(mk("probe.speed", { ip: "1.1.1.1", port: 443, colo: "SJC", current_speed_mb_s: 10, average_speed_mb_s: 8, bytes_read: 1000, elapsed_ms: 500, current_ready: true, average_ready: true }), h.deps);
+    expect(h.downloadSpeedState).toMatchObject({ active: true, ip: "1.1.1.1", port: 443, colo: "SJC", currentSpeedMbS: 10, averageSpeedMbS: 8, bytesRead: 1000, elapsedMs: 500 });
     expect(h.downloadSpeedRows.length).toBe(1);
-    expect(h.deps.updateDownloadSpeedTrace).toHaveBeenCalledWith("1.1.1.1", "SJC", "2026-11-21T00:00:00Z");
+    expect(h.deps.updateDownloadSpeedTrace).toHaveBeenCalledWith("1.1.1.1", "SJC", "2026-11-21T00:00:00Z", { port: 443, speedMbS: 10 });
     expect(h.deps.ensureDownloadSpeedRowPruneTimer).toHaveBeenCalled();
     expect(h.deps.pushActivity).toHaveBeenCalled();
+  });
+
+  it("probe.speed 低于最低速度一半时不写入实时进程详情，达到一半即显示", () => {
+    const h = makeHarness({ activeMinDownloadMBs: ref(10) });
+    applyProbeEventFrom(mk("probe.speed", { ip: "1.1.1.1", port: 443, colo: "NRT", current_speed_mb_s: 4.9, bytes_read: 500, elapsed_ms: 500 }, 1), h.deps);
+    expect(h.deps.updateDownloadSpeedTrace).not.toHaveBeenCalled();
+    applyProbeEventFrom(mk("probe.speed", { ip: "1.1.1.1", port: 443, colo: "NRT", current_speed_mb_s: 5, bytes_read: 1000, elapsed_ms: 1000 }, 2), h.deps);
+    expect(h.deps.updateDownloadSpeedTrace).toHaveBeenCalledWith("1.1.1.1", "NRT", "2026-11-21T00:00:00Z", { port: 443, speedMbS: 5 });
+  });
+
+  it("probe.speed 并发采样落在进度节流窗口内时仍保留达标实时详情", () => {
+    const h = makeHarness({ activeMinDownloadMBs: ref(10), shouldRefreshProgressUI: () => false });
+    applyProbeEventFrom(mk("probe.speed", { ip: "2.2.2.2", port: 8443, colo: "HKG", current_speed_mb_s: 8, bytes_read: 1000, elapsed_ms: 500 }, 1), h.deps);
+    expect(h.deps.updateDownloadSpeedTrace).toHaveBeenCalledWith("2.2.2.2", "HKG", "2026-11-21T00:00:00Z", { port: 8443, speedMbS: 8 });
+  });
+
+  it("probe.cancelled 含第三阶段部分结果时触发对账与提前推送回调", () => {
+    const onCancelledWithPartialResults = vi.fn();
+    const h = makeHarness({ onCancelledWithPartialResults });
+    applyProbeEventFrom(
+      mk("probe.cancelled", {
+        exported: 2,
+        has_partial_results: true,
+        message: "提前终止，保留 2 条结果",
+        passed: 2,
+        result_count: 2,
+        stage: "stage3_get",
+        target_path: "C:/partial.csv",
+      }),
+      h.deps,
+    );
+    expect(h.taskSessionState.value).toBe("idle");
+    expect(h.summary.passed).toBe(2);
+    expect(h.task.exportPath).toBe("C:/partial.csv");
+    expect(h.deps.reconcileTaskData).toHaveBeenCalledWith("task-1", { switchToResultsOnData: true });
+    expect(onCancelledWithPartialResults).toHaveBeenCalledWith(expect.objectContaining({ exportPath: "C:/partial.csv", resultCount: 2, taskId: "task-1" }));
   });
 
   it("probe.speed 单并发换 IP：重置面板", () => {

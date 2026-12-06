@@ -51,6 +51,7 @@ type SourceBuildOptions struct {
 	ColoMode              string
 	ColoDictionaryPaths   colodict.Paths
 	SourceColoFilterPhase string
+	PreserveCIDR          bool
 	MCISRunner            MCISSourceRunner
 }
 
@@ -193,6 +194,30 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		}
 	}
 
+	if options.PreserveCIDR {
+		entries, duplicateCount, truncated := buildPreviewEntriesPreservingCIDR(normalizedTokens, limit)
+		if parsed.Truncated {
+			if prefilterParseBudget > 0 {
+				warnings = append(warnings, fmt.Sprintf("输入源 %s 的 COLO 预筛解析达到预算 %d 条，剩余候选未解析；可调大 probe.source_pool_limit。", name, prefilterParseBudget))
+			} else {
+				warnings = append(warnings, fmt.Sprintf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", name, limit))
+			}
+		}
+		if truncated {
+			warnings = append(warnings, fmt.Sprintf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", name, limit))
+		}
+		sourcePorts = PrunePortsToEntries(sourcePorts, entries)
+		return SourceBuildResult{
+			Entries:          entries,
+			InvalidCount:     invalidCount,
+			DuplicateCount:   duplicateCount,
+			SourcePorts:      sourcePorts,
+			ColoFilterActive: sourceColoActive,
+			ColoFilterColos:  sourceColos,
+			Warnings:         DedupeStrings(warnings),
+		}, nil
+	}
+
 	if mode == "mcis" {
 		if options.MCISRunner == nil {
 			return SourceBuildResult{InvalidCount: invalidCount, SourcePorts: sourcePorts, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: warnings}, fmt.Errorf("输入源 %s 缺少 MICS 抽样执行器", name)
@@ -245,6 +270,28 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		ColoFilterColos:  sourceColos,
 		Warnings:         DedupeStrings(warnings),
 	}, nil
+}
+
+func buildPreviewEntriesPreservingCIDR(tokens []string, limit int) ([]string, int, bool) {
+	if limit <= 0 {
+		return nil, 0, len(tokens) > 0
+	}
+	entries := make([]string, 0, min(len(tokens), limit))
+	seen := make(map[string]struct{}, min(len(tokens), limit))
+	duplicates := 0
+	for _, token := range tokens {
+		key := candidateNetworkKey(token)
+		if _, exists := seen[key]; exists {
+			duplicates++
+			continue
+		}
+		if len(entries) >= limit {
+			return entries, duplicates, true
+		}
+		seen[key] = struct{}{}
+		entries = append(entries, token)
+	}
+	return entries, duplicates, false
 }
 
 func sortedStringKeys(values map[string]struct{}) []string {

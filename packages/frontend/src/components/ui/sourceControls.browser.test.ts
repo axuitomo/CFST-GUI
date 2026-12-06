@@ -4,6 +4,7 @@ import { createVaporApp, nextTick, reactive, vaporInteropPlugin } from "vue";
 import SourceAddMenu from "./SourceAddMenu.vue";
 import SourceFeedback from "./SourceFeedback.vue";
 import SourceGroupControls from "./SourceGroupControls.vue";
+import ResultToolbar from "../ResultToolbar.vue";
 import { normalizeSourceConfig } from "../../lib/bridge/config";
 import "../../styles.css";
 
@@ -115,4 +116,54 @@ test("updates group controls and renders actual light/dark OKLab styles on phone
   expect(document.documentElement.scrollWidth).toBe(390);
   document.documentElement.dataset.theme = "light";
   await expect.poll(() => getComputedStyle(field).backgroundColor).toBe(light);
+});
+
+test("SourceGroupControls wires share and import actions cleanly", async () => {
+  const onShare = vi.fn();
+  const onImportShare = vi.fn();
+  const props = reactive({ mode: "traverse" as const, canCopy: false, coloFilter: "", coloFilterMode: "allow" as const });
+  const app = createVaporApp(SourceGroupControls, {
+    $: [() => props],
+    onShare: () => onShare,
+    "onImport-share": () => onImportShare,
+  });
+  app.mount(host);
+  unmount = () => app.unmount();
+
+  await expect.element(page.getByRole("button", { name: "分享", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "导入", exact: true }).click();
+  expect(onImportShare).toHaveBeenCalledTimes(1);
+
+  props.canCopy = true;
+  await nextTick();
+  await expect.element(page.getByRole("button", { name: "分享", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "分享", exact: true }).click();
+  expect(onShare).toHaveBeenCalledTimes(1);
+});
+
+test("ResultToolbar defaults includePort to checked and emits toggle updates", async () => {
+  const onTogglePort = vi.fn();
+  const app = createVaporApp(ResultToolbar, {
+    csvExporting: false,
+    exportDisabled: true,
+    mergeDuplicateIps: true,
+    resultCountryFilter: "",
+    resultCountryFilterOptions: [],
+    resultIpFilter: "all",
+    resultIpFilterOptions: [{ label: "全部", value: "all" }],
+    resultOrder: "desc",
+    resultRows: [{ address: "1.1.1.1", test_port: 443 }],
+    resultSortBy: "download",
+    resultSortOptions: [{ label: "平均速率", value: "download" }],
+    resultTimeRange: "current",
+    resultsLoading: false,
+    "onUpdate-copy-include-port": () => onTogglePort,
+  }).use(vaporInteropPlugin);
+  app.mount(host);
+  unmount = () => app.unmount();
+
+  const portCheckbox = page.getByRole("checkbox", { name: "带端口" });
+  await expect.element(portCheckbox).toBeChecked();
+  await portCheckbox.click();
+  expect(onTogglePort).toHaveBeenCalledWith(false);
 });

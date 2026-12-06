@@ -19,6 +19,10 @@ object AndroidPluginCommands {
         command == "colo.update" || command == "colo.process"
 
     @JvmStatic
+    fun usesSourceExecutor(command: String): Boolean =
+        command == "source.preview" || command == "source.fetch"
+
+    @JvmStatic
     fun command(code: String, data: JSObject?, message: String, ok: Boolean): JSObject {
         val result = JSObject()
         result.put("code", code)

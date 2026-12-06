@@ -257,6 +257,20 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 			drainTimer(timer)
 			continue
 		case <-timer.C:
+			if remaining := time.Until(next); remaining > 0 {
+				// Prevent sub-millisecond early timer wakeups from running before nextRFC3339 <= now.
+				remTimer := time.NewTimer(remaining + time.Millisecond)
+				select {
+				case <-stopCh:
+					drainTimer(remTimer)
+					h.exitSchedulerLoop(stopCh)
+					return
+				case <-wakeCh:
+					drainTimer(remTimer)
+					continue
+				case <-remTimer.C:
+				}
+			}
 			result := h.runScheduledProbe(runCtx)
 			if !result.OK && strings.TrimSpace(result.Message) != "" {
 				_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {

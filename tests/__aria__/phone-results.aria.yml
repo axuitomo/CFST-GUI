@@ -44,6 +44,8 @@
       - option /Top \d+/
       - option "自定义"
     - button "复制 IP (0)" [disabled]
+    - checkbox "带端口" [checked]
+    - text: 带端口
     - button "导出" [disabled]:
       - img
       - text: ""

@@ -44,14 +44,14 @@
 | --- | --- |
 | `dns_providers` | DNS 推送平台数组，每条选择 `cloudflare`、`dnshe`、`aliyun` 或 `dnspod`，独立保存凭据、目标记录、TTL 和 Top N |
 | `cloudflare` | 兼容段：DNS 读取页与历史调用链使用的 Cloudflare 配置，保存时由第一条 Cloudflare 平台派生 |
-| `github` | GitHub 结果导出配置 |
+| `github` | GitHub 结果导出配置（含自定义 `api_base_url`） |
 | `export` | 本地 CSV 导出配置；旧 `export.github` 兼容镜像仍保留 |
 | `post_probe_push` | 手动测速完成后的自动推送勾选项 |
 | `backup.webdav` | WebDAV 配置备份和还原 |
 | `probe` | 探测策略和高级参数 |
-| `sources` | 输入源数组 |
+| `sources` | 输入源数组（支持无状态 `CFST1:` 压缩口令分享与导入） |
 | `scheduler` | 自动调度偏好 |
-| `ui` | UI 行为偏好 |
+| `ui` | UI 行为偏好（含仅稳定版本自动更新检查 `auto_check_updates` 与 `skipped_update_version`） |
 
 `dns_providers` 字段（顺序即推送顺序）：
 
@@ -98,7 +98,7 @@
 | `target_uri` | Android SAF 导出目录 URI，桌面端通常为空 |
 | `format` | 预留字段，当前按 CSV 输出 |
 | `overwrite` | `append` 时追加写入；其他值按任务开始时替换目标文件处理 |
-| `github` | GitHub 结果导出配置，包含 owner、repo、branch、path_template、token 等字段 |
+| `github` | GitHub 结果导出配置，包含 owner、repo、branch、path_template、api_base_url、token 等字段 |
 
 `target_dir` 和 `target_uri` 是当前设备本地导出目标。配置压缩包导入和 WebDAV 还原会保留当前设备已有值，不用远端值覆盖，避免 Android SAF URI 与桌面文件路径跨平台互相污染。
 

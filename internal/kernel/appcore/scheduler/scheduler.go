@@ -53,6 +53,7 @@ type CanaryOpsConfig struct {
 	SkipIfActive               bool     `json:"skip_if_active"`
 	ConfigSource               string   `json:"config_source"`
 	PostRunSourceProfileAction string   `json:"post_run_source_profile_action"`
+	UTCOffsetMinutes           *int     `json:"-"`
 }
 
 func (c CanaryOpsConfig) HasAnySchedule() bool {
@@ -193,10 +194,38 @@ func CanaryOpsConfigFromSnapshot(snapshot map[string]any, defaults SchedulerConf
 	}
 	if !parsed.Enabled && !parsed.HasAnySchedule() {
 		if legacy := legacyFromScheduler(); legacy.Enabled {
-			return legacy
+			parsed = legacy
+		}
+	}
+	if rawUI, ok := snapshot["ui"].(map[string]any); ok {
+		if rawOffset := configvalue.FirstNonNil(rawUI["utc_offset_minutes"], rawUI["utcOffsetMinutes"]); rawOffset != nil {
+			offset := configvalue.Int(rawOffset, 480)
+			if offset >= -720 && offset <= 840 {
+				parsed.UTCOffsetMinutes = &offset
+			}
 		}
 	}
 	return parsed
+}
+
+func resolveCanaryScheduleNow(now time.Time, cfg CanaryOpsConfig) time.Time {
+	if cfg.UTCOffsetMinutes == nil || *cfg.UTCOffsetMinutes == 0 {
+		return now
+	}
+	if _, offset := now.Zone(); offset != 0 {
+		return now
+	}
+	sign := "+"
+	absMin := *cfg.UTCOffsetMinutes
+	if absMin < 0 {
+		sign = "-"
+		absMin = -absMin
+	}
+	zoneName := "UTC" + sign + strconv.Itoa(absMin/60)
+	if rem := absMin % 60; rem > 0 {
+		zoneName += ":" + strconv.Itoa(rem)
+	}
+	return now.In(time.FixedZone(zoneName, (*cfg.UTCOffsetMinutes)*60))
 }
 
 type CanarySchedulePlan struct {
@@ -211,6 +240,7 @@ func ComputeCanarySchedule(now time.Time, status SchedulerStatus, cfg CanaryOpsC
 	if !cfg.Enabled {
 		return CanarySchedulePlan{}
 	}
+	now = resolveCanaryScheduleNow(now, cfg)
 	l1Last := parseTimeRFC3339(status.Level1LastRunAt)
 	l2Last := parseTimeRFC3339(status.Level2LastRunAt)
 	l3Last := parseTimeRFC3339(status.Level3LastRunAt)

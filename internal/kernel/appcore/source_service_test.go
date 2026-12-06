@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 )
@@ -98,6 +99,43 @@ func TestServiceInvokeSourceRejectsInvalidPayloadAndEmptyInput(t *testing.T) {
 	empty := service.Invoke("source.preview", `{}`)
 	if empty.OK || empty.Code != "SOURCE_INPUT_EMPTY" {
 		t.Fatalf("empty source result = %#v", empty)
+	}
+}
+
+func TestServiceInvokeSourcePreviewPreservesCIDRAndHonorsCanceledContext(t *testing.T) {
+	service := newSourceServiceForTest(t, ServiceOptions{})
+	result := service.Invoke("source.preview", encodeSourceServicePayload(t, map[string]any{
+		"preview_limit": 16,
+		"source": map[string]any{
+			"content": "104.16.0.0/16\n2606:4700::/48",
+			"ip_mode": "traverse",
+			"kind":    "inline",
+			"name":    "cidr-preview",
+		},
+	}))
+	if !result.OK || result.Code != "SOURCE_PREVIEW_READY" {
+		t.Fatalf("preview result = %#v", result)
+	}
+	data := mapValue(result.Data)
+	entries, _ := data["preview_entries"].([]string)
+	if want := []string{"104.16.0.0/16", "2606:4700::/48"}; !reflect.DeepEqual(entries, want) {
+		t.Fatalf("preview_entries = %#v, want preserved CIDRs %#v", entries, want)
+	}
+	summary := mapValue(data["summary"])
+	if got := intValue(summary["total_count"], 0); got != 2 {
+		t.Fatalf("total_count = %d, want 2", got)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	cfg := probecore.DefaultProbeConfig()
+	_, err := service.processProbeSourceWithOptions(ctx, cfg, contracts.Source{
+		Kind:    "url",
+		URL:     "http://127.0.0.1:1/slow.txt",
+		Enabled: true,
+	}, service.sourceHTTPClient(cfg), service.now(), "", true)
+	if err == nil {
+		t.Fatal("expected canceled context error during preview fetch")
 	}
 }
 

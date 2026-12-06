@@ -132,6 +132,9 @@ func RunProbeStages(req StageWorkflowRequest, adapter StageWorkflowAdapter) (Sta
 		stage3 := StageInfo{Stage: StageDownload, Input: len(downloadInput), Total: downloadTotal}
 		speedData, completedStage3, err := runDownloadStage(stage3, downloadInput, adapter, now)
 		if err != nil {
+			if errors.Is(err, ErrProbeCanceled) && len(speedData) > 0 {
+				return cancelledDownloadStageResult(req, warnings, completedStages, speedData, completedStage3, adapter), err
+			}
 			return failedStageWorkflowResult(req, warnings, completedStages, StageDownload), err
 		}
 		completedStages = append(completedStages, StageDownload)
@@ -294,6 +297,46 @@ func afterStage(info StageInfo, adapter StageWorkflowAdapter) error {
 		return adapter.AfterStage(info)
 	}
 	return nil
+}
+
+func cancelledDownloadStageResult(req StageWorkflowRequest, warnings []string, completedStages []string, speedData utils.DownloadSpeedSet, stage3Result StageInfo, adapter StageWorkflowAdapter) StageWorkflowResult {
+	resultData := []utils.CloudflareIPData(speedData)
+	if !req.Config.DisableResultLimit {
+		limited := LimitFinalResults(resultData, req.Config.PrintNum, req.Config.DownloadSpeedMetric)
+		adapter.emitStageTruncation("result", "result_limit", len(resultData), len(limited), req.Config.PrintNum)
+		resultData = limited
+	}
+	rows := make([]ProbeRow, 0, len(resultData))
+	for index := range resultData {
+		if resultData[index].TestPort <= 0 && req.Config.TCPPort > 0 {
+			resultData[index].TestPort = req.Config.TCPPort
+		}
+		rows = append(rows, ConvertProbeRow(resultData[index], sourcePortForIP(req.SourcePorts, resultData[index].IP.String()), resultData[index].TestPort))
+	}
+	taskContext := req.TaskContext
+	if taskContext.PortPolicy == "" {
+		taskContext = TaskContext{
+			CurrentTestPort: req.Config.TCPPort,
+			GlobalTCPPort:   req.Config.TCPPort,
+			PortPolicy:      PortPolicyFixedGlobal,
+		}
+	}
+	if taskContext.CurrentTestPort <= 0 {
+		taskContext.CurrentTestPort = req.Config.TCPPort
+	}
+	summary := SummarizeProbeRows(rows, stage3Result.Total)
+	summary.Failed = stage3Result.Failed
+	summary.Processed = stage3Result.Processed
+	summary.Skipped = stage3Result.Skipped
+	return StageWorkflowResult{
+		CompletedStages: append([]string(nil), completedStages...),
+		CurrentStage:    StageDownload,
+		RawResults:      append([]utils.CloudflareIPData(nil), resultData...),
+		Results:         rows,
+		Summary:         summary,
+		TaskContext:     taskContext,
+		Warnings:        DedupeStrings(warnings),
+	}
 }
 
 func failedStageWorkflowResult(req StageWorkflowRequest, warnings []string, completedStages []string, currentStage string) StageWorkflowResult {

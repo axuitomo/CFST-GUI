@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -240,5 +241,22 @@ func TestBuildSourceEntriesCountsDuplicateCandidates(t *testing.T) {
 	// 重复的 IPv4 与同 /64 的 IPv6 都要计入过滤条数，否则上层只能显示"过滤 0 条"。
 	if result.DuplicateCount != 2 {
 		t.Fatalf("DuplicateCount = %d, want 2", result.DuplicateCount)
+	}
+}
+
+func TestBuildSourceEntriesPreserveCIDRForPreview(t *testing.T) {
+	result, err := BuildSourceEntries(SourceBuildOptions{
+		Raw:          "104.16.0.0/16\n2606:4700::/48\n1.1.1.1:443",
+		Name:         "Preview",
+		Mode:         "mcis",
+		Limit:        16,
+		PreserveCIDR: true,
+	})
+	if err != nil {
+		t.Fatalf("BuildSourceEntries returned error: %v", err)
+	}
+	want := []string{"104.16.0.0/16", "2606:4700::/48", "1.1.1.1"}
+	if !slices.Equal(result.Entries, want) {
+		t.Fatalf("entries = %#v, want %#v (CIDR tokens preserved without expanding hosts)", result.Entries, want)
 	}
 }

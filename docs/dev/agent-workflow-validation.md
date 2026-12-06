@@ -23,15 +23,18 @@ Read this document before editing files and again before final handoff. For the 
 
 Run the narrowest useful automatic validation, then broaden for handoff when scope warrants it:
 
-- **Fast loop (default after every code edit)**: `pnpm check:fast` (`scripts/checks/fast.ps1`, bash twin `scripts/checks/fast.sh`). It runs affected-area checks in parallel:
-  - Go `-short` tests on changed packages plus `appcore` dependency-boundary tests when `appcore` itself was not touched.
-  - Frontend `oxlint`, `vitest`, and `vue-tsc` in parallel, followed by `vapor-mode.mjs` and `frontend-boundary.ps1`.
-  - Shell syntax/lint (`shellcheck` or `bash -n`) on changed `scripts/*.sh`.
-  - Whole-repo guards (`no-string-code.mjs`, `dns-provider-kinds.mjs`), whole-tree frontend `oxfmt --check`, and a non-blocking `>400`-line split warning.
-  - With no uncommitted changes, it runs a minimal full sweep. Fix reported errors before handoff.
+- **Pure invariant gate (decoupled from tests & formatting)**: `pnpm gate` (`scripts/checks/gate.ps1`, bash twin `scripts/checks/gate.sh`; pass `-All` / `--all` for whole-tree). Runs only deterministic, zero-network core invariants in parallel:
+  - Go shared-core dependency boundary + `go vet` on affected packages.
+  - Frontend `oxlint`, `vue-tsc`, `vapor-mode.mjs`, and `frontend-boundary`.
+  - Cross-stack static invariants (`no-string-code.mjs`, `dns-provider-kinds.mjs`) and shell syntax/lint on changed `scripts/*.sh`.
+  - Excludes unit tests, formatting sweeps, Vite bundling, and external network audits.
+- **Fast loop (default after every code edit)**: `pnpm check:fast` (`scripts/checks/fast.ps1`, bash twin `scripts/checks/fast.sh`; supports `-GateOnly` / `-TestsOnly`):
+  - Runs the restrained invariants plus affected-only unit tests: Go `-short` tests on changed packages and `vitest related` on changed frontend files (falling back to full `vitest run` on clean trees or shared config edits).
+  - Checks `oxfmt --check` only on changed frontend files instead of blocking unrelated Go/Android edits.
+  - Emits a non-blocking `>400`-line split warning for changed source files.
 - **Full handoff & CI gates**:
-  - `scripts/checks/check.ps1` (full Go tests + adapter tests + frontend checks/build + probe-worker tests) and `scripts/checks/lint.ps1` (`go vet`, `golangci-lint`, `shellcheck`, `actionlint`, frontend `oxlint`/`stylelint`, `markdownlint`, root `oxlint`, Android `ktlint`/`detekt`).
-  - `scripts/checks/ci-local.ps1` (Windows) / `scripts/checks/ci-local.sh` (Linux) combine format, lint, check, generated-artifact verification (`verify-generated.ps1`), and dependency audit.
+  - `pnpm check:tests` (`scripts/checks/check.ps1 -TestsOnly`) runs full test suites (`go test`, adapter tests, `vitest`, `test:worker`) without re-running gates or bundling; `scripts/checks/check.ps1` runs invariants + tests + single-pass `pnpm build` (avoiding duplicate `vue-tsc`); `scripts/checks/lint.ps1` runs full static lints.
+  - `scripts/checks/ci-local.ps1` (Windows) / `scripts/checks/ci-local.sh` (Linux) combine format, lint, check, and generated-artifact verification (`verify-generated`, reusing the build from `check` without rebuilding twice). Dependency/vulnerability audits (`scripts/dev/audit`) are decoupled into opt-in (`-IncludeAudit` / `--with-audit`) and the scheduled `.github/workflows/security-audit.yml` workflow so external network registries never block PRs or releases.
   - **Single CI gate definition**: `.github/actions/quality-gate/action.yml` (toolchains + `doctor.sh --strict` + `ci-local.sh`) is shared by both `Quality` and `Release` workflows so tag pushes never run untested checks. Modify gate steps, tool versions, or `CFST_REQUIRE_*` overrides only there—never patch them in individual workflow callers.
 - **Go core & adapters**:
   - Use filtered package enumeration rather than bare `go test ./...` so `packages/frontend/node_modules` is excluded:

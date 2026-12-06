@@ -459,6 +459,34 @@ func (s *Service) PersistProbeResults(taskID string, rows []probecore.ProbeRow) 
 	return store.WriteResults(taskID, probe.ProbeRowsToResultRows(rows))
 }
 
+func (s *Service) PersistCancelledProbe(taskID string, result contracts.ProbeRunResult) error {
+	if err := s.PersistProbeResults(taskID, result.Results); err != nil {
+		return err
+	}
+	exported := 0
+	if strings.TrimSpace(result.OutputFile) != "" && len(result.Results) > 0 {
+		exported = len(result.Results)
+	}
+	payload := map[string]any{
+		"completed_at":        s.now().Format(time.RFC3339),
+		"current_stage":       result.FailureStage,
+		"exported":            exported,
+		"failed":              result.Summary.Failed,
+		"failure_summary":     map[string]any{},
+		"has_partial_results": len(result.Results) > 0,
+		"passed":              result.Summary.Passed,
+		"processed":           result.Summary.Processed,
+		"result_count":        len(result.Results),
+		"skipped":             result.Summary.Skipped,
+		"started_at":          result.StartedAt,
+		"target_path":         result.OutputFile,
+		"task_context":        structToMap(result.TaskContext),
+		"total":               result.Summary.Total,
+	}
+	snapshot := MergeTaskSnapshots(TaskSnapshot{}, TaskSnapshotFromEvent(taskID, "probe.cancelled", payload, s.now()))
+	return s.writeTaskSnapshot(snapshot)
+}
+
 func (s *Service) PersistCompletedProbe(taskID string, result contracts.ProbeRunResult) error {
 	if err := s.PersistProbeResults(taskID, result.Results); err != nil {
 		return err

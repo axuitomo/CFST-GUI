@@ -19,6 +19,16 @@ object AndroidUpdateIntegrity {
     }
 
     @JvmStatic
+    fun isStableVersionTag(value: String?): Boolean {
+        val normalized = normalizeVersion(value)
+        if (normalized.isEmpty()) {
+            return false
+        }
+        val coreWithoutBuild = normalized.substringBefore('+')
+        return !coreWithoutBuild.contains('-')
+    }
+
+    @JvmStatic
     fun compareVersions(left: String?, right: String?): Int {
         val leftParts = versionParts(left)
         val rightParts = versionParts(right)

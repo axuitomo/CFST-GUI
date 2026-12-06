@@ -326,8 +326,9 @@ func TestBuildMCISEngineConfigMapsFinalColoFilter(t *testing.T) {
 }
 
 func TestPrepareProbeSourcesMCISUsesServiceColoPathsForCountryFilter(t *testing.T) {
-	missingPaths := colodict.DefaultPaths(filepath.Join(t.TempDir(), "missing"))
-	service := NewService(ServiceOptions{ColoPaths: missingPaths})
+	root := t.TempDir()
+	missingPaths := colodict.DefaultPaths(filepath.Join(root, "missing"))
+	service := NewService(ServiceOptions{Storage: StorageLayout{Root: root}, ColoPaths: missingPaths})
 	cfg := probecore.DefaultProbeConfig()
 	cfg.TraceCFColo = "JP"
 	payload := contracts.ProbePayload{

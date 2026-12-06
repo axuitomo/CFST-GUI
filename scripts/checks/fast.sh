@@ -12,14 +12,25 @@ cfst_require_cmd node
 cfst_require_cmd git
 
 base=""
+gate_only=0
+tests_only=0
 while (($# > 0)); do
   case "$1" in
     --base) base="${2:-}"; shift ;;
-    -h|--help) printf 'usage: scripts/checks/fast.sh [--base <ref>]\n'; exit 0 ;;
+    --gate-only) gate_only=1 ;;
+    --tests-only) tests_only=1 ;;
+    -h|--help) printf 'usage: scripts/checks/fast.sh [--base <ref>] [--gate-only] [--tests-only]\n'; exit 0 ;;
     *) printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
   esac
   shift
 done
+
+if ((gate_only && tests_only)); then
+  printf '--gate-only and --tests-only are mutually exclusive\n' >&2
+  exit 2
+fi
+run_gate=$((1 - tests_only))
+run_tests=$((1 - gate_only))
 
 declare -A timings=()
 failures=()
@@ -61,12 +72,34 @@ start_frontend() {
     exit 1
   fi
   frontend_start=$(date +%s%N)
-  (cd "$FRONTEND_DIR" && node node_modules/oxlint/bin/oxlint --deny-warnings src vite.config.ts capacitor.config.ts vitest.config.ts vitest.browser.config.ts >"$tmpdir/oxlint.out" 2>&1) &
-  frontend_pids+=($!); frontend_names+=("oxlint")
-  (cd "$FRONTEND_DIR" && node node_modules/vitest/vitest.mjs run >"$tmpdir/vitest.out" 2>&1) &
-  frontend_pids+=($!); frontend_names+=("vitest")
-  (cd "$FRONTEND_DIR" && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit >"$tmpdir/vue-tsc.out" 2>&1) &
-  frontend_pids+=($!); frontend_names+=("vue-tsc")
+  if ((run_gate)); then
+    (cd "$FRONTEND_DIR" && node node_modules/oxlint/bin/oxlint --deny-warnings src vite.config.ts capacitor.config.ts vitest.config.ts vitest.browser.config.ts >"$tmpdir/oxlint.out" 2>&1) &
+    frontend_pids+=($!); frontend_names+=("oxlint")
+    (cd "$FRONTEND_DIR" && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit >"$tmpdir/vue-tsc.out" 2>&1) &
+    frontend_pids+=($!); frontend_names+=("vue-tsc")
+  fi
+  if ((run_tests)); then
+    local config_changed=0
+    local related=()
+    local f
+    for f in "${frontend_changed_files[@]}"; do
+      case "$f" in
+        package.json|tsconfig*.json|vitest.config.ts|vite.config.ts) config_changed=1 ;;
+      esac
+      if [[ "$f" =~ ^src/.*\.(ts|js|vue|css)$ && "$f" != *.browser.test.ts ]]; then
+        related+=("$f")
+      fi
+    done
+    if ((${#frontend_changed_files[@]} > 0 && config_changed == 0 && ${#related[@]} <= 24)); then
+      if ((${#related[@]} > 0)); then
+        (cd "$FRONTEND_DIR" && node node_modules/vitest/vitest.mjs related "${related[@]}" --run >"$tmpdir/vitest.out" 2>&1) &
+        frontend_pids+=($!); frontend_names+=("vitest")
+      fi
+    else
+      (cd "$FRONTEND_DIR" && node node_modules/vitest/vitest.mjs run >"$tmpdir/vitest.out" 2>&1) &
+      frontend_pids+=($!); frontend_names+=("vitest")
+    fi
+  fi
 }
 
 complete_frontend() {
@@ -78,16 +111,20 @@ complete_frontend() {
     else printf '[fast] %s ok\n' "${frontend_names[$i]}"
     fi
   done
-  record "frontend(lint+test+tsc parallel)" "$frontend_start"
+  if ((${#frontend_pids[@]} > 0)); then
+    record "frontend(parallel)" "$frontend_start"
+  fi
 
-  local start; start=$(date +%s%N)
-  local code=0
-  (cd "$ROOT_DIR" && node scripts/checks/vapor-mode.mjs) || code=$?
-  ((code == 0)) || fail "vapor-mode" "see output above"
-  code=0
-  bash "$ROOT_DIR/scripts/checks/frontend-boundary.sh" || code=$?
-  ((code == 0)) || fail "frontend-boundary" "see output above"
-  record "vapor+boundary" "$start"
+  if ((run_gate)); then
+    local start; start=$(date +%s%N)
+    local code=0
+    (cd "$ROOT_DIR" && node scripts/checks/vapor-mode.mjs) || code=$?
+    ((code == 0)) || fail "vapor-mode" "see output above"
+    code=0
+    bash "$ROOT_DIR/scripts/checks/frontend-boundary.sh" || code=$?
+    ((code == 0)) || fail "frontend-boundary" "see output above"
+    record "vapor+boundary" "$start"
+  fi
 }
 
 start_boundary() {
@@ -124,20 +161,34 @@ mapfile -t changed_files < <(printf '%s\n' "${changed_files[@]}" | sort -u | sed
 
 has_go=0 has_frontend=0 has_scripts=0
 go_all=0
+frontend_changed_files=()
+frontend_format_files=()
 for f in "${changed_files[@]}"; do
   case "$f" in
     go.mod|go.sum) has_go=1; go_all=1 ;;
     *.go) has_go=1 ;;
-    packages/frontend/*) has_frontend=1 ;;
-    scripts/*.sh) has_scripts=1 ;;
+    packages/frontend/*)
+      has_frontend=1
+      rel_fe="${f#packages/frontend/}"
+      frontend_changed_files+=("$rel_fe")
+      if [[ "$rel_fe" =~ ^(src/.*|[^/]+\.(ts|json))$ && "$rel_fe" =~ \.(ts|vue|css|json)$ ]]; then
+        frontend_format_files+=("$rel_fe")
+      fi
+      ;;
+    scripts/*.sh|.githooks/pre-commit) has_scripts=1 ;;
   esac
 done
 
 if ((${#changed_files[@]} == 0)); then
-  cfst_log "No changed files: minimal full sweep (go -short all + frontend trio)"
+  cfst_log "No changed files: minimal full sweep"
   start_frontend
-  mapfile -t go_packages < <(cfst_go_packages)
-  run_go "go-test-short(all)" test -short -count=1 "${go_packages[@]}"
+  if ((run_tests)); then
+    mapfile -t go_packages < <(cfst_go_packages)
+    run_go "go-test-short(all)" test -short -count=1 "${go_packages[@]}"
+  elif ((run_gate)); then
+    start_boundary
+    complete_boundary
+  fi
   complete_frontend
 else
   printf '[fast] changed files: %s\n' "${#changed_files[@]}"
@@ -174,15 +225,21 @@ else
       if ((${#pkgs[@]} == 0)); then cfst_warn "changed Go files map to no testable package; skipping go test"; fi
     fi
     if ((${#pkgs[@]} > 0)); then
-      appcore_hit=0
-      for p in "${pkgs[@]}"; do [[ "$p" == *internal/kernel/appcore* ]] && appcore_hit=1; done
-      ((appcore_hit == 0)) && start_boundary
-      run_go "go-test-short" test -short -count=1 "${pkgs[@]}"
+      if ((run_gate)); then
+        appcore_hit=0
+        for p in "${pkgs[@]}"; do [[ "$p" == *internal/kernel/appcore* ]] && appcore_hit=1; done
+        ((appcore_hit == 0)) && start_boundary
+      fi
+      if ((run_tests)); then
+        run_go "go-test-short" test -short -count=1 "${pkgs[@]}"
+      elif ((run_gate)); then
+        run_go "go-vet" vet "${pkgs[@]}"
+      fi
       [[ -n "$boundary_pid" ]] && complete_boundary
     fi
   fi
-  ((${#frontend_pids[@]} > 0)) && complete_frontend
-  if ((has_scripts)); then
+  ((has_frontend)) && complete_frontend
+  if ((run_gate && has_scripts)); then
     start=$(date +%s%N)
     # 有 shellcheck 就跑它：bash -n 只看语法，SC2221/SC2222 这类规则正是发布门禁红过的原因。
     # 本机版本低于 CI 时仍会漏报，scripts/checks/doctor.sh 会按最低版本提示升级。
@@ -201,26 +258,30 @@ else
   fi
 fi
 
-# ---- no-string-code 守卫（refactor-plan §3.6，词法级全仓扫描） ----
-guard_start=$(date +%s%N)
-guard_code=0
-(cd "$ROOT_DIR" && node scripts/checks/no-string-code.mjs) || guard_code=$?
-((guard_code == 0)) || fail "no-string-code" "see output above"
-record "no-string-code" "$guard_start"
+if ((run_gate)); then
+  # ---- no-string-code 守卫（refactor-plan §3.6，词法级全仓扫描） ----
+  guard_start=$(date +%s%N)
+  guard_code=0
+  (cd "$ROOT_DIR" && node scripts/checks/no-string-code.mjs) || guard_code=$?
+  ((guard_code == 0)) || fail "no-string-code" "see output above"
+  record "no-string-code" "$guard_start"
 
-# ---- DNS 平台 kind 一致性守卫（Go 常量 / 前端联合类型 / registry 三处必须一致） ----
-kinds_start=$(date +%s%N)
-kinds_code=0
-(cd "$ROOT_DIR" && node scripts/checks/dns-provider-kinds.mjs) || kinds_code=$?
-((kinds_code == 0)) || fail "dns-provider-kinds" "see output above"
-record "dns-provider-kinds" "$kinds_start"
+  # ---- DNS 平台 kind 一致性守卫（Go 常量 / 前端联合类型 / registry 三处必须一致） ----
+  kinds_start=$(date +%s%N)
+  kinds_code=0
+  (cd "$ROOT_DIR" && node scripts/checks/dns-provider-kinds.mjs) || kinds_code=$?
+  ((kinds_code == 0)) || fail "dns-provider-kinds" "see output above"
+  record "dns-provider-kinds" "$kinds_start"
+fi
 
-# ---- 前端格式守卫（全量，与 check.sh 的 format-check 同口径） ----
-fmt_start=$(date +%s%N)
-fmt_code=0
-(cd "$FRONTEND_DIR" && node node_modules/oxfmt/bin/oxfmt --check "src/**/*.{ts,vue,css}" "*.{ts,json}") || fmt_code=$?
-((fmt_code == 0)) || fail "format" "see output above"
-record "format" "$fmt_start"
+# ---- 仅检查本次改动的前端格式（不阻塞 Go/Android 等无关改动；全量格式由 format-check 负责） ----
+if ((gate_only == 0 && tests_only == 0 && ${#frontend_format_files[@]} > 0)); then
+  fmt_start=$(date +%s%N)
+  fmt_code=0
+  (cd "$FRONTEND_DIR" && node node_modules/oxfmt/bin/oxfmt --check "${frontend_format_files[@]}") || fmt_code=$?
+  ((fmt_code == 0)) || fail "format" "see output above"
+  record "format(changed)" "$fmt_start"
+fi
 
 # ---- 拆分红线警告（不阻断） ----
 for f in "${changed_files[@]}"; do

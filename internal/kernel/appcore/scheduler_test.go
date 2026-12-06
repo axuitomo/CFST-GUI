@@ -103,3 +103,24 @@ func TestServiceSchedulerStatusRepositoryReadsLegacyAndWritesSuperset(t *testing
 		t.Fatalf("reloaded status = %#v, %v, %v", reloaded, existed, err)
 	}
 }
+
+func TestCanaryScheduleAppliesConfiguredUTCOffsetWhenRuntimeClockIsUTC(t *testing.T) {
+	service := NewService(ServiceOptions{Storage: StorageLayout{Root: t.TempDir()}})
+	snapshot := map[string]any{
+		"canary_ops": map[string]any{
+			"enabled":            true,
+			"level3_daily_times": []string{"09:00"},
+		},
+		"ui": map[string]any{
+			"utc_offset_minutes": 480,
+		},
+	}
+	cfg := service.CanaryOpsConfig(snapshot)
+	// Simulate 00:50 UTC == 08:50 +08:00: next 09:00 (+08:00) must fire at 01:00 UTC the same day.
+	nowUTC := time.Date(2026, 12, 6, 0, 50, 0, 0, time.UTC)
+	plan := service.NextCanaryRunFromStatus(nowUTC, SchedulerStatus{}, cfg)
+	wantUTC := time.Date(2026, 12, 6, 1, 0, 0, 0, time.UTC)
+	if !plan.NextRunAt.Equal(wantUTC) {
+		t.Fatalf("NextRunAt = %v, want %v (09:00 at +08:00)", plan.NextRunAt, wantUTC)
+	}
+}

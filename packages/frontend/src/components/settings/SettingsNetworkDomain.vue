@@ -197,6 +197,11 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? "配置�
             <span class="ui-label">PAT Token</span>
             <input v-model="settings.githubToken" type="password" class="ui-field font-mono" autocomplete="off" />
           </label>
+          <label class="md:col-span-2">
+            <span class="ui-label">API Base URL</span>
+            <input v-model="settings.githubAPIBaseURL" placeholder="https://api.github.com" type="text" class="ui-field font-mono" />
+            <p class="mt-2 text-xs text-slate-500">留空时使用默认官方 API 地址；GitHub Enterprise Server 或反向代理请填写根 API 地址（如 https://github.example.com/api/v3）。</p>
+          </label>
           <label>
             <span class="ui-label">GitHub Top N</span>
             <input v-model.number="settings.uploadGitHubTopN" min="0" type="number" class="ui-field" />

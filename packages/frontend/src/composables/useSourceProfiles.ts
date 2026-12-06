@@ -1,9 +1,10 @@
 // 输入组档案域（重构计划 §4.2）：sourceProfiles 状态、档案 CRUD 与档案签名。
 // 从 App.vue 原样迁出；sources/分组 ref 与跨域回调经 deps 注入。
-import { requestConfirm } from "./useAppDialog";
+import { requestConfirm, requestPrompt } from "./useAppDialog";
 import { ref, type Ref } from "vue";
 import { deleteSourceProfile, normalizeConfigSnapshot, normalizeSourceProfileStore, saveSourceProfile, switchSourceProfile, updateCurrentSourceProfile, type ColoFilterMode, type SourceConfig, type SourceProfileStore } from "../lib/bridge";
 import { resolveSourceGroupIPMode, type SourceGroupIPMode } from "../lib/sources/groups";
+import { decodeSourceShareToken, encodeSourceShareToken } from "../lib/sources/shareToken";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import { snapshotSignature } from "../lib/config/snapshotBuild";
 import type { SourceDraft } from "./useSources";
@@ -22,6 +23,7 @@ export interface SourceProfilesDeps {
   configPath: Ref<string>;
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
+  markSourceSaveBaselines?: () => void;
   setLastSavedSourceProfileSignature: (signature: string) => void;
   confirm?: (message: string) => Promise<boolean>;
   cancelScheduledSourceAutoSave?: () => void;
@@ -127,7 +129,10 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         if (setActive) {
           deps.clearPendingEmptySources?.();
           sourceGroupIPMode.value = payloadMode;
+          sourceGroupColoFilter.value = coloFilter.trim();
+          sourceGroupColoFilterMode.value = coloFilterMode;
           sources.value = sourceDraftsFromProfileSources(payloadSources);
+          deps.markSourceSaveBaselines?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
         showToast("输入组已保存", "success");
@@ -137,6 +142,66 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         return false;
       }
     });
+  }
+
+  async function shareSourceProfile(profileId = "") {
+    const targetId = profileId || sourceProfiles.value.active_profile_id;
+    const isActive = !profileId || profileId === sourceProfiles.value.active_profile_id;
+    const targetProfile = sourceProfiles.value.items.find((profile) => profile.id === targetId);
+    const payloadSources: SourceConfig[] = isActive ? deps.sourcePayloads() : (targetProfile?.sources || []).map((source) => ({ ...source }));
+    const groupName = targetProfile?.name || "当前输入源";
+    const ipMode = isActive ? sourceGroupIPMode.value : targetProfile?.ip_mode || "";
+    const coloFilter = isActive ? sourceGroupColoFilter.value : targetProfile?.colo_filter || "";
+    const coloFilterMode = isActive ? sourceGroupColoFilterMode.value : targetProfile?.colo_filter_mode || "allow";
+    try {
+      const token = await encodeSourceShareToken({
+        coloFilter,
+        coloFilterMode,
+        groupName,
+        ipMode,
+        sources: payloadSources,
+      });
+      try {
+        await navigator.clipboard.writeText(token);
+        showToast(`“${groupName}”分享口令已复制（${token.length} 字符）`, "success");
+      } catch {
+        await requestPrompt({
+          cancelText: "关闭",
+          confirmText: "确定",
+          defaultValue: token,
+          message: "当前环境无法自动写入剪贴板，请复制下方无状态分享口令：",
+          title: `分享输入组：${groupName}`,
+        });
+      }
+      return token;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "生成分享口令失败", "error");
+      return "";
+    }
+  }
+
+  async function importSharedSourceGroup(rawToken: string) {
+    try {
+      const decoded = await decodeSourceShareToken(rawToken);
+      const baseName = decoded.groupName || "导入输入组";
+      const existingNames = new Set(sourceProfiles.value.items.map((item) => item.name.trim()));
+      let uniqueName = baseName;
+      if (existingNames.has(uniqueName)) {
+        let suffix = 2;
+        while (existingNames.has(`${baseName} (${suffix})`)) {
+          suffix += 1;
+        }
+        uniqueName = `${baseName} (${suffix})`;
+      }
+      const saved = await saveCurrentSourceProfile(uniqueName, "", decoded.sources, true, decoded.ipMode, decoded.coloFilter, decoded.coloFilterMode);
+      if (saved) {
+        showToast(`已导入输入组“${uniqueName}”并切换`, "success");
+      }
+      return saved;
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "导入分享口令失败", "error");
+      return false;
+    }
   }
 
   async function copyCurrentSourceProfile() {
@@ -343,6 +408,8 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     activeSourceProfileSourceSignature,
     saveCurrentSourceProfile,
     copyCurrentSourceProfile,
+    shareSourceProfile,
+    importSharedSourceGroup,
     updateActiveSourceProfile,
     updateActiveSourceProfileQuietly,
     switchToSourceProfile,

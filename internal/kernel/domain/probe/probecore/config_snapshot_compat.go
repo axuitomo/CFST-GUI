@@ -11,9 +11,11 @@ import (
 var configSnapshotFieldAliases = map[string][]string{
 	"api_token":                         {"apiToken"},
 	"api_base_url":                      {"apiBaseUrl", "apiHost"},
+	"auto_check_updates":                {"autoCheckUpdates"},
 	"auto_detect_source_name":           {"autoDetectSourceName"},
 	"hide_dns_view":                     {"hideDnsView"},
 	"settings_mode":                     {"settingsMode"},
+	"skipped_update_version":            {"skippedUpdateVersion"},
 	"auto_dns_push":                     {"autoDnsPush"},
 	"auto_github_export":                {"autoGithubExport"},
 	"canary_ops":                        {"canaryOps"},
@@ -281,7 +283,7 @@ func applyConfigExportCompat(snapshot map[string]any, snapshotSource map[string]
 	setConfigFieldFromLegacy(githubConfig, "txt_row_template", githubSource, exportSource, "txtRowTemplate", "githubTXTRowTemplate")
 	rootGithub := configSnapshotMap(snapshot["github"])
 	rootGithubSource := configSnapshotMap(firstExistingConfigSnapshotValue(snapshotSource, "github"))
-	for _, key := range []string{"branch", "commit_message_template", "csv_header_template", "csv_row_template", "enabled", "format", "last_export_at", "owner", "path_template", "repo", "token", "txt_row_template"} {
+	for _, key := range []string{"api_base_url", "branch", "commit_message_template", "csv_header_template", "csv_row_template", "enabled", "format", "last_export_at", "owner", "path_template", "repo", "token", "txt_row_template"} {
 		setConfigFieldFromLegacy(rootGithub, key, rootGithubSource, githubConfig, key)
 	}
 	snapshot["github"] = rootGithub

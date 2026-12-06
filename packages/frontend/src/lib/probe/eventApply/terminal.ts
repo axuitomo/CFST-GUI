@@ -88,13 +88,33 @@ export function handleFailed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) 
 }
 
 export function handleCancelled(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
-  const { task, taskSessionState, summary, finishTaskAction, resetDownloadSpeedState, updateHistory, pushProcessTrace, showToast } = deps;
-  const { event, nextTaskState, eventDebugLogPath, eventDebugLogTarget } = ctx;
+  const { task, taskSessionState, summary, finishTaskAction, resetDownloadSpeedState, taskResultCSVPath, probeWarnings, updateHistory, pushProcessTrace, pushWarningTrace, reconcileTaskData, showToast, onCancelledWithPartialResults } = deps;
+  const { event, incomingTaskId, nextTaskState, eventDebugLogPath, eventDebugLogTarget } = ctx;
   finishTaskAction();
-  taskSessionState.value = "persisted_only";
+  const resultCount = Math.max(asCount(event.payload.result_count, 0), asCount(event.payload.passed, 0));
+  const hasPartialResults = asBoolean(event.payload.has_partial_results, false) && resultCount > 0;
+  taskSessionState.value = hasPartialResults ? "idle" : "persisted_only";
   task.active = false;
   task.completedAt = event.ts;
   resetDownloadSpeedState();
+  if (hasPartialResults) {
+    summary.exported = asCount(event.payload.exported, summary.exported);
+    summary.failed = event.payload.failed !== undefined && event.payload.failed !== null ? asCount(event.payload.failed, summary.failed) : summary.failed;
+    if (event.payload.total !== undefined && event.payload.total !== null) {
+      summary.total = asCount(event.payload.total, summary.total);
+    }
+    if (event.payload.processed !== undefined && event.payload.processed !== null) {
+      summary.processed = asCount(event.payload.processed, summary.processed);
+    }
+    summary.passed = Math.max(summary.passed, resultCount);
+    taskResultCSVPath.value = asString(event.payload.source_path || taskResultCSVPath.value).trim();
+    task.exportPath = asString(event.payload.target_path || task.exportPath).trim();
+    const cancelledWarnings = Array.isArray(event.payload.warnings) ? event.payload.warnings.map((entry) => asString(entry)).filter(Boolean) : [];
+    if (cancelledWarnings.length > 0) {
+      probeWarnings.value = cancelledWarnings;
+      pushWarningTrace(cancelledWarnings, event.ts);
+    }
+  }
   const cancelMessage = asString(event.payload.message || nextTaskState.detail).trim() || "测速任务已终止。";
   updateHistory({
     debugLogPath: eventDebugLogPath,
@@ -104,17 +124,30 @@ export function handleCancelled(ctx: ProbeEventContext, deps: ProbeEventApplyDep
     failureSummary: "",
     targetPath: task.exportPath,
     taskId: task.taskId,
-    title: "任务已终止",
+    title: hasPartialResults ? "任务提前终止（已导出部分结果）" : "任务已终止",
     tone: "cancelled",
     updatedAt: event.ts,
   });
   pushProcessTrace({
-    detail: cancelMessage,
+    detail: hasPartialResults && task.exportPath ? `${cancelMessage} 导出路径 ${task.exportPath}` : cancelMessage,
     stage: "cancelled",
-    title: "探测任务已终止",
+    title: hasPartialResults ? "探测提前终止并保留结果" : "探测任务已终止",
     tone: "warning",
     ts: event.ts,
   });
+  if (hasPartialResults) {
+    const resolvedTaskId = task.taskId || incomingTaskId;
+    const reconcilePromise = reconcileTaskData(resolvedTaskId, { switchToResultsOnData: true });
+    onCancelledWithPartialResults?.({
+      exportPath: task.exportPath,
+      payload: event.payload,
+      reconcilePromise,
+      resultCount,
+      taskId: resolvedTaskId,
+    });
+    showToast(`探测已提前终止，已保留 ${resultCount} 条第三阶段下载结果`, "info");
+    return;
+  }
   showToast("探测任务已终止", "info");
 }
 

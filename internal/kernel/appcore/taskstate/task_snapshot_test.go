@@ -23,6 +23,27 @@ func TestTaskSnapshotTerminalEventClearsRuntimeFlags(t *testing.T) {
 	}
 }
 
+func TestTaskSnapshotCancelledWithPartialResultsKeepsCountsAndPath(t *testing.T) {
+	event := TaskSnapshotFromEvent("task-partial", "probe.cancelled", map[string]any{
+		"has_partial_results": true,
+		"passed":              2,
+		"processed":           3,
+		"result_count":        2,
+		"stage":               "stage3_get",
+		"target_path":         "C:/exports/partial.csv",
+		"total":               10,
+	}, time.Unix(2, 0))
+	if event.Status != "cancelled" || event.CurrentStage != "stage3_get" {
+		t.Fatalf("cancelled partial snapshot = %#v", event)
+	}
+	if event.ExportRecord == nil || event.ExportRecord.WrittenCount != 2 || event.ExportRecord.FileName != "partial.csv" {
+		t.Fatalf("cancelled partial export record = %#v", event.ExportRecord)
+	}
+	if event.Progress == nil || event.Progress.Passed != 2 || event.Progress.Processed != 3 || event.Progress.Total != 10 {
+		t.Fatalf("cancelled partial progress = %#v", event.Progress)
+	}
+}
+
 func TestTaskSnapshotPersistsMCISProgressSeparately(t *testing.T) {
 	payload := map[string]any{
 		"candidate_count": 17, "completed": 64, "concurrency": 32, "elapsed_ms": 1500,

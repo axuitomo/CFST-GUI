@@ -67,3 +67,9 @@ if git diff --cached --name-only --diff-filter=ACM -- 'packages/frontend/src/*' 
     exit 1
   }
 fi
+
+# --- DNS provider kind invariant -------------------------------------------
+if git diff --cached --name-only --diff-filter=ACM -- 'internal/kernel/*/dns*' 'packages/frontend/src/lib/dns*' 'packages/frontend/src/lib/bridge*' | grep -q .; then
+  echo "[pre-commit] checking DNS provider kind consistency..."
+  node "$root/scripts/checks/dns-provider-kinds.mjs" || exit 1
+fi

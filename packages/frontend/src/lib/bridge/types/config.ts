@@ -5,6 +5,7 @@ import type { SourceConfig } from "./sources";
 import type { UploadNotification } from "./task";
 
 export interface GitHubConfigSnapshot {
+  api_base_url?: string;
   branch: string;
   csv_header_template?: string;
   csv_row_template?: string;
@@ -220,9 +221,11 @@ export interface ConfigSnapshot {
     skip_if_active: boolean;
   };
   ui: {
+    auto_check_updates: boolean;
     auto_detect_source_name: boolean;
     hide_dns_view: boolean;
     settings_mode: "basic" | "advanced";
+    skipped_update_version: string;
     theme_dark_start: string;
     theme_light_start: string;
     theme_mode: ThemeMode;

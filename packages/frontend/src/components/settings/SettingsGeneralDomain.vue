@@ -187,6 +187,21 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
               发行页
             </button>
           </div>
+          <div class="lg:col-span-2 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <button type="button" class="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-left" @click="settings.autoCheckUpdates = !settings.autoCheckUpdates">
+              <span class="min-w-0">
+                <span class="block text-sm font-medium text-slate-700">启动时自动检查更新（仅稳定版本）</span>
+                <span class="text-xs text-slate-400">发现新的正式发行版时弹窗提醒；自动忽略草稿与预发布版本。</span>
+              </span>
+              <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="settings.autoCheckUpdates ? 'bg-primary' : 'bg-slate-300'">
+                <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="settings.autoCheckUpdates ? 'translate-x-5' : 'translate-x-0'"></span>
+              </span>
+            </button>
+            <div v-if="settings.skippedUpdateVersion.trim()" class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <span>已跳过版本：<strong class="font-mono text-slate-800">{{ settings.skippedUpdateVersion }}</strong></span>
+              <button type="button" class="ui-button ui-button-ghost px-2 py-1 text-xs" @click="settings.skippedUpdateVersion = ''">清除</button>
+            </div>
+          </div>
         </div>
       </details>
 

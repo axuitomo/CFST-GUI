@@ -33,13 +33,17 @@ func (s *Service) RunProbe(payload contracts.ProbePayload) (contracts.ProbeRunRe
 	value, runErr := s.runProbeWithRunner(taskID, func(ctx context.Context) (any, error) {
 		return s.executeProbe(ctx, payload, cfg, warnings, taskID)
 	})
+	result, _ := value.(contracts.ProbeRunResult)
 	if runErr != nil {
-		s.publishProbeFailure(taskID, runErr, "", "")
-		return contracts.ProbeRunResult{}, runErr
+		if !errors.Is(runErr, probecore.ErrProbeCanceled) {
+			s.publishProbeFailure(taskID, runErr, "", "")
+		}
+		return result, runErr
 	}
-	result, ok := value.(contracts.ProbeRunResult)
-	if !ok {
-		return contracts.ProbeRunResult{}, fmt.Errorf("unexpected probe result type %T", value)
+	if result.TaskID == "" && len(result.Results) == 0 && len(result.Warnings) == 0 {
+		if _, ok := value.(contracts.ProbeRunResult); !ok {
+			return contracts.ProbeRunResult{}, fmt.Errorf("unexpected probe result type %T", value)
+		}
 	}
 	return result, nil
 }
@@ -116,7 +120,17 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 	result, err := s.runProbePortGroups(ctx, cfg, configWarnings, taskContext, prepared, summary, taskID, groups)
 	if err != nil {
 		if errors.Is(err, probecore.ErrProbeCanceled) {
-			s.publishProbeCancelled(taskID, result.FailureStage, result.DebugLogPath)
+			if result.FailureStage == probecore.StageDownload && len(result.Results) > 0 {
+				result.SourceStatuses = prepared.SourceStatuses
+				result.Warnings = probecore.DedupeStrings(append(result.Warnings, prepared.Warnings...))
+				if persistErr := s.PersistCancelledProbe(taskID, result); persistErr != nil {
+					result.Warnings = append(result.Warnings, fmt.Sprintf("保存提前截止结果失败：%v", persistErr))
+					s.appendProbeError("task_results.persist_failed", map[string]any{"debug_log_path": result.DebugLogPath, "message": persistErr.Error(), "task_id": taskID})
+				}
+				s.publishProbeCancelledWithResult(taskID, result, payload.AndroidExportURI)
+			} else {
+				s.publishProbeCancelled(taskID, result.FailureStage, result.DebugLogPath)
+			}
 		} else {
 			s.publishProbeFailure(taskID, err, result.FailureStage, result.DebugLogPath)
 		}
@@ -210,6 +224,9 @@ func (s *Service) runProbePortGroups(ctx context.Context, cfg probecore.ProbeCon
 			return probecore.WorkflowLifecycle{DebugLogPath: path, StartedAt: s.now(), Warnings: warnings, Close: closeLog}, nil
 		},
 		Export: func(request probecore.WorkflowExportRequest) (probecore.WorkflowExportResult, error) {
+			if s.probeCancelled(ctx, taskID) {
+				return s.exportProbeResultsNoPause(context.WithoutCancel(ctx), cfg, taskID, request.DebugLogPath, request.RawResults)
+			}
 			return s.exportProbeResults(ctx, cfg, taskID, request.DebugLogPath, request.RawResults)
 		},
 		Now: s.now,

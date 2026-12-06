@@ -4,8 +4,8 @@ import { downloadSpeedRowTtlMs, upsertDownloadSpeedRow } from "../../results/dow
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): boolean {
-  const { task, taskSessionState, finishTaskAction, downloadSpeedState, downloadSpeedRows, activeDownloadConcurrency, activeDownloadSampleIntervalMs, resetDownloadSpeedState, ensureDownloadSpeedRowPruneTimer, updateDownloadSpeedTrace } = deps;
-  const { event, refreshProgressUI } = ctx;
+  const { task, taskSessionState, finishTaskAction, downloadSpeedState, downloadSpeedRows, activeDownloadConcurrency, activeDownloadSampleIntervalMs, activeMinDownloadMBs, resetDownloadSpeedState, ensureDownloadSpeedRowPruneTimer, updateDownloadSpeedTrace } = deps;
+  const { event } = ctx;
   finishTaskAction("start");
   finishTaskAction("rerun");
   finishTaskAction("resume");
@@ -26,6 +26,7 @@ export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): 
   const transferComplete = transferCompleteValue === undefined ? false : asBoolean(transferCompleteValue, false);
   const elapsedMs = asCount(event.payload.elapsed_ms, 0);
   const colo = asString(event.payload.colo).trim();
+  const port = asCount(event.payload.port ?? event.payload.test_port, 0);
   const hasReadyFlag = currentReadyValue !== undefined || averageReadyValue !== undefined;
   const isInitialEmptySample = elapsedMs === 0 && bytesRead === 0 && ((hasReadyFlag && !currentReady && !averageReady) || (!hasReadyFlag && currentSpeed === 0 && averageSpeed === 0 && !downloadSpeedState.ip));
   if (isInitialEmptySample) {
@@ -47,6 +48,7 @@ export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): 
   downloadSpeedState.currentSpeedMbS = currentDisplaySpeed;
   downloadSpeedState.elapsedMs = elapsedMs;
   downloadSpeedState.ip = ip;
+  downloadSpeedState.port = port;
   const rowNow = Date.now();
   upsertDownloadSpeedRow(
     downloadSpeedRows,
@@ -57,13 +59,17 @@ export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): 
       currentSpeedMbS: currentDisplaySpeed,
       elapsedMs,
       ip,
+      port: port > 0 ? port : undefined,
       updatedAt: rowNow,
     },
     { now: rowNow, ttlMs: downloadSpeedRowTtlMs(activeDownloadSampleIntervalMs.value) },
   );
   ensureDownloadSpeedRowPruneTimer();
-  if (refreshProgressUI) {
-    updateDownloadSpeedTrace(ip, colo, event.ts);
+  const displaySpeed = currentDisplaySpeed ?? averageDisplaySpeed;
+  const minThresholdMBs = activeMinDownloadMBs?.value ?? 0;
+  const minDisplaySpeed = minThresholdMBs > 0 ? minThresholdMBs / 2 : 0;
+  if (displaySpeed !== null && displaySpeed >= minDisplaySpeed) {
+    updateDownloadSpeedTrace(ip, colo, event.ts, { port, speedMbS: displaySpeed });
   }
   return true;
 }

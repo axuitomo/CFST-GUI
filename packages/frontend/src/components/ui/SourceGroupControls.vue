@@ -10,6 +10,8 @@ const emit = defineEmits<{
   (event: "colo-filter-change", filter: string): void;
   (event: "colo-filter-mode-change", mode: ColoFilterMode): void;
   (event: "copy"): void;
+  (event: "share"): void;
+  (event: "import-share"): void;
 }>();
 function changeMode(event: Event) {
   const mode = (event.target as HTMLSelectElement).value;
@@ -48,7 +50,11 @@ function applyRegionPreset(codes: readonly string[]) {
         <button type="button" class="ui-button h-9 px-3" :class="coloFilterMode === 'allow' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'" @click="changeColoMode('allow')">白名单</button>
         <button type="button" class="ui-button h-9 px-3" :class="coloFilterMode === 'deny' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'" @click="changeColoMode('deny')">黑名单</button>
       </div>
-      <button type="button" class="ui-button ui-button-ghost h-11 shrink-0 whitespace-nowrap" :disabled="!canCopy" @click.stop="emit('copy')">复制当前组并编辑</button>
+      <div class="flex flex-wrap items-center justify-end gap-1.5">
+        <button type="button" class="ui-button ui-button-ghost h-11 shrink-0 whitespace-nowrap" :disabled="!canCopy" @click.stop="emit('share')">分享</button>
+        <button type="button" class="ui-button ui-button-ghost h-11 shrink-0 whitespace-nowrap" @click.stop="emit('import-share')">导入</button>
+        <button type="button" class="ui-button ui-button-ghost h-11 shrink-0 whitespace-nowrap" :disabled="!canCopy" @click.stop="emit('copy')">复制当前组并编辑</button>
+      </div>
     </div>
     <div class="space-y-1 text-xs md:col-span-2">
       <p v-if="!coloFilterMode" class="text-amber-700" role="status">旧组含有来源级筛选；选择模式后会统一为输入组设置。</p>

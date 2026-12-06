@@ -166,6 +166,28 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 			tracePayload["raw_error"], tracePayload["summary"] = rawError, summary
 			err = errors.New(summary)
 		}
+		if errors.Is(err, probecore.ErrProbeCanceled) && stageResult.CurrentStage == probecore.StageDownload && len(stageResult.RawResults) > 0 {
+			outputFile := ""
+			resultWarnings := append([]string(nil), stageResult.Warnings...)
+			if !request.DisableExport {
+				exported, exportErr := s.exportProbeResultsNoPause(context.WithoutCancel(ctx), cfg, request.TaskID, debugLogPath, stageResult.RawResults)
+				resultWarnings = append(resultWarnings, exported.Warnings...)
+				if exportErr == nil {
+					outputFile = exported.OutputFile
+				} else {
+					resultWarnings = append(resultWarnings, fmt.Sprintf("提前导出结果失败：%v", exportErr))
+				}
+			}
+			return contracts.ProbeRunResult{
+				Config: cfg, DebugLogPath: debugLogPath, DurationMS: s.now().Sub(started).Milliseconds(),
+				FailureStage: stageResult.CurrentStage, OutputFile: outputFile,
+				RawResults: append([]utils.CloudflareIPData(nil), stageResult.RawResults...),
+				Results:    stageResult.Results, SchemaVersion: CommandSchemaVersion, Source: source,
+				StartedAt: started.Format(time.RFC3339), Summary: stageResult.Summary, TaskID: request.TaskID,
+				TaskContext: stageResult.TaskContext, TraceDiagnostics: traceDiagnostics.Payload(),
+				Warnings: probecore.DedupeStrings(resultWarnings),
+			}, err
+		}
 		if !errors.Is(err, probecore.ErrProbeCanceled) {
 			extra := tracePayload
 			if extra == nil {
@@ -205,6 +227,23 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 		"completed_stages": completedStages, "task_id": request.TaskID, "warnings": result.Warnings,
 	})
 	return result, nil
+}
+
+func (s *Service) exportProbeResultsNoPause(ctx context.Context, cfg probecore.ProbeConfig, taskID, debugLogPath string, rows []utils.CloudflareIPData) (probecore.WorkflowExportResult, error) {
+	outputFile := currentServiceOutputFile(cfg)
+	if outputFile == "" {
+		return probecore.WorkflowExportResult{}, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(outputFile), 0o755); err != nil {
+		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("创建导出目录失败：%v", err)}}, nil
+	}
+	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding}
+	if err := writer.ExportContext(ctx, rows, nil); err != nil {
+		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("结果导出失败：%v", err)}}, nil
+	}
+	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.partial_export", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"target_path": outputFile, "written": len(rows)}, debugLogPath)})
+	s.DebugLogger().Event("probe.export", map[string]any{"counts": map[string]any{"written": len(rows)}, "message": "CSV 提前导出完成。", "target_path": outputFile, "task_id": taskID})
+	return probecore.WorkflowExportResult{OutputFile: outputFile}, nil
 }
 
 func (s *Service) exportProbeResults(ctx context.Context, cfg probecore.ProbeConfig, taskID, debugLogPath string, rows []utils.CloudflareIPData) (probecore.WorkflowExportResult, error) {

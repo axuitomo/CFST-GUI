@@ -8,7 +8,7 @@
     - heading "在线更新" [level=3]:
       - img
       - text: ""
-    - text: 未检查
+    - text: 已是最新
     - img
   - group:
     - heading "UI尺寸设置" [level=3]:

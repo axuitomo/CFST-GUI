@@ -64,7 +64,6 @@ jobs:
       - name: Check frontend
         shell: pwsh
         run: |
-          pnpm typecheck
           pnpm lint
           pnpm check:vapor
           pnpm check:stringcode

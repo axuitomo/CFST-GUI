@@ -14,15 +14,16 @@ export interface ProbeEventApplyDeps {
   summary: { accepted: number; downloadTarget: number; exported: number; failed: number; filtered: number; invalid: number; passed: number; processed: number; total: number };
   mcisProgress: { active: boolean; candidateCount: number; completed: number; failed: number; lastColo: string; lastIP: string; sourceName: string; succeeded: number; total: number };
   finishTaskAction: (kind?: TaskActionKind) => void;
-  downloadSpeedState: { active: boolean; averageSpeedMbS: number | null; bytesRead: number; colo: string; currentSpeedMbS: number | null; elapsedMs: number; ip: string };
+  downloadSpeedState: { active: boolean; averageSpeedMbS: number | null; bytesRead: number; colo: string; currentSpeedMbS: number | null; elapsedMs: number; ip: string; port?: number };
   downloadSpeedRows: DownloadSpeedRow[];
   activeDownloadConcurrency: Ref<number>;
   activeDownloadSampleIntervalMs: Ref<number>;
+  activeMinDownloadMBs?: Ref<number>;
   resetDownloadSpeedState: () => void;
   ensureDownloadSpeedRowPruneTimer: () => void;
   stopDownloadSpeedRowPruneTimer: () => void;
   clearDownloadSpeedTraceEntries: () => void;
-  updateDownloadSpeedTrace: (ip: string, colo: string, ts: string) => void;
+  updateDownloadSpeedTrace: (ip: string, colo: string, ts: string, options?: { port?: number; speedMbS?: number | null }) => void;
   applySourceStatuses: (statusesValue: unknown) => void;
   resultRows: Ref<ProbeResult[]>;
   taskResultCSVPath: Ref<string>;
@@ -44,6 +45,7 @@ export interface ProbeEventApplyDeps {
   showToast: (message: string, tone?: ToastTone) => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
   pushActivity: (title: string, detail: string) => void;
+  onCancelledWithPartialResults?: (info: { exportPath: string; payload: Record<string, unknown>; reconcilePromise?: Promise<void>; resultCount: number; taskId: string }) => void;
   onUpdateProgress?: (payload: Record<string, unknown>) => void;
 }
 

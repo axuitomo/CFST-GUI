@@ -5,6 +5,7 @@ export interface DownloadSpeedRow {
   currentSpeedMbS: number | null;
   elapsedMs: number;
   ip: string;
+  port?: number;
   updatedAt: number;
 }
 

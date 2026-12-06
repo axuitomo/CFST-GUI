@@ -294,6 +294,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
       runStartupStep("result_history.migrate", migrateResultHistory),
     ]);
     finishStartupSync();
+    void deps.autoCheckForUpdatesOnStartup?.();
     // 启动同步完成后空闲预取其余视图片段，首次切换不必等下载与解析。
     const requestIdle = window.requestIdleCallback?.bind(window);
     if (requestIdle) {

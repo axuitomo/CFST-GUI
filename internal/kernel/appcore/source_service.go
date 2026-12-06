@@ -3,11 +3,14 @@ package appcore
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 )
+
+const sourcePreviewTimeout = 12 * time.Second
 
 func (s *Service) inspectSource(request contracts.SourcePreviewRequest, fetch bool) CommandResult {
 	if !sources.HasSourceInput(request.Source) {
@@ -20,7 +23,13 @@ func (s *Service) inspectSource(request contracts.SourcePreviewRequest, fetch bo
 	options.Now = s.now()
 	cfg, configWarnings := probecore.ConfigSnapshotToProbeConfig(cloneServiceMap(request.Config), options)
 	request.Source = sources.SourcesWithGroupIPMode([]contracts.Source{request.Source}, sources.SourceGroupModeFromSnapshot(request.Config))[0]
-	result, err := s.processProbeSource(context.Background(), cfg, request.Source, s.sourceHTTPClient(cfg), s.now(), "")
+	ctx := context.Background()
+	var cancel context.CancelFunc
+	if !fetch {
+		ctx, cancel = context.WithTimeout(ctx, sourcePreviewTimeout)
+		defer cancel()
+	}
+	result, err := s.processProbeSourceWithOptions(ctx, cfg, request.Source, s.sourceHTTPClient(cfg), s.now(), "", !fetch)
 	warnings := append(configWarnings, result.Warnings...)
 	if err != nil {
 		return NewCommandResult("SOURCE_READ_FAILED", nil, err.Error(), false, nil, warnings)

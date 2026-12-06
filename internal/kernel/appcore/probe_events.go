@@ -177,8 +177,8 @@ func (s *Service) emitProbeSpeed(taskID string, sample task.DownloadSpeedSample)
 		"body_read": sample.BodyRead, "bytes_read": sample.BytesRead, "colo": sample.Colo,
 		"current_ready": sample.CurrentReady, "current_speed_mb_s": sample.CurrentSpeedMBs,
 		"elapsed_ms": sample.ElapsedMS, "ip": sample.IP, "measured_bytes": sample.MeasuredBytes,
-		"measured_elapsed_ms": sample.MeasuredElapsedMS, "sample_bytes": sample.SampleBytes,
-		"sample_elapsed_ms": sample.SampleElapsedMS, "stage": sample.Stage, "transfer_complete": sample.TransferComplete,
+		"measured_elapsed_ms": sample.MeasuredElapsedMS, "port": sample.Port, "sample_bytes": sample.SampleBytes,
+		"sample_elapsed_ms": sample.SampleElapsedMS, "stage": sample.Stage, "test_port": sample.Port, "transfer_complete": sample.TransferComplete,
 	}})
 }
 
@@ -194,6 +194,33 @@ func (s *Service) probeCancelled(ctx context.Context, taskID string) bool {
 
 func (s *Service) publishProbeCancelled(taskID, stage, debugLogPath string) {
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cancelled", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"message": "测速任务已终止。", "stage": stage}, debugLogPath)})
+}
+
+func (s *Service) publishProbeCancelledWithResult(taskID string, result contracts.ProbeRunResult, androidExportURI string) {
+	exported := 0
+	if strings.TrimSpace(result.OutputFile) != "" && len(result.Results) > 0 {
+		exported = len(result.Results)
+	}
+	payload := withProbeDebugLogPath(map[string]any{
+		"exported":            exported,
+		"failed":              result.Summary.Failed,
+		"has_partial_results": len(result.Results) > 0,
+		"message":             fmt.Sprintf("测速任务已提前终止，已保留 %d 条第三阶段下载测速结果。", len(result.Results)),
+		"passed":              result.Summary.Passed,
+		"processed":           result.Summary.Processed,
+		"result_count":        len(result.Results),
+		"skipped":             result.Summary.Skipped,
+		"stage":               result.FailureStage,
+		"target_path":         result.OutputFile,
+		"task_context":        result.TaskContext,
+		"total":               result.Summary.Total,
+		"warnings":            result.Warnings,
+	}, result.DebugLogPath)
+	if uri := strings.TrimSpace(androidExportURI); uri != "" {
+		payload["android_export_pending"] = strings.TrimSpace(result.OutputFile) != ""
+		payload["android_export_uri"] = uri
+	}
+	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cancelled", TaskID: taskID, Payload: payload})
 }
 
 func (s *Service) publishProbeFailure(taskID string, err error, stage, debugLogPath string) {

@@ -1,6 +1,7 @@
 package probecore
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -140,5 +141,48 @@ func TestRunProbeWorkflowSingleGroupDelegatesWithoutForcedExportDisable(t *testi
 	}
 	if len(result.Results) != 1 || result.Results[0].TestPort != 2053 {
 		t.Fatalf("result rows = %#v, want single row with port 2053", result.Results)
+	}
+}
+
+func TestRunProbeWorkflowMultiGroupCanceledExportsPartialStage3(t *testing.T) {
+	exportCalled := false
+	result, err := RunProbeWorkflow(WorkflowRunRequest{
+		Config: WorkflowConfig{TCPPort: 443},
+		Groups: []PortGroup{
+			{Port: 443, IPs: []string{"1.1.1.1"}},
+			{Port: 8443, IPs: []string{"2.2.2.2"}},
+		},
+		Source: WorkflowSource{
+			Summary: SourceSummary{Valid: []string{"1.1.1.1", "2.2.2.2"}, ValidCount: 2},
+		},
+		TaskContext: TaskContext{GlobalTCPPort: 443, PortPolicy: PortPolicySourceOverrideGlobal},
+		TaskID:      "task-cancel-multi",
+	}, WorkflowAdapter{
+		Export: func(req WorkflowExportRequest) (WorkflowExportResult, error) {
+			exportCalled = true
+			return WorkflowExportResult{OutputFile: "/tmp/partial-multi.csv"}, nil
+		},
+		RunGroup: func(req WorkflowGroupRequest) (WorkflowGroupResult, error) {
+			if req.Group.Port == 443 {
+				return WorkflowGroupResult{
+					RawResults: []utils.CloudflareIPData{probeCoreTestData("1.1.1.1", time.Millisecond, 15)},
+					Summary:    ProbeSummary{Total: 1, Passed: 1, Processed: 1},
+				}, nil
+			}
+			return WorkflowGroupResult{
+				FailureStage: StageDownload,
+				RawResults:   []utils.CloudflareIPData{probeCoreTestData("2.2.2.2", time.Millisecond, 12)},
+				Summary:      ProbeSummary{Total: 1, Passed: 1, Processed: 1},
+			}, ErrProbeCanceled
+		},
+	})
+	if !errors.Is(err, ErrProbeCanceled) {
+		t.Fatalf("err = %v, want ErrProbeCanceled", err)
+	}
+	if !exportCalled || result.OutputFile != "/tmp/partial-multi.csv" {
+		t.Fatalf("exportCalled=%v OutputFile=%q, want partial multi-group CSV exported", exportCalled, result.OutputFile)
+	}
+	if len(result.Results) != 2 || result.FailureStage != StageDownload {
+		t.Fatalf("result = %#v, want 2 merged rows in FailureStage=%q", result, StageDownload)
 	}
 }

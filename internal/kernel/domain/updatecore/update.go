@@ -32,10 +32,12 @@ type UpdateInfo struct {
 }
 
 type Release struct {
-	Assets  []ReleaseAsset `json:"assets"`
-	HTMLURL string         `json:"html_url"`
-	Name    string         `json:"name"`
-	TagName string         `json:"tag_name"`
+	Assets     []ReleaseAsset `json:"assets"`
+	Draft      bool           `json:"draft"`
+	HTMLURL    string         `json:"html_url"`
+	Name       string         `json:"name"`
+	Prerelease bool           `json:"prerelease"`
+	TagName    string         `json:"tag_name"`
 }
 
 type ReleaseAsset struct {
@@ -68,7 +70,8 @@ type UpdateInstallResult struct {
 }
 
 func UpdateInfoFromRelease(release Release, currentVersion, releaseURL, platform, installMode string) UpdateInfo {
-	available := CompareVersions(release.TagName, currentVersion) > 0
+	stableRelease := !release.Draft && !release.Prerelease && IsStableVersionTag(release.TagName)
+	available := stableRelease && CompareVersions(release.TagName, currentVersion) > 0
 	latestVersion := NormalizeVersion(release.TagName)
 	targetOS, targetArch := splitPlatform(platform)
 	supported := ReleaseSupportsTarget(release, targetOS, targetArch)
@@ -249,6 +252,21 @@ func parseVersionParts(value string) []int {
 
 func NormalizeVersion(value string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(value), "v"), "V")
+}
+
+// IsStableVersionTag reports whether tag represents a stable release without semver prerelease markers.
+func IsStableVersionTag(tag string) bool {
+	normalized := NormalizeVersion(tag)
+	if normalized == "" {
+		return false
+	}
+	if cut := strings.IndexByte(normalized, '+'); cut >= 0 {
+		normalized = normalized[:cut]
+	}
+	if strings.ContainsRune(normalized, '-') {
+		return false
+	}
+	return leadingDigits(normalized) != ""
 }
 
 func leadingDigits(value string) string {

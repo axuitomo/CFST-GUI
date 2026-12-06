@@ -2,8 +2,9 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch } from "vue";
 
 import { applyProbeEventFrom, type ProbeEventApplyDeps } from "./lib/probe/eventApply";
+import { createPartialCancelPushHandler } from "./lib/probe/partialCancelPrompt";
 import { setAndroidBackIntercept, showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
-import { requestPrompt } from "./composables/useAppDialog";
+import { requestChoice, requestConfirm, requestPrompt } from "./composables/useAppDialog";
 import { asString } from "./lib/app/valueCoerce";
 
 import { createDefaultSettingsForm } from "./lib/config/settingsForm";
@@ -147,8 +148,19 @@ setWebUITokenPromptHandler(() =>
     title: "请输入 CFST WebUI 访问令牌",
   }),
 );
-const appUpdateApi = useAppUpdate({ appendLog, showToast });
-const { appInfo, isAndroidApp, updateState, refreshAppInfo, applyUpdateProgress, checkOnlineUpdate, installOnlineUpdate, openOnlineReleasePage } = appUpdateApi;
+const appUpdateApi = useAppUpdate({
+  appendLog,
+  persistUpdatePreferences: () =>
+    configPersistenceApi.persistCurrentConfig({
+      redirectOnMaskedToken: false,
+      silentFailure: true,
+      silentSuccess: true,
+      skipIfUnchanged: false,
+    }),
+  settings,
+  showToast,
+});
+const { appInfo, isAndroidApp, updateState, refreshAppInfo, applyUpdateProgress, checkOnlineUpdate, autoCheckForUpdatesOnStartup, installOnlineUpdate, openOnlineReleasePage } = appUpdateApi;
 
 const { maskedTokenHint, applyDNSProvidersFromSnapshot, primaryCloudflareProvider, enabledDNSProviders } = useDnsProviders({ settings });
 const { applyThemeMode, detachThemeMediaListener, installThemeTracking, stopThemeRefreshTimer } = useTheme(settings);
@@ -272,9 +284,10 @@ const { applyViewportPreset, desktopLayout, ensureAdaptiveViewportOnStartup, isV
 const { androidSelectPicker, chooseAndroidSelectOption, chooseDesktopSelectOption, closeAndroidSelectPicker, closeDesktopSelectPicker, desktopSelectPicker, installAndroidViewportTracking, installDesktopSelectTracking, uninstallAndroidViewportTracking, uninstallDesktopSelectTracking } = useAndroidSelectPicker({
   isAndroidApp: () => isAndroidApp.value,
 });
-const { activeDownloadConcurrency, activeDownloadEnabled, activeDownloadSampleIntervalMs, captureDownloadSpeedTaskConfig, downloadSpeedRows, downloadSpeedState, ensureDownloadSpeedRowPruneTimer, isDownloadSpeedTaskConfigCaptured, resetDownloadSpeedState, stopDownloadSpeedRowPruneTimer } = useDownloadSpeed({
-  clearDownloadSpeedTraceEntries,
-});
+const { activeDownloadConcurrency, activeDownloadEnabled, activeDownloadSampleIntervalMs, activeMinDownloadMBs, captureDownloadSpeedTaskConfig, downloadSpeedRows, downloadSpeedState, ensureDownloadSpeedRowPruneTimer, isDownloadSpeedTaskConfigCaptured, resetDownloadSpeedState, stopDownloadSpeedRowPruneTimer } =
+  useDownloadSpeed({
+    clearDownloadSpeedTraceEntries,
+  });
 const {
   androidBatteryStatus,
   androidKeepAliveStatus,
@@ -339,12 +352,13 @@ const sourceProfilesApi = useSourceProfiles({
   configPath,
   appendLog,
   showToast,
+  markSourceSaveBaselines,
   setLastSavedSourceProfileSignature: sourcesApi.setLastSavedSourceProfileSignature,
   cancelScheduledSourceAutoSave: () => sourceAutoSaveApi.cancelScheduledSourceAutoSave(),
   clearPendingEmptySources: clearAllPendingEmptySources,
   isUnpersistedEmptySource,
 });
-const { sourceProfiles, applySourceProfileStore, saveCurrentSourceProfile, copyCurrentSourceProfile, updateActiveSourceProfile, updateActiveSourceProfileQuietly, switchToSourceProfile, removeSourceProfile } = sourceProfilesApi;
+const { sourceProfiles, applySourceProfileStore, saveCurrentSourceProfile, copyCurrentSourceProfile, shareSourceProfile, importSharedSourceGroup, updateActiveSourceProfile, updateActiveSourceProfileQuietly, switchToSourceProfile, removeSourceProfile } = sourceProfilesApi;
 const sourceAutoSaveApi = useSourceAutoSave({
   persistConfig: (options) => configPersistenceApi.persistConfig(options),
   currentSourceSignature,
@@ -515,6 +529,17 @@ function edgeRejectedItems(event: ProbeEventEnvelope): Array<Record<string, unkn
   return [event.payload];
 }
 
+const handleCancelledWithPartialResults = createPartialCancelPushHandler({
+  reconcileTaskData,
+  hasEnabledDNSProviders: () => enabledDNSProviders().length > 0,
+  hasGitHubUploadConfigured: () => Boolean(settings.githubOwner.trim() && settings.githubRepo.trim() && settings.githubToken.trim()),
+  requestChoice,
+  requestConfirm,
+  pushDNS: () => pushCurrentResultsToCloudflare(),
+  exportGitHub: () => exportCurrentResultsToGitHub(),
+  exportCSV: () => exportCurrentResultsCSV(),
+});
+
 const probeEventApplyDeps: ProbeEventApplyDeps = {
   task,
   taskSessionState,
@@ -528,6 +553,7 @@ const probeEventApplyDeps: ProbeEventApplyDeps = {
   downloadSpeedRows,
   activeDownloadConcurrency,
   activeDownloadSampleIntervalMs,
+  activeMinDownloadMBs,
   resetDownloadSpeedState,
   ensureDownloadSpeedRowPruneTimer,
   stopDownloadSpeedRowPruneTimer,
@@ -554,6 +580,9 @@ const probeEventApplyDeps: ProbeEventApplyDeps = {
   showToast,
   setStatus,
   pushActivity,
+  onCancelledWithPartialResults: (info) => {
+    void handleCancelledWithPartialResults(info);
+  },
   onUpdateProgress: applyUpdateProgress,
 };
 
@@ -729,6 +758,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
   detachThemeMediaListener,
   stopThemeRefreshTimer,
   stopDownloadSpeedRowPruneTimer,
+  autoCheckForUpdatesOnStartup,
 });
 </script>
 
@@ -839,6 +869,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @group-colo-filter-change="handleGroupColoFilterChange"
       @group-colo-filter-mode-change="handleGroupColoFilterModeChange"
       @copy-current-source-profile="copyCurrentSourceProfile"
+      @share-source-profile="shareSourceProfile"
+      @import-source-share="importSharedSourceGroup"
       :sources="sources"
       :task-stage="task.stage"
       @add="handleAddSource"
@@ -1042,6 +1074,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @group-colo-filter-change="handleGroupColoFilterChange"
       @group-colo-filter-mode-change="handleGroupColoFilterModeChange"
       @copy-current-source-profile="copyCurrentSourceProfile"
+      @share-source-profile="shareSourceProfile"
+      @import-source-share="importSharedSourceGroup"
       :sources="sources"
       :task-stage="task.stage"
       @add="handleAddSource"

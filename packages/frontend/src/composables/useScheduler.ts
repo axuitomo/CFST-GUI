@@ -37,9 +37,6 @@ export function useScheduler(deps: UseSchedulerDeps) {
 
   async function handleSchedulerDailyTimesBlur() {
     await flushDraftSave();
-    if (!settings.schedulerEnabled) {
-      return;
-    }
     if (settings.canaryLevel2TriggerMode === "daily") {
       const l2DailyTimes = schedulerDailyTimesFromText(settings.canaryLevel2DailyTimes);
       if (l2DailyTimes.length === 0) {

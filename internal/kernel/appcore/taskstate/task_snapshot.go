@@ -277,7 +277,7 @@ func taskProgressSnapshotFromEvent(event string, payload map[string]any) *TaskPr
 			Stage:     strings.TrimSpace(taskSnapshotString(payload["stage"])),
 			Total:     total,
 		}
-	case "probe.completed":
+	case "probe.completed", "probe.cancelled":
 		if payload["total"] == nil && payload["processed"] == nil && payload["failed"] == nil {
 			return nil
 		}
@@ -286,12 +286,19 @@ func taskProgressSnapshotFromEvent(event string, payload map[string]any) *TaskPr
 		passed := taskSnapshotInt(taskSnapshotFirst(payload["passed"], payload["result_count"], payload["exported"]), 0)
 		failed := taskSnapshotInt(payload["failed"], max(0, processed-passed))
 		skipped := taskSnapshotInt(payload["skipped"], max(0, total-processed))
+		stage := "completed"
+		if event == "probe.cancelled" {
+			stage = strings.TrimSpace(taskSnapshotString(payload["stage"]))
+			if stage == "" {
+				stage = "cancelled"
+			}
+		}
 		return &TaskProgressSnapshot{
 			Failed:    failed,
 			Passed:    passed,
 			Processed: processed,
 			Skipped:   skipped,
-			Stage:     "completed",
+			Stage:     stage,
 			Total:     total,
 		}
 	default:
@@ -306,7 +313,7 @@ func exportRecordSnapshotFromEvent(taskID, event string, payload map[string]any,
 		return nil
 	}
 	written := taskSnapshotInt(payload["written"], 0)
-	if event == "probe.completed" {
+	if event == "probe.completed" || event == "probe.cancelled" {
 		written = taskSnapshotInt(taskSnapshotFirst(payload["exported"], payload["result_count"], payload["passed"]), written)
 	}
 	if written <= 0 && targetPath == "" {

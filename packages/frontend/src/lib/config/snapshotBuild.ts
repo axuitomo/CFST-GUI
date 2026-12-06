@@ -49,6 +49,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
   const cloudflareRoutingRules = primaryCloudflareSnapshot?.routing_rules ?? [];
   const cloudflareProviderEnabled = Boolean(primaryCloudflareSnapshot?.enabled);
   const githubConfig = {
+    api_base_url: input.settings.githubAPIBaseURL.trim(),
     branch: input.settings.githubBranch.trim() || "main",
     csv_header_template: input.settings.githubCSVHeaderTemplate,
     csv_row_template: input.settings.githubCSVRowTemplate,
@@ -192,10 +193,12 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       user_agent: input.settings.probeUserAgent.trim() || DEFAULT_PROBE_USER_AGENT,
     },
     ui: {
+      auto_check_updates: input.settings.autoCheckUpdates,
       auto_detect_source_name: input.settings.sourceAutoDetectName,
       hide_dns_view: input.settings.hideDnsView,
       // 普通/高级设置已合并；固定写 advanced，旧配置的 basic 值读入后忽略。
       settings_mode: "advanced",
+      skipped_update_version: input.settings.skippedUpdateVersion.trim(),
       theme_dark_start: input.settings.themeDarkStart.trim() || "19:00",
       theme_light_start: input.settings.themeLightStart.trim() || "07:00",
       theme_mode: input.settings.themeMode,

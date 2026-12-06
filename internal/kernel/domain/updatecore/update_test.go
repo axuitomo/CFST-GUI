@@ -137,3 +137,23 @@ func TestValidateAssetFileNameAndParseSHA256(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateInfoFromReleaseAllowsStableOnly(t *testing.T) {
+	cases := []struct {
+		name    string
+		release Release
+		want    bool
+	}{
+		{name: "stable release", release: Release{TagName: "v2.4.0"}, want: true},
+		{name: "draft release", release: Release{TagName: "v2.4.0", Draft: true}, want: false},
+		{name: "prerelease flag", release: Release{TagName: "v2.4.0", Prerelease: true}, want: false},
+		{name: "rc tag", release: Release{TagName: "v2.4.0-rc.1"}, want: false},
+		{name: "beta tag", release: Release{TagName: "v2.4.0-beta"}, want: false},
+	}
+	for _, tc := range cases {
+		info := UpdateInfoFromRelease(tc.release, "2.3.0", "https://example.invalid/latest", "windows/amd64", "windows_exe")
+		if info.UpdateAvailable != tc.want {
+			t.Fatalf("%s: UpdateAvailable = %v, want %v (info=%#v)", tc.name, info.UpdateAvailable, tc.want, info)
+		}
+	}
+}

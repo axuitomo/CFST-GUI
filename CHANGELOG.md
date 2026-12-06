@@ -2,6 +2,23 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [Unreleased]
+
+### 新增
+
+- **结果页复制「带端口」开关**：结果页工具栏新增「带端口」复选框（默认开启并持久化至 `localStorage`），单条与批量复制优先附带 `test_port`（其次 `source_port`），支持 IPv4/IPv6 端口格式化与已含端口防重复拼接。
+- **输入组无状态分享与导入**：新增 `CFST1:` 无状态分享口令（短元组结构瘦身 + `deflate-raw` 压缩 + Base64URL 编码），支持剪贴板自动复制/弹窗回退，导入后自动重命名新建输入组并切换为当前组。
+- **GitHub 上传自定义 API Base URL**：支持配置 `github.api_base_url`（兼容 `apiBaseUrl`/`apiHost` 旧别名），服务 GitHub Enterprise Server 与反向代理场景，并在后端校验协议与主机后透传路径前缀。
+- **自动检测更新（仅稳定版）**：新增启动自动检查更新（`ui.auto_check_updates`），仅识别非草稿、非预发布的稳定正式版，弹窗提供「跳到发行版更新」「跳过当前版本（`ui.skipped_update_version`）」「不再推送更新」三选一操作。
+- **第三阶段提前截止导出与推送询问**：手动提前终止第三阶段下载测速时保留已测结果、立即落盘 CSV 并持久化任务快照（未落盘时不写入虚构导出记录），前端对账后弹窗询问推送 DNS、上传 GitHub 或导出 CSV。
+- **第三阶段实时测速详情展示**：`probe.speed` 事件透传 `port`/`test_port`，任务看板与实时进程详情展示 `IP:端口#地区码 速率`，按 `>= 最低下载速度 / 2` 过滤低速噪声样本且不受进度节流窗口吞并。
+
+### 修复
+
+- **输入源检查预览保留 CIDR 与防卡死**：预览阶段启用 `PreserveCIDR` 直接保留 CIDR 不展开全部主机；补充后端 12s 与前端 15s 超时控制、Android 独立 `sourceExecutor` 双线程隔离，并将离页未保存改用后台异步保存去重，避免切换页面被阻塞。
+- **金丝雀二/三阶段每日固定时间与定时触发修复**：修复切换「每日固定时间」时旧间隔未清零、未启用总开关时失焦不校验保存时间、以及自动保存回水合覆盖正在编辑的多行草稿的问题；为调度器接入 `ui.utc_offset_minutes` 并修复宿主 `timer.C` 亚毫秒提前唤醒导致跳过整点触发的问题。
+- **测试目录污染与质量门禁解耦**：修复 `appcore` 单测未隔离存储根目录导致生成 `logs/error-log.txt` 的问题；拆分解耦核心不变量门禁（`pnpm gate` / `pre-commit`）与测试套件（`pnpm check:tests` / `fast -GateOnly|-TestsOnly`），修复 `format-check.ps1` Windows 命令行长度超限，并将外网依赖审计迁至独立工作流 `security-audit.yml`；同步更新 `README.md` 社区链接与研发文档。
+
 ## [2.2.6] - 2026-12-03
 
 本版聚焦桌面/移动视图切换无叠影与并发竞态治理、跨端在线更新平台校验与高 DPI 端隔离、Android targetSDK 37 原生生命周期与存储安全加固，以及构建与 CI 工具链稳健性提升。

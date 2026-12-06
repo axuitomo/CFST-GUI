@@ -1,11 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { checkForUpdates, downloadAndInstallUpdate, getAppInfo, openReleasePage } = vi.hoisted(() => ({ checkForUpdates: vi.fn(), downloadAndInstallUpdate: vi.fn(), getAppInfo: vi.fn(), openReleasePage: vi.fn() }));
+const { checkForUpdates, downloadAndInstallUpdate, getAppInfo, openReleasePage, requestChoice } = vi.hoisted(() => ({
+  checkForUpdates: vi.fn(),
+  downloadAndInstallUpdate: vi.fn(),
+  getAppInfo: vi.fn(),
+  openReleasePage: vi.fn(),
+  requestChoice: vi.fn(),
+}));
 
 vi.mock("../lib/bridge", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/bridge")>();
   return { ...actual, checkForUpdates, downloadAndInstallUpdate, getAppInfo, openReleasePage };
 });
+
+vi.mock("./useAppDialog", () => ({
+  requestChoice,
+}));
 
 import { useAppUpdate, type AppUpdateDeps } from "./useAppUpdate";
 
@@ -100,5 +110,50 @@ describe("useAppUpdate", () => {
     const api = useAppUpdate(deps);
     await api.openOnlineReleasePage();
     expect(deps.showToast).toHaveBeenCalledWith("无浏览器", "error");
+  });
+
+  it("autoCheckForUpdatesOnStartup：支持跳过当前版本、关闭推送与跳转发行页", async () => {
+    const settings = { autoCheckUpdates: true, skippedUpdateVersion: "" };
+    const persistUpdatePreferences = vi.fn(async () => true);
+    requestChoice.mockResolvedValueOnce("secondary");
+    const api1 = useAppUpdate({ ...makeDeps(), settings, persistUpdatePreferences });
+    await expect(api1.autoCheckForUpdatesOnStartup()).resolves.toBe(true);
+    expect(settings.skippedUpdateVersion).toBe("2.1");
+    expect(persistUpdatePreferences).toHaveBeenCalledTimes(1);
+
+    // 同一版本再次检查会被静默跳过，不弹窗。
+    const apiSkipped = useAppUpdate({ ...makeDeps(), settings, persistUpdatePreferences });
+    await expect(apiSkipped.autoCheckForUpdatesOnStartup()).resolves.toBe(false);
+    expect(requestChoice).toHaveBeenCalledTimes(1);
+
+    // 清除跳过并测试「不再推送更新」
+    settings.skippedUpdateVersion = "";
+    requestChoice.mockResolvedValueOnce("cancel");
+    const api2 = useAppUpdate({ ...makeDeps(), settings, persistUpdatePreferences });
+    await expect(api2.autoCheckForUpdatesOnStartup()).resolves.toBe(true);
+    expect(settings.autoCheckUpdates).toBe(false);
+    expect(persistUpdatePreferences).toHaveBeenCalledTimes(2);
+
+    // 「跳到发行版更新」打开发行页
+    settings.autoCheckUpdates = true;
+    requestChoice.mockResolvedValueOnce("confirm");
+    const api3 = useAppUpdate({ ...makeDeps(), settings, persistUpdatePreferences });
+    await expect(api3.autoCheckForUpdatesOnStartup()).resolves.toBe(true);
+    expect(openReleasePage).toHaveBeenCalledTimes(1);
+
+    // 临时关闭弹窗（Esc / 遮罩 -> "dismiss"）不持久化跳过版本或关闭推送
+    requestChoice.mockResolvedValueOnce("dismiss");
+    const apiDismiss = useAppUpdate({ ...makeDeps(), settings, persistUpdatePreferences });
+    await expect(apiDismiss.autoCheckForUpdatesOnStartup()).resolves.toBe(false);
+    expect(settings.skippedUpdateVersion).toBe("");
+    expect(settings.autoCheckUpdates).toBe(true);
+    expect(persistUpdatePreferences).toHaveBeenCalledTimes(2);
+
+    // 关闭自动检测时不发起更新检查请求
+    checkForUpdates.mockClear();
+    settings.autoCheckUpdates = false;
+    const apiDisabled = useAppUpdate({ ...makeDeps(), settings, persistUpdatePreferences });
+    await expect(apiDisabled.autoCheckForUpdatesOnStartup()).resolves.toBe(false);
+    expect(checkForUpdates).not.toHaveBeenCalled();
   });
 });

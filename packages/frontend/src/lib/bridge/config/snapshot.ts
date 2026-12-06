@@ -103,6 +103,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
   const telegramUploadRecipientMode = normalizeTelegramRecipientMode(telegram.upload_recipient_mode ?? telegram.uploadRecipientMode ?? legacyTelegramRecipientMode);
   const telegramTopNRecipientMode = normalizeTelegramRecipientMode(telegram.top_n_recipient_mode ?? telegram.topNRecipientMode ?? telegram.top_recipient_mode ?? telegram.topRecipientMode ?? legacyTelegramRecipientMode);
   const normalizedGitHub: GitHubConfigSnapshot = {
+    api_base_url: toStringValue(github.api_base_url ?? github.apiBaseUrl ?? github.apiHost ?? githubExport.api_base_url ?? githubExport.apiBaseUrl ?? githubExport.apiHost),
     branch: toStringValue(github.branch ?? githubExport.branch) || "main",
     commit_message_template: toStringValue(github.commit_message_template ?? github.commitMessageTemplate ?? githubExport.commit_message_template ?? githubExport.commitMessageTemplate) || "CFST results {date} {time}",
     csv_header_template: toStringValue(github.csv_header_template ?? github.csvHeaderTemplate ?? githubExport.csv_header_template ?? githubExport.csvHeaderTemplate),
@@ -327,9 +328,11 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       skip_if_active: normalizedCanary.skip_if_active,
     },
     ui: {
+      auto_check_updates: toBoolean(ui.auto_check_updates ?? ui.autoCheckUpdates, true),
       auto_detect_source_name: toBoolean(ui.auto_detect_source_name ?? ui.autoDetectSourceName, true),
       hide_dns_view: toBoolean(ui.hide_dns_view ?? ui.hideDnsView, false),
       settings_mode: ui.settings_mode === "advanced" || ui.settingsMode === "advanced" ? "advanced" : "basic",
+      skipped_update_version: toStringValue(ui.skipped_update_version ?? ui.skippedUpdateVersion),
       theme_dark_start: toStringValue(ui.theme_dark_start ?? ui.themeDarkStart) || "19:00",
       theme_light_start: toStringValue(ui.theme_light_start ?? ui.themeLightStart) || "07:00",
       theme_mode: normalizeThemeMode(ui.theme_mode ?? ui.themeMode),

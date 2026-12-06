@@ -31,7 +31,7 @@ func (s *Service) invokeGitHubTest(payloadJSON string) CommandResult {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if err := s.newGitHubClient(cfg.Token).CheckExportAccess(ctx, cfg); err != nil {
+	if err := s.newGitHubClient(cfg.Token, cfg.APIBaseURL).CheckExportAccess(ctx, cfg); err != nil {
 		return NewCommandResult("GITHUB_EXPORT_TEST_FAILED", nil, err.Error(), false, nil, warnings)
 	}
 	return NewCommandResult("GITHUB_EXPORT_TEST_OK", map[string]any{
@@ -126,7 +126,7 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 	if taskID == "" {
 		taskID = fmt.Sprintf("manual-%s", s.now().Format("20060102-150405"))
 	}
-	result, err := export.ExportCSVToGitHub(ctx, cfg, taskID, body, rowCount, s.now(), s.newGitHubClient(cfg.Token))
+	result, err := export.ExportCSVToGitHub(ctx, cfg, taskID, body, rowCount, s.now(), s.newGitHubClient(cfg.Token, cfg.APIBaseURL))
 	if err != nil {
 		return NewCommandResult("GITHUB_EXPORT_FAILED", nil, err.Error(), false, stringPtr(taskID), warnings)
 	}
@@ -142,7 +142,7 @@ func (s *Service) ExportProbeRowsToGitHub(ctx context.Context, snapshot map[stri
 	if err != nil {
 		return githubcore.ExportResult{}, err
 	}
-	return export.ExportCSVToGitHub(ctx, cfg, taskID, body, rowCount, s.now(), s.newGitHubClient(cfg.Token))
+	return export.ExportCSVToGitHub(ctx, cfg, taskID, body, rowCount, s.now(), s.newGitHubClient(cfg.Token, cfg.APIBaseURL))
 }
 
 func (s *Service) githubExportBodyFromPayload(payload map[string]any, cfg githubcore.Config) ([]byte, int, error) {
@@ -221,10 +221,13 @@ func (s *Service) githubDefaults() githubcore.ConfigDefaults {
 	return s.options.GitHubDefaults
 }
 
-func (s *Service) newGitHubClient(token string) *githubcore.Client {
-	s.mu.RLock()
-	baseURL := s.options.GitHubAPIBaseURL
-	s.mu.RUnlock()
+func (s *Service) newGitHubClient(token, configuredBaseURL string) *githubcore.Client {
+	baseURL := strings.TrimSpace(configuredBaseURL)
+	if baseURL == "" {
+		s.mu.RLock()
+		baseURL = s.options.GitHubAPIBaseURL
+		s.mu.RUnlock()
+	}
 	client := s.nonStageHTTPClient()
 	return githubcore.NewClientWithOptions(githubcore.ClientOptions{BaseURL: baseURL, HTTPClient: client, Token: token})
 }

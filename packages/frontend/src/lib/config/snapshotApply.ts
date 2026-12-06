@@ -6,7 +6,11 @@ import type { SourceDraft } from "../sources/types";
 import type { SourceGroupIPMode } from "../sources/groups";
 import { DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_FILE_TEST_URL, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
 import { normalizeUTCOffsetMinutes } from "../app/time";
-import { asCount, asNullableNumber, asNumber, boundedCount, nonNegativeCount, positiveCount, schedulerTriggerModeFromSnapshot } from "../app/valueCoerce";
+import { asCount, asNullableNumber, asNumber, boundedCount, nonNegativeCount, positiveCount, schedulerDailyTimesFromText, schedulerTriggerModeFromSnapshot } from "../app/valueCoerce";
+
+function sameStringList(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((item, index) => item === right[index]);
+}
 
 export interface ConfigSnapshotApplyDeps {
   settings: SettingsForm;
@@ -57,6 +61,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.uploadGitHubTopN = normalized.github.top_n ?? 20;
   settings.exportFileName = normalized.export.file_name || "";
   settings.exportFileNameTemplate = normalized.export.file_name_template || "";
+  settings.githubAPIBaseURL = normalized.github.api_base_url || "";
   settings.githubBranch = normalized.github.branch || "main";
   settings.githubCSVHeaderTemplate = normalized.github.csv_header_template || "";
   settings.githubCSVRowTemplate = normalized.github.csv_row_template || "";
@@ -147,14 +152,33 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   } else if (!Number.isFinite(settings.canaryLevel2IntervalMinutesDraft) || settings.canaryLevel2IntervalMinutesDraft <= 0) {
     settings.canaryLevel2IntervalMinutesDraft = 60;
   }
-  settings.canaryLevel2DailyTimes = canary.level2_daily_times.join("\n");
+  if (canary.level2_daily_times.length > 0) {
+    if (!(settings.canaryLevel2TriggerMode === "daily" && sameStringList(schedulerDailyTimesFromText(settings.canaryLevel2DailyTimes), canary.level2_daily_times))) {
+      settings.canaryLevel2DailyTimes = canary.level2_daily_times.join("\n");
+    }
+    settings.canaryLevel2TriggerMode = "daily";
+  } else if (canary.level2_interval_minutes > 0) {
+    settings.canaryLevel2DailyTimes = "";
+    settings.canaryLevel2TriggerMode = "interval";
+  } else if (settings.canaryLevel2TriggerMode === "daily") {
+    // 保留正在编辑中的“每日固定时间”模式与未完草稿文本，避免自动保存把输入框弹回关闭。
+    settings.canaryLevel2TriggerMode = "daily";
+  } else {
+    settings.canaryLevel2DailyTimes = "";
+    settings.canaryLevel2TriggerMode = "disabled";
+  }
   settings.canaryLevel2MinDownloadMBs = asNumber(canary.level2_min_download_mb_s, 0);
-  settings.canaryLevel2TriggerMode = canary.level2_daily_times.length > 0 ? "daily" : canary.level2_interval_minutes > 0 ? "interval" : "disabled";
   settings.canaryMinKeepIPs = nonNegativeCount(canary.min_keep_ips, 1);
   settings.canaryCooldownMinutes = nonNegativeCount(canary.cooldown_minutes, 30);
   settings.schedulerAutoDnsPush = canary.auto_dns_push;
   settings.schedulerAutoGithubExport = canary.auto_github_export;
-  settings.schedulerDailyTimes = canary.level3_daily_times.join("\n");
+  if (canary.level3_daily_times.length > 0) {
+    if (!(settings.schedulerTriggerMode === "daily" && sameStringList(schedulerDailyTimesFromText(settings.schedulerDailyTimes), canary.level3_daily_times))) {
+      settings.schedulerDailyTimes = canary.level3_daily_times.join("\n");
+    }
+  } else if (settings.schedulerTriggerMode !== "daily") {
+    settings.schedulerDailyTimes = "";
+  }
   settings.schedulerEnabled = canary.enabled;
   settings.schedulerIntervalMinutes = canary.level3_interval_minutes;
   if (canary.level3_interval_minutes > 0) {
@@ -165,8 +189,10 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.schedulerSkipIfActive = canary.skip_if_active;
   const hasLowerTierSchedule = canary.level1_interval_minutes > 0 || canary.level2_interval_minutes > 0 || canary.level2_daily_times.length > 0;
   settings.schedulerTriggerMode = schedulerTriggerModeFromSnapshot(normalized.scheduler, settings.schedulerTriggerMode, hasLowerTierSchedule);
+  settings.autoCheckUpdates = normalized.ui.auto_check_updates;
   settings.sourceAutoDetectName = normalized.ui.auto_detect_source_name;
   settings.hideDnsView = normalized.ui.hide_dns_view;
+  settings.skippedUpdateVersion = normalized.ui.skipped_update_version || "";
   settings.themeDarkStart = normalized.ui.theme_dark_start || "19:00";
   settings.themeLightStart = normalized.ui.theme_light_start || "07:00";
   settings.themeMode = normalized.ui.theme_mode || "auto_system_time";

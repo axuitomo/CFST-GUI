@@ -107,9 +107,12 @@ onBeforeUnmount(() => {
           </div>
         </form>
 
-        <div v-else class="mt-5 flex justify-end gap-2">
-          <button type="button" class="ui-button ui-button-ghost" @click="resolveAppDialog(false)">
+        <div v-else class="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" class="ui-button ui-button-ghost" @click="resolveAppDialog('cancel')">
             {{ appDialogState.cancelText }}
+          </button>
+          <button v-if="appDialogState.secondaryText" type="button" class="ui-button ui-button-secondary" @click="resolveAppDialog('secondary')">
+            {{ appDialogState.secondaryText }}
           </button>
           <button ref="confirmBtnRef" type="button" :class="confirmButtonClass" @click="resolveAppDialog(true)">
             {{ appDialogState.confirmText }}

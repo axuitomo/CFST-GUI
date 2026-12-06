@@ -40,7 +40,14 @@ object AndroidUpdateRelease {
         data.put("latest_version", latestVersion)
         data.put("release_name", release.optString("name", ""))
         data.put("release_url", release.optString("html_url", RELEASE_PAGE_URL))
-        data.put("update_available", AndroidUpdateIntegrity.compareVersions(latestVersion, normalizedCurrentVersion) > 0)
+        val isStableRelease =
+            !release.optBoolean("draft", false) &&
+                !release.optBoolean("prerelease", false) &&
+                AndroidUpdateIntegrity.isStableVersionTag(latestVersion)
+        data.put(
+            "update_available",
+            isStableRelease && AndroidUpdateIntegrity.compareVersions(latestVersion, normalizedCurrentVersion) > 0,
+        )
         val releaseAssets = release.optJSONArray("assets")
         val platformSupported = if (releaseAssets == null || releaseAssets.length() == 0) {
             true

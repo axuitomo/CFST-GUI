@@ -81,6 +81,7 @@ const level2TriggerModeModel = computed({
     if (Number.isFinite(props.settings.canaryLevel2IntervalMinutes) && props.settings.canaryLevel2IntervalMinutes > 0) {
       props.settings.canaryLevel2IntervalMinutesDraft = props.settings.canaryLevel2IntervalMinutes;
     }
+    props.settings.canaryLevel2IntervalMinutes = 0;
   },
 });
 
@@ -106,6 +107,7 @@ const schedulerTriggerModeModel = computed({
     if (Number.isFinite(props.settings.schedulerIntervalMinutes) && props.settings.schedulerIntervalMinutes > 0) {
       props.settings.schedulerIntervalMinutesDraft = props.settings.schedulerIntervalMinutes;
     }
+    props.settings.schedulerIntervalMinutes = 0;
   },
 });
 

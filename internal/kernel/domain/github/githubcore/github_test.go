@@ -348,3 +348,53 @@ func TestDefaultClientDoesNotFollowSystemProxy(t *testing.T) {
 		t.Fatal("Proxy is set, want a direct GitHub client")
 	}
 }
+
+func TestParseConfigAndClientSupportCustomAPIBaseURL(t *testing.T) {
+	cfg, _, err := ParseConfigFromSnapshot(map[string]any{
+		"github": map[string]any{
+			"owner":        "octo",
+			"repo":         "demo",
+			"token":        "pat-secret",
+			"api_base_url": "https://github.enterprise.local/api/v3/",
+		},
+	}, ConfigDefaults{})
+	if err != nil {
+		t.Fatalf("ParseConfigFromSnapshot returned error: %v", err)
+	}
+	if cfg.APIBaseURL != "https://github.enterprise.local/api/v3" {
+		t.Fatalf("APIBaseURL = %q, want normalized custom base url", cfg.APIBaseURL)
+	}
+
+	var requestedPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestedPath = r.URL.Path
+		if r.URL.Path == "/api/v3/repos/octo/demo" {
+			_, _ = w.Write([]byte(`{"full_name":"octo/demo"}`))
+			return
+		}
+		if r.URL.Path == "/api/v3/repos/octo/demo/branches/main" {
+			_, _ = w.Write([]byte(`{"name":"main"}`))
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v3/repos/octo/demo/contents/") {
+			http.NotFound(w, r)
+			return
+		}
+		t.Fatalf("unexpected path %s", r.URL.Path)
+	}))
+	defer server.Close()
+
+	client := NewClientWithOptions(ClientOptions{BaseURL: server.URL + "/api/v3", Token: "pat-secret"})
+	if err := client.CheckExportAccess(context.Background(), Config{
+		APIBaseURL: server.URL + "/api/v3",
+		Branch:     "main",
+		Owner:      "octo",
+		Repo:       "demo",
+		Token:      "pat-secret",
+	}); err != nil {
+		t.Fatalf("CheckExportAccess returned error: %v", err)
+	}
+	if !strings.HasPrefix(requestedPath, "/api/v3/") {
+		t.Fatalf("last requestedPath = %q, want /api/v3 prefix preserved", requestedPath)
+	}
+}

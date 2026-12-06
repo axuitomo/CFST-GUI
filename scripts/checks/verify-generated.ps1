@@ -62,12 +62,12 @@ if (-not $SkipFrontendBuild -and $env:CFST_SKIP_FRONTEND_BUILD -ne "1") {
     try {
         pnpm run build
         Assert-CfstLastExit "pnpm build"
-        Assert-FrontendBuildOutput
     }
     finally {
         Pop-Location
     }
 }
+Assert-FrontendBuildOutput
 
 $after = Get-TrackedState
 if ($after -ne $before) {

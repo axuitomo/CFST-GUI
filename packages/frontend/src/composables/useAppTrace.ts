@@ -6,6 +6,7 @@ import { formatUTCOffsetLabel, formatTimestampWithUTCOffset } from "../lib/app/t
 import { shouldRefreshProgress } from "../lib/probe/mobileProgressRefresh";
 import type { ProcessTraceEntry } from "../lib/app/types";
 import { asCount, asRecord, asString } from "../lib/app/valueCoerce";
+import { formatAddressWithPort } from "../lib/results/copy";
 import type { TaskTone } from "../lib/bridge";
 
 const MAX_LOG_ENTRIES = 160;
@@ -68,9 +69,12 @@ export function useAppTrace(deps: AppTraceDeps) {
     }
   }
 
-  function updateDownloadSpeedTrace(ip: string, colo: string, ts: string) {
-    const traceKey = `${DOWNLOAD_SPEED_TRACE_PREFIX}${ip || "当前 IP"}`;
-    const detail = `${ip || "当前 IP"}${colo ? `(${colo})` : ""} 正在测速中`;
+  function updateDownloadSpeedTrace(ip: string, colo: string, ts: string, options?: { port?: number; speedMbS?: number | null }) {
+    const baseIp = ip || "当前 IP";
+    const traceKey = `${DOWNLOAD_SPEED_TRACE_PREFIX}${baseIp}`;
+    const target = options?.port && options.port > 0 ? formatAddressWithPort(baseIp, options.port) : baseIp;
+    const speedLabel = typeof options?.speedMbS === "number" && Number.isFinite(options.speedMbS) ? `${options.speedMbS.toFixed(2)} MB/s` : "正在测速中";
+    const detail = `${target}${colo ? `#${colo}` : ""} ${speedLabel}`;
     const entries = processTrace.value;
     const existingIndex = entries.findIndex((entry) => entry.key === traceKey);
 

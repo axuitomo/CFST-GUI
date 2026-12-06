@@ -23,6 +23,14 @@ class AndroidPluginCommandsTest {
     }
 
     @Test
+    fun sourceCommandsUseDedicatedSourceExecutor() {
+        assertTrue(AndroidPluginCommands.usesSourceExecutor("source.preview"))
+        assertTrue(AndroidPluginCommands.usesSourceExecutor("source.fetch"))
+        assertFalse(AndroidPluginCommands.usesSourceExecutor("probe.start"))
+        assertFalse(AndroidPluginCommands.usesSourceExecutor("config.save"))
+    }
+
+    @Test
     fun commandUsesSharedSchemaEnvelope() {
         val data = JSObject()
         data.put("value", 42)

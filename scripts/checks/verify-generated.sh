@@ -41,8 +41,8 @@ if [[ "${CFST_SKIP_FRONTEND_BUILD:-0}" != "1" ]]; then
   cfst_prepare_frontend
   cfst_log "Rebuilding embedded frontend assets"
   (cd "$FRONTEND_DIR" && pnpm run build)
-  assert_frontend_build_output
 fi
+assert_frontend_build_output
 
 cfst_log "Checking tracked embed wiring for regeneration drift"
 after_snapshot="$(snapshot_tracked_state)"

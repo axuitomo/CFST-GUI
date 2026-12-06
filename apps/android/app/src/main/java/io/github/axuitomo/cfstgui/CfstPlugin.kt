@@ -31,6 +31,7 @@ import java.util.concurrent.Executors
 class CfstPlugin : Plugin() {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val coloExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val sourceExecutor: ExecutorService = Executors.newFixedThreadPool(2)
     private var selectPathLauncher: ActivityResultLauncher<Intent>? = null
     private var pendingSelectPathCall: PluginCall? = null
     private lateinit var service: Service
@@ -109,6 +110,10 @@ class CfstPlugin : Plugin() {
             dispatchDedicatedCommand(call, command, payload)
             return
         }
+        if (AndroidPluginCommands.usesSourceExecutor(command)) {
+            dispatchSourceCommand(call, command, payload)
+            return
+        }
         when (command) {
             "probe.start" -> {
                 try {
@@ -168,6 +173,20 @@ class CfstPlugin : Plugin() {
         // Preserve service initialization order, then release the bridge queue before long COLO work.
         executor.execute {
             coloExecutor.execute {
+                try {
+                    val response = service.invoke(command, payload)
+                    call.resolve(JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)))
+                } catch (error: Exception) {
+                    rejectWithLog(call, "Invoke($command)", error)
+                }
+            }
+        }
+    }
+
+    private fun dispatchSourceCommand(call: PluginCall, command: String, payload: String) {
+        // Offload slow network source preview/fetch so single-thread config/profile saves never stall.
+        executor.execute {
+            sourceExecutor.execute {
                 try {
                     val response = service.invoke(command, payload)
                     call.resolve(JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)))

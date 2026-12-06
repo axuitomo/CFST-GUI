@@ -22,7 +22,6 @@ export interface NavigationDeps {
 
 export function useNavigation(deps: NavigationDeps) {
   let sourceLeaveSaveInFlight = false;
-  let sourceLeaveSaveTarget: ViewName | null = null;
   let navigationSeq = 0;
   let activeTransition: ActiveViewTransition | null = null;
 
@@ -76,23 +75,17 @@ export function useNavigation(deps: NavigationDeps) {
 
   async function navigateTo(nextTarget: ViewName) {
     if (shouldSaveSourcesBeforeNavigation(nextTarget)) {
-      sourceLeaveSaveTarget = nextTarget;
-      if (sourceLeaveSaveInFlight) {
-        return false;
+      applyNavigation(nextTarget);
+      if (!sourceLeaveSaveInFlight) {
+        sourceLeaveSaveInFlight = true;
+        void deps
+          .saveSourcePageBeforeLeave()
+          .catch(() => false)
+          .finally(() => {
+            sourceLeaveSaveInFlight = false;
+          });
       }
-
-      const seq = ++navigationSeq;
-      sourceLeaveSaveInFlight = true;
-      try {
-        const saved = await deps.saveSourcePageBeforeLeave();
-        if (saved && sourceLeaveSaveTarget && seq === navigationSeq) {
-          applyNavigation(sourceLeaveSaveTarget);
-        }
-        return saved;
-      } finally {
-        sourceLeaveSaveInFlight = false;
-        sourceLeaveSaveTarget = null;
-      }
+      return true;
     }
 
     const seq = ++navigationSeq;

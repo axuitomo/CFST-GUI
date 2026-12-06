@@ -3,6 +3,7 @@ package task
 type DownloadSpeedSample struct {
 	Stage             string
 	IP                string
+	Port              int
 	CurrentSpeedMBs   float64
 	CurrentReady      bool
 	AverageSpeedMBs   float64

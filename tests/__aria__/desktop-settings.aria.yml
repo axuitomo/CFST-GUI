@@ -35,7 +35,7 @@
       - img
       - text: ""
     - paragraph: 当前版本 test · webui
-    - text: 未检查
+    - text: 已是最新
     - img
   - group:
     - heading "UI尺寸设置" [level=3]:

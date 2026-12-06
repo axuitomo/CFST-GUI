@@ -334,6 +334,8 @@ export function useSources(deps: SourcesDeps) {
     };
   }
 
+  const SOURCE_PREVIEW_TIMEOUT_MS = 15_000;
+
   async function inspectSource(sourceId: string) {
     if (sourceRequestStates[sourceId]) return;
     applyDetectedSourceName(sourceId);
@@ -352,6 +354,7 @@ export function useSources(deps: SourcesDeps) {
     };
     sourceRequestStates[sourceId] = "preview";
     delete sourcePreviewErrors[sourceId];
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const payloadSource = sourcePayloads.value[sources.value.slice(0, sourceIndex).filter((item) => !isUnpersistedEmptySource(item)).length] || {
         ...source,
@@ -363,11 +366,16 @@ export function useSources(deps: SourcesDeps) {
         path: source.path.trim(),
         url: source.url.trim(),
       };
-      const result = await previewSource({
-        config: buildConfigSnapshot(),
-        preview_limit: 16,
-        source: { ...payloadSource, content: source.content.trim(), name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
-      });
+      const result = await Promise.race([
+        previewSource({
+          config: buildConfigSnapshot(),
+          preview_limit: 16,
+          source: { ...payloadSource, content: source.content.trim(), name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
+        }),
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(() => reject(new Error("输入源检查与预览超时（15 秒），请稍后重试。")), SOURCE_PREVIEW_TIMEOUT_MS);
+        }),
+      ]);
       appendLog("bridge.source_preview", result);
       if (!isCurrent()) return;
       if (!result.ok) {
@@ -378,6 +386,9 @@ export function useSources(deps: SourcesDeps) {
     } catch (error) {
       if (isCurrent()) sourcePreviewErrors[sourceId] = error instanceof Error ? error.message : "读取来源失败。";
     } finally {
+      if (timeoutId !== undefined) {
+        clearTimeout(timeoutId);
+      }
       delete sourceRequestStates[sourceId];
     }
   }

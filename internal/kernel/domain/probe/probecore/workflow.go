@@ -160,6 +160,64 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 			debugLogPath = groupResult.DebugLogPath
 		}
 		if err != nil {
+			if errors.Is(err, ErrProbeCanceled) {
+				if groupResult.FailureStage == StageDownload {
+					for _, item := range groupResult.RawResults {
+						combinedRaw = append(combinedRaw, item)
+						combinedRows = append(combinedRows, ConvertProbeRow(item, sourcePortForIP(req.SourcePorts, item.IP.String()), group.Port))
+					}
+					if groupResult.Summary.Total > 0 {
+						summaryTotal += groupResult.Summary.Total
+						summaryFailed += groupResult.Summary.Failed
+						hasGroupProcessed = true
+						summaryProcessed += groupResult.Summary.Processed
+						summarySkipped += groupResult.Summary.Skipped
+					}
+				}
+				if len(combinedRaw) > 0 {
+					selectedRaw, selectedRows := LimitFinalProbeResults(combinedRaw, combinedRows, req.Config.PrintNum, req.Config.DownloadSpeedMetric)
+					if summaryTotal <= 0 {
+						summaryTotal = len(combinedRows)
+						summaryProcessed = summaryTotal
+						summaryFailed = max(0, summaryTotal-len(selectedRows))
+					}
+					summary := SummarizeProbeRows(selectedRows, summaryTotal)
+					if hasGroupProcessed {
+						summary.Failed = summaryFailed
+						summary.Processed = summaryProcessed
+						summary.Skipped = summarySkipped
+					}
+					taskContext := req.TaskContext
+					taskContext.CurrentTestPort = 0
+					outputFile := ""
+					if adapter.Export != nil && len(selectedRaw) > 0 {
+						exported, exportErr := adapter.Export(WorkflowExportRequest{
+							DebugLogPath: debugLogPath,
+							RawResults:   selectedRaw,
+							TaskID:       req.TaskID,
+						})
+						warnings = append(warnings, exported.Warnings...)
+						if exportErr == nil {
+							outputFile = exported.OutputFile
+						} else {
+							warnings = append(warnings, "提前导出结果失败："+exportErr.Error())
+						}
+					}
+					return WorkflowRunResult{
+						DebugLogPath: debugLogPath,
+						DurationMS:   now().Sub(lifecycle.StartedAt).Milliseconds(),
+						FailureStage: StageDownload,
+						OutputFile:   outputFile,
+						RawResults:   append([]utils.CloudflareIPData(nil), selectedRaw...),
+						Results:      selectedRows,
+						Source:       req.Source.Summary,
+						StartedAt:    lifecycle.StartedAt.Format(time.RFC3339),
+						Summary:      summary,
+						TaskContext:  taskContext,
+						Warnings:     DedupeStrings(append(warnings, req.Source.Warnings...)),
+					}, err
+				}
+			}
 			failed := workflowResultFromGroup(req, groupReq, groupResult)
 			failed.DebugLogPath = debugLogPath
 			failed.Warnings = DedupeStrings(warnings)

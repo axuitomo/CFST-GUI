@@ -330,6 +330,7 @@ func (m *downloadMeasurement) emitSample(elapsed time.Duration, force bool) {
 	sample := DownloadSpeedSample{
 		Stage:             DownloadSpeedSampleStage,
 		IP:                m.ip.String(),
+		Port:              m.probeEngine().config.TCPPort,
 		CurrentSpeedMBs:   currentSpeed / 1024 / 1024,
 		CurrentReady:      currentReady,
 		AverageSpeedMBs:   averageSpeed / 1024 / 1024,

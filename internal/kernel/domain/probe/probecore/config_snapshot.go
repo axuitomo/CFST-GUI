@@ -137,7 +137,13 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 	if options.IncludePortPolicy {
 		probe["port_policy"] = options.PortPolicy
 	}
-	ui := map[string]any{"auto_detect_source_name": true, "hide_dns_view": false, "settings_mode": "basic"}
+	ui := map[string]any{
+		"auto_check_updates":      true,
+		"auto_detect_source_name": true,
+		"hide_dns_view":           false,
+		"settings_mode":           "basic",
+		"skipped_update_version":  "",
+	}
 	if options.IncludeTheme {
 		ui["theme_dark_start"] = options.ThemeDarkStart
 		ui["theme_light_start"] = options.ThemeLightStart
@@ -190,6 +196,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 			"zone_id":         "",
 		},
 		"github": map[string]any{
+			"api_base_url":            "",
 			"branch":                  options.GitHubBranch,
 			"commit_message_template": options.GitHubCommitMessageTemplate,
 			"csv_header_template":     "",
@@ -209,6 +216,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 			"file_name_template": "",
 			"format":             "csv",
 			"github": map[string]any{
+				"api_base_url":            "",
 				"branch":                  options.GitHubBranch,
 				"commit_message_template": options.GitHubCommitMessageTemplate,
 				"csv_header_template":     "",

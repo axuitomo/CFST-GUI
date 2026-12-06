@@ -43,6 +43,7 @@ test("keeps every concurrent IP row inside the Android 200ms throttle window", a
                 concurrency: { stage1: 200, stage2: 6, stage3: 4 },
                 download_speed_sample_interval_ms: 1000,
                 strategy: "full",
+                thresholds: { min_download_mb_s: 10 },
               },
             },
           },
@@ -60,20 +61,21 @@ test("keeps every concurrent IP row inside the Android 200ms throttle window", a
     });
   });
 
-  const sample = (seq: number, ip: string, colo: string) =>
+  const sample = (seq: number, ip: string, port: number, colo: string, speed: number) =>
     JSON.stringify({
       event: "probe.speed",
       payload: {
         average_ready: true,
-        average_speed_mb_s: 10,
+        average_speed_mb_s: speed,
         bytes_read: 1024,
         colo,
         current_ready: true,
-        current_speed_mb_s: 12,
+        current_speed_mb_s: speed,
         elapsed_ms: 1000,
         ip,
         measured_bytes: 1024,
         measured_elapsed_ms: 1000,
+        port,
         sample_bytes: 1024,
         sample_elapsed_ms: 1000,
         stage: "stage3_get",
@@ -86,10 +88,10 @@ test("keeps every concurrent IP row inside the Android 200ms throttle window", a
     });
 
   const frames = [
-    sample(1, "1.1.1.1", "LAX"),
-    sample(2, "2.2.2.2", "SJC"),
-    sample(3, "3.3.3.3", "HKG"),
-    sample(4, "4.4.4.4", "NRT"),
+    sample(1, "1.1.1.1", 443, "LAX", 12),
+    sample(2, "2.2.2.2", 8443, "SJC", 5),
+    sample(3, "3.3.3.3", 2053, "HKG", 4.9),
+    sample(4, "4.4.4.4", 443, "NRT", 15),
   ];
 
   // 用假 EventSource 在同一 tick 内推四条采样，复现安卓 200ms 节流窗口；
@@ -128,17 +130,19 @@ test("keeps every concurrent IP row inside the Android 200ms throttle window", a
   for (const ip of ["1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4"]) {
     await expect(table).toContainText(ip);
   }
-  for (const [ip, colo] of [
-    ["1.1.1.1", "LAX"],
-    ["2.2.2.2", "SJC"],
-    ["3.3.3.3", "HKG"],
-    ["4.4.4.4", "NRT"],
+  for (const [target, colo] of [
+    ["1.1.1.1:443", "LAX"],
+    ["2.2.2.2:8443", "SJC"],
+    ["3.3.3.3:2053", "HKG"],
+    ["4.4.4.4:443", "NRT"],
   ]) {
-    await expect(table.getByText(ip, { exact: true })).toBeVisible();
+    await expect(table.getByText(target, { exact: true })).toBeVisible();
     await expect(table.getByText(colo, { exact: true })).toBeVisible();
   }
 
-  // 进程日志仍受节流约束：同一窗口内只留第一条，这是刻意保留的行为，不是回归。
-  await expect(page.getByText("1.1.1.1(LAX) 正在测速中", { exact: true })).toHaveCount(1);
-  await expect(page.getByText("2.2.2.2(SJC) 正在测速中", { exact: true })).toHaveCount(0);
+  // 第三阶段实时进程详情不受 200ms 节流丢弃影响，且仅显示速度 >= 最低下载速度/2 (5.00 MB/s) 的条目。
+  await expect(page.getByText("1.1.1.1:443#LAX 12.00 MB/s", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("2.2.2.2:8443#SJC 5.00 MB/s", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("4.4.4.4:443#NRT 15.00 MB/s", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("3.3.3.3:2053#HKG 4.90 MB/s", { exact: true })).toHaveCount(0);
 });
