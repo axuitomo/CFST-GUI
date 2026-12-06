@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { normalizeSourceConfig } from "../packages/frontend/src/lib/bridge/config";
+import { sourceBackend } from "./helpers/source-backend";
 
 const schemaVersion = "phase1-bridge-v1";
 const isApiRoute = (url: URL) => url.pathname.startsWith("/api/");
@@ -373,4 +375,33 @@ test("reloads current task results when returning to the results view", async ({
   await page.getByRole("button", { name: "当前结果", exact: true }).click();
   await expect(page.locator("header h1")).toHaveText("当前测速结果");
   await expect(page.locator("tbody tr.desktop-data-row")).toHaveCount(1);
+});
+
+test("shows generated share token dialog and keeps source group actions unwrapped on mobile", async ({ page }) => {
+  await sourceBackend(page, [
+    normalizeSourceConfig({ id: "src-1", name: "手动源", kind: "inline", content: "1.1.1.1", enabled: true }, 0),
+  ]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "来源", exact: true }).click();
+
+  // 打开输入组设置并点击分享：即使在剪贴板受限环境也必须弹出包含 CFST1: 口令的可见结果窗口
+  await page.getByRole("button", { name: "展开输入组设置" }).click();
+  await expect(page.getByLabel("节点筛选（可选）")).toBeVisible();
+  await page.getByRole("button", { name: "分享", exact: true }).click();
+
+  const shareDialog = page.getByRole("dialog", { name: /分享输入组/ });
+  await expect(shareDialog).toBeVisible();
+  await expect(shareDialog.locator("input")).toHaveValue(/^CFST1:/);
+  await shareDialog.getByRole("button", { name: "关闭" }).click();
+
+  // 打开输入组管理并确认「切换」按钮保持单行不折成两行
+  await page.getByRole("button", { name: "展开输入组管理" }).click();
+  const switchBtn = page.getByRole("button", { name: "切换", exact: true }).first();
+  await expect(switchBtn).toBeVisible();
+  const switchBox = await switchBtn.boundingBox();
+  expect(switchBox).not.toBeNull();
+  expect(switchBox!.height).toBeLessThanOrEqual(40);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

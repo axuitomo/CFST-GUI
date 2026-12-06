@@ -5,6 +5,7 @@ import { ref, type Ref } from "vue";
 import { deleteSourceProfile, normalizeConfigSnapshot, normalizeSourceProfileStore, saveSourceProfile, switchSourceProfile, updateCurrentSourceProfile, type ColoFilterMode, type SourceConfig, type SourceProfileStore } from "../lib/bridge";
 import { resolveSourceGroupIPMode, type SourceGroupIPMode } from "../lib/sources/groups";
 import { decodeSourceShareToken, encodeSourceShareToken } from "../lib/sources/shareToken";
+import { copyTextToClipboard } from "../lib/app/clipboard";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import { snapshotSignature } from "../lib/config/snapshotBuild";
 import type { SourceDraft } from "./useSources";
@@ -154,6 +155,10 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     const isActive = !profileId || profileId === sourceProfiles.value.active_profile_id;
     const targetProfile = sourceProfiles.value.items.find((profile) => profile.id === targetId);
     const payloadSources: SourceConfig[] = isActive ? deps.sourcePayloads() : (targetProfile?.sources || []).map((source) => ({ ...source }));
+    if (payloadSources.length === 0) {
+      showToast("当前输入组没有可分享的输入源", "error");
+      return "";
+    }
     const groupName = targetProfile?.name || "当前输入源";
     const ipMode = isActive ? sourceGroupIPMode.value : targetProfile?.ip_mode || "";
     const coloFilter = isActive ? sourceGroupColoFilter.value : targetProfile?.colo_filter || "";
@@ -166,18 +171,19 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         ipMode,
         sources: payloadSources,
       });
-      try {
-        await navigator.clipboard.writeText(token);
+      const copied = await copyTextToClipboard(token);
+      if (copied) {
         showToast(`“${groupName}”分享口令已复制（${token.length} 字符）`, "success");
-      } catch {
-        await requestPrompt({
-          cancelText: "关闭",
-          confirmText: "确定",
-          defaultValue: token,
-          message: "当前环境无法自动写入剪贴板，请复制下方无状态分享口令：",
-          title: `分享输入组：${groupName}`,
-        });
+      } else {
+        showToast("已生成分享口令，请在弹窗中复制", "info");
       }
+      await requestPrompt({
+        cancelText: "关闭",
+        confirmText: "完成",
+        defaultValue: token,
+        message: copied ? `分享口令已生成并自动复制到剪贴板（${token.length} 字符），可直接粘贴发送给他人：` : "当前环境无法自动写入剪贴板，请复制下方无状态分享口令：",
+        title: `分享输入组：${groupName}`,
+      });
       return token;
     } catch (error) {
       showToast(error instanceof Error ? error.message : "生成分享口令失败", "error");

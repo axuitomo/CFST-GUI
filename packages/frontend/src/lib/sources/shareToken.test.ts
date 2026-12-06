@@ -129,4 +129,24 @@ describe("source share token", () => {
       Object.defineProperty(globalThis, "CompressionStream", { configurable: true, value: originalCS });
     }
   });
+
+  it("支持大容量内联 IP 列表压缩解码以及缺失可选字段的安全编码", async () => {
+    const bigIPs = Array.from({ length: 1200 }, (_, i) => `104.16.${Math.floor(i / 256)}.${i % 256}`).join("\n");
+    const token = await encodeSourceShareToken({
+      coloFilter: "",
+      coloFilterMode: "",
+      groupName: "大体积测试",
+      ipMode: "traverse",
+      sources: [
+        {
+          kind: "inline",
+          content: bigIPs,
+        } as Parameters<typeof encodeSourceShareToken>[0]["sources"][number],
+      ],
+    });
+    expect(token.startsWith("CFST1:")).toBe(true);
+    const decoded = await decodeSourceShareToken(token);
+    expect(decoded.groupName).toBe("大体积测试");
+    expect(decoded.sources[0].content).toBe(bigIPs);
+  });
 });

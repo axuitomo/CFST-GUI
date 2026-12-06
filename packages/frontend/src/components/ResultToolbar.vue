@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { PhArrowDown, PhArrowUp, PhArrowsClockwise, PhCaretDown, PhCopy, PhFileCsv } from "@phosphor-icons/vue";
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy } from "../lib/bridge";
+import { copyTextToClipboard } from "../lib/app/clipboard";
 import { buildCopyQueue, normalizeCopyCount, readResultCopySettings, RESULT_COPY_CUSTOM_MAX, RESULT_COPY_TOP_OPTIONS, saveResultCopySettings, type ResultCopySettings, type ResultCopyTopMode } from "../lib/results/copy";
 import { RESULT_TIME_RANGE_OPTIONS, type ResultCountryOption, type ResultTimeRange } from "../lib/results/history";
 
@@ -105,11 +106,11 @@ async function copyAllAddresses() {
   if (addresses.length === 0) {
     return;
   }
-  try {
-    await navigator.clipboard.writeText(addresses.join("\n"));
+  const copied = await copyTextToClipboard(addresses.join("\n"));
+  if (copied) {
     copyFailed.value = false;
     copiedCount.value = addresses.length;
-  } catch {
+  } else {
     copyFailed.value = true;
     copiedCount.value = 0;
   }

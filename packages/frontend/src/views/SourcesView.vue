@@ -873,45 +873,51 @@ function updateActiveSourceProfile() {
         </div>
       </Transition>
       <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
-        <div v-if="sourceProfilesExpanded" class="overflow-hidden">
-          <div class="grid gap-3 p-5 lg:grid-cols-[minmax(0,1fr)_auto]">
-            <label class="min-w-0">
-              <span class="ui-label">新建空白输入组</span>
-              <input v-model="sourceProfileNameDraft" class="ui-field" placeholder="例如：VPS789 组合 / 自建源" type="text" />
-            </label>
-            <div class="flex flex-wrap items-end gap-2">
-              <button type="button" class="ui-button ui-button-primary" @click.stop="createBlankSourceProfile">
+        <div v-if="sourceProfilesExpanded" class="overflow-hidden border-t border-slate-100">
+          <div class="space-y-3 p-5">
+            <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+              <label class="min-w-0">
+                <span class="ui-label">新建空白输入组</span>
+                <input v-model="sourceProfileNameDraft" class="ui-field" placeholder="例如：VPS789 组合 / 自建源" type="text" />
+              </label>
+              <button type="button" class="ui-button ui-button-primary whitespace-nowrap" @click.stop="createBlankSourceProfile">
                 <PhFloppyDisk size="18" weight="fill" />
                 新建空白输入组
               </button>
-              <button type="button" class="ui-button ui-button-ghost" @click.stop="updateActiveSourceProfile">更新并保存当前输入组</button>
-              <button type="button" class="ui-button ui-button-secondary" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
-                <PhShareNetwork size="16" />
-                分享当前组
-              </button>
-              <button type="button" class="ui-button ui-button-secondary" @click.stop="promptImportSourceShare">
-                <PhDownloadSimple size="16" />
-                导入口令
-              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button type="button" class="ui-button ui-button-secondary whitespace-nowrap" @click.stop="updateActiveSourceProfile">更新并保存当前输入组</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="ui-button ui-button-secondary whitespace-nowrap" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
+                  <PhShareNetwork size="16" />
+                  分享当前组
+                </button>
+                <button type="button" class="ui-button ui-button-secondary whitespace-nowrap" @click.stop="promptImportSourceShare">
+                  <PhDownloadSimple size="16" />
+                  导入口令
+                </button>
+              </div>
             </div>
           </div>
           <div v-if="sourceProfiles.items.length > 0" class="grid gap-3 border-t border-slate-100 p-5 pt-4 lg:grid-cols-2">
-            <div v-for="profile in sourceProfiles.items" :key="profile.id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+            <div v-for="profile in sourceProfiles.items" :key="profile.id" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <p class="truncate text-sm font-medium text-slate-700">{{ profile.name }}</p>
-                  <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success">当前</span>
-                  <span class="ui-pill bg-slate-100 text-slate-600">{{ sourceProfileSourceCount(profile) }}</span>
+                  <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success shrink-0">当前</span>
+                  <span class="ui-pill shrink-0 bg-slate-100 text-slate-600">{{ sourceProfileSourceCount(profile) }}</span>
                 </div>
                 <p class="mt-1 text-xs text-slate-400">保存时间：{{ sourceProfileSavedAt(profile) }}</p>
                 <p class="mt-1 truncate text-xs text-slate-500">输入源：{{ sourceProfileSourceNames(profile) }}</p>
               </div>
-              <div class="flex flex-wrap justify-end gap-1.5">
-                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">切换</button>
-                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="renameSourceProfile(profile)">重命名</button>
-                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="duplicateSourceProfile(profile)">复制</button>
-                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">分享</button>
-                <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5" @click.stop="emit('delete-source-profile', profile.id)">删除</button>
+              <div class="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                <button type="button" class="ui-button ui-button-secondary shrink-0 whitespace-nowrap px-3 py-1.5 text-xs" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">切换</button>
+                <div class="flex flex-wrap justify-end gap-1">
+                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" @click.stop="renameSourceProfile(profile)">重命名</button>
+                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" @click.stop="duplicateSourceProfile(profile)">复制</button>
+                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">分享</button>
+                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" @click.stop="emit('delete-source-profile', profile.id)">删除</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1093,40 +1099,40 @@ function updateActiveSourceProfile() {
         </div>
       </Transition>
       <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
-        <div v-if="sourceProfilesExpanded" class="space-y-3 overflow-hidden p-4">
+        <div v-if="sourceProfilesExpanded" class="space-y-3 overflow-hidden border-t border-slate-100 p-4">
           <div class="flex gap-2">
             <input v-model="sourceProfileNameDraft" class="ui-field h-11 min-w-0 flex-1" placeholder="输入组名称" type="text" />
-            <button type="button" class="ui-button ui-button-primary h-11 px-3" @click.stop="createBlankSourceProfile">新建空白</button>
+            <button type="button" class="ui-button ui-button-primary h-11 shrink-0 whitespace-nowrap px-3" @click.stop="createBlankSourceProfile">新建空白</button>
           </div>
+          <button type="button" class="ui-button ui-button-secondary h-10 w-full whitespace-nowrap" @click.stop="updateActiveSourceProfile">更新并保存当前输入组</button>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" class="ui-button ui-button-secondary h-10 px-2.5 text-xs" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
+            <button type="button" class="ui-button ui-button-secondary h-10 whitespace-nowrap px-2.5 text-xs" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
               <PhShareNetwork size="15" />
               分享当前组
             </button>
-            <button type="button" class="ui-button ui-button-secondary h-10 px-2.5 text-xs" @click.stop="promptImportSourceShare">
+            <button type="button" class="ui-button ui-button-secondary h-10 whitespace-nowrap px-2.5 text-xs" @click.stop="promptImportSourceShare">
               <PhDownloadSimple size="15" />
               导入口令
             </button>
           </div>
-          <button type="button" class="ui-button ui-button-ghost h-11 w-full" @click.stop="updateActiveSourceProfile">更新并保存当前输入组</button>
           <div v-if="sourceProfiles.items.length > 0" class="space-y-2">
             <div v-for="profile in sourceProfiles.items" :key="profile.id" class="ui-card-subtle px-3 py-3">
-              <div class="flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
                     <p class="truncate text-sm font-medium text-slate-700">{{ profile.name }}</p>
-                    <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success">当前</span>
+                    <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success shrink-0">当前</span>
                   </div>
                   <p class="mt-1 truncate text-xs text-slate-400">保存时间：{{ sourceProfileSavedAt(profile) }}</p>
                   <p class="mt-1 truncate text-xs text-slate-500">{{ sourceProfileSourceCount(profile) }} · {{ sourceProfileSourceNames(profile) }}</p>
                 </div>
-                <button type="button" class="ui-button ui-button-ghost h-9 px-3" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">切换</button>
+                <button type="button" class="ui-button ui-button-secondary h-9 shrink-0 whitespace-nowrap px-3 text-xs" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">切换</button>
               </div>
-              <div class="mt-3 grid grid-cols-4 gap-1.5">
-                <button type="button" class="ui-button ui-button-ghost h-9 px-1.5 text-xs" @click.stop="renameSourceProfile(profile)">重命名</button>
-                <button type="button" class="ui-button ui-button-ghost h-9 px-1.5 text-xs" @click.stop="duplicateSourceProfile(profile)">复制</button>
-                <button type="button" class="ui-button ui-button-ghost h-9 px-1.5 text-xs" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">分享</button>
-                <button type="button" class="ui-button ui-button-ghost h-9 px-1.5 text-xs" @click.stop="emit('delete-source-profile', profile.id)">删除</button>
+              <div class="mt-3 grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2.5">
+                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" @click.stop="renameSourceProfile(profile)">重命名</button>
+                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" @click.stop="duplicateSourceProfile(profile)">复制</button>
+                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">分享</button>
+                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" @click.stop="emit('delete-source-profile', profile.id)">删除</button>
               </div>
             </div>
           </div>

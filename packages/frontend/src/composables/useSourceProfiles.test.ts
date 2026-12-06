@@ -253,11 +253,17 @@ describe("share / import source groups", () => {
     expect(token.startsWith("CFST1:")).toBe(true);
     expect(writeText).toHaveBeenCalledWith(token);
     expect(toasts[toasts.length - 1].tone).toBe("success");
+    expect(dialog.requestPrompt).toHaveBeenCalledWith(expect.objectContaining({ defaultValue: token }));
 
     writeText.mockRejectedValueOnce(new Error("clipboard blocked"));
     const fallbackToken = await api.shareSourceProfile();
     expect(fallbackToken.startsWith("CFST1:")).toBe(true);
+    expect(toasts[toasts.length - 1].tone).toBe("info");
     expect(dialog.requestPrompt).toHaveBeenCalledWith(expect.objectContaining({ defaultValue: fallbackToken }));
+
+    const emptyRes = await api.shareSourceProfile("missing-profile");
+    expect(emptyRes).toBe("");
+    expect(toasts[toasts.length - 1].tone).toBe("error");
   });
 
   it("importSharedSourceGroup creates a uniquely named new profile, switches to it, and marks baselines", async () => {

@@ -37,9 +37,9 @@ function decodeKind(code: unknown): SourceConfig["kind"] {
 }
 
 function sourceTarget(source: SourceConfig): string {
-  if (source.kind === "inline") return source.content.trim();
-  if (source.kind === "file") return source.path.trim();
-  return source.url.trim();
+  if (source.kind === "inline") return (source.content || "").trim();
+  if (source.kind === "file") return (source.path || "").trim();
+  return (source.url || "").trim();
 }
 
 function trimTupleTail<T extends unknown[]>(tuple: T, defaults: unknown[]): unknown[] {
@@ -76,10 +76,11 @@ async function compressDeflateRaw(raw: Uint8Array): Promise<Uint8Array | null> {
   }
   try {
     const stream = new CompressionStream("deflate-raw");
+    const readPromise = new Response(stream.readable).arrayBuffer();
     const writer = stream.writable.getWriter();
     await writer.write(new Uint8Array(raw));
     await writer.close();
-    const buffer = await new Response(stream.readable).arrayBuffer();
+    const buffer = await readPromise;
     return new Uint8Array(buffer);
   } catch {
     return null;
@@ -91,10 +92,11 @@ async function decompressDeflateRaw(compressed: Uint8Array): Promise<Uint8Array>
     throw new Error("当前运行环境不支持解压压缩口令。");
   }
   const stream = new DecompressionStream("deflate-raw");
+  const readPromise = new Response(stream.readable).arrayBuffer();
   const writer = stream.writable.getWriter();
   await writer.write(new Uint8Array(compressed));
   await writer.close();
-  const buffer = await new Response(stream.readable).arrayBuffer();
+  const buffer = await readPromise;
   return new Uint8Array(buffer);
 }
 
@@ -111,9 +113,10 @@ export async function encodeSourceShareToken(payload: SourceSharePayload): Promi
       continue;
     }
     const flags = (source.enabled !== false ? 1 : 0) | (source.colo_filter_mode === "deny" ? 2 : 0);
-    const sourceColo = source.colo_filter.trim() === groupColoFilter ? "" : source.colo_filter.trim();
-    const ipLimit = source.ip_limit > 0 ? Math.trunc(source.ip_limit) : -1;
-    compactSources.push(trimTupleTail([encodeKind(source.kind), target, source.name.trim(), flags, sourceColo, ipLimit], [0, "", "", 1, "", -1]) as CompactSourceTuple);
+    const rawColo = (source.colo_filter || "").trim();
+    const sourceColo = rawColo === groupColoFilter ? "" : rawColo;
+    const ipLimit = Number.isFinite(source.ip_limit) && source.ip_limit > 0 ? Math.trunc(source.ip_limit) : -1;
+    compactSources.push(trimTupleTail([encodeKind(source.kind), target, (source.name || "").trim(), flags, sourceColo, ipLimit], [0, "", "", 1, "", -1]) as CompactSourceTuple);
   }
 
   if (compactSources.length === 0) {
