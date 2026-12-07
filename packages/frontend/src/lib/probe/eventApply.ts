@@ -4,7 +4,7 @@ import { deriveTaskStateFromProbeEvent, type ProbeEventEnvelope } from "../bridg
 import { classifyProbeEventSequence } from "./eventSequence";
 import { asCount, asString } from "../app/valueCoerce";
 import { handleMcisProgress, handlePreprocessed, handleProgress, handleResumed } from "./eventApply/stage0";
-import { handleEdgeRejected, handleSpeed } from "./eventApply/speed";
+import { handleEdgeRejected, handleSpeed, handleUrlRotated } from "./eventApply/speed";
 import { handleExportCompleted, handleExportFailed, handlePartialExport } from "./eventApply/export";
 import { handleCancelled, handleCompleted, handleCooling, handleFailed } from "./eventApply/terminal";
 import { handleStageSummary } from "./eventApply/summary";
@@ -87,6 +87,9 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
       if (!handleSpeed(ctx, deps)) {
         return;
       }
+      break;
+    case "probe.url_rotated":
+      handleUrlRotated(ctx, deps);
       break;
     case "probe.edge_rejected":
       handleEdgeRejected(ctx, deps);

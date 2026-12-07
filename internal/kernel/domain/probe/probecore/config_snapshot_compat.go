@@ -56,6 +56,8 @@ var configSnapshotFieldAliases = map[string][]string{
 	"download_speed_metric":             {"downloadSpeedMetric"},
 	"download_speed_sample_interval_ms": {"downloadSpeedSampleIntervalMs"},
 	"download_time_seconds":             {"downloadTimeSeconds"},
+	"download_url_rotation_on_429":      {"downloadUrlRotationOn429", "downloadURLRotationOn429"},
+	"download_urls":                     {"downloadUrls", "downloadURLs"},
 	"download_warmup_seconds":           {"downloadWarmupSeconds"},
 	"event_throttle_ms":                 {"eventThrottleMs"},
 	"file_name":                         {"fileName"},
@@ -257,8 +259,20 @@ func applyConfigProbeCompat(snapshot map[string]any, probeSource map[string]any)
 			}
 		}
 	}
+	normalizeSnapshotDownloadURLs(probe)
 
 	snapshot["probe"] = probe
+}
+
+func normalizeSnapshotDownloadURLs(probe map[string]any) {
+	primaryURL := NormalizeProbeURLInput(configSnapshotStringValue(probe["url"], ""))
+	if primaryURL == "" || isLegacyDefaultFileTestURL(primaryURL) {
+		primaryURL = DefaultFileTestURL
+	}
+	rawList := configSnapshotStringSlice(probe["download_urls"])
+	normalizedList, _ := normalizeFileTestURLList(primaryURL, rawList)
+	probe["url"] = primaryURL
+	probe["download_urls"] = normalizedList
 }
 
 func applyConfigExportCompat(snapshot map[string]any, snapshotSource map[string]any, probeSource map[string]any) {

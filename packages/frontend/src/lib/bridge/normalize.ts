@@ -191,6 +191,15 @@ export function deriveTaskStateFromProbeEvent(event: ProbeEventEnvelope): Derive
     };
   }
 
+  if (event.event === "probe.url_rotated") {
+    const toURL = toStringValue(event.payload.to_url ?? event.payload.url);
+    return {
+      detail: toStringValue(event.payload.message) || (toURL ? `遇到 429 限流，测速地址已轮换为 ${toURL}。` : "遇到 429 限流，已轮换测速地址。"),
+      title: "测速地址已轮换",
+      tone: "running" as TaskTone,
+    };
+  }
+
   if (event.event === "probe.partial_export") {
     const written = toInteger(event.payload.written, 0);
     const targetPath = toStringValue(event.payload.target_path);

@@ -101,11 +101,15 @@ func edgeNoteForReason(reason string) string {
 }
 
 func (e *Engine) downloadHandlerAttempt(ip *net.IPAddr) downloadResult {
+	return e.downloadHandlerAttemptForURL(ip, e.CurrentDownloadURL())
+}
+
+func (e *Engine) downloadHandlerAttemptForURL(ip *net.IPAddr, targetURL string) downloadResult {
 	attempt := 1
 	stage := "stage3_get"
 	ipText := ip.String()
 	for {
-		result, err := e.downloadHandlerAttemptOnce(ip, attempt)
+		result, err := e.downloadHandlerAttemptForURLOnce(ip, attempt, targetURL)
 		if !errors.Is(err, errDownloadInterrupted) {
 			return result
 		}
@@ -167,8 +171,15 @@ func downloadTransportReadBufferSize(workerBufferBytes int) int {
 }
 
 func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downloadResult, error) {
+	return e.downloadHandlerAttemptForURLOnce(ip, attempt, e.CurrentDownloadURL())
+}
+
+func (e *Engine) downloadHandlerAttemptForURLOnce(ip *net.IPAddr, attempt int, targetURL string) (downloadResult, error) {
 	config := e.config
-	profile := e.downloadRequestProfile()
+	if targetURL == "" {
+		targetURL = e.CurrentDownloadURL()
+	}
+	profile := e.downloadRequestProfileForURL(targetURL)
 	parentCtx := e.context()
 	connectBudget := downloadConnectBudget(config)
 	attemptCtx, cancelAttempt := context.WithTimeout(parentCtx, connectBudget+config.Timeout)
@@ -199,13 +210,13 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 		ReadBufferSize:        downloadTransportReadBufferSize(e.downloadBufferSize()),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			lastRedirectURL.set(req.URL.String()) // 记录每次重定向的目标，以便在访问错误时输出
-			if !sameRequestOrigin(config.URL, req.URL.String()) {
+			if !sameRequestOrigin(targetURL, req.URL.String()) {
 				return http.ErrUseLastResponse
 			}
 			profile.Apply(req)
 			httpclient.ApplyNoCache(req)
 			if len(via) > 10 { // 限制最多重定向 10 次
-				e.debugRejectLogOnly(downloadDebugFields(ip, nil, 0, config.URL, req.URL.String(), "too_many_redirects", "文件测速重定向次数过多，淘汰该 IP。"))
+				e.debugRejectLogOnly(downloadDebugFields(ip, nil, 0, targetURL, req.URL.String(), "too_many_redirects", "文件测速重定向次数过多，淘汰该 IP。"))
 				return http.ErrUseLastResponse
 			}
 			if req.Header.Get("Referer") == defaultURL { // 当使用默认下载测速地址时，重定向不携带 Referer
@@ -216,13 +227,13 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 	})
 	defer httpclient.Close(client)
 
-	measurement := e.newDownloadMeasurement(ip, attempt)
+	measurement := e.newDownloadMeasurementForURL(ip, attempt, targetURL)
 	measurement.emitSample(0, true)
 	defer measurement.stopSampler()
 
 	probeCtx, cancelProbe := context.WithTimeout(attemptCtx, connectBudget)
 	defer cancelProbe()
-	rangeProbe, probeErr := e.probeDownloadRange(probeCtx, client, profile)
+	rangeProbe, probeErr := e.probeDownloadRange(probeCtx, client, profile, targetURL)
 	if probeErr != nil {
 		if errors.Is(probeErr, errDownloadInterrupted) {
 			if interrupted.Load() {
@@ -235,20 +246,28 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 		}
 		if statusErr := (downloadStatusError{}); errors.As(probeErr, &statusErr) {
 			if config.Debug {
-				e.printDownloadDebugInfo(ip, nil, statusErr.statusCode, config.URL, lastRedirectURL.get(), nil)
+				e.printDownloadDebugInfo(ip, nil, statusErr.statusCode, targetURL, lastRedirectURL.get(), nil)
 			}
 			if statusErr.statusCode == http.StatusTooManyRequests {
-				return invalidDownloadResultWithRetryAfter("rate_limited", true, statusErr.retryAfter), nil
+				res := invalidDownloadResultWithRetryAfter("rate_limited", true, statusErr.retryAfter)
+				res.url = targetURL
+				return res, nil
 			}
-			return invalidDownloadResult("status_mismatch", true), nil
+			res := invalidDownloadResult("status_mismatch", true)
+			res.url = targetURL
+			return res, nil
 		}
 		if contentErr := (downloadContentError{}); errors.As(probeErr, &contentErr) {
-			e.debugRejectLogOnly(downloadDebugFields(ip, nil, contentErr.statusCode, config.URL, lastRedirectURL.get(), contentErr.reason, "文件测速响应内容异常，淘汰该 IP。"))
-			return invalidDownloadResult(contentErr.reason, true), nil
+			e.debugRejectLogOnly(downloadDebugFields(ip, nil, contentErr.statusCode, targetURL, lastRedirectURL.get(), contentErr.reason, "文件测速响应内容异常，淘汰该 IP。"))
+			res := invalidDownloadResult(contentErr.reason, true)
+			res.url = targetURL
+			return res, nil
 		}
 		if requestErr := (downloadRequestCreateError{}); errors.As(probeErr, &requestErr) {
-			e.debugRejectLogOnly(downloadDebugFields(ip, requestErr.err, 0, config.URL, "", "request_create_failed", "文件测速请求创建失败，淘汰该 IP。"))
-			return invalidDownloadResult("request_create_failed", false), nil
+			e.debugRejectLogOnly(downloadDebugFields(ip, requestErr.err, 0, targetURL, "", "request_create_failed", "文件测速请求创建失败，淘汰该 IP。"))
+			res := invalidDownloadResult("request_create_failed", false)
+			res.url = targetURL
+			return res, nil
 		}
 		if attemptCtx.Err() != nil {
 			if interrupted.Load() {
@@ -260,9 +279,11 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 			return invalidDownloadResult("download_interrupted", true), nil
 		}
 		if config.Debug {
-			e.printDownloadDebugInfo(ip, probeErr, 0, config.URL, lastRedirectURL.get(), nil)
+			e.printDownloadDebugInfo(ip, probeErr, 0, targetURL, lastRedirectURL.get(), nil)
 		}
-		return invalidDownloadResult("get_error", true), nil
+		res := invalidDownloadResult("get_error", true)
+		res.url = targetURL
+		return res, nil
 	}
 
 	measureCtx, cancelMeasure := context.WithCancel(attemptCtx)
@@ -297,9 +318,9 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 	}
 
 	if rangeProbe.supported {
-		e.runDownloadRangeWorkers(measureCtx, client, profile, ip, measurement, rangeProbe, onTransferStart)
+		e.runDownloadRangeWorkers(measureCtx, client, profile, targetURL, ip, measurement, rangeProbe, onTransferStart)
 	} else {
-		e.runDownloadFullWorker(measureCtx, client, profile, ip, measurement, onTransferStart)
+		e.runDownloadFullWorker(measureCtx, client, profile, targetURL, ip, measurement, onTransferStart)
 	}
 	stopTimers()
 	if interrupted.Load() && attemptCtx.Err() != nil {
@@ -315,23 +336,30 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 		// 阶段汇总计数由 noteEdgeRejected 统一记账，避免 debugEvent 与 noteEdgeRejected 重复计数。
 		rejectCounted := false
 		if rejection, isEdge := newEdgeRejection("stage3_get", ip.String(), reason, ignored); isEdge {
-			e.debugRejectLogOnly(edgeRejectFields(e.config.URL, rejection))
+			e.debugRejectLogOnly(edgeRejectFields(targetURL, rejection))
 			e.noteEdgeRejected(rejection)
 			rejectCounted = true
 		}
 		if ignored {
-			return ignoredDownloadResult(reason), nil
+			res := ignoredDownloadResult(reason)
+			res.url = targetURL
+			return res, nil
 		}
 		// 未屏蔽的 403/1034 按普通失败处理：可重试，并计入连续失败冷却。
 		res := invalidDownloadResult(reason, true)
 		res.rejectCounted = rejectCounted
+		res.url = targetURL
 		return res, nil
 	}
 	if retryAfter, rateLimited := measurement.rateLimitRetryAfter(); rateLimited && !measurement.hasValidMeasurement() {
-		return invalidDownloadResultWithRetryAfter("rate_limited", true, retryAfter), nil
+		res := invalidDownloadResultWithRetryAfter("rate_limited", true, retryAfter)
+		res.url = targetURL
+		return res, nil
 	}
 	if reason := measurement.integrityFailureReason(); reason != "" {
-		return invalidDownloadResult(reason, true), nil
+		res := invalidDownloadResult(reason, true)
+		res.url = targetURL
+		return res, nil
 	}
 	elapsed := measurement.elapsed()
 	averageBytes, averageElapsed := measurement.measuredBytes(elapsed)
@@ -340,11 +368,17 @@ func (e *Engine) downloadHandlerAttemptOnce(ip *net.IPAddr, attempt int) (downlo
 	maxSpeed := measurement.maxSampleSpeedSnapshot()
 	if averageBytes <= 0 || averageElapsed <= 0 {
 		if measurement.bytesReadSnapshot() <= 0 {
-			return invalidDownloadResult("download_no_body_read", true), nil
+			res := invalidDownloadResult("download_no_body_read", true)
+			res.url = targetURL
+			return res, nil
 		}
-		return invalidDownloadResult("download_no_valid_measurement", true), nil
+		res := invalidDownloadResult("download_no_valid_measurement", true)
+		res.url = targetURL
+		return res, nil
 	}
-	return validDownloadResult(speed, maxSpeed, measurement.coloValue(), measurement.bytesReadSnapshot(), averageBytes, averageElapsed), nil
+	res := validDownloadResult(speed, maxSpeed, measurement.coloValue(), measurement.bytesReadSnapshot(), averageBytes, averageElapsed)
+	res.url = targetURL
+	return res, nil
 }
 
 type downloadStatusError struct {

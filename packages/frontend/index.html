@@ -9,8 +9,26 @@
       // 首帧启动画面与页面底色跟随上次已知主题（src/lib/surfaceTheme.ts 写入同一个 key），
       // 避免深色主题下先闪一帧浅色；真实主题由 src/App.vue 挂载后重新应用。
       try {
-        if (window.localStorage.getItem("cfst.surface-theme") === "dark") {
+        var cachedThemeMode = window.localStorage.getItem("cfst.theme-mode");
+        var cachedSurfaceTheme = window.localStorage.getItem("cfst.surface-theme");
+        var initialDark = false;
+        if (cachedThemeMode === "dark") {
+          initialDark = true;
+        } else if (cachedThemeMode === "auto_system_time") {
+          var media = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+          initialDark = media && media.media !== "not all" ? Boolean(media.matches) : cachedSurfaceTheme === "dark";
+        } else if (cachedThemeMode !== "light") {
+          if (cachedSurfaceTheme === "dark" || cachedSurfaceTheme === "light") {
+            initialDark = cachedSurfaceTheme === "dark";
+          } else {
+            var now = new Date();
+            var mins = (((now.getUTCHours() * 60 + now.getUTCMinutes() + 480) % 1440) + 1440) % 1440;
+            initialDark = mins >= 19 * 60 || mins < 7 * 60;
+          }
+        }
+        if (initialDark) {
           document.documentElement.dataset.theme = "dark";
+          document.documentElement.classList.add("dark");
         }
         if (window.Capacitor && typeof window.Capacitor.getPlatform === "function" && window.Capacitor.getPlatform() === "android") {
           document.documentElement.dataset.cfstAndroid = "true";

@@ -211,3 +211,112 @@ describe("inspectSource", () => {
     }
   });
 });
+
+describe("auto source name detection lifecycle", () => {
+  it("updates auto-detected names when URL changes and resets when cleared", () => {
+    const { deps, toasts } = makeDeps({ autoDetectSourceName: () => true });
+    const api = useSources(deps);
+    api.addSource("url");
+    const draft = api.sources.value[0];
+
+    draft.url = "https://bestcf.pages.dev/wetest/ipv4.txt";
+    api.syncDetectedSourceName(draft.id);
+    expect(draft.name).toBe("WeTest");
+
+    // 切换为其它优选源链接时，此前由系统自动识别的名称应同步更新。
+    draft.url = "https://bestcf.pages.dev/domain/Domain-Asia.txt";
+    api.syncDetectedSourceName(draft.id);
+    expect(draft.name).toBe("精选域名 亚洲");
+
+    // 同链接触发 syncDetectedSourceName 不弹重复 toast；blur 时才提示。
+    api.addSource("url");
+    const dup = api.sources.value[1];
+    dup.url = "https://bestcf.pages.dev/domain/Domain-Asia.txt";
+    api.syncDetectedSourceName(dup.id);
+    expect(toasts).toHaveLength(0);
+    api.applyDetectedSourceName(dup.id);
+    expect(toasts.some((t) => t.tone === "error" && t.message.includes("重复"))).toBe(true);
+
+    // 清空 URL 后，系统自动填入的名称回到默认占位名。
+    draft.url = "";
+    api.syncDetectedSourceName(draft.id);
+    expect(draft.name).toBe("输入源 1");
+  });
+
+  it("preserves manually edited names across URL edits until cleared", () => {
+    const { deps } = makeDeps({ autoDetectSourceName: () => true });
+    const api = useSources(deps);
+    api.addSource("url");
+    const draft = api.sources.value[0];
+
+    draft.url = "https://bestcf.pages.dev/wetest/ipv4.txt";
+    api.syncDetectedSourceName(draft.id);
+    expect(draft.name).toBe("WeTest");
+
+    // 用户手动改名后，再更换链接也不覆盖自定义名称。
+    draft.name = "我的主力源";
+    api.markSourceNameEdited(draft.id);
+    draft.url = "https://bestcf.pages.dev/uouin/all.txt";
+    api.applyDetectedSourceName(draft.id);
+    expect(draft.name).toBe("我的主力源");
+
+    // 清空手动名称后恢复自动识别。
+    draft.name = "";
+    api.markSourceNameEdited(draft.id);
+    api.syncDetectedSourceName(draft.id);
+    expect(draft.name).toBe("UOUIN");
+  });
+
+  it("skips auto-filling invalid or sub:// URLs and respects loaded custom names", () => {
+    const { deps } = makeDeps({ autoDetectSourceName: () => true });
+    const api = useSources(deps);
+    api.sources.value = [
+      {
+        colo_filter: "",
+        colo_filter_mode: "allow",
+        content: "",
+        enabled: true,
+        id: "loaded-custom",
+        ip_limit: -1,
+        ip_mode: "traverse",
+        kind: "url",
+        last_fetched_at: "",
+        last_fetched_count: 0,
+        name: "手工配置源",
+        path: "",
+        status_text: "",
+        url: "https://bestcf.pages.dev/wetest/ipv4.txt",
+      },
+      {
+        colo_filter: "",
+        colo_filter_mode: "allow",
+        content: "",
+        enabled: true,
+        id: "loaded-auto",
+        ip_limit: -1,
+        ip_mode: "traverse",
+        kind: "url",
+        last_fetched_at: "",
+        last_fetched_count: 0,
+        name: "WeTest",
+        path: "",
+        status_text: "",
+        url: "https://bestcf.pages.dev/wetest/ipv4.txt",
+      },
+    ];
+
+    api.sources.value[0].url = "https://bestcf.pages.dev/uouin/all.txt";
+    api.applyDetectedSourceName("loaded-custom");
+    expect(api.sources.value[0].name).toBe("手工配置源");
+
+    api.sources.value[1].url = "https://090227.pages.dev/bestcf?isp=ct&ips=50";
+    api.applyDetectedSourceName("loaded-auto");
+    expect(api.sources.value[1].name).toBe("CM 电信");
+
+    api.addSource("url");
+    const subDraft = api.sources.value[2];
+    subDraft.url = "sub://sub.cmliussss.net#CM";
+    api.applyDetectedSourceName(subDraft.id);
+    expect(subDraft.name).toBe("输入源 1");
+  });
+});

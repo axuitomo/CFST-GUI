@@ -247,8 +247,8 @@ func (s *Service) sourceResolver(cfg probecore.ProbeConfig) sourceparse.Resolver
 func sharedSourceContentLoadOptions() sources.SourceContentLoadOptions {
 	return sources.SourceContentLoadOptions{
 		BuildAttempts: func(primary string, source contracts.Source) []sources.RemoteSourceAttempt {
-			if cdn, ok := githubRawToJSDelivrURL(primary); ok && cdn != primary {
-				return []sources.RemoteSourceAttempt{{URL: primary}, {URL: cdn}}
+			if attempts := githubSourceAttempts(primary); len(attempts) > 0 {
+				return attempts
 			}
 			return []sources.RemoteSourceAttempt{{URL: primary}}
 		},
@@ -259,9 +259,41 @@ func sharedSourceContentLoadOptions() sources.SourceContentLoadOptions {
 			if used.URL == primary {
 				return nil
 			}
-			return []string{fmt.Sprintf("输入源 %s 已通过 jsDelivr CDN 兜底读取。", sources.SourceName(source))}
+			if parsed, err := url.Parse(used.URL); err == nil && strings.EqualFold(parsed.Host, "cdn.jsdelivr.net") {
+				return []string{fmt.Sprintf("输入源 %s 已通过 jsDelivr CDN 兜底读取。", sources.SourceName(source))}
+			}
+			return []string{fmt.Sprintf("输入源 %s 已自动切换至 GitHub Raw 地址读取。", sources.SourceName(source))}
 		},
 	}
+}
+
+func githubSourceAttempts(raw string) []sources.RemoteSourceAttempt {
+	if rawURL, cdnURL, ok := githubBlobToRawAndCDNURLs(raw); ok {
+		return []sources.RemoteSourceAttempt{{URL: rawURL}, {URL: cdnURL}}
+	}
+	if cdn, ok := githubRawToJSDelivrURL(raw); ok && cdn != raw {
+		return []sources.RemoteSourceAttempt{{URL: raw}, {URL: cdn}}
+	}
+	return nil
+}
+
+func githubBlobToRawAndCDNURLs(raw string) (string, string, bool) {
+	parsed, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(parsed.Host, "github.com") {
+		return "", "", false
+	}
+	segments := splitURLPath(parsed.Path)
+	if len(segments) < 5 || segments[2] != "blob" {
+		return "", "", false
+	}
+	owner, repo, branch := segments[0], segments[1], segments[3]
+	files := segments[4:]
+	if owner == "" || repo == "" || branch == "" || len(files) == 0 {
+		return "", "", false
+	}
+	rawURL := (&url.URL{Scheme: "https", Host: "raw.githubusercontent.com", Path: "/" + strings.Join(append([]string{owner, repo, branch}, files...), "/")}).String()
+	cdnURL := (&url.URL{Scheme: "https", Host: "cdn.jsdelivr.net", Path: "/gh/" + strings.Join(append([]string{owner, repo + "@" + branch}, files...), "/")}).String()
+	return rawURL, cdnURL, true
 }
 
 func githubRawToJSDelivrURL(raw string) (string, bool) {

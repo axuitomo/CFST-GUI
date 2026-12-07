@@ -31,7 +31,7 @@ export interface DesktopPlatformCapabilities {
 export interface AndroidPlatformCapabilities {
   invokeCommand<T = unknown>(method: string, args: unknown[] | null, code: string, unsupportedMessage: string): Promise<CommandResult<T | null>>;
   setBackIntercept?(enabled: boolean): Promise<void>;
-  setSurfaceTheme(dark: boolean): Promise<void>;
+  setSurfaceTheme(dark: boolean, followSystem?: boolean): Promise<void>;
   showNotification(title: string, body: string): Promise<CommandResult<unknown>>;
 }
 
@@ -48,6 +48,8 @@ export interface PlatformAdapter {
   getEventSubscriptionKey?(): Promise<string>;
   downloadExportedFile?(fileName: string, content: string, encoding: "utf8" | "base64", mimeType: string): void;
   setSessionRefreshHandler?(handler: (() => Promise<void>) | null): void;
+  getSystemDarkMode?(): Promise<boolean | null>;
+  subscribeSystemTheme?(handler: (dark: boolean) => void): () => void;
   readonly desktop?: DesktopPlatformCapabilities;
   readonly android?: AndroidPlatformCapabilities;
 }

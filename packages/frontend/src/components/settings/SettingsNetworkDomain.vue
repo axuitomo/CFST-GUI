@@ -155,7 +155,7 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? "配置�
           <button type="button" class="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-left" @click="settings.sourceAutoDetectName = !settings.sourceAutoDetectName">
             <span class="min-w-0">
               <span class="block text-sm font-medium text-slate-700">自动识别输入源名称</span>
-              <span class="text-xs text-slate-400">URL 来源会优先匹配内置来源表；手动填写过的名称不会被覆盖。</span>
+              <span class="text-xs text-slate-400">URL 来源会优先匹配内置来源表（覆盖优选域名、优选IP 与优选网站）并随链接变更自动更新；手动填写过的名称不会被覆盖。</span>
             </span>
             <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="settings.sourceAutoDetectName ? 'bg-primary' : 'bg-slate-300'">
               <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="settings.sourceAutoDetectName ? 'translate-x-5' : 'translate-x-0'"></span>

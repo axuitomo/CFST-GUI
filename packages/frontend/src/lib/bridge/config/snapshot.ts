@@ -17,6 +17,7 @@ import {
   normalizeExportOverwrite,
   normalizeExportPortPolicy,
   normalizeFileTestURL,
+  normalizeFileTestURLList,
   normalizeGitHubFormat,
   normalizeHTTPStatusCode,
   normalizePortPolicy,
@@ -96,6 +97,8 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
   const retryPolicy = isObject(probe.retry_policy) ? probe.retry_policy : isObject(probe.retryPolicy) ? probe.retryPolicy : {};
   const thresholds = toObjectRecord(probe.thresholds);
   const strategy = normalizeStrategy(probe.strategy);
+  const normalizedFileTestURL = normalizeFileTestURL(probe.url);
+  const normalizedFileTestURLs = normalizeFileTestURLList(normalizedFileTestURL, probe.download_urls ?? probe.downloadUrls ?? probe.downloadURLs);
   const testAll = toBoolean(probe.test_all ?? probe.testAll, false);
   const normalizedCloudflareRoutingRules = normalizeCloudflareRoutingRules(cloudflare.routing_rules ?? cloudflare.routingRules ?? uploadCloudflare.routing_rules ?? uploadCloudflare.routingRules);
   const normalizedCloudflareTopN = nonNegativeInteger(cloudflare.top_n ?? cloudflare.topN ?? uploadCloudflare.top_n ?? uploadCloudflare.topN, DEFAULT_CLOUDFLARE_UPLOAD_TOP_N);
@@ -272,6 +275,8 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       download_speed_metric: normalizeDownloadSpeedMetric(probe.download_speed_metric ?? probe.downloadSpeedMetric),
       download_speed_sample_interval_ms: downloadSpeedSampleIntervalMs(probe),
       download_time_seconds: downloadTimeSeconds(probe, timeouts),
+      download_url_rotation_on_429: toBoolean(probe.download_url_rotation_on_429 ?? probe.downloadUrlRotationOn429 ?? probe.downloadURLRotationOn429, true),
+      download_urls: normalizedFileTestURLs,
       download_warmup_seconds: nonNegativeInteger(probe.download_warmup_seconds ?? probe.downloadWarmupSeconds, 1),
       event_throttle_ms: positiveInteger(probe.event_throttle_ms ?? probe.eventThrottleMs, 100),
       host_header: toStringValue(probe.host_header ?? probe.hostHeader),
@@ -314,7 +319,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       ech: toBoolean(probe.ech ?? probe.echEnabled, true),
       ech_config: toStringValue(probe.ech_config ?? probe.echConfig),
       ech_domain: toStringValue(probe.ech_domain ?? probe.echDomain) || DEFAULT_ECH_DOMAIN,
-      url: normalizeFileTestURL(probe.url),
+      url: normalizedFileTestURL,
       user_agent: toStringValue(probe.user_agent ?? probe.userAgent) || "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:152.0) Gecko/20100101 Firefox/152.0",
     },
     source_ip_mode: sourceIPMode,

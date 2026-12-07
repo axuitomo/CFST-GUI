@@ -54,6 +54,14 @@ export function subscribeDroppedSources(handler: () => void): () => void {
   return getPlatformAdapter().desktop?.subscribeDroppedSources(handler) ?? (() => {});
 }
 
+export async function getPlatformSystemDarkMode(): Promise<boolean | null> {
+  return (await getPlatformAdapter().getSystemDarkMode?.()) ?? null;
+}
+
+export function subscribePlatformSystemTheme(handler: (dark: boolean) => void): () => void {
+  return getPlatformAdapter().subscribeSystemTheme?.(handler) ?? (() => {});
+}
+
 export function onPlatformSessionRefresh(handler: (() => Promise<void>) | null) {
   for (const adapter of Object.values(adapters)) {
     adapter.setSessionRefreshHandler?.(handler);

@@ -76,6 +76,7 @@ type downloadResult struct {
 	bytesRead        int64
 	measuredBytes    int64
 	measuredElapsed  time.Duration
+	url              string
 }
 
 func invalidDownloadResult(reason string, retryable bool) downloadResult {
@@ -230,6 +231,7 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 						"speed_mb_s":           result.speed / 1024 / 1024,
 						"threshold_speed_mb_s": thresholdSpeed / 1024 / 1024,
 						"total":                testNum,
+						"url":                  result.url,
 						"valid_measurement":    result.validMeasurement,
 					},
 					"ip":      item.IP.String(),
@@ -277,29 +279,46 @@ func (e *Engine) runDownloadHandlerWithRetry(ip *net.IPAddr) downloadResult {
 	stage := "stage3_get"
 	ipText := ip.String()
 	for attempt := 1; attempt <= e.retryAttemptLimit(); attempt++ {
-		e.checkPause(stage, ipText)
-		if e.isCanceled(stage, ipText) {
-			return result
-		}
-		if e.downloadHandlerResult != nil {
-			result = e.downloadHandlerResult(e, ip)
-		} else if e.downloadHandler != nil {
-			speed, colo := e.downloadHandler(e, ip)
-			result = downloadResult{
-				speed:            speed,
-				maxSpeed:         speed,
-				colo:             colo,
-				validMeasurement: true,
-				reason:           "download_measured",
+		triedURLs := make(map[string]struct{}, max(1, len(e.downloadURLs)))
+		for {
+			targetURL := e.CurrentDownloadURL()
+			triedURLs[targetURL] = struct{}{}
+			e.checkPause(stage, ipText)
+			if e.isCanceled(stage, ipText) {
+				return result
 			}
-		} else {
-			result = e.downloadHandlerAttempt(ip)
-		}
-		if e.isCanceled(stage, ipText) {
-			return result
-		}
-		if result.validMeasurement || !result.retryable {
-			return result
+			if e.downloadHandlerResult != nil {
+				result = e.downloadHandlerResult(e, ip)
+			} else if e.downloadHandler != nil {
+				speed, colo := e.downloadHandler(e, ip)
+				result = downloadResult{
+					speed:            speed,
+					maxSpeed:         speed,
+					colo:             colo,
+					validMeasurement: true,
+					reason:           "download_measured",
+				}
+			} else {
+				result = e.downloadHandlerAttemptForURL(ip, targetURL)
+			}
+			if result.url == "" {
+				result.url = targetURL
+			}
+			if e.isCanceled(stage, ipText) {
+				return result
+			}
+			if result.validMeasurement || !result.retryable {
+				return result
+			}
+			if result.reason == "rate_limited" && e.canRotateDownloadURL() {
+				if nextURL, switchedFrom, ok := e.rotateDownloadURLOn429(targetURL, triedURLs); ok {
+					if switchedFrom != "" {
+						e.notifyDownloadURLRotated(ipText, switchedFrom, nextURL)
+					}
+					continue
+				}
+			}
+			break
 		}
 		if attempt < e.retryAttemptLimit() {
 			if result.reason == "rate_limited" {

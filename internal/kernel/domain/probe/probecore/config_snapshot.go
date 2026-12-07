@@ -19,7 +19,7 @@ const (
 	DefaultGitHubExportPathTemplate       = "cfst-results/{date}/{time}-{task_id}.csv"
 	DefaultGitHubExportRepo               = ""
 	DefaultGitHubUploadTopN               = 20
-	DefaultThemeMode                      = "auto_system_time"
+	DefaultThemeMode                      = "auto_time"
 	DefaultThemeLightStart                = "07:00"
 	DefaultThemeDarkStart                 = "19:00"
 	DefaultUTCOffsetMinutes               = 8 * 60
@@ -80,7 +80,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		"debug_log_format":                  "",
 		"debug_log_mode":                    utils.DebugLogModeStructured,
 		"debug_log_verbosity":               utils.DebugLogVerbosityDetailed,
-		"disable_download":                  true,
+		"disable_download":                  false,
 		"download_buffer_kb":                256,
 		"download_success_limit":            0,
 		"download_get_concurrency":          1,
@@ -111,7 +111,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 			"stage2": 0,
 			"stage3": 100,
 		},
-		"strategy": "fast",
+		"strategy": "full",
 		"sni":      "",
 		"tcp_port": 443,
 		"test_all": false,
@@ -123,16 +123,18 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 			"stage1_ms": 1000,
 			"stage2_ms": 1200,
 		},
-		"trace_colo_mode":          task.TraceColoModeStandard,
-		"trace_url":                "",
-		"source_colo_filter_phase": SourceColoFilterPhasePrecheck,
-		"source_pool_limit":        DefaultSourcePoolLimit,
-		"doh_url":                  DefaultDoHURL,
-		"ech":                      true,
-		"ech_config":               "",
-		"ech_domain":               DefaultECHDomain,
-		"url":                      DefaultFileTestURL,
-		"user_agent":               httpcfg.DefaultUserAgent,
+		"trace_colo_mode":              task.TraceColoModeStandard,
+		"trace_url":                    "",
+		"source_colo_filter_phase":     SourceColoFilterPhasePrecheck,
+		"source_pool_limit":            DefaultSourcePoolLimit,
+		"doh_url":                      DefaultDoHURL,
+		"download_url_rotation_on_429": true,
+		"download_urls":                DefaultFileTestURLs(),
+		"ech":                          true,
+		"ech_config":                   "",
+		"ech_domain":                   DefaultECHDomain,
+		"url":                          DefaultFileTestURL,
+		"user_agent":                   httpcfg.DefaultUserAgent,
 	}
 	if options.IncludePortPolicy {
 		probe["port_policy"] = options.PortPolicy

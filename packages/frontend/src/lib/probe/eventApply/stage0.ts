@@ -53,7 +53,7 @@ export function handlePreprocessed(ctx: ProbeEventContext, deps: ProbeEventApply
 }
 
 export function handleProgress(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
-  const { task, taskSessionState, summary, mcisProgress, finishTaskAction, resetDownloadSpeedState, pushProcessTrace } = deps;
+  const { task, taskSessionState, summary, mcisProgress, downloadSpeedState, activeDownloadURL, finishTaskAction, resetDownloadSpeedState, pushProcessTrace } = deps;
   const { event, refreshProgressUI } = ctx;
   finishTaskAction("start");
   finishTaskAction("rerun");
@@ -61,6 +61,13 @@ export function handleProgress(ctx: ProbeEventContext, deps: ProbeEventApplyDeps
   taskSessionState.value = "active_runtime";
   mcisProgress.active = false;
   task.stage = asString(event.payload.stage) || "running";
+  const stageURL = asString(event.payload.url).trim();
+  if (task.stage === "stage3_get" && stageURL) {
+    downloadSpeedState.url = stageURL;
+    if (activeDownloadURL) {
+      activeDownloadURL.value = stageURL;
+    }
+  }
   const completed = asCount(event.payload.processed);
   if (refreshProgressUI) {
     summary.failed = asCount(event.payload.failed);

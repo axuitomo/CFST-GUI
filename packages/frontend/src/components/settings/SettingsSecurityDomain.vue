@@ -138,6 +138,7 @@ const notificationPermissionNeedsSettings = computed(() => props.androidNotifica
           <label>
             <span class="ui-label">重试最大次数</span>
             <input v-model.number="settings.probeRetryMaxAttempts" min="0" type="number" class="ui-field" />
+            <span class="mt-1 block text-xs text-slate-500">仅控制同地址失败后的额外重试次数；开启 429 轮换时，遇到 429 会直接切换下一测速地址重测，无需调大此项。</span>
           </label>
           <label>
             <span class="ui-label">重试退避 (ms)</span>
@@ -150,7 +151,11 @@ const notificationPermissionNeedsSettings = computed(() => props.androidNotifica
 
           <div class="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-500">
             <p v-if="maskedTokenHint" class="break-all">当前已加载脱敏 Token：{{ maskedTokenHint }}</p>
-            <p>冷却只对链路侧异常生效（毫秒级就返回的失败，如路由不可达、端口耗尽）；候选本身不通的超时不计入，文件测速阶段的失败也不参与冷却。重试对 TCP、追踪、文件测速三个阶段都生效；0 表示关闭对应保护。</p>
+            <p class="break-all">当前主用测速地址：<span class="font-mono text-slate-700">{{ settings.probeURL }}</span></p>
+            <p class="mt-1">
+              冷却只对链路侧异常生效（毫秒级就返回的失败，如路由不可达、端口耗尽）；候选本身不通的超时不计入，文件测速阶段的失败也不参与冷却。重试对 TCP、追踪、文件测速三个阶段生效（0 表示不做同地址额外重试）；文件测速开启 429 轮换时，遇到 429 会直接轮换下一个测速地址重测当前 IP，仅当全部地址均触发 429
+              时才按此重试次数与限流退避处理。
+            </p>
             <p v-if="platform === 'mobile'" class="mt-1">移动端长任务建议同时关闭厂商省电限制、自启动拦截和后台冻结，否则前台服务也可能被系统延迟回收。</p>
             <p class="mt-1">保存后 Wails 桌面端会把这些参数映射到当前 Go CFST 后端。</p>
             <p class="mt-1">若没有重新输入完整 Token，保存动作会被阻止，避免占位值覆盖本地配置。</p>

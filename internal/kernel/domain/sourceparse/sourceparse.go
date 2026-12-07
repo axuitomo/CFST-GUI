@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"golang.org/x/net/html"
 )
 
 const DefaultLookupTimeout = 3 * time.Second
@@ -56,6 +58,7 @@ type Result struct {
 	RawLineCount   int
 	Valid          []string
 	Warnings       []string
+	IsHTML         bool
 	// Truncated 表示因为 Limit 而跳过了仍在输入的候选，用于上层给出准确的截断提示。
 	Truncated bool
 }
@@ -64,6 +67,7 @@ type parseState struct {
 	domainCache map[string][]string
 	invalidSeen map[string]struct{}
 	opts        Options
+	isHTML      bool
 
 	domainLookupBudget    int
 	domainLookups         int
@@ -74,13 +78,19 @@ type parseState struct {
 }
 
 func Parse(raw string, opts Options) Result {
+	raw = strings.TrimPrefix(raw, "\ufeff")
+	isHTML := looksLikeHTML(raw)
+	if isHTML {
+		raw = extractHTMLText(raw)
+	}
 	normalized := strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(raw)
 	lines := strings.Split(normalized, "\n")
-	result := Result{RawLineCount: len(lines)}
+	result := Result{RawLineCount: len(lines), IsHTML: isHTML}
 	state := parseState{
 		domainCache:        make(map[string][]string),
 		invalidSeen:        make(map[string]struct{}),
 		opts:               opts,
+		isHTML:             isHTML,
 		domainLookupBudget: resolveDomainLookupBudget(opts),
 	}
 
@@ -114,8 +124,74 @@ func Parse(raw string, opts Options) Result {
 	}
 
 	result.Truncated = state.truncated
+	if isHTML && len(result.Valid) > 0 {
+		result.Warnings = append(result.Warnings, "检测到 HTML 网页响应，已自动跳过页面脚本与标签，仅提取其中的 IP/CIDR 候选。")
+	}
 	result.Warnings = append(result.Warnings, state.resolveBudgetWarnings()...)
 	return result
+}
+
+func looksLikeHTML(raw string) bool {
+	trimmed := strings.TrimSpace(strings.TrimPrefix(raw, "\ufeff"))
+	if !strings.HasPrefix(trimmed, "<") {
+		return false
+	}
+	sample := strings.ToLower(trimmed[:min(len(trimmed), 2048)])
+	return strings.HasPrefix(sample, "<!doctype html") ||
+		strings.HasPrefix(sample, "<html") ||
+		strings.Contains(sample, "<html") ||
+		strings.Contains(sample, "<head") ||
+		strings.Contains(sample, "<body")
+}
+
+func extractHTMLText(raw string) string {
+	tokenizer := html.NewTokenizer(strings.NewReader(raw))
+	var b strings.Builder
+	skipDepth := 0
+	for {
+		tt := tokenizer.Next()
+		switch tt {
+		case html.ErrorToken:
+			return b.String()
+		case html.StartTagToken:
+			nameBytes, _ := tokenizer.TagName()
+			if isIgnoredHTMLContainer(strings.ToLower(string(nameBytes))) {
+				skipDepth++
+				continue
+			}
+			b.WriteByte('\n')
+		case html.EndTagToken:
+			nameBytes, _ := tokenizer.TagName()
+			if isIgnoredHTMLContainer(strings.ToLower(string(nameBytes))) {
+				if skipDepth > 0 {
+					skipDepth--
+				}
+				continue
+			}
+			b.WriteByte('\n')
+		case html.SelfClosingTagToken:
+			if skipDepth == 0 {
+				b.WriteByte('\n')
+			}
+		case html.TextToken:
+			if skipDepth == 0 {
+				text := strings.TrimSpace(string(tokenizer.Text()))
+				if text != "" {
+					b.WriteString(text)
+					b.WriteByte('\n')
+				}
+			}
+		}
+	}
+}
+
+func isIgnoredHTMLContainer(tag string) bool {
+	switch tag {
+	case "head", "script", "style", "noscript", "template", "svg":
+		return true
+	default:
+		return false
+	}
 }
 
 func (state *parseState) contextCanceled() bool {
@@ -190,6 +266,10 @@ func parseLine(line string, state *parseState, result Result) ([]string, []strin
 		validIPCount++
 	}
 	if validIPCount > 0 {
+		return valid, invalid, ports, warnings, candidateCount
+	}
+	// HTML 页面正文里的标题/脚本文案不应按域名解析或记作非法 IP 噪声。
+	if state.isHTML {
 		return valid, invalid, ports, warnings, candidateCount
 	}
 
@@ -304,10 +384,23 @@ func stripHashPort(value string) (string, int, bool) {
 		return "", 0, false
 	}
 	host := strings.TrimSpace(matches[1])
-	if host == "" {
+	if host == "" || strings.Contains(host, "#") || hasExplicitPortPrefix(host) {
 		return "", 0, false
 	}
 	return host, port, true
+}
+
+func hasExplicitPortPrefix(host string) bool {
+	if _, portText, err := net.SplitHostPort(host); err == nil {
+		_, ok := parsePort(portText)
+		return ok
+	}
+	lastColon := strings.LastIndex(host, ":")
+	if lastColon > 0 && strings.Count(host, ":") == 1 {
+		_, ok := parsePort(host[lastColon+1:])
+		return ok
+	}
+	return false
 }
 
 func stripCIDRHashPort(value string, port int) (string, bool) {

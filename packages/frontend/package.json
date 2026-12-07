@@ -21,7 +21,7 @@
   "dependencies": {
     "@capacitor/core": "^8.6.2",
     "@phosphor-icons/vue": "^2.2.1",
-    "@wailsio/runtime": "3.2.0-nightly.20261103",
+    "@wailsio/runtime": "3.2.0-nightly.20261205",
     "motion-v": "^2.13.0",
     "vue": "3.6.0-rc.15"
   },

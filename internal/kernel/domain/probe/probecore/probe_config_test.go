@@ -19,6 +19,12 @@ func TestNormalizeProbeConfigReturnsDefaultForEmptyConfig(t *testing.T) {
 	if normalized.URL != DefaultFileTestURL {
 		t.Fatalf("URL = %q, want %q", normalized.URL, DefaultFileTestURL)
 	}
+	if !slices.Equal(normalized.DownloadURLs, DefaultFileTestURLs()) {
+		t.Fatalf("DownloadURLs = %#v, want %#v", normalized.DownloadURLs, DefaultFileTestURLs())
+	}
+	if !normalized.DownloadURLRotationOn429 {
+		t.Fatal("DownloadURLRotationOn429 = false, want true by default")
+	}
 	if normalized.TraceURL != "https://speed.cloudflare.com/cdn-cgi/trace" {
 		t.Fatalf("TraceURL = %q, want derived default trace URL", normalized.TraceURL)
 	}
@@ -62,8 +68,8 @@ func TestNormalizeProbeConfigStrategyAliasesAndUnknownWarning(t *testing.T) {
 	cfg := DefaultProbeConfig()
 	cfg.Strategy = "mystery"
 	normalized, warnings := NormalizeProbeConfig(cfg, ProbeConfigNormalizeOptions{})
-	if normalized.Strategy != "fast" {
-		t.Fatalf("Strategy = %q, want fast", normalized.Strategy)
+	if normalized.Strategy != "full" {
+		t.Fatalf("Strategy = %q, want full", normalized.Strategy)
 	}
 	if !probeConfigWarningsContain(warnings, "未知探测策略") {
 		t.Fatalf("warnings = %#v, missing unknown strategy warning", warnings)
@@ -408,5 +414,37 @@ func TestDefaultProbeConfigDownloadConcurrencyAndStage2Timeout(t *testing.T) {
 	normalizedCustom, _ := NormalizeProbeConfig(custom, ProbeConfigNormalizeOptions{})
 	if normalizedCustom.DownloadGetConcurrency != 2 {
 		t.Fatalf("custom DownloadGetConcurrency = %d, want 2", normalizedCustom.DownloadGetConcurrency)
+	}
+}
+
+func TestNormalizeProbeConfigDownloadURLsAndRotation(t *testing.T) {
+	cfg := DefaultProbeConfig()
+	cfg.URL = "https://st.net24.de5.net/512m"
+	cfg.DownloadURLs = []string{
+		"https://speed.cloudflare.com/__down?bytes=99999999",
+		"https://st.net24.de5.net/512m",
+		"https://speed.cloudflare.com/__down?bytes=99999999",
+		"://invalid",
+		"https://extra.example.com/100m",
+	}
+	cfg.DownloadURLRotationOn429 = false
+
+	normalized, warnings := NormalizeProbeConfig(cfg, ProbeConfigNormalizeOptions{})
+	wantURLs := []string{
+		"https://speed.cloudflare.com/__down?bytes=99999999",
+		"https://st.net24.de5.net/512m",
+		"https://extra.example.com/100m",
+	}
+	if !slices.Equal(normalized.DownloadURLs, wantURLs) {
+		t.Fatalf("DownloadURLs = %#v, want %#v", normalized.DownloadURLs, wantURLs)
+	}
+	if normalized.URL != "https://st.net24.de5.net/512m" {
+		t.Fatalf("URL = %q, want active URL kept", normalized.URL)
+	}
+	if normalized.DownloadURLRotationOn429 {
+		t.Fatal("DownloadURLRotationOn429 = true, want false when disabled")
+	}
+	if !probeConfigWarningsContain(warnings, "备用文件测速URL") {
+		t.Fatalf("warnings = %#v, want invalid backup URL warning", warnings)
 	}
 }

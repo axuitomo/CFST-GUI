@@ -47,7 +47,7 @@
     - heading "外观与自动主题" [level=3]:
       - img
       - text: ""
-    - text: 系统自动
+    - text: 时间自动 · UTC+08:00
     - img
   - group:
     - heading "COLO 词典" [level=3]:
@@ -103,7 +103,7 @@
     - heading "探测策略" [level=3]:
       - img
       - text: ""
-    - text: 极速模式
+    - text: 完整模式
     - img
   - group:
     - heading "域名解析平台配置" [level=3]:

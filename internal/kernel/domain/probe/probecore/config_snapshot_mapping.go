@@ -27,7 +27,7 @@ func ConfigSnapshotToProbeConfig(config map[string]any, options ConfigSnapshotOp
 	case "latency", "fast":
 		strategy = "fast"
 	default:
-		strategy = "fast"
+		strategy = "full"
 	}
 
 	cfg.Strategy = strategy
@@ -54,6 +54,10 @@ func ConfigSnapshotToProbeConfig(config map[string]any, options ConfigSnapshotOp
 	cfg.TCPPort = configSnapshotIntValue(firstConfigSnapshotNonNil(probe["tcp_port"], probe["tcpPort"]), cfg.TCPPort)
 	cfg.PortPolicy = configSnapshotStringValue(firstConfigSnapshotNonNil(probe["port_policy"], probe["portPolicy"]), cfg.PortPolicy)
 	cfg.URL = configSnapshotStringValue(probe["url"], cfg.URL)
+	if rawURLs := firstConfigSnapshotNonNil(probe["download_urls"], probe["downloadUrls"], probe["downloadURLs"]); rawURLs != nil {
+		cfg.DownloadURLs = configSnapshotStringSlice(rawURLs)
+	}
+	cfg.DownloadURLRotationOn429 = configSnapshotBoolValue(firstConfigSnapshotNonNil(probe["download_url_rotation_on_429"], probe["downloadUrlRotationOn429"], probe["downloadURLRotationOn429"]), cfg.DownloadURLRotationOn429)
 	cfg.TraceURL = configSnapshotStringValue(firstConfigSnapshotNonNil(probe["trace_url"], probe["traceUrl"]), cfg.TraceURL)
 	cfg.TraceColoMode = configSnapshotStringValue(firstConfigSnapshotNonNil(probe["trace_colo_mode"], probe["traceColoMode"]), cfg.TraceColoMode)
 	cfg.SourceColoFilterPhase = configSnapshotStringValue(firstConfigSnapshotNonNil(probe["source_colo_filter_phase"], probe["sourceColoFilterPhase"]), cfg.SourceColoFilterPhase)

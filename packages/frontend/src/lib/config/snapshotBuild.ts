@@ -3,7 +3,7 @@
 // 纯函数化：settings、DNS 提供商快照、源 IP 模式与源载荷由调用方注入；
 // App 保留同名薄包装，25 处调用点零改动。
 import { isMaskedTokenValue, type DNSProviderSnapshot, type ProbeStrategy } from "../bridge";
-import { DEFAULT_CLOUDFLARE_TTL, DEFAULT_DEBUG_LOG_FORMAT, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_LOSS_RATE, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
+import { DEFAULT_CLOUDFLARE_TTL, DEFAULT_DEBUG_LOG_FORMAT, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_LOSS_RATE, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
 import { boundedCount, clampedNumber, minimumCount, nonNegativeCount, nonNegativeNumber, normalizeDownloadHTTPProtocol, optionalNumberForPayload, positiveCount, schedulerDailyTimesFromText } from "../app/valueCoerce";
 import { normalizeUTCOffsetMinutes } from "../app/time";
 
@@ -42,10 +42,16 @@ export function canaryLevel2IntervalMinutesForSnapshot(settings: SettingsForm) {
 }
 
 export function buildConfigSnapshot<S extends { status_text: string }>(input: ConfigSnapshotInput<S>) {
-  const normalizedStrategy: ProbeStrategy = input.settings.probeStrategy === "full" ? "full" : "fast";
+  const normalizedStrategy: ProbeStrategy = input.settings.probeStrategy === "fast" ? "fast" : "full";
   const normalizedGitHubToken = input.settings.githubToken.trim();
   const githubProviderEnabled = Boolean(input.settings.githubOwner.trim() && input.settings.githubRepo.trim() && input.settings.githubBranch.trim() && input.settings.githubPathTemplate.trim() && normalizedGitHubToken && !isMaskedTokenValue(normalizedGitHubToken));
   const primaryCloudflareSnapshot = input.primaryCloudflareSnapshot;
+  const normalizedProbeURL = input.settings.probeURL.trim();
+  const listURLs = input.settings.probeDownloadURLs.map((entry) => entry.trim()).filter(Boolean);
+  const finalDownloadURLs = Array.from(new Set(normalizedProbeURL && !listURLs.includes(normalizedProbeURL) ? [normalizedProbeURL, ...listURLs] : listURLs));
+  if (finalDownloadURLs.length === 0) {
+    finalDownloadURLs.push(...DEFAULT_FILE_TEST_URLS);
+  }
   const cloudflareRoutingRules = primaryCloudflareSnapshot?.routing_rules ?? [];
   const cloudflareProviderEnabled = Boolean(primaryCloudflareSnapshot?.enabled);
   const githubConfig = {
@@ -147,6 +153,8 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       download_speed_metric: input.settings.probeDownloadSpeedMetric === "max" ? "max" : "average",
       download_speed_sample_interval_ms: positiveCount(input.settings.probeDownloadSpeedSampleIntervalMs, 1000),
       download_time_seconds: positiveCount(input.settings.probeDownloadTimeSeconds, 4),
+      download_url_rotation_on_429: input.settings.probeDownloadURLRotationOn429,
+      download_urls: finalDownloadURLs,
       download_warmup_seconds: nonNegativeCount(input.settings.probeDownloadWarmupSeconds, 1),
       event_throttle_ms: positiveCount(input.settings.probeEventThrottleMs, 100),
       host_header: input.settings.probeHostHeader.trim(),

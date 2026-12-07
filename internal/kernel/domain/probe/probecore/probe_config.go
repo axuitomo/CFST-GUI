@@ -17,6 +17,7 @@ const (
 	// DefaultFileTestURL 是 Cloudflare 官方测速端点，bytes 取端点允许的最大值 99999999：
 	// 该端点对 bytes>=100000000 的请求直接返回 403，减一后单次请求足够覆盖整个下载测速窗口。
 	DefaultFileTestURL              = "https://speed.cloudflare.com/__down?bytes=99999999"
+	DefaultBackupFileTestURL        = "https://st.net24.de5.net/512m"
 	SourceColoFilterPhasePrecheck   = "precheck"
 	DefaultMaxProbeTCPRoutines      = 1000
 	DefaultMaxProbeStage3Routines   = task.MaxDownloadRoutines
@@ -32,72 +33,74 @@ const (
 )
 
 type ProbeConfig struct {
-	Strategy                      string  `json:"strategy"`
-	Routines                      int     `json:"routines"`
-	MCISBudget                    int     `json:"mcisBudget"`
-	MCISConcurrency               int     `json:"mcisConcurrency"`
-	HeadRoutines                  int     `json:"headRoutines"`
-	PingTimes                     int     `json:"pingTimes"`
-	SkipFirstLatency              bool    `json:"skipFirstLatencySample"`
-	EventThrottleMS               int     `json:"eventThrottleMs"`
-	DownloadSpeedSampleIntervalMS int     `json:"downloadSpeedSampleIntervalMs"`
-	DownloadGetConcurrency        int     `json:"downloadGetConcurrency"`
-	DownloadBufferKB              int     `json:"downloadBufferKB"`
-	DownloadHTTPProtocol          string  `json:"downloadHTTPProtocol"`
-	DownloadSpeedMetric           string  `json:"downloadSpeedMetric"`
-	HeadTestCount                 int     `json:"headTestCount"`
-	Stage3Limit                   int     `json:"stage3Limit"`
-	Stage1TimeoutMS               int     `json:"stage1TimeoutMs"`
-	Stage2TimeoutMS               int     `json:"stage2TimeoutMs"`
-	Stage3Concurrency             int     `json:"stage3Concurrency"`
-	DownloadTimeSeconds           int     `json:"downloadTimeSeconds"`
-	DownloadWarmupSeconds         int     `json:"downloadWarmupSeconds"`
-	PortPolicy                    string  `json:"portPolicy"`
-	TCPPort                       int     `json:"tcpPort"`
-	URL                           string  `json:"url"`
-	TraceURL                      string  `json:"traceUrl"`
-	TraceColoMode                 string  `json:"traceColoMode"`
-	SourceColoFilterPhase         string  `json:"sourceColoFilterPhase"`
-	SourcePoolLimit               int     `json:"sourcePoolLimit"`
-	DoHURL                        string  `json:"dohUrl"`
-	ECH                           bool    `json:"ech"`
-	ECHConfigList                 string  `json:"echConfig"`
-	ECHDomain                     string  `json:"echDomain"`
-	UserAgent                     string  `json:"userAgent"`
-	HostHeader                    string  `json:"hostHeader"`
-	SNI                           string  `json:"sni"`
-	DownloadHostHeader            string  `json:"downloadHostHeader"`
-	DownloadSNI                   string  `json:"downloadSNI"`
-	VerifyTLSCertificate          bool    `json:"verifyTLSCertificate"`
-	RequestHeaders                string  `json:"requestHeaders"`
-	TraceStatusCode               int     `json:"traceStatusCode"`
-	TraceCFColo                   string  `json:"traceCFColo"`
-	TraceCFColoMode               string  `json:"traceCFColoMode"`
-	MaxDelayMS                    int     `json:"maxDelayMS"`
-	MinDelayMS                    int     `json:"minDelayMS"`
-	MaxLossRate                   float64 `json:"maxLossRate"`
-	MinSpeedMB                    float64 `json:"minSpeedMB"`
-	DownloadSuccessLimit          int     `json:"downloadSuccessLimit"`
-	PrintNum                      int     `json:"printNum"`
-	IPFile                        string  `json:"ipFile"`
-	IPText                        string  `json:"ipText"`
-	OutputFile                    string  `json:"outputFile"`
-	WriteOutput                   bool    `json:"writeOutput"`
-	ExportAppend                  bool    `json:"exportAppend"`
-	CSVEncoding                   string  `json:"csvEncoding"`
-	CSVPortPolicy                 string  `json:"csvPortPolicy"`
-	DisableDownload               bool    `json:"disableDownload"`
-	TestAll                       bool    `json:"testAll"`
-	RetryMaxAttempts              int     `json:"retryMaxAttempts"`
-	RetryBackoffMS                int     `json:"retryBackoffMs"`
-	CooldownFailures              int     `json:"cooldownFailures"`
-	CooldownMS                    int     `json:"cooldownMs"`
-	Debug                         bool    `json:"debug"`
-	DebugCaptureEnabled           bool    `json:"debugCaptureEnabled"`
-	DebugCaptureAddress           string  `json:"debugCaptureAddress"`
-	DebugLogMode                  string  `json:"debugLogMode"`
-	DebugLogFormat                string  `json:"debugLogFormat"`
-	DebugLogVerbosity             string  `json:"debugLogVerbosity"`
+	Strategy                      string   `json:"strategy"`
+	Routines                      int      `json:"routines"`
+	MCISBudget                    int      `json:"mcisBudget"`
+	MCISConcurrency               int      `json:"mcisConcurrency"`
+	HeadRoutines                  int      `json:"headRoutines"`
+	PingTimes                     int      `json:"pingTimes"`
+	SkipFirstLatency              bool     `json:"skipFirstLatencySample"`
+	EventThrottleMS               int      `json:"eventThrottleMs"`
+	DownloadSpeedSampleIntervalMS int      `json:"downloadSpeedSampleIntervalMs"`
+	DownloadGetConcurrency        int      `json:"downloadGetConcurrency"`
+	DownloadBufferKB              int      `json:"downloadBufferKB"`
+	DownloadHTTPProtocol          string   `json:"downloadHTTPProtocol"`
+	DownloadSpeedMetric           string   `json:"downloadSpeedMetric"`
+	HeadTestCount                 int      `json:"headTestCount"`
+	Stage3Limit                   int      `json:"stage3Limit"`
+	Stage1TimeoutMS               int      `json:"stage1TimeoutMs"`
+	Stage2TimeoutMS               int      `json:"stage2TimeoutMs"`
+	Stage3Concurrency             int      `json:"stage3Concurrency"`
+	DownloadTimeSeconds           int      `json:"downloadTimeSeconds"`
+	DownloadWarmupSeconds         int      `json:"downloadWarmupSeconds"`
+	PortPolicy                    string   `json:"portPolicy"`
+	TCPPort                       int      `json:"tcpPort"`
+	URL                           string   `json:"url"`
+	DownloadURLs                  []string `json:"downloadUrls"`
+	DownloadURLRotationOn429      bool     `json:"downloadUrlRotationOn429"`
+	TraceURL                      string   `json:"traceUrl"`
+	TraceColoMode                 string   `json:"traceColoMode"`
+	SourceColoFilterPhase         string   `json:"sourceColoFilterPhase"`
+	SourcePoolLimit               int      `json:"sourcePoolLimit"`
+	DoHURL                        string   `json:"dohUrl"`
+	ECH                           bool     `json:"ech"`
+	ECHConfigList                 string   `json:"echConfig"`
+	ECHDomain                     string   `json:"echDomain"`
+	UserAgent                     string   `json:"userAgent"`
+	HostHeader                    string   `json:"hostHeader"`
+	SNI                           string   `json:"sni"`
+	DownloadHostHeader            string   `json:"downloadHostHeader"`
+	DownloadSNI                   string   `json:"downloadSNI"`
+	VerifyTLSCertificate          bool     `json:"verifyTLSCertificate"`
+	RequestHeaders                string   `json:"requestHeaders"`
+	TraceStatusCode               int      `json:"traceStatusCode"`
+	TraceCFColo                   string   `json:"traceCFColo"`
+	TraceCFColoMode               string   `json:"traceCFColoMode"`
+	MaxDelayMS                    int      `json:"maxDelayMS"`
+	MinDelayMS                    int      `json:"minDelayMS"`
+	MaxLossRate                   float64  `json:"maxLossRate"`
+	MinSpeedMB                    float64  `json:"minSpeedMB"`
+	DownloadSuccessLimit          int      `json:"downloadSuccessLimit"`
+	PrintNum                      int      `json:"printNum"`
+	IPFile                        string   `json:"ipFile"`
+	IPText                        string   `json:"ipText"`
+	OutputFile                    string   `json:"outputFile"`
+	WriteOutput                   bool     `json:"writeOutput"`
+	ExportAppend                  bool     `json:"exportAppend"`
+	CSVEncoding                   string   `json:"csvEncoding"`
+	CSVPortPolicy                 string   `json:"csvPortPolicy"`
+	DisableDownload               bool     `json:"disableDownload"`
+	TestAll                       bool     `json:"testAll"`
+	RetryMaxAttempts              int      `json:"retryMaxAttempts"`
+	RetryBackoffMS                int      `json:"retryBackoffMs"`
+	CooldownFailures              int      `json:"cooldownFailures"`
+	CooldownMS                    int      `json:"cooldownMs"`
+	Debug                         bool     `json:"debug"`
+	DebugCaptureEnabled           bool     `json:"debugCaptureEnabled"`
+	DebugCaptureAddress           string   `json:"debugCaptureAddress"`
+	DebugLogMode                  string   `json:"debugLogMode"`
+	DebugLogFormat                string   `json:"debugLogFormat"`
+	DebugLogVerbosity             string   `json:"debugLogVerbosity"`
 }
 
 type ProbeConfigNormalizeOptions struct {
@@ -107,7 +110,7 @@ type ProbeConfigNormalizeOptions struct {
 
 func DefaultProbeConfig() ProbeConfig {
 	return ProbeConfig{
-		Strategy:                      "fast",
+		Strategy:                      "full",
 		MCISBudget:                    0,
 		MCISConcurrency:               0,
 		Routines:                      200,
@@ -130,6 +133,8 @@ func DefaultProbeConfig() ProbeConfig {
 		PortPolicy:                    PortPolicyFixedGlobal,
 		TCPPort:                       443,
 		URL:                           DefaultFileTestURL,
+		DownloadURLs:                  DefaultFileTestURLs(),
+		DownloadURLRotationOn429:      true,
 		TraceURL:                      "",
 		TraceColoMode:                 task.TraceColoModeStandard,
 		SourceColoFilterPhase:         SourceColoFilterPhasePrecheck,
@@ -159,7 +164,7 @@ func DefaultProbeConfig() ProbeConfig {
 		ExportAppend:                  false,
 		CSVEncoding:                   utils.CSVEncodingUTF8,
 		CSVPortPolicy:                 utils.CSVPortPolicySeparateColumn,
-		DisableDownload:               true,
+		DisableDownload:               false,
 		TestAll:                       false,
 		RetryMaxAttempts:              0,
 		RetryBackoffMS:                0,
@@ -326,6 +331,11 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 	if isLegacyDefaultFileTestURL(cfg.URL) {
 		cfg.URL = def.URL
 	}
+	normalizedDownloadURLs, invalidDownloadURLs := normalizeFileTestURLList(cfg.URL, cfg.DownloadURLs)
+	for _, badURL := range invalidDownloadURLs {
+		warn("备用文件测速URL %q 无效，已忽略。", badURL)
+	}
+	cfg.DownloadURLs = normalizedDownloadURLs
 	cfg.TraceURL = NormalizeProbeURLInput(cfg.TraceURL)
 	switch phase := strings.ToLower(strings.TrimSpace(cfg.SourceColoFilterPhase)); phase {
 	case "", SourceColoFilterPhasePrecheck, "cloudflare-colos", "cloudflare_colos", "colo", "dictionary":
@@ -398,6 +408,13 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 	}
 	if warning := CleartextDownloadURLWarning(runtime.GOOS, cfg.URL); warning != "" {
 		warnings = append(warnings, warning)
+	}
+	if cfg.DownloadURLRotationOn429 {
+		for _, candidateURL := range cfg.DownloadURLs {
+			if warning := CleartextDownloadURLWarning(runtime.GOOS, candidateURL); warning != "" {
+				warnings = append(warnings, warning)
+			}
+		}
 	}
 	if strings.TrimSpace(cfg.UserAgent) == "" {
 		warn("User-Agent 不能为空，已改为默认值。")
@@ -582,6 +599,54 @@ func IsTraceProbeURL(rawURL string) bool {
 		return false
 	}
 	return strings.EqualFold(strings.TrimRight(parsed.EscapedPath(), "/"), "/cdn-cgi/trace")
+}
+
+func DefaultFileTestURLs() []string {
+	return []string{DefaultFileTestURL, DefaultBackupFileTestURL}
+}
+
+func normalizeFileTestURLList(primaryURL string, rawURLs []string) ([]string, []string) {
+	cleaned := make([]string, 0, len(rawURLs)+2)
+	invalid := make([]string, 0)
+	seen := make(map[string]struct{}, len(rawURLs)+2)
+	addValid := func(raw string, recordInvalid bool) {
+		candidate := NormalizeProbeURLInput(raw)
+		if candidate == "" {
+			return
+		}
+		if isLegacyDefaultFileTestURL(candidate) {
+			candidate = DefaultFileTestURL
+		}
+		if !IsValidProbeURL(candidate) {
+			if recordInvalid {
+				invalid = append(invalid, candidate)
+			}
+			return
+		}
+		if _, exists := seen[candidate]; exists {
+			return
+		}
+		seen[candidate] = struct{}{}
+		cleaned = append(cleaned, candidate)
+	}
+	for _, entry := range rawURLs {
+		addValid(entry, true)
+	}
+	if len(cleaned) == 0 {
+		if primaryURL == "" || primaryURL == DefaultFileTestURL || primaryURL == DefaultBackupFileTestURL {
+			for _, entry := range DefaultFileTestURLs() {
+				addValid(entry, false)
+			}
+		} else {
+			addValid(primaryURL, false)
+		}
+	}
+	if primaryURL != "" && IsValidProbeURL(primaryURL) {
+		if _, exists := seen[primaryURL]; !exists {
+			cleaned = append([]string{primaryURL}, cleaned...)
+		}
+	}
+	return cleaned, invalid
 }
 
 func NormalizeProbeURLInput(rawURL string) string {

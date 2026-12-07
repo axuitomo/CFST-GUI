@@ -359,9 +359,10 @@ func (s *Service) configureStageProgress(engine *task.Engine, base task.Hooks, t
 	case probecore.StageDownload:
 		hooks.DownloadProgress = func(processed, qualified, _ int) {
 			failed := max(0, processed-qualified)
-			s.emitProbeProgress(taskID, info.Stage, processed, qualified, failed, info.Total, qualifiedTarget)
+			s.emitProbeProgressWithURL(taskID, info.Stage, processed, qualified, failed, info.Total, qualifiedTarget, engine.CurrentDownloadURL())
 		}
 		hooks.DownloadSpeedSample = func(sample task.DownloadSpeedSample) { s.emitProbeSpeed(taskID, sample) }
+		hooks.DownloadURLRotated = func(rotation task.DownloadURLRotation) { s.emitDownloadURLRotated(taskID, rotation) }
 	}
 	engine.SetHooks(hooks)
 }
@@ -370,10 +371,12 @@ func (s *Service) beforeProbeStage(engine *task.Engine, cfg probecore.ProbeConfi
 	engine.CheckPause(info.Stage, "")
 	if info.Stage != probecore.StageDownload || info.Total > 0 {
 		qualifiedTarget := 0
+		activeURL := ""
 		if info.Stage == probecore.StageDownload {
 			qualifiedTarget = cfg.DownloadSuccessLimit
+			activeURL = engine.CurrentDownloadURL()
 		}
-		s.emitProbeProgress(taskID, info.Stage, 0, 0, 0, info.Total, qualifiedTarget)
+		s.emitProbeProgressWithURL(taskID, info.Stage, 0, 0, 0, info.Total, qualifiedTarget, activeURL)
 	}
 	s.DebugLogger().Event("stage.start", map[string]any{"counts": map[string]any{"input": info.Input, "total": info.Total}, "message": "开始探测阶段。", "stage": info.Stage, "task_id": taskID, "config": debugProbeConfigSummary(cfg)})
 }

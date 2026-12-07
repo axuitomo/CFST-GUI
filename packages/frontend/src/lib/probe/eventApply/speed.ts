@@ -4,7 +4,7 @@ import { downloadSpeedRowTtlMs, upsertDownloadSpeedRow } from "../../results/dow
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): boolean {
-  const { task, taskSessionState, finishTaskAction, downloadSpeedState, downloadSpeedRows, activeDownloadConcurrency, activeDownloadSampleIntervalMs, activeMinDownloadMBs, resetDownloadSpeedState, ensureDownloadSpeedRowPruneTimer, updateDownloadSpeedTrace } = deps;
+  const { task, taskSessionState, finishTaskAction, downloadSpeedState, downloadSpeedRows, activeDownloadConcurrency, activeDownloadSampleIntervalMs, activeDownloadURL, activeMinDownloadMBs, resetDownloadSpeedState, ensureDownloadSpeedRowPruneTimer, updateDownloadSpeedTrace } = deps;
   const { event } = ctx;
   finishTaskAction("start");
   finishTaskAction("rerun");
@@ -27,6 +27,7 @@ export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): 
   const elapsedMs = asCount(event.payload.elapsed_ms, 0);
   const colo = asString(event.payload.colo).trim();
   const port = asCount(event.payload.port ?? event.payload.test_port, 0);
+  const sampleURL = asString(event.payload.url).trim();
   const hasReadyFlag = currentReadyValue !== undefined || averageReadyValue !== undefined;
   const isInitialEmptySample = elapsedMs === 0 && bytesRead === 0 && ((hasReadyFlag && !currentReady && !averageReady) || (!hasReadyFlag && currentSpeed === 0 && averageSpeed === 0 && !downloadSpeedState.ip));
   if (isInitialEmptySample) {
@@ -49,6 +50,12 @@ export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): 
   downloadSpeedState.elapsedMs = elapsedMs;
   downloadSpeedState.ip = ip;
   downloadSpeedState.port = port;
+  if (sampleURL) {
+    downloadSpeedState.url = sampleURL;
+    if (activeDownloadURL) {
+      activeDownloadURL.value = sampleURL;
+    }
+  }
   const rowNow = Date.now();
   upsertDownloadSpeedRow(
     downloadSpeedRows,
@@ -90,4 +97,24 @@ export function handleEdgeRejected(ctx: ProbeEventContext, deps: ProbeEventApply
       ts: event.ts,
     });
   }
+}
+
+export function handleUrlRotated(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
+  const { activeDownloadURL, downloadSpeedState, pushProcessTrace } = deps;
+  const { event } = ctx;
+  const fromURL = asString(event.payload.from_url).trim();
+  const toURL = asString(event.payload.to_url ?? event.payload.url).trim();
+  if (toURL) {
+    downloadSpeedState.url = toURL;
+    if (activeDownloadURL) {
+      activeDownloadURL.value = toURL;
+    }
+  }
+  pushProcessTrace({
+    detail: asString(event.payload.message).trim() || (fromURL && toURL ? `文件测速遇到 429 限流，测速地址已从 ${fromURL} 轮换为 ${toURL}。` : `文件测速遇到 429 限流，已轮换测速地址为 ${toURL || "下一个地址"}。`),
+    stage: asString(event.payload.stage).trim() || "stage3_get",
+    title: "测速地址轮换",
+    tone: "warning",
+    ts: event.ts,
+  });
 }

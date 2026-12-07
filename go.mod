@@ -8,7 +8,7 @@ require (
 	github.com/getlantern/systray v1.2.2
 	github.com/go-ole/go-ole v1.3.0
 	github.com/quic-go/quic-go v0.65.0
-	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261103
+	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
 	golang.org/x/mobile v0.0.0-20261117202452-47699113848a
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0

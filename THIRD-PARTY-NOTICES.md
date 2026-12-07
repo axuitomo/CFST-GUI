@@ -32,7 +32,7 @@ Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/bu
 | @vueuse/core | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
 | @vueuse/metadata | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
 | @vueuse/shared | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
-| @wailsio/runtime | 3.2.0-nightly.20261103 | MIT | Frontend runtime | The Wails Team |
+| @wailsio/runtime | 3.2.0-nightly.20261205 | MIT | Frontend runtime | The Wails Team |
 | csstype | 3.2.3 | MIT | Frontend runtime | Fredrik Nicol <fredrik.nicol@gmail.com> |
 | entities | 7.0.1 | BSD-2-Clause | Frontend runtime | Felix Boehm <me@feedic.com> |
 | estree-walker | 2.0.2 | MIT | Frontend runtime | Rich Harris |
@@ -156,7 +156,7 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | github.com/oxtoacart/bpool | v0.0.0-20190530202638-03653db5a59c | Windows desktop/installer | github.com/oxtoacart/bpool/LICENSE |
 | github.com/quic-go/qpack | v0.6.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/quic-go/qpack/LICENSE.md |
 | github.com/quic-go/quic-go | v0.65.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
-| github.com/wailsapp/wails/v3 | v3.2.0-nightly.20261103 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/wailsapp/wails/v3/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE, github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE, github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE |
+| github.com/wailsapp/wails/v3 | v3.2.0-nightly.20261205 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/wailsapp/wails/v3/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE, github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE, github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE |
 | go.opentelemetry.io/auto/sdk | v1.2.1 | Windows desktop/installer | go.opentelemetry.io/auto/sdk/LICENSE |
 | go.opentelemetry.io/otel | v1.47.0 | Windows desktop/installer | go.opentelemetry.io/otel/LICENSE |
 | go.opentelemetry.io/otel/log | v1.47.0 | Windows desktop/installer | go.opentelemetry.io/otel/log/LICENSE |
@@ -402,7 +402,7 @@ SOFTWARE.
 
 ### Go module license, Go module supplemental license/notice, MIT
 
-Source files: `@wailsio/runtime@3.2.0-nightly.20261103 (Wails LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/LICENSE; Windows desktop/installer)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop arm64)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop)`
+Source files: `@wailsio/runtime@3.2.0-nightly.20261205 (Wails LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE; Windows desktop/installer)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop arm64)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop)`
 
 ````text
 MIT License
@@ -2900,7 +2900,7 @@ The quic-go project reserves the right to revoke this authorization at any time 
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE; Windows desktop/installer)`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE; Windows desktop/installer)`
 
 ````text
 MIT License
@@ -2928,7 +2928,7 @@ SOFTWARE.
 
 ### Go module supplemental license/notice
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE)`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE)`
 
 ````text
 MIT License
@@ -2956,7 +2956,7 @@ SOFTWARE.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE; Windows desktop/installer)`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE; Windows desktop/installer)`
 
 ````text
 ISC License (ISC)
@@ -2979,7 +2979,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 ### Go module inline license
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103/internal/assetserver/ringqueue.go`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/internal/assetserver/ringqueue.go`
 
 ````text
 // Code from https://github.com/erikdubbelboer/ringqueue
@@ -3010,7 +3010,7 @@ SOFTWARE.
 
 ### Go module inline license
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103/internal/webview2/pkg/edge/guid.go`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103/internal/webview2/pkg/webview2/com.go`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261103/pkg/w32/guid.go`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/internal/webview2/pkg/edge/guid.go`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/internal/webview2/pkg/webview2/com.go`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/pkg/w32/guid.go`
 
 ````text
 // This code has been adapted from: https://github.com/go-ole/go-ole

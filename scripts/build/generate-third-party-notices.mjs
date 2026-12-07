@@ -67,7 +67,7 @@ function addPackageFiles(entry, scope) {
     const files = walkLegalFiles(packageDir);
     const legalPaths = files.length > 0
       ? files
-      : entry.name === "@wailsio/runtime" && version === "3.2.0-nightly.20261103"
+      : entry.name === "@wailsio/runtime" && version === "3.2.0-nightly.20261205"
         ? [{ relativePath: "Wails LICENSE", path: path.join(root, "scripts/build/licenses/wails-runtime-MIT.txt") }]
         : [];
     if (legalPaths.length === 0) throw new Error(`No license or notice file found for ${entry.name}@${version}`);

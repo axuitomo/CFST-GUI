@@ -15,8 +15,12 @@ func (e *Engine) currentRequestProfile() httpcfg.Profile {
 }
 
 func (e *Engine) downloadRequestProfile() httpcfg.Profile {
+	return e.downloadRequestProfileForURL(e.CurrentDownloadURL())
+}
+
+func (e *Engine) downloadRequestProfileForURL(targetURL string) httpcfg.Profile {
 	hostHeader, sni := e.customAuthority(e.config.DownloadHostHeader, e.config.DownloadSNI)
-	if sameRequestAuthority(e.config.URL, e.config.TraceURL) {
+	if sameRequestAuthority(targetURL, e.config.TraceURL) {
 		genericHostHeader, genericSNI := e.customAuthority(e.config.HostHeader, e.config.SNI)
 		if hostHeader == "" {
 			hostHeader = genericHostHeader
@@ -25,7 +29,7 @@ func (e *Engine) downloadRequestProfile() httpcfg.Profile {
 			sni = genericSNI
 		}
 	}
-	return e.requestProfile(e.config.URL, hostHeader, sni)
+	return e.requestProfile(targetURL, hostHeader, sni)
 }
 
 // customAuthority 返回生效的自定义 Host/SNI。自定义功能默认关闭：关闭时忽略填入的值，

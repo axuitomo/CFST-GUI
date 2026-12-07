@@ -20,7 +20,7 @@ CLI 模式与 CFST 兼容参数已移除：传入 `--cli` 或其他 flag 会以�
 首次开发建议先安装 Wails CLI，并安装前端依赖：
 
 ```bash
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261103
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
 pnpm --dir packages/frontend install
 wails3 generate bindings -d packages/frontend/bindings ./apps/desktop
 pnpm --dir packages/frontend dev

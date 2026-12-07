@@ -125,6 +125,8 @@ export interface SettingsForm {
   probeDownloadSpeedMetric: DownloadSpeedMetric;
   probeDownloadSpeedSampleIntervalMs: number;
   probeDownloadTimeSeconds: number;
+  probeDownloadURLRotationOn429: boolean;
+  probeDownloadURLs: string[];
   probeDownloadWarmupSeconds: number;
   probeEventThrottleMs: number;
   probeHostHeader: string;
@@ -197,6 +199,8 @@ export interface SettingsForm {
 
 export const DEFAULT_PROBE_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:152.0) Gecko/20100101 Firefox/152.0";
 export const DEFAULT_FILE_TEST_URL = "https://speed.cloudflare.com/__down?bytes=99999999";
+export const DEFAULT_BACKUP_FILE_TEST_URL = "https://st.net24.de5.net/512m";
+export const DEFAULT_FILE_TEST_URLS = [DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL] as const;
 export const DEFAULT_DOH_URL = "https://dns.alidns.com/dns-query";
 export const DEFAULT_ECH_DOMAIN = "cloudflare-ech.com";
 export const DEFAULT_DEBUG_LOG_FORMAT = "{ts} [{level}] {event} task={task_id} stage={stage} {message}";
@@ -223,6 +227,16 @@ export function deriveTraceURL(rawURL: string) {
   } catch {
     return "";
   }
+}
+
+export function reorderFileTestURLs(urls: readonly string[], fromIndex: number, toIndex: number): string[] {
+  if (fromIndex < 0 || toIndex < 0 || fromIndex >= urls.length || toIndex >= urls.length || fromIndex === toIndex) {
+    return [...urls];
+  }
+  const next = [...urls];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
 }
 
 // 设置表单默认值：每次调用返回全新对象，供 reactive() 初始化使用。
@@ -291,7 +305,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     probeDebugLogFormat: "",
     probeDebugLogMode: "structured",
     probeDebugLogVerbosity: "detailed",
-    probeDisableDownload: true,
+    probeDisableDownload: false,
     probeConcurrencyStage1: 200,
     probeConcurrencyStage2: 6,
     probeConcurrencyStage3: 1,
@@ -306,6 +320,8 @@ export function createDefaultSettingsForm(): SettingsForm {
     probeDownloadSpeedMetric: "average",
     probeDownloadSpeedSampleIntervalMs: 1000,
     probeDownloadTimeSeconds: 4,
+    probeDownloadURLRotationOn429: true,
+    probeDownloadURLs: [...DEFAULT_FILE_TEST_URLS],
     probeDownloadWarmupSeconds: 1,
     probeEventThrottleMs: 100,
     probeHostHeader: "",
@@ -325,7 +341,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     probeStageLimitStage3: 10,
     probeMCISBudget: 0,
     probeMCISConcurrency: 0,
-    probeStrategy: "fast",
+    probeStrategy: "full",
     probeTcpPort: 443,
     probeTimeoutStage1Ms: 1000,
     probeTimeoutStage2Ms: 1200,
@@ -366,7 +382,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     sourceAutoDetectName: true,
     themeDarkStart: "19:00",
     themeLightStart: "07:00",
-    themeMode: "auto_system_time",
+    themeMode: "auto_time",
     utcOffsetMinutes: DEFAULT_UTC_OFFSET_MINUTES,
     webdavEnabled: false,
     webdavLastBackupAt: "",

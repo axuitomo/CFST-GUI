@@ -27,8 +27,8 @@ export async function setKeepAliveEnabled(enabled: boolean) {
 }
 
 /** 把当前主题同步给 Android 原生窗口与 WebView 底色；其他运行环境直接跳过。 */
-export async function setAndroidSurfaceTheme(dark: boolean): Promise<void> {
-  await getPlatformAdapter().android?.setSurfaceTheme(dark);
+export async function setAndroidSurfaceTheme(dark: boolean, followSystem?: boolean): Promise<void> {
+  await getPlatformAdapter().android?.setSurfaceTheme(dark, followSystem);
 }
 
 /** 同步 Android 预测性返回拦截开关，仅在有浮层/非首页时开启。 */

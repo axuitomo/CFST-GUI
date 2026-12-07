@@ -18,6 +18,14 @@ type DownloadSpeedSample struct {
 	MeasuredElapsedMS int64
 	TransferComplete  bool
 	Attempt           int
+	URL               string
+}
+
+type DownloadURLRotation struct {
+	Stage   string
+	IP      string
+	FromURL string
+	ToURL   string
 }
 
 const DownloadSpeedSampleStage = "stage3_get"

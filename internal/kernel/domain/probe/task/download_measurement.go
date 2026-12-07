@@ -22,6 +22,7 @@ type downloadMeasurement struct {
 	engine            *Engine
 	ip                *net.IPAddr
 	attempt           int
+	url               string
 	started           bool
 	startedAt         time.Time
 	mu                sync.Mutex
@@ -53,10 +54,15 @@ func (m *downloadMeasurement) probeEngine() *Engine {
 }
 
 func (e *Engine) newDownloadMeasurement(ip *net.IPAddr, attempt int) *downloadMeasurement {
+	return e.newDownloadMeasurementForURL(ip, attempt, e.CurrentDownloadURL())
+}
+
+func (e *Engine) newDownloadMeasurementForURL(ip *net.IPAddr, attempt int, targetURL string) *downloadMeasurement {
 	return &downloadMeasurement{
 		engine:  e,
 		ip:      ip,
 		attempt: attempt,
+		url:     targetURL,
 	}
 }
 
@@ -345,6 +351,7 @@ func (m *downloadMeasurement) emitSample(elapsed time.Duration, force bool) {
 		MeasuredElapsedMS: averageElapsed.Milliseconds(),
 		TransferComplete:  m.transferComplete,
 		Attempt:           m.attempt,
+		URL:               m.url,
 	}
 	m.lastSampleRead = m.bytesRead
 	m.lastSampleAt = elapsed

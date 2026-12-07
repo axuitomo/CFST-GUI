@@ -147,6 +147,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
   // 从占位值回填，并把可能误绑到 WebUI SSE 的事件通道校正回桌面事件通道。
   function handleBridgeRuntimeReady() {
     void refreshAppInfo();
+    installThemeTracking();
     // 运行时就绪后，若启动竞态使 probe 事件通道误绑到 WebUI SSE，则在此校正回真实的桌面事件通道。
     void rebindProbeEventListener().catch(() => {
       // 重绑失败时保留现有通道；SSE onerror 与下一次就绪事件仍会再次触发校正。

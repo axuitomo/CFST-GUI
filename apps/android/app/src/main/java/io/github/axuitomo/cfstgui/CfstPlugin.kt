@@ -343,11 +343,32 @@ class CfstPlugin : Plugin() {
         }
     }
 
+    @Suppress("FunctionNaming")
+    @PluginMethod
+    fun GetSystemTheme(call: PluginCall) {
+        val data = JSObject().apply {
+            put("dark", AndroidSurfaceTheme.isSystemDark(context))
+        }
+        call.resolve(AndroidPluginCommands.command("ANDROID_SYSTEM_THEME", data, "系统主题状态已读取。", true))
+    }
+
+    fun notifySystemThemeChanged(dark: Boolean) {
+        val data = JSObject().apply {
+            put("dark", dark)
+        }
+        notifyListeners("system:theme_changed", data)
+    }
+
     @PluginMethod
     fun SetSurfaceTheme(call: PluginCall) {
         try {
             val dark = call.getBoolean("dark", false) == true
-            AndroidSurfaceTheme.setDark(context, dark)
+            val followSystem = call.getBoolean("followSystem")
+            if (followSystem != null) {
+                AndroidSurfaceTheme.setSurfaceTheme(context, dark, followSystem)
+            } else {
+                AndroidSurfaceTheme.setDark(context, dark)
+            }
             bridge.executeOnMainThread {
                 (activity as? MainActivity)?.refreshSurfaceColors()
             }

@@ -155,6 +155,8 @@ export interface ConfigSnapshot {
     download_speed_metric: DownloadSpeedMetric;
     download_speed_sample_interval_ms: number;
     download_time_seconds: number;
+    download_url_rotation_on_429: boolean;
+    download_urls: string[];
     download_warmup_seconds: number;
     event_throttle_ms: number;
     host_header: string;

@@ -9,10 +9,11 @@ export interface CapacitorCfstPlugin {
   DownloadAndInstallUpdate: (payload: Record<string, unknown>) => Promise<unknown>;
   GetAppInfo: () => Promise<unknown>;
   GetAndroidRuntimeStatus?: () => Promise<unknown>;
+  GetSystemTheme?: () => Promise<unknown>;
   Init: (payload?: Record<string, unknown>) => Promise<unknown>;
   SetBackIntercept?: (payload: { enabled: boolean }) => Promise<unknown>;
   SetKeepAliveEnabled?: (payload: { enabled: boolean }) => Promise<unknown>;
-  SetSurfaceTheme?: (payload: { dark: boolean }) => Promise<unknown>;
+  SetSurfaceTheme?: (payload: { dark: boolean; followSystem?: boolean }) => Promise<unknown>;
   OpenLogDirectory: (payload: Record<string, unknown>) => Promise<unknown>;
   OpenPath: (payload: { targetPath: string }) => Promise<unknown>;
   OpenBatteryOptimizationSettings?: (payload?: Record<string, unknown>) => Promise<unknown>;
@@ -21,7 +22,7 @@ export interface CapacitorCfstPlugin {
   ShowNotification?: (payload: { title: string; body: string; sound?: boolean }) => Promise<unknown>;
   OpenReleasePage: () => Promise<unknown>;
   SelectPath: (payload: Record<string, unknown>) => Promise<unknown>;
-  addListener: (eventName: "probe:event", listenerFunc: (event: unknown) => void) => Promise<PluginListenerHandle> & PluginListenerHandle;
+  addListener: (eventName: "probe:event" | "system:theme_changed", listenerFunc: (event: unknown) => void) => Promise<PluginListenerHandle> & PluginListenerHandle;
 }
 
 export const cfstNative = registerPlugin<CapacitorCfstPlugin>("Cfst");

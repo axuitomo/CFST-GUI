@@ -1,7 +1,7 @@
 // 标量字段（枚举、时间、数值区间）的归一化工具。
 import { clampInteger, positiveInteger, toInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
 import type { ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
-import { DEFAULT_FILE_TEST_URL, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_UTC_OFFSET_MINUTES, LEGACY_FILE_TEST_URLS } from "./defaults";
+import { DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_UTC_OFFSET_MINUTES, LEGACY_FILE_TEST_URLS } from "./defaults";
 
 export function downloadSpeedSampleIntervalMs(probe: Record<string, unknown>) {
   const msValue = probe.download_speed_sample_interval_ms ?? probe.downloadSpeedSampleIntervalMs;
@@ -48,10 +48,10 @@ export function normalizeThemeMode(value: unknown): ThemeMode {
   if (normalized === "dark") {
     return "dark";
   }
-  if (normalized === "auto_time") {
-    return "auto_time";
+  if (normalized === "auto_system_time") {
+    return "auto_system_time";
   }
-  return "auto_system_time";
+  return "auto_time";
 }
 
 export function normalizeUTCOffsetMinutes(value: unknown) {
@@ -93,6 +93,39 @@ export function normalizeFileTestURL(value: unknown): string {
     return DEFAULT_FILE_TEST_URL;
   }
   return url;
+}
+
+export function normalizeFileTestURLList(primaryURL: string, rawURLs: unknown): string[] {
+  const cleaned: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: unknown) => {
+    const candidate = toStringValue(raw).trim();
+    if (!candidate) {
+      return;
+    }
+    const resolved = LEGACY_FILE_TEST_URLS.has(candidate) ? DEFAULT_FILE_TEST_URL : candidate;
+    if (seen.has(resolved)) {
+      return;
+    }
+    seen.add(resolved);
+    cleaned.push(resolved);
+  };
+  for (const entry of toStringArray(rawURLs, { trim: true })) {
+    add(entry);
+  }
+  if (cleaned.length === 0) {
+    if (!primaryURL || primaryURL === DEFAULT_FILE_TEST_URL || primaryURL === DEFAULT_BACKUP_FILE_TEST_URL) {
+      for (const entry of DEFAULT_FILE_TEST_URLS) {
+        add(entry);
+      }
+    } else {
+      add(primaryURL);
+    }
+  }
+  if (primaryURL && !seen.has(primaryURL)) {
+    cleaned.unshift(primaryURL);
+  }
+  return cleaned;
 }
 
 export function normalizeDownloadHTTPProtocol(value: unknown): DownloadHTTPProtocol {
@@ -157,7 +190,7 @@ export function normalizeStrategy(value: unknown): ProbeStrategy {
   if (normalized === "full" || normalized === "speed" || normalized === "exhaustive") {
     return "full";
   }
-  return "fast";
+  return "full";
 }
 
 export function normalizeSourceColoFilterPhase(value: unknown): SourceColoFilterPhase {

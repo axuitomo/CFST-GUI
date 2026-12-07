@@ -14,10 +14,11 @@ export interface ProbeEventApplyDeps {
   summary: { accepted: number; downloadTarget: number; exported: number; failed: number; filtered: number; invalid: number; passed: number; processed: number; total: number };
   mcisProgress: { active: boolean; candidateCount: number; completed: number; failed: number; lastColo: string; lastIP: string; sourceName: string; succeeded: number; total: number };
   finishTaskAction: (kind?: TaskActionKind) => void;
-  downloadSpeedState: { active: boolean; averageSpeedMbS: number | null; bytesRead: number; colo: string; currentSpeedMbS: number | null; elapsedMs: number; ip: string; port?: number };
+  downloadSpeedState: { active: boolean; averageSpeedMbS: number | null; bytesRead: number; colo: string; currentSpeedMbS: number | null; elapsedMs: number; ip: string; port?: number; url?: string };
   downloadSpeedRows: DownloadSpeedRow[];
   activeDownloadConcurrency: Ref<number>;
   activeDownloadSampleIntervalMs: Ref<number>;
+  activeDownloadURL?: Ref<string>;
   activeMinDownloadMBs?: Ref<number>;
   resetDownloadSpeedState: () => void;
   ensureDownloadSpeedRowPruneTimer: () => void;

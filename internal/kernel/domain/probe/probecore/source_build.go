@@ -145,6 +145,15 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		warnings = append(warnings, fmt.Sprintf("输入源 %s 忽略了 %d 条无效 IP/CIDR/域名。", name, invalidCount))
 	}
 	if len(normalizedTokens) == 0 {
+		if parsed.IsHTML {
+			return SourceBuildResult{
+				InvalidCount:     invalidCount,
+				SourcePorts:      sourcePorts,
+				ColoFilterActive: sourceColoActive,
+				ColoFilterColos:  sourceColos,
+				Warnings:         DedupeStrings(warnings),
+			}, fmt.Errorf("输入源 %s 返回了 HTML 网页且未检测到可用 IP/CIDR（页面可能需要脚本加载），请改用纯文本（.txt）或 API 链接", name)
+		}
 		return SourceBuildResult{
 			InvalidCount:     invalidCount,
 			SourcePorts:      sourcePorts,

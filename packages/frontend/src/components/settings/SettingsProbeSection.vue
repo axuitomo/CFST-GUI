@@ -4,6 +4,7 @@ import { PhCaretDown, PhGauge } from "@phosphor-icons/vue";
 import type { AppInfo } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import type { SettingsSectionController } from "./types";
+import SettingsProbeDownloadURLs from "./SettingsProbeDownloadURLs.vue";
 import SettingsProbeStage2 from "./SettingsProbeStage2.vue";
 import SettingsProbeStage3 from "./SettingsProbeStage3.vue";
 
@@ -104,14 +105,7 @@ const probeMcisSummary = computed(() => {
         <p class="text-sm text-slate-500">{{ strategyDescription }}</p>
       </section>
 
-      <section class="space-y-3">
-        <label>
-          <span class="ui-label">文件测速 URL</span>
-          <input v-model="settings.probeURL" type="url" class="ui-field font-mono" />
-          <p class="mt-2 text-xs text-slate-500">完整模式的文件测速地址；追踪 URL 留空时也从这里派生 /cdn-cgi/trace，因此不要填写 /cdn-cgi/trace。</p>
-          <p v-if="isAndroidApp" class="mt-1 text-xs text-amber-600">Android 上 http:// 不会被拦截，但明文易被劫持，建议使用 https://。</p>
-        </label>
-      </section>
+      <SettingsProbeDownloadURLs :is-android-app="isAndroidApp" :settings="settings" />
 
       <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <details class="probe-stage border-b border-slate-200 last:border-b-0">

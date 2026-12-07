@@ -2,6 +2,28 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [2.2.8] - 2026-12-07
+
+本版默认开启完整四阶段下载测速与多测速地址 429 自动轮换，增强 HTML 输入源提取与名称自动同步能力，并将默认主题模式调整为随本地时间切换，同时全面修复桌面端、WebUI 与 Android 端「跟随系统」主题同步、首帧防闪屏与下拉选择自动保存问题。
+
+### 新增
+
+- **多测速地址管理与 429 自动轮换**：新增 `probe.download_urls`（默认内置 `https://speed.cloudflare.com/__down?bytes=99999999` 与备用 `https://st.net24.de5.net/512m`）与 `probe.download_url_rotation_on_429`（默认开启）；第三阶段遇到 HTTP 429 限流时并发安全地轮换至下一个备用地址并立即重测当前 IP（不消耗同地址重试次数），前端设置页新增 `SettingsProbeDownloadURLs` 组件支持增删、快捷设为主地址与拖拽排序，任务看板与实时测速详情展示当前测速地址（`probe.url_rotated`、`probe.progress`、`probe.speed` 透传 `url`）。
+- **HTML 输入源网页提取**：`sourceparse.Parse` 支持识别 HTML 网页响应，自动跳过 `<script>`、`<style>`、`<head>` 与静态资源链接，仅提取正文表格/文本中的 IP/CIDR/端口候选并给出告警提示。
+- **输入源名称自动识别扩充与联动同步**：扩充内置优选域名/IP/网站映射规则，`useSources` 与 `SourcesView` 在输入源 URL 变更时实时同步自动识别名称，同时保留用户手动编辑过的名称。
+
+### 变更
+
+- **默认探测策略改为完整模式**：`probecore.DefaultConfigSnapshot` 与前端默认设置将 `probe.strategy` 调整为 `full`（`disable_download: false`），默认执行包含下载测速的四阶段流程。
+- **默认主题模式调整为随本地时间切换**：`ui.theme_mode` 默认值由 `auto_system_time` 改为 `auto_time`（默认按 UTC+8 的 `07:00`–`19:00` 浅色/其余时段深色窗口切换），并同步更新配置文档、Android `AndroidSurfaceTheme` 默认跟随策略与前后端默认快照。
+- **文档与依赖更新**：将 Wails 升级至 `v3.2.0-nightly.20261205`（同步 Go 模块、`@wailsio/runtime`、CI 工作流与 `THIRD-PARTY-NOTICES.md`），在 `README.md`、`README.en.md` 添加 GitHub Release 徽标并更新新手引导与默认策略说明，更新 `docs/guide/configuration.md` 字段默认值，并在 `pnpm-workspace.yaml` 将 `minimatch` 覆盖版本升级至 `^11.0.10`。
+
+### 修复
+
+- **全端「跟随系统」主题同步与首帧闪烁修复**：桌面端（Wails）通过 `System.IsDarkMode()` 与 `common:ThemeChanged` 事件直连原生系统深浅色；Android 端通过 `MainActivity`、`CfstPlugin`（`GetSystemTheme` / `system:theme_changed`）、`DayNight` 主题与 `AndroidSurfaceTheme.followSystem` 修复 `FORCE_DARK_OFF` 下 `matchMedia` 失效及冷启动/配置变更沿用旧缓存的问题；`useTheme` 增加 `pageshow` 刷新并在 Wails 运行时延迟就绪后重装追踪；`index.html` 与 `surfaceTheme.ts` 同步缓存 `cfst.theme-mode` 并对齐 `styles.css` 的 Tailwind `dark:` 变体。
+- **设置页下拉选择器自动保存修复**：为 `SettingsView` 补充 `@change="$emit('auto-save')"`，修复桌面/WebUI（`DesktopSelectPopover`）与 Android（`AndroidSelectSheet`）通过弹层选择主题模式等 `<select>` 控件后未触发自动保存的问题。
+- **输入源 URL 规范去重边界补齐**：输入源重复链接判定补充忽略 `//` 协议相对前缀与 `#fragment`。
+
 ## [2.2.7] - 2026-12-06
 
 本版新增结果页「复制带端口」开关与剪贴板兼容回退、输入组 `CFST1:` 无状态分享与导入、CSV 导出端口策略配置、DNS/GitHub「半成功」状态通知与有界并发 DNS 推送、GitHub 自定义 API Base URL、启动自动检测稳定版更新、第三阶段提前终止保存与推送询问以及金丝雀高峰期关闭 3 级补货控制；同步修复输入源预览保留 CIDR 防卡死、金丝雀每日固定时间与 UTC 偏移唤醒、实时测速详情/进程展示、视图切换闪烁与质量门禁解耦等系列问题。

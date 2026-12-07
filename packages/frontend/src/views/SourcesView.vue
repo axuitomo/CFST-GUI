@@ -246,14 +246,37 @@ function handleSourceTextInput(source: SourceEntry) {
   if (hasText) {
     markSourceTouched(source.id);
   }
+  if (source.kind === "url") {
+    emit("sync-source-name", source.id);
+  }
   if (hasText || !(props.pendingEmptySourceIds?.has(source.id) ?? false)) {
     emit("auto-save-pending");
   }
 }
 
+function handleSourceNameInput(source: SourceEntry) {
+  emit("source-name-input", source.id);
+  emit("auto-save-pending");
+}
+
+function handleSourceNameBlur(source: SourceEntry) {
+  if (source.kind === "url" && !source.name.trim()) {
+    emit("sync-source-name", source.id);
+  }
+}
+
+function handleSourceKindChange(source: SourceEntry) {
+  emit("sync-source-name", source.id);
+  emit("auto-save-pending");
+}
+
 function handleSourceFieldBlur(source: SourceEntry) {
   markSourceTouched(source.id);
   if (source.kind === "url") {
+    const trimmed = source.url.trim();
+    if (trimmed !== source.url) {
+      source.url = trimmed;
+    }
     emit("detect-source-name", source.id);
   }
 }
@@ -751,6 +774,8 @@ const emit = defineEmits<{
   (event: "copy-current-source-profile"): void;
   (event: "delete-source-profile", profileId: string): void;
   (event: "detect-source-name", sourceId: string): void;
+  (event: "sync-source-name", sourceId: string): void;
+  (event: "source-name-input", sourceId: string): void;
   (event: "preview", sourceId: string): void;
   (event: "preview-request", sourceId: string): void;
   (event: "remove", sourceId: string): void;
@@ -970,7 +995,7 @@ function updateActiveSourceProfile() {
           <div class="border-t border-slate-100 pt-3">
             <div class="min-w-0">
               <label class="ui-label">名称（可选）</label>
-              <input v-model="source.name" type="text" placeholder="例如：优选远程源 / 自建名单" class="ui-field" @input="emit('auto-save-pending')" />
+              <input v-model="source.name" type="text" placeholder="例如：优选远程源 / 自建名单" class="ui-field" @input="handleSourceNameInput(source)" @blur="handleSourceNameBlur(source)" />
             </div>
 
             <div class="mt-4">
@@ -995,7 +1020,7 @@ function updateActiveSourceProfile() {
               <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
               <label class="mt-3 block">
                 <span class="ui-label">输入源类型</span>
-                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save-pending')">
+                <select v-model="source.kind" class="ui-field h-11" @change="handleSourceKindChange(source)">
                   <option value="inline">手动输入</option>
                   <option value="url">URL 列表</option>
                   <option value="file">本地文件</option>
@@ -1188,7 +1213,7 @@ function updateActiveSourceProfile() {
           <div class="border-t border-slate-100 pt-3">
             <div class="min-w-0">
               <label class="block text-xs text-slate-500">名称（可选）</label>
-              <input v-model="source.name" type="text" placeholder="输入源名称" class="ui-field mt-1 h-11" @input="emit('auto-save-pending')" />
+              <input v-model="source.name" type="text" placeholder="输入源名称" class="ui-field mt-1 h-11" @input="handleSourceNameInput(source)" @blur="handleSourceNameBlur(source)" />
             </div>
 
             <div class="mt-4">
@@ -1213,7 +1238,7 @@ function updateActiveSourceProfile() {
               <summary class="cursor-pointer text-sm text-slate-600">更多设置（类型）</summary>
               <label class="mt-3 block">
                 <span class="ui-label">输入源类型</span>
-                <select v-model="source.kind" class="ui-field h-11" @change="emit('auto-save-pending')">
+                <select v-model="source.kind" class="ui-field h-11" @change="handleSourceKindChange(source)">
                   <option value="inline">手动输入</option>
                   <option value="url">URL 列表</option>
                   <option value="file">本地文件</option>

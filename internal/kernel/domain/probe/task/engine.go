@@ -17,59 +17,61 @@ import (
 // Config is the complete mutable input for one probe engine. Engines copy the
 // config on construction so callers may safely reuse and modify their input.
 type Config struct {
-	Routines               int
-	TCPPort                int
-	PingTimes              int
-	SkipFirstLatencySample bool
-	TCPConnectTimeout      time.Duration
-	TestAll                bool
-	IPFile                 string
-	IPText                 string
-	TraceStatusCode        int
-	TraceCFColo            string
-	TraceCFColoMode        string
-	TraceCFColos           []string
-	HeadRoutines           int
-	HeadTestCount          int
-	HeadMaxDelay           time.Duration
-	HeadTimeout            time.Duration
-	TraceURL               string
-	TraceColoMode          string
-	ColoDictionaryPath     string
-	SourceColoFilters      SourceColoFilterMap
-	URL                    string
-	Timeout                time.Duration
-	Disable                bool
-	MinSpeed               float64
-	DownloadSuccessLimit   int
-	MinSpeedMetric         string
-	DownloadRoutines       int
-	DownloadGetConcurrency int
-	DownloadBufferKB       int
-	DownloadHTTPProtocol   string
-	DownloadSampleInterval time.Duration
-	DownloadWarmupDuration time.Duration
-	RetryMaxAttempts       int
-	RetryBackoff           time.Duration
-	CooldownFailures       int
-	CooldownDuration       time.Duration
-	UserAgent              string
-	HostHeader             string
-	SNI                    string
-	CustomHostSNI          bool
-	DownloadHostHeader     string
-	DownloadSNI            string
-	RequestHeaders         string
-	CaptureAddress         string
-	InsecureSkipVerify     bool
-	Debug                  bool
-	InputMaxDelay          time.Duration
-	InputMinDelay          time.Duration
-	InputMaxLossRate       float32
-	PrintNum               int
-	Output                 string
-	OutputAppend           bool
-	OutputCSVEncoding      string
+	Routines                 int
+	TCPPort                  int
+	PingTimes                int
+	SkipFirstLatencySample   bool
+	TCPConnectTimeout        time.Duration
+	TestAll                  bool
+	IPFile                   string
+	IPText                   string
+	TraceStatusCode          int
+	TraceCFColo              string
+	TraceCFColoMode          string
+	TraceCFColos             []string
+	HeadRoutines             int
+	HeadTestCount            int
+	HeadMaxDelay             time.Duration
+	HeadTimeout              time.Duration
+	TraceURL                 string
+	TraceColoMode            string
+	ColoDictionaryPath       string
+	SourceColoFilters        SourceColoFilterMap
+	URL                      string
+	URLs                     []string
+	DownloadURLRotationOn429 bool
+	Timeout                  time.Duration
+	Disable                  bool
+	MinSpeed                 float64
+	DownloadSuccessLimit     int
+	MinSpeedMetric           string
+	DownloadRoutines         int
+	DownloadGetConcurrency   int
+	DownloadBufferKB         int
+	DownloadHTTPProtocol     string
+	DownloadSampleInterval   time.Duration
+	DownloadWarmupDuration   time.Duration
+	RetryMaxAttempts         int
+	RetryBackoff             time.Duration
+	CooldownFailures         int
+	CooldownDuration         time.Duration
+	UserAgent                string
+	HostHeader               string
+	SNI                      string
+	CustomHostSNI            bool
+	DownloadHostHeader       string
+	DownloadSNI              string
+	RequestHeaders           string
+	CaptureAddress           string
+	InsecureSkipVerify       bool
+	Debug                    bool
+	InputMaxDelay            time.Duration
+	InputMinDelay            time.Duration
+	InputMaxLossRate         float32
+	PrintNum                 int
+	Output                   string
+	OutputAppend             bool
+	OutputCSVEncoding        string
 }
 
 func DefaultConfig() Config {
@@ -115,6 +117,7 @@ type Hooks struct {
 	TraceInterrupt      func(stage, ip string, interrupt func()) func()
 	DownloadProgress    func(processed, qualified, total int)
 	DownloadSpeedSample func(sample DownloadSpeedSample)
+	DownloadURLRotated  func(rotation DownloadURLRotation)
 	DownloadInterrupt   func(stage, ip string, interrupt func()) func()
 	ProbePause          func(stage, ip string)
 	ProbeCancel         func(stage, ip string) bool
@@ -163,6 +166,10 @@ type Engine struct {
 	downloadStatsMu      sync.Mutex
 	downloadStageSummary *DownloadStageSummary
 
+	downloadURLMu    sync.RWMutex
+	downloadURLs     []string
+	downloadURLIndex int
+
 	traceProbe            func(*Engine, *netIPAddr) traceProbeResult
 	downloadHandler       func(*Engine, *netIPAddr) (float64, string)
 	downloadHandlerResult func(*Engine, *netIPAddr) downloadResult
@@ -184,17 +191,23 @@ type netIPAddr = net.IPAddr
 
 func NewEngine(config Config, hooks Hooks) *Engine {
 	config.TraceCFColos = append([]string(nil), config.TraceCFColos...)
+	config.URLs = append([]string(nil), config.URLs...)
 	config.SourceColoFilters = CloneSourceColoFilterMap(config.SourceColoFilters)
+	normalized := normalizeConfig(config)
+	downloadURLs, downloadURLIndex := buildEngineDownloadURLList(normalized.URL, normalized.URLs)
 	return &Engine{
-		config:        normalizeConfig(config),
-		hooks:         hooks,
-		cooldownFails: make(map[string]int),
+		config:           normalized,
+		hooks:            hooks,
+		cooldownFails:    make(map[string]int),
+		downloadURLs:     downloadURLs,
+		downloadURLIndex: downloadURLIndex,
 	}
 }
 
 func (e *Engine) Config() Config {
 	config := e.config
 	config.TraceCFColos = append([]string(nil), e.config.TraceCFColos...)
+	config.URLs = append([]string(nil), e.config.URLs...)
 	config.SourceColoFilters = CloneSourceColoFilterMap(e.config.SourceColoFilters)
 	return config
 }

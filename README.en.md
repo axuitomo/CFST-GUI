@@ -1,5 +1,6 @@
-# CFST-GUI
+# CFST-GUI — Cross-Platform Cloudflare CDN IP Speed Test & DNS Auto-Update GUI
 
+[![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261103-f36f45?style=flat-square)](https://wails.io/)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
@@ -7,15 +8,23 @@
 
 [简体中文](README.md) | **English**
 
-CFST-GUI is a Cloudflare/CDN IP speed test tool built on Wails + Vue + Capacitor, offering a visual task panel, input source management, result export, config sync, DNS record reading, DNS platform self-check, and automatic pushing.
+**CFST-GUI** is a cross-platform **Cloudflare / CDN IP speed test tool** (CloudflareSpeedTest GUI) built on **Wails + Vue 3 + Capacitor** for **Windows Desktop GUI, Linux WebUI (HTTP service), and Android**. It combines a four-stage probe pipeline (IP Pool → TCP Latency → Trace / COLO Probe → File Speed Test) with **MICS sampling**, visual input source management, DoH/ECH resolution, CSV/GitHub result export, WebDAV backup sync, multi-tier canary ops, DNS record reading/self-check, and automated DNS pushing for Cloudflare, Alibaba Cloud DNS, DNSPod, and DNSHE.
 
-One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/kernel/domain/...`, `internal/kernel/infra/...`) serve three forms via platform adapters: the Wails desktop GUI, the Linux WebUI (HTTP service), and the Android app.
+One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/kernel/domain/...`, `internal/kernel/infra/...`) serve all three platforms via unified adapters.
 
 <img width="2560" height="1599" alt="CFST-GUI main window" src="https://github.com/user-attachments/assets/64bfa564-391a-47de-aca8-62d3afa57e3e" />
 
+## Beginner Guide
+
+New to CFST-GUI? Follow these guides first to configure sources and find fast Cloudflare / CDN IPs in minutes (written in Chinese):
+
+- **[Complete Beginner Walkthrough (Recommended)](docs/guide/CFST-GUI入门教程.md)**: Full guide covering the COLO dictionary, input sources, MICS sampling, Error 1034 troubleshooting, stage parameter tuning, and starting a test.
+- **[4-Step Quick Start](docs/guide/quick-start.md)**: Minimal checklist for export directory, COLO dictionary, sources, and speed testing.
+- **[Product Overview & Install Advice](docs/guide/介绍产品.md)**: Platform positioning and release artifact selection for Windows, Android, and WebUI.
+
 ## Current State
 
-- Desktop: Wails v3.2.0-nightly.20261103 + Go 1.27.4, native desktop GUI by default
+- Desktop: Wails v3.2.0-nightly.20261205 + Go 1.27.4, native desktop GUI by default
 - Frontend: Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript (`vue-tsc` plus standalone `tsc`) + Phosphor Icons
 - Android: Capacitor 8.6.2 WebView + Kotlin Plugin (foreground service, WorkManager, SAF, permissions, update install) + gomobile AAR; release baseline JDK 25, AGP 9.5.1, Gradle 9.9.1, SDK/target 37, Build Tools 37.0.0, NDK 30.0.16248370
 - Release artifacts cover Windows and Android only, all written to `build/artifacts/release/`; GitHub Releases publish no Linux, Docker, macOS, or iOS assets
@@ -24,7 +33,7 @@ One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/
 
 | Capability | Description |
 | --- | --- |
-| Desktop speed test | Fixed 4 stages: IP pool → TCP latency → trace probe → file speed test. Fast mode runs only the first three stages; full mode adds the file speed test. Supports a packet-loss ceiling (default 15%, maximum 100%), region-code and download-speed threshold filtering; the result page supports sorting, paging, and IPv4/IPv6 filtering. |
+| Desktop speed test | Fixed 4 stages: IP pool → TCP latency → trace probe → file speed test. Full mode (default) runs all four stages; fast mode runs only the first three stages. Supports a packet-loss ceiling (default 15%, maximum 100%), region-code and download-speed threshold filtering; the result page supports sorting, paging, and IPv4/IPv6 filtering. |
 | Task control | Running or paused tasks can be explicitly terminated; termination interrupts input source loading, network probing, retry waits, and post-test pushing, ending in a "terminated" state that counts as neither failure nor completion. Pause covers input source preparation, probing, retry/cooldown, CSV export, pushing, and result persistence; non-rollbackable external writes finish the current safe step first. |
 | Input sources | Remote URLs, local files, or manual input. Lines are cleaned per line, skipping empty lines and `#` comments, then parsed as IP/CIDR or domains (domains resolve through the system local DNS). Candidate handling supports `traverse` and MICS sampling, with the total candidate count bounded by `probe.source_pool_limit` (default 65536). Desktop uses the system file dialog, Android uses the SAF picker (imported files are copied into the app private directory; persistent grants are used only for the export directory). |
 | Probe strategy | The settings page folds the three stages and MICS sampling into a four-row summary; expanding it edits concurrency, timeouts, accepted status codes, region-code allow/deny lists, test duration, and rate basis. Units sit inline at the right of each input, `0` renders as "unlimited", conflicting ranges get a red outline, and a stage-1 timeout below the latency ceiling gets a yellow warning with one-click sync. Full definitions live in the [configuration reference](docs/guide/configuration.md) and [behavior baseline](docs/dev/behavior-baseline.md). |
@@ -66,7 +75,7 @@ Complete usage, deployment, and interface documentation lives in [`docs/`](docs/
 Go 1.27.4, Node.js 26.12.1 + pnpm 12.16.1, and the Wails v3 CLI. The daily primary environment is PowerShell 7; cross-platform `.sh` scripts run through the `bash.exe` shipped with Git for Windows, so WSL is not required. Linux and macOS targets still need the matching platform toolchain.
 
 ```powershell
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261103
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
 pnpm install
 ```
 
@@ -156,7 +165,7 @@ Fields missing from old configs are filled with current defaults on read. Unknow
 
 ## Notes
 
-- The default file speed test URL is `https://speed.cloudflare.com/__down?bytes=99999999` (that endpoint rejects values ≥ `100000000`); the default from older versions follows automatically during config normalization, and custom addresses are unaffected.
+- The default file speed test URL is `https://speed.cloudflare.com/__down?bytes=99999999` (that endpoint rejects values ≥ `100000000`), paired with the built-in backup `https://st.net24.de5.net/512m` and 429 URL rotation enabled by default (automatically rotating to the next configured URL and retesting immediately on HTTP 429, with multi-URL management and quick switching in settings); the default from older versions follows automatically during config normalization, and custom addresses are unaffected.
 - All HTTP egress uses the shared client. The file speed test prefers HTTP/3 and falls back to HTTP/1.1/2 over TCP; source fetching and trace probing always use TCP so QUIC handshakes cannot eat into fetch or trace timeouts. Speed test GETs send `no-store`/`no-cache` and validate length, Range, and the Digest/MD5/SHA256 response headers. TLS certificate verification is off by default and can be enabled in "Network & Tasks → TLS certificate verification"; remote source fetching and update packages always verify.
 - Speed test results depend on proxies, carriers, router policies, and local network conditions; trace probing, file speed tests, and large scans may trigger remote or network-side rate limiting.
 - The DNS read page never modifies live records; scheduled tasks and push-after-test really create, update, or delete records, so read and confirm record names and routing rules before enabling them.

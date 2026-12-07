@@ -608,3 +608,46 @@ func TestPrepareProbeSourcesSkipsEmptyEnabledSources(t *testing.T) {
 		t.Fatalf("warnings = %#v, want skipped empty source warning", prepared.Warnings)
 	}
 }
+
+func TestSharedSourceContentLoadOptionsConvertsGitHubBlobURL(t *testing.T) {
+	var requested []string
+	cfg := probecore.DefaultProbeConfig()
+	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		requested = append(requested, req.URL.String())
+		if req.URL.Host == "raw.githubusercontent.com" {
+			return &http.Response{
+				Status:     "503 Service Unavailable",
+				StatusCode: http.StatusServiceUnavailable,
+				Body:       io.NopCloser(strings.NewReader("busy")),
+				Header:     make(http.Header),
+				Request:    req,
+			}, nil
+		}
+		return &http.Response{
+			Status:     "200 OK",
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader("1.1.1.1\n")),
+			Header:     make(http.Header),
+			Request:    req,
+		}, nil
+	})}
+
+	result, err := sources.LoadSourceContent(contracts.Source{
+		Kind: "url",
+		Name: "LancelotRar",
+		URL:  "https://github.com/LancelotRar/best-cf-ips/blob/main/best-cf-ip-scanned-top100.txt",
+	}, cfg, client, sharedSourceContentLoadOptions())
+	if err != nil {
+		t.Fatalf("LoadSourceContent() error = %v", err)
+	}
+	wantRequested := []string{
+		"https://raw.githubusercontent.com/LancelotRar/best-cf-ips/main/best-cf-ip-scanned-top100.txt",
+		"https://cdn.jsdelivr.net/gh/LancelotRar/best-cf-ips@main/best-cf-ip-scanned-top100.txt",
+	}
+	if !reflect.DeepEqual(requested, wantRequested) {
+		t.Fatalf("requested = %#v, want %#v", requested, wantRequested)
+	}
+	if result.Raw != "1.1.1.1\n" {
+		t.Fatalf("Raw = %q, want 1.1.1.1", result.Raw)
+	}
+}

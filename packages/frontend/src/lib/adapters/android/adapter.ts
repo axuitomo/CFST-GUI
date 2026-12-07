@@ -82,10 +82,10 @@ export const androidAdapter: PlatformAdapter = {
       }
     },
 
-    async setSurfaceTheme(dark: boolean) {
+    async setSurfaceTheme(dark: boolean, followSystem?: boolean) {
       await ensureNativeBridge();
       if (typeof cfstNative.SetSurfaceTheme === "function") {
-        await cfstNative.SetSurfaceTheme({ dark });
+        await cfstNative.SetSurfaceTheme({ dark, ...(followSystem !== undefined ? { followSystem } : {}) });
       }
     },
 
@@ -133,5 +133,53 @@ export const androidAdapter: PlatformAdapter = {
 
   async consumeDroppedSources() {
     return commandResult<{ paths: string[] }>("SOURCES_DROPPED_EMPTY", { paths: [] });
+  },
+
+  async getSystemDarkMode() {
+    await ensureNativeBridge();
+    if (typeof cfstNative.GetSystemTheme !== "function") {
+      return null;
+    }
+    try {
+      const result = normalizeCommandResult<{ dark?: boolean }>(normalizeNativePayload(await cfstNative.GetSystemTheme()));
+      if (!result.ok || !result.data || typeof result.data.dark !== "boolean") {
+        return null;
+      }
+      return result.data.dark;
+    } catch {
+      return null;
+    }
+  },
+
+  subscribeSystemTheme(handler: (dark: boolean) => void) {
+    if (!isAndroidNativePlatform()) {
+      return () => {};
+    }
+    let disposed = false;
+    let listenerHandle: { remove: () => Promise<void> | void } | null = null;
+    void ensureNativeBridge()
+      .then(() =>
+        cfstNative.addListener("system:theme_changed", (payload: unknown) => {
+          if (disposed) {
+            return;
+          }
+          const record = toObjectRecord(normalizeNativePayload(payload));
+          if (typeof record.dark === "boolean") {
+            handler(record.dark);
+          }
+        }),
+      )
+      .then((handle) => {
+        if (disposed) {
+          void handle.remove();
+          return;
+        }
+        listenerHandle = handle;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      void listenerHandle?.remove();
+    };
   },
 };

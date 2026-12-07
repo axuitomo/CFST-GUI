@@ -47,6 +47,7 @@ interface TaskState {
 interface ProbeConfigSummary {
   portPolicy: "source_override_global" | "fixed_global";
   tcpPort: number;
+  url?: string;
 }
 
 interface DownloadSpeedState {
@@ -58,6 +59,7 @@ interface DownloadSpeedState {
   elapsedMs: number;
   ip: string;
   port?: number;
+  url?: string;
 }
 
 interface TimestampFormatOptions {
@@ -77,6 +79,7 @@ const {
   downloadSpeedEnabled,
   downloadSpeedRows,
   downloadSpeedState,
+  activeDownloadURL = "",
   exportHistory,
   formatTimestamp,
   loading,
@@ -101,6 +104,7 @@ const {
   downloadSpeedEnabled: boolean;
   downloadSpeedRows: DownloadSpeedRow[];
   downloadSpeedState: DownloadSpeedState;
+  activeDownloadURL?: string;
   exportHistory: HistoryEntry[];
   formatTimestamp: (value: string, options?: TimestampFormatOptions) => string;
   hasActiveTask: boolean;
@@ -134,6 +138,7 @@ const emit = defineEmits<{
 
 // 极速策略会跳过下载测速；空闲或不在文件测速阶段时也没有实时数据可展示。
 const showDownloadSpeedTable = computed(() => downloadSpeedEnabled && downloadSpeedConcurrency > 1 && task.active && task.stage === "stage3_get");
+const currentSpeedTestURL = computed(() => downloadSpeedState.url?.trim() || activeDownloadURL.trim() || probeConfig.url?.trim() || "");
 
 function toneDotClass(tone: TaskTone) {
   if (tone === "completed" || tone === "partial") {
@@ -351,6 +356,10 @@ function normalizedPositivePort(value: number | null | undefined) {
             <p class="text-sm font-medium text-slate-500">端口策略</p>
             <strong class="mt-1 block truncate text-base font-semibold text-slate-800">{{ portPolicyLabel(resolvedPortPolicy()) }}</strong>
           </div>
+          <div class="col-span-2 min-w-0 xl:col-span-4">
+            <p class="text-sm font-medium text-slate-500">当前测速地址</p>
+            <strong class="mt-1 block break-all font-mono text-sm font-semibold text-slate-800">{{ currentSpeedTestURL || "-" }}</strong>
+          </div>
         </div>
       </div>
     </details>
@@ -361,6 +370,7 @@ function normalizedPositivePort(value: number | null | undefined) {
         <span v-if="showDownloadSpeedTable" class="ml-2 ui-pill ui-pill-subtle">并发 {{ downloadSpeedConcurrency }}</span>
       </summary>
       <div v-if="showDownloadSpeedTable" class="p-4">
+        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-slate-500">当前测速地址：<span class="font-mono text-slate-700">{{ downloadSpeedState.url }}</span></p>
         <table class="w-full table-fixed text-left" aria-label="实时测速详情">
           <colgroup>
             <col class="w-[40%]" />
@@ -389,6 +399,7 @@ function normalizedPositivePort(value: number | null | undefined) {
         <p class="mt-3 text-xs text-slate-500">并发测速时每个 IP 一行；采样停止后会自动移除。</p>
       </div>
       <div v-else class="p-4">
+        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-slate-500">当前测速地址：<span class="font-mono text-slate-700">{{ downloadSpeedState.url }}</span></p>
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <div class="min-w-0">
             <p class="text-sm font-medium text-slate-500">IP</p>
@@ -555,6 +566,10 @@ function normalizedPositivePort(value: number | null | undefined) {
             <p class="text-xs font-medium text-slate-500">策略</p>
             <strong class="mt-1 block truncate text-base font-semibold text-slate-800">{{ portPolicyLabel(resolvedPortPolicy()) }}</strong>
           </div>
+          <div class="col-span-2 min-w-0">
+            <p class="text-xs font-medium text-slate-500">当前测速地址</p>
+            <strong class="mt-1 block break-all font-mono text-xs font-semibold text-slate-800">{{ currentSpeedTestURL || "-" }}</strong>
+          </div>
         </div>
       </div>
     </details>
@@ -565,6 +580,7 @@ function normalizedPositivePort(value: number | null | undefined) {
         <span v-if="showDownloadSpeedTable" class="ml-2 ui-pill ui-pill-subtle">并发 {{ downloadSpeedConcurrency }}</span>
       </summary>
       <div v-if="showDownloadSpeedTable" class="p-4">
+        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-slate-500">当前测速地址：<span class="font-mono text-slate-700">{{ downloadSpeedState.url }}</span></p>
         <table class="w-full table-fixed text-left" aria-label="实时测速详情">
           <colgroup>
             <col class="w-[44%]" />
@@ -593,6 +609,7 @@ function normalizedPositivePort(value: number | null | undefined) {
         <p class="mt-3 text-xs text-slate-500">并发测速时每个 IP 一行；采样停止后会自动移除。</p>
       </div>
       <div v-else class="p-4">
+        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-slate-500">当前测速地址：<span class="font-mono text-slate-700">{{ downloadSpeedState.url }}</span></p>
         <div class="grid grid-cols-2 gap-3">
           <div class="min-w-0">
             <p class="text-xs font-medium text-slate-500">IP</p>

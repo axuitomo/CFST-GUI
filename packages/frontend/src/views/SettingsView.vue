@@ -168,7 +168,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="settingsRootRef" class="settings-view-root" :class="platform === 'desktop' ? 'space-y-4' : 'space-y-3'" @click="$emit('auto-save')" @focusout="$emit('auto-save')">
+  <section ref="settingsRootRef" class="settings-view-root" :class="platform === 'desktop' ? 'space-y-4' : 'space-y-3'" @change="$emit('auto-save')" @click="$emit('auto-save')" @focusout="$emit('auto-save')">
     <SettingsGeneralDomain
       :app-info="appInfo"
       :colo-dictionary-processing="coloDictionaryProcessing"

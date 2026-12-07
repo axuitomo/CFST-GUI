@@ -1,3 +1,4 @@
+import { System } from "@wailsio/runtime";
 // @ts-expect-error V3 generator emits JavaScript bindings for this project.
 import * as WailsAppBinding from "../../../../bindings/github.com/axuitomo/CFST-GUI/internal/adapters/desktop/app.js";
 import { normalizeCommandResult } from "../../bridge/command";
@@ -5,6 +6,48 @@ import { normalizeNativePayload, normalizeProbeEvent } from "../../bridge/normal
 import type { PathSelectionPayload } from "../../bridge/types";
 import type { PlatformAdapter, PlatformMethodName, ProbeEventSubscriptionOptions } from "../types";
 import { desktopWindowControls, EventsOn, isWailsDesktopHost, isWailsRuntimeAvailable } from "./runtime";
+
+function parseDesktopThemeDarkMode(payload: unknown): boolean | null {
+  if (typeof payload === "boolean") {
+    return payload;
+  }
+  if (payload && typeof payload === "object" && "isDarkMode" in payload) {
+    const value = (payload as { isDarkMode?: unknown }).isDarkMode;
+    if (typeof value === "boolean") {
+      return value;
+    }
+  }
+  return null;
+}
+
+async function getDesktopSystemDarkMode(): Promise<boolean | null> {
+  if (!isWailsRuntimeAvailable()) {
+    return null;
+  }
+  try {
+    return Boolean(await System.IsDarkMode());
+  } catch {
+    return null;
+  }
+}
+
+function subscribeDesktopSystemTheme(handler: (dark: boolean) => void): () => void {
+  if (!isWailsDesktopHost()) {
+    return () => {};
+  }
+  return EventsOn("common:ThemeChanged", (payload) => {
+    const parsed = parseDesktopThemeDarkMode(payload);
+    if (parsed !== null) {
+      handler(parsed);
+      return;
+    }
+    void getDesktopSystemDarkMode().then((dark) => {
+      if (dark !== null) {
+        handler(dark);
+      }
+    });
+  });
+}
 
 export interface WailsAppBridge {
   Invoke: (command: string, payloadJSON: string) => Promise<string>;
@@ -85,4 +128,7 @@ export const desktopAdapter: PlatformAdapter = {
   async consumeDroppedSources() {
     return this.invokeCore<{ paths: string[] }>("sources.dropped.consume", "{}");
   },
+
+  getSystemDarkMode: getDesktopSystemDarkMode,
+  subscribeSystemTheme: subscribeDesktopSystemTheme,
 };

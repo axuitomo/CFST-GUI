@@ -50,10 +50,132 @@ func (e *Engine) downloadBufferSize() int {
 	return kb * 1024
 }
 
-func (e *Engine) downloadURLWithNonce(block string) string {
-	parsed, err := url.Parse(e.config.URL)
-	if err != nil {
+func buildEngineDownloadURLList(primaryURL string, rawURLs []string) ([]string, int) {
+	cleaned := make([]string, 0, len(rawURLs)+1)
+	seen := make(map[string]struct{}, len(rawURLs)+1)
+	add := func(raw string) {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			return
+		}
+		if _, exists := seen[trimmed]; exists {
+			return
+		}
+		seen[trimmed] = struct{}{}
+		cleaned = append(cleaned, trimmed)
+	}
+	for _, entry := range rawURLs {
+		add(entry)
+	}
+	primary := strings.TrimSpace(primaryURL)
+	if primary != "" {
+		if _, exists := seen[primary]; !exists {
+			cleaned = append([]string{primary}, cleaned...)
+		}
+	}
+	if len(cleaned) == 0 {
+		cleaned = []string{defaultURL}
+	}
+	activeIndex := 0
+	if primary != "" {
+		for idx, item := range cleaned {
+			if item == primary {
+				activeIndex = idx
+				break
+			}
+		}
+	}
+	return cleaned, activeIndex
+}
+
+func (e *Engine) CurrentDownloadURL() string {
+	if e == nil {
+		return ""
+	}
+	e.downloadURLMu.RLock()
+	defer e.downloadURLMu.RUnlock()
+	if len(e.downloadURLs) == 0 {
 		return e.config.URL
+	}
+	idx := e.downloadURLIndex
+	if idx < 0 || idx >= len(e.downloadURLs) {
+		idx = 0
+	}
+	return e.downloadURLs[idx]
+}
+
+func (e *Engine) canRotateDownloadURL() bool {
+	if e == nil || !e.config.DownloadURLRotationOn429 {
+		return false
+	}
+	e.downloadURLMu.RLock()
+	defer e.downloadURLMu.RUnlock()
+	return len(e.downloadURLs) > 1
+}
+
+// rotateDownloadURLOn429 advances to the next untried download URL on 429.
+// When another concurrent worker already rotated away from usedURL to an untried URL,
+// switchedFrom is empty so callers adopt that URL without emitting duplicate rotation logs.
+func (e *Engine) rotateDownloadURLOn429(usedURL string, tried map[string]struct{}) (nextURL, switchedFrom string, ok bool) {
+	if e == nil || !e.config.DownloadURLRotationOn429 {
+		return "", "", false
+	}
+	e.downloadURLMu.Lock()
+	defer e.downloadURLMu.Unlock()
+	count := len(e.downloadURLs)
+	if count <= 1 {
+		return "", "", false
+	}
+	curr := e.downloadURLs[e.downloadURLIndex]
+	if curr != usedURL {
+		if _, seen := tried[curr]; !seen {
+			return curr, "", true
+		}
+	}
+	for offset := 1; offset < count; offset++ {
+		idx := (e.downloadURLIndex + offset) % count
+		candidate := e.downloadURLs[idx]
+		if _, seen := tried[candidate]; seen {
+			continue
+		}
+		e.downloadURLIndex = idx
+		return candidate, curr, true
+	}
+	return "", "", false
+}
+
+func (e *Engine) notifyDownloadURLRotated(ip, fromURL, toURL string) {
+	if e == nil {
+		return
+	}
+	e.debugEvent("stage.detail", map[string]any{
+		"get": map[string]any{
+			"from_url": fromURL,
+			"to_url":   toURL,
+			"url":      toURL,
+		},
+		"ip":      ip,
+		"message": "文件测速遇到 429 限流，已轮换测速地址。",
+		"reason":  "rate_limited_url_rotated",
+		"stage":   "stage3_get",
+	})
+	if e.hooks.DownloadURLRotated != nil {
+		e.hooks.DownloadURLRotated(DownloadURLRotation{
+			Stage:   "stage3_get",
+			IP:      ip,
+			FromURL: fromURL,
+			ToURL:   toURL,
+		})
+	}
+}
+
+func (e *Engine) downloadURLWithNonce(baseURL, block string) string {
+	if strings.TrimSpace(baseURL) == "" {
+		baseURL = e.CurrentDownloadURL()
+	}
+	parsed, err := url.Parse(baseURL)
+	if err != nil {
+		return baseURL
 	}
 	query := parsed.Query()
 	query.Set("cfst_nonce", randomHex(8))
@@ -129,7 +251,7 @@ func isReconnectableDownloadBodyError(err error) bool {
 	return errors.As(err, &netErr)
 }
 
-func (e *Engine) logDownloadReconnect(ip *net.IPAddr, segment int, elapsed time.Duration, bytesRead, measuredBytes int64, reason string, rangeStart, rangeEnd int64) {
+func (e *Engine) logDownloadReconnect(ip *net.IPAddr, targetURL string, segment int, elapsed time.Duration, bytesRead, measuredBytes int64, reason string, rangeStart, rangeEnd int64) {
 	e.debugEvent("stage.detail", map[string]any{
 		"get": map[string]any{
 			"bytes_read":           bytesRead,
@@ -143,6 +265,7 @@ func (e *Engine) logDownloadReconnect(ip *net.IPAddr, segment int, elapsed time.
 			"reconnect_reason":     reason,
 			"segment_id":           segment,
 			"timeout_remaining_ms": (e.config.Timeout - elapsed).Milliseconds(),
+			"url":                  targetURL,
 		},
 		"ip":      ip.String(),
 		"message": "文件测速连接中断，继续对同一 IP 发起下载测速。",

@@ -360,3 +360,72 @@ func TestParseStopsResolvingAfterResolveDuration(t *testing.T) {
 		t.Fatalf("warnings = %#v, want resolve duration warning", result.Warnings)
 	}
 }
+
+func TestParseStripsBOMAndKeepsColonPortWhenRemarkEndsWithDigits(t *testing.T) {
+	result := Parse("\ufeff104.16.1.1:443#HK #12\n104.16.1.2:8443#99\n2001:db8::1#2053", Options{})
+
+	wantValid := []string{"104.16.1.1", "104.16.1.2", "2001:db8::1"}
+	if !slices.Equal(result.Valid, wantValid) {
+		t.Fatalf("valid = %#v, want %#v", result.Valid, wantValid)
+	}
+	wantPorts := map[string]int{
+		"104.16.1.1":  443,
+		"104.16.1.2":  8443,
+		"2001:db8::1": 2053,
+	}
+	if !reflect.DeepEqual(result.Ports, wantPorts) {
+		t.Fatalf("ports = %#v, want %#v", result.Ports, wantPorts)
+	}
+}
+
+func TestParseHTMLSkipsScriptsLinksAndExtractsTableIPsWithoutResolvingAssets(t *testing.T) {
+	resolver := resolverFunc(func(_ context.Context, host string) ([]net.IPAddr, error) {
+		t.Fatalf("resolver must not be called on HTML markup/asset host %q", host)
+		return nil, nil
+	})
+
+	htmlBody := `<!DOCTYPE html>
+<html>
+<head>
+  <title>优选IP</title>
+  <link rel="stylesheet" href="https://cdn.example.com/bootstrap.min.css">
+  <script src="https://static.example.com/app.js"></script>
+</head>
+<body>
+  <script>var fallback = "bad.cdn.example";</script>
+  <table>
+    <tr><td>移动</td><td>104.16.10.20</td></tr>
+    <tr><td>电信</td><td>172.64.20.30:8443</td></tr>
+  </table>
+  <footer>bootstrap.min.css · cf.090227.xyz</footer>
+</body>
+</html>`
+
+	result := Parse(htmlBody, Options{Resolver: resolver})
+	if !result.IsHTML {
+		t.Fatal("IsHTML = false, want true")
+	}
+	wantValid := []string{"104.16.10.20", "172.64.20.30"}
+	if !slices.Equal(result.Valid, wantValid) {
+		t.Fatalf("valid = %#v, want %#v", result.Valid, wantValid)
+	}
+	if result.Ports["172.64.20.30"] != 8443 {
+		t.Fatalf("ports = %#v, want 172.64.20.30:8443", result.Ports)
+	}
+	if len(result.Invalid) != 0 {
+		t.Fatalf("invalid = %#v, want 0 HTML prose tokens", result.Invalid)
+	}
+	if !strings.Contains(strings.Join(result.Warnings, "\n"), "HTML 网页响应") {
+		t.Fatalf("warnings = %#v, want HTML warning", result.Warnings)
+	}
+}
+
+func TestParseHTMLSPAWithoutIPsMarksIsHTMLWithEmptyValid(t *testing.T) {
+	result := Parse(`<!doctype html><html><head><title>App</title></head><body><div id="app">Loading...</div></body></html>`, Options{})
+	if !result.IsHTML {
+		t.Fatal("IsHTML = false, want true")
+	}
+	if len(result.Valid) != 0 || len(result.Invalid) != 0 {
+		t.Fatalf("valid=%#v invalid=%#v, want both empty", result.Valid, result.Invalid)
+	}
+}

@@ -41,14 +41,16 @@ describe("schedulerIntervalMinutesForSnapshot", () => {
 describe("buildConfigSnapshot defaults", () => {
   it("locks probe/cloudflare/github/ui/scheduler defaults", () => {
     const snap = buildConfigSnapshot(makeInput());
-    expect(snap.probe.strategy).toBe("fast");
-    expect(snap.probe.disable_download).toBe(true);
+    expect(snap.probe.strategy).toBe("full");
+    expect(snap.probe.disable_download).toBe(false);
     expect(snap.probe.tcp_port).toBe(443);
     expect(snap.probe.ping_times).toBe(4);
     expect(snap.probe.source_pool_limit).toBe(65536);
     expect(snap.probe.user_agent.length).toBeGreaterThan(0);
     expect(snap.probe.skip_first_latency_sample).toBe(true);
     expect(snap.probe.test_all).toBe(false);
+    expect(snap.probe.download_url_rotation_on_429).toBe(true);
+    expect(snap.probe.download_urls).toEqual(["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m"]);
     expect(snap.cloudflare.enabled).toBe(false);
     expect(snap.cloudflare.ttl).toBe(300);
     expect(snap.cloudflare.proxied).toBe(false);
@@ -112,14 +114,14 @@ describe("github enable gating", () => {
 });
 
 describe("strategy / scheduler mode mapping", () => {
-  it("full strategy enables download; daily mode emits daily_times and zero interval", () => {
+  it("fast strategy disables download; daily mode emits daily_times and zero interval", () => {
     const settings = createDefaultSettingsForm();
-    settings.probeStrategy = "full";
+    settings.probeStrategy = "fast";
     settings.schedulerTriggerMode = "daily";
     settings.schedulerDailyTimes = "07:30\n19:00";
     const snap = buildConfigSnapshot(makeInput({ settings }));
-    expect(snap.probe.strategy).toBe("full");
-    expect(snap.probe.disable_download).toBe(false);
+    expect(snap.probe.strategy).toBe("fast");
+    expect(snap.probe.disable_download).toBe(true);
     expect(snap.scheduler.interval_minutes).toBe(0);
     expect(snap.scheduler.daily_times).toEqual(["07:30", "19:00"]);
   });

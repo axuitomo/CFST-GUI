@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultSettingsForm, deriveTraceURL } from "./settingsForm";
+import { createDefaultSettingsForm, deriveTraceURL, reorderFileTestURLs } from "./settingsForm";
 
 describe("deriveTraceURL", () => {
   it("把文件测速URL换成 /cdn-cgi/trace", () => {
@@ -10,6 +10,17 @@ describe("deriveTraceURL", () => {
   it("无法解析时返回空串", () => {
     expect(deriveTraceURL("")).toBe("");
     expect(deriveTraceURL("not a url")).toBe("");
+  });
+});
+
+describe("reorderFileTestURLs", () => {
+  it("支持上下移动并保持边界安全", () => {
+    const list = ["https://a.test/1", "https://b.test/2", "https://c.test/3"];
+    expect(reorderFileTestURLs(list, 0, 2)).toEqual(["https://b.test/2", "https://c.test/3", "https://a.test/1"]);
+    expect(reorderFileTestURLs(list, 2, 0)).toEqual(["https://c.test/3", "https://a.test/1", "https://b.test/2"]);
+    expect(reorderFileTestURLs(list, 1, 1)).toEqual(list);
+    expect(reorderFileTestURLs(list, -1, 1)).toEqual(list);
+    expect(reorderFileTestURLs(list, 0, 9)).toEqual(list);
   });
 });
 
@@ -89,7 +100,7 @@ describe("createDefaultSettingsForm", () => {
         "probeDebugLogFormat": "",
         "probeDebugLogMode": "structured",
         "probeDebugLogVerbosity": "detailed",
-        "probeDisableDownload": true,
+        "probeDisableDownload": false,
         "probeDoHURL": "https://dns.alidns.com/dns-query",
         "probeDownloadBufferKB": 256,
         "probeDownloadGetConcurrency": 1,
@@ -100,6 +111,11 @@ describe("createDefaultSettingsForm", () => {
         "probeDownloadSpeedSampleIntervalMs": 1000,
         "probeDownloadSuccessLimit": 0,
         "probeDownloadTimeSeconds": 4,
+        "probeDownloadURLRotationOn429": true,
+        "probeDownloadURLs": [
+          "https://speed.cloudflare.com/__down?bytes=99999999",
+          "https://st.net24.de5.net/512m",
+        ],
         "probeDownloadWarmupSeconds": 1,
         "probeECH": true,
         "probeECHConfig": "",
@@ -119,7 +135,7 @@ describe("createDefaultSettingsForm", () => {
         "probeSourcePoolLimit": 65536,
         "probeStageLimitStage2": 0,
         "probeStageLimitStage3": 10,
-        "probeStrategy": "fast",
+        "probeStrategy": "full",
         "probeTcpPort": 443,
         "probeTimeoutStage1Ms": 1000,
         "probeTimeoutStage2Ms": 1200,
@@ -152,7 +168,7 @@ describe("createDefaultSettingsForm", () => {
         "telegramUploadRecipientMode": "chat",
         "themeDarkStart": "19:00",
         "themeLightStart": "07:00",
-        "themeMode": "auto_system_time",
+        "themeMode": "auto_time",
         "uploadGitHubTopN": 20,
         "utcOffsetMinutes": 480,
         "webdavEnabled": false,

@@ -31,12 +31,14 @@ class MainActivity : BridgeActivity() {
     private var lastInjectedNativeInsets: WindowInsetsPadding? = null
     private val windowInsetsState = AndroidWindowInsetsState()
     private var insetHost: View? = null
+    private var lastNightModeMask: Int = Configuration.UI_MODE_NIGHT_UNDEFINED
     private lateinit var backCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-        // 主题必须在 super.onCreate 之前确定；真实主题来自前端配置，原生只读缓存值。
-        val launchTheme = if (AndroidSurfaceTheme.dark(this)) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        lastNightModeMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        // 主题必须在 super.onCreate 之前确定；跟随系统模式下直接按系统 uiMode 判定，否则读缓存值。
+        val launchTheme = if (AndroidSurfaceTheme.effectiveDark(this)) {
             R.style.AppTheme_NoActionBarLaunch_Dark
         } else {
             R.style.AppTheme_NoActionBarLaunch
@@ -98,6 +100,19 @@ class MainActivity : BridgeActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        val nightModeMask = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (nightModeMask != lastNightModeMask) {
+            lastNightModeMask = nightModeMask
+            val currentTheme = if (AndroidSurfaceTheme.effectiveDark(this)) {
+                R.style.AppTheme_NoActionBarLaunch_Dark
+            } else {
+                R.style.AppTheme_NoActionBarLaunch
+            }
+            theme.applyStyle(currentTheme, true)
+            (bridge?.getPlugin("Cfst")?.instance as? CfstPlugin)?.notifySystemThemeChanged(
+                nightModeMask == Configuration.UI_MODE_NIGHT_YES,
+            )
+        }
         refreshSurfaceColors()
         requestWindowInsetsSync()
     }
@@ -185,7 +200,7 @@ class MainActivity : BridgeActivity() {
     /** 刷新窗口、decorView、insetHost 与 WebView 底色及系统栏图标明暗；启动、恢复与前端主题切换都会调用。 */
     fun refreshSurfaceColors() {
         runOnUiThread {
-            val dark = AndroidSurfaceTheme.dark(this)
+            val dark = AndroidSurfaceTheme.effectiveDark(this)
             val colorRes = if (dark) R.color.app_background_dark else R.color.app_background
             val background = ContextCompat.getColor(this, colorRes)
             window.setBackgroundDrawable(ColorDrawable(background))

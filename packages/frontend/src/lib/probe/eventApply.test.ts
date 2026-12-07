@@ -13,7 +13,8 @@ function makeHarness(overrides: Partial<ProbeEventApplyDeps> = {}) {
   const status = reactive({ detail: "就绪", title: "就绪", tone: "idle" as TaskTone });
   const summary = reactive({ accepted: 0, downloadTarget: 0, exported: 0, failed: 0, filtered: 0, invalid: 0, passed: 0, processed: 0, total: 0 });
   const mcisProgress = reactive({ active: false, candidateCount: 0, completed: 0, failed: 0, lastColo: "", lastIP: "", sourceName: "", succeeded: 0, total: 0 });
-  const downloadSpeedState = reactive({ active: false, averageSpeedMbS: null as number | null, bytesRead: 0, colo: "", currentSpeedMbS: null as number | null, elapsedMs: 0, ip: "" });
+  const downloadSpeedState = reactive({ active: false, averageSpeedMbS: null as number | null, bytesRead: 0, colo: "", currentSpeedMbS: null as number | null, elapsedMs: 0, ip: "", url: "" });
+  const activeDownloadURL = ref("");
   const downloadSpeedRows = reactive<DownloadSpeedRow[]>([]);
   const resultRows = ref<ProbeResult[]>([]);
   const taskResultCSVPath = ref("");
@@ -31,6 +32,7 @@ function makeHarness(overrides: Partial<ProbeEventApplyDeps> = {}) {
     downloadSpeedRows,
     activeDownloadConcurrency: ref(1),
     activeDownloadSampleIntervalMs: ref(200),
+    activeDownloadURL,
     activeMinDownloadMBs: ref(0),
     resetDownloadSpeedState: vi.fn(),
     ensureDownloadSpeedRowPruneTimer: vi.fn(),
@@ -60,7 +62,7 @@ function makeHarness(overrides: Partial<ProbeEventApplyDeps> = {}) {
     pushActivity: vi.fn(),
     ...overrides,
   };
-  return { deps, task, taskSessionState, activeTaskSessionState, status, summary, mcisProgress, downloadSpeedState, downloadSpeedRows, resultRows, taskResultCSVPath, probeWarnings };
+  return { deps, task, taskSessionState, activeTaskSessionState, status, summary, mcisProgress, downloadSpeedState, downloadSpeedRows, activeDownloadURL, resultRows, taskResultCSVPath, probeWarnings };
 }
 
 const mk = (event: string, payload: Record<string, unknown> = {}, seq = 1): ProbeEventEnvelope => ({ event, payload, schema_version: "1", seq, task_id: "task-1", ts: "2026-11-21T00:00:00Z" });
@@ -336,6 +338,22 @@ describe("applyProbeEventFrom 特征测试", () => {
     const h = makeHarness();
     applyProbeEventFrom(mk("probe.edge_rejected", { items: [{ ip: "1.2.3.4", note: "1034", message: "", stage: "stage3_get" }] }), h.deps);
     expect(h.deps.pushProcessTrace).toHaveBeenCalledWith(expect.objectContaining({ title: "边缘 IP 受限 1034", tone: "warning" }));
+  });
+
+  it("probe.url_rotated：更新当前测速地址并写入进程日志", () => {
+    const h = makeHarness();
+    applyProbeEventFrom(
+      mk("probe.url_rotated", {
+        from_url: "https://speed.cloudflare.com/__down?bytes=99999999",
+        to_url: "https://st.net24.de5.net/512m",
+        url: "https://st.net24.de5.net/512m",
+        stage: "stage3_get",
+      }),
+      h.deps,
+    );
+    expect(h.downloadSpeedState.url).toBe("https://st.net24.de5.net/512m");
+    expect(h.activeDownloadURL.value).toBe("https://st.net24.de5.net/512m");
+    expect(h.deps.pushProcessTrace).toHaveBeenCalledWith(expect.objectContaining({ title: "测速地址轮换", stage: "stage3_get", tone: "warning" }));
   });
 
   it("进度节流：不刷新状态与 trace，但序号与动态照常", () => {

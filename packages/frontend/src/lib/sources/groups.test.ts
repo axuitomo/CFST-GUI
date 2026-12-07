@@ -33,11 +33,15 @@ describe("source groups", () => {
     for (const url of ["ftp://example.com/ips", "https://", "bad address"]) {
       expect(sourceInputIssue(source({ url }))).not.toBe("");
     }
+    expect(sourceInputIssue(source({ url: "sub://sub.cmliussss.net#CM" }))).toContain("节点订阅链接");
   });
 
   it("flags only the later source when two sources share a link", () => {
     const ids = (list: { kind?: string; url: string }[]) => [...duplicateSourceUrlIds(list.map((entry, index) => source({ id: `s${index}`, kind: "url", ...entry })))];
     expect(ids([{ url: "https://example.com/ips.txt" }, { url: "example.com/ips.txt/" }])).toEqual(["s1"]);
+    expect(ids([{ url: "https://example.com/ips.txt" }, { url: "//example.com/ips.txt#WeTest" }])).toEqual(["s1"]);
+    expect(ids([{ url: "https://090227.pages.dev/bestcf/?isp=ct&ips=50" }, { url: "090227.pages.dev/bestcf?isp=ct&ips=50" }])).toEqual(["s1"]);
+    expect(ids([{ url: "https://090227.pages.dev/bestcf?isp=ct&ips=50" }, { url: "https://090227.pages.dev/bestcf?isp=cu&ips=50" }])).toEqual([]);
     expect(ids([{ url: "https://example.com/ips.txt" }, { url: "https://example.com/other.txt" }])).toEqual([]);
     expect(ids([{ url: "" }, { url: "" }])).toEqual([]);
     expect(ids([{ url: "https://example.com/ips.txt" }, { kind: "inline", url: "" }])).toEqual([]);

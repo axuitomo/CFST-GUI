@@ -233,8 +233,8 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `strategy` | `fast` | `fast` 跳过文件测速；`full` 执行文件测速。兼容值 `latency` 会归一化为 `fast`，`speed`、`exhaustive` 会归一化为 `full`。 |
-| `disable_download` | `true` | 默认禁用下载测速；`strategy=full` 时会关闭该项。 |
+| `strategy` | `full` | `fast` 跳过文件测速；`full` 执行文件测速。兼容值 `latency` 会归一化为 `fast`，`speed`、`exhaustive` 会归一化为 `full`。 |
+| `disable_download` | `false` | 默认开启下载测速；`strategy=fast` 时会开启该项（跳过文件测速）。 |
 | `stage_limits.stage2` | `0` | 阶段 1 通过后按 TCP RTT 升序选取并进入阶段 2；`0` 不限制。 |
 | `stage_limits.stage3` | `100` | 阶段 2 通过后按追踪延迟（`HeadDelay`）升序选取并进入阶段 3 文件测速。 |
 | `source_pool_limit` | `65536` | 单个输入源候选池上限，范围 1 到 1000000；输入源不再单独设 IP 上限，一律展开到该上限为止（超过上限时按上限执行并给出提示）。配置了输入源 COLO 预筛时，解析预算为该上限的 8 倍，超出部分会被截断并告警。所有输入源聚合后的候选池另有 1000000 条的绝对上限。 |
@@ -270,7 +270,9 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | `download_warmup_seconds` | `1` | 下载测速预热时长。 |
 | `tcp_port` | `443` | TCP 延迟和下载测速端口。 |
 | `port_policy` | `fixed_global` | 默认固定使用 `tcp_port` 作为第一阶段测速端口；可显式设置为 `source_override_global`，让输入源声明的端口优先。 |
-| `url` | `https://speed.cloudflare.com/__down?bytes=99999999` | 文件测速 URL；默认值取 Cloudflare 官方端点允许的最大 `bytes`，≥ `100000000` 会被 403 拒绝。 |
+| `url` | `https://speed.cloudflare.com/__down?bytes=99999999` | 当前主用文件测速 URL；默认值取 Cloudflare 官方端点允许的最大 `bytes`，≥ `100000000` 会被 403 拒绝。 |
+| `download_urls` | `["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m"]` | 文件测速备用地址池（默认含 Cloudflare 官方与备用 `https://st.net24.de5.net/512m`）；支持在设置页增删多个地址并快捷切换当前测速地址。 |
+| `download_url_rotation_on_429` | `true` | 下载测速遇到 `429` 限流时自动轮换为地址池中的下一个测速地址并立即重测当前 IP（不依赖 `retry_policy.max_attempts`），后续 IP 沿用切换后的地址；仅当列表内所有地址均返回 `429` 时才按限流重试/失败处理。 |
 | `trace_url` | 空 | 追踪探测 URL；空时可从文件测速 URL 推导 `/cdn-cgi/trace`。标准模式逐个 IP 直连该 IP 的 `/cdn-cgi/trace`，并用这个地址决定 Host/SNI，同时作为备用端点；`trace_colo_mode=trace_url` 时只请求该地址本身，适合自建探针的 `/trace`（见 [`apps/probe-worker`](../../apps/probe-worker/README.md)）。两种模式都原样保存该地址。1034 是 zone 级响应，Cloudflare 官方 zone（默认推导出的 `speed.cloudflare.com`）不会返回它，要按自己的站点拦截 1034，就把它填成自己站点的 `/cdn-cgi/trace`。 |
 | `user_agent` | 内置 Firefox UA | 请求 User-Agent。 |
 | `host_header` | 空 | 覆盖追踪请求的 Host 头；非空即生效，留空时跟随追踪 URL。 |
@@ -304,7 +306,7 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | --- | --- | --- |
 | `timeouts.stage1_ms` | `1000` | TCP 阶段超时。追踪和文件测速的 TLS 握手另有独立预算：取该值的两倍且不低于 3 秒，不会随这个值一起被压到 1 秒。 |
 | `timeouts.stage2_ms` | `1200` | 追踪阶段超时。 |
-| `retry_policy.max_attempts` | `0` | 重试次数；`0` 表示不开启额外重试。 |
+| `retry_policy.max_attempts` | `0` | 同地址失败后的额外重试次数；`0` 表示不开启额外重试（文件测速开启 `download_url_rotation_on_429` 时，遇到 429 会直接轮换下一个测速地址重测，不依赖该配置）。 |
 | `retry_policy.backoff_ms` | `0` | 重试退避时间。 |
 | `cooldown_policy.consecutive_failures` | `3` | 连续失败冷却阈值。 |
 | `cooldown_policy.cooldown_ms` | `250` | 冷却时间。 |
@@ -346,14 +348,14 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 
 远程输入源在预览、抓取和测速任务准备时都会读取：这是 IP 池阶段，跟随系统代理（Windows Internet 设置中的手动代理与绕过列表，未配置时回退 `HTTP_PROXY`/`HTTPS_PROXY` 等环境变量）。TCP 测延迟、追踪探测和文件测速等其他阶段一律直连，不跟随系统代理。
 
-同一链接只允许存在一个输入源：判定时忽略协议前缀、末尾斜杠与大小写差异（`example.com/ips.txt` 与 `https://example.com/ips.txt/` 视为同一链接）。重复的条目会在输入源页标出并阻止保存配置，需要先删除或修改其中一个，避免同一份名单被抓取多次。
+同一链接只允许存在一个输入源：判定时忽略协议前缀（`http://`、`https://`、`//`）、`#fragment`、路径末尾斜杠与大小写差异（`example.com/ips.txt`、`//example.com/ips.txt` 与 `https://example.com/ips.txt/` 视为同一链接）。重复的条目会在输入源页标出并阻止保存配置，需要先删除或修改其中一个，避免同一份名单被抓取多次。
 
 ## `ui`
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `auto_detect_source_name` | `true` | 是否根据输入源自动识别名称。 |
-| `theme_mode` | `auto_system_time` | UI 主题模式，可用 `light`、`dark`、`auto_system_time`、`auto_time`。`auto_system_time` 优先跟随系统深浅色，失败时按时间兜底；`auto_time` 始终按本地时间切换。 |
+| `auto_detect_source_name` | `true` | 是否根据 URL 自动识别输入源名称（覆盖优选域名、优选IP 与优选网站等内置规则，链接变更时同步更新，手动填写过的名称保留不被覆盖）。 |
+| `theme_mode` | `auto_time` | UI 主题模式，可用 `light`、`dark`、`auto_system_time`、`auto_time`。`auto_time` 默认按本地时间切换；`auto_system_time` 优先跟随系统深浅色，失败时按时间兜底。 |
 | `theme_light_start` | `07:00` | 时间兜底模式下浅色主题开始时间。 |
 | `theme_dark_start` | `19:00` | 时间兜底模式下深色主题开始时间。 |
 

@@ -405,3 +405,61 @@ test("shows generated share token dialog and keeps source group actions unwrappe
   expect(switchBox!.height).toBeLessThanOrEqual(40);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("reorders download speedtest URLs via vertical drag and drop", async ({ page }) => {
+  await sourceBackend(page, [
+    normalizeSourceConfig({ id: "src-1", name: "手动源", kind: "inline", content: "1.1.1.1", enabled: true }, 0),
+  ]);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "系统配置", exact: true }).click();
+  await page.getByRole("heading", { name: "探测策略" }).click();
+
+  await page.getByPlaceholder("添加新的测速地址，例如 https://example.com/512m").fill("https://third.example.com/512m");
+  await page.getByRole("button", { name: "添加地址" }).click();
+
+  const handles = page.getByRole("button", { name: "上下拖动排序（可用方向键上下调整）" });
+  await expect(handles).toHaveCount(3);
+  const urlTexts = page.locator("ul li p.font-mono");
+  await expect(urlTexts).toHaveText([
+    "https://speed.cloudflare.com/__down?bytes=99999999",
+    "https://st.net24.de5.net/512m",
+    "https://third.example.com/512m",
+  ]);
+
+  const firstHandleBox = await handles.nth(0).boundingBox();
+  const thirdHandleBox = await handles.nth(2).boundingBox();
+  expect(firstHandleBox).not.toBeNull();
+  expect(thirdHandleBox).not.toBeNull();
+
+  await page.mouse.move(firstHandleBox!.x + firstHandleBox!.width / 2, firstHandleBox!.y + firstHandleBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(thirdHandleBox!.x + thirdHandleBox!.width / 2, thirdHandleBox!.y + thirdHandleBox!.height + 8, { steps: 10 });
+  await page.mouse.up();
+
+  await expect(urlTexts).toHaveText([
+    "https://st.net24.de5.net/512m",
+    "https://third.example.com/512m",
+    "https://speed.cloudflare.com/__down?bytes=99999999",
+  ]);
+  await expect(page.getByLabel("当前测速地址（主用 URL）")).toHaveValue("https://st.net24.de5.net/512m");
+
+  // 把 #3 拖回 #1，主用地址同步切换为新的 #1
+  const updatedFirstBox = await handles.nth(0).boundingBox();
+  const updatedThirdBox = await handles.nth(2).boundingBox();
+  expect(updatedFirstBox).not.toBeNull();
+  expect(updatedThirdBox).not.toBeNull();
+
+  await page.mouse.move(updatedThirdBox!.x + updatedThirdBox!.width / 2, updatedThirdBox!.y + updatedThirdBox!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(updatedFirstBox!.x + updatedFirstBox!.width / 2, Math.max(0, updatedFirstBox!.y - 8), { steps: 10 });
+  await page.mouse.up();
+
+  await expect(urlTexts).toHaveText([
+    "https://speed.cloudflare.com/__down?bytes=99999999",
+    "https://st.net24.de5.net/512m",
+    "https://third.example.com/512m",
+  ]);
+  await expect(page.getByLabel("当前测速地址（主用 URL）")).toHaveValue("https://speed.cloudflare.com/__down?bytes=99999999");
+});

@@ -80,6 +80,24 @@ async function expectSectionLayout(page: Page, theme: "light" | "dark") {
   }
 }
 
+async function enableSystemThemeMode(page: Page, mobile: boolean) {
+  await navigate(page, "settings", mobile);
+  const appearance = page
+    .locator("details")
+    .filter({ has: page.getByRole("heading", { name: "外观与自动主题", exact: true }) });
+  if ((await appearance.getAttribute("open")) === null) {
+    await appearance.locator("summary").click();
+  }
+  const mode = page.getByRole("combobox", { name: "主题模式" });
+  const savedSystemTheme = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/config.save") &&
+      response.request().postDataJSON()?.config_snapshot?.ui?.theme_mode === "auto_system_time",
+  );
+  await mode.selectOption("auto_system_time");
+  await savedSystemTheme;
+}
+
 for (const mobile of [false, true]) {
   const layout = mobile ? "phone" : "desktop";
   test.describe(layout, () => {
@@ -121,6 +139,9 @@ for (const mobile of [false, true]) {
 
     for (const theme of ["light", "dark"] as const) {
       test(`@layout keeps every section laid out in ${theme}`, async ({ page }) => {
+        if (theme === "dark") {
+          await enableSystemThemeMode(page, mobile);
+        }
         await page.emulateMedia({ colorScheme: theme });
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         for (const section of sections) {
@@ -162,6 +183,10 @@ for (const mobile of [false, true]) {
         await expect(page.locator("#app")).toMatchAriaSnapshot({
           name: `${layout}-${section.id}.aria.yml`,
         });
+      }
+      await enableSystemThemeMode(page, mobile);
+      for (const section of sections) {
+        await navigate(page, section.id, mobile);
         const panel = page
           .locator(
             section.id === "settings" ? ".settings-domain .bg-white" : ".ui-card, .ui-card-subtle",
@@ -190,6 +215,7 @@ for (const mobile of [false, true]) {
     test("hides collapsed URLs and updates the existing editor without losing its draft", async ({
       page,
     }) => {
+      await enableSystemThemeMode(page, mobile);
       await navigate(page, "sources", mobile);
       const card = page
         .locator("article")
@@ -251,7 +277,20 @@ for (const mobile of [false, true]) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await navigate(page, "settings", mobile);
       await expect(mode).toHaveValue("dark");
-      await mode.selectOption("auto_system_time");
+      const savedAuto = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/config.save") &&
+          response.request().postDataJSON()?.config_snapshot?.ui?.theme_mode === "auto_system_time",
+      );
+      if (!mobile) {
+        await mode.click();
+        const listbox = page.getByRole("listbox", { name: "主题模式" });
+        await expect(listbox).toBeVisible();
+        await listbox.getByRole("option", { name: "跟随系统，失败时按时间" }).click();
+      } else {
+        await mode.selectOption("auto_system_time");
+      }
+      await savedAuto;
       await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     });
   });

@@ -284,10 +284,22 @@ const { applyViewportPreset, desktopLayout, ensureAdaptiveViewportOnStartup, isV
 const { androidSelectPicker, chooseAndroidSelectOption, chooseDesktopSelectOption, closeAndroidSelectPicker, closeDesktopSelectPicker, desktopSelectPicker, installAndroidViewportTracking, installDesktopSelectTracking, uninstallAndroidViewportTracking, uninstallDesktopSelectTracking } = useAndroidSelectPicker({
   isAndroidApp: () => isAndroidApp.value,
 });
-const { activeDownloadConcurrency, activeDownloadEnabled, activeDownloadSampleIntervalMs, activeMinDownloadMBs, captureDownloadSpeedTaskConfig, downloadSpeedRows, downloadSpeedState, ensureDownloadSpeedRowPruneTimer, isDownloadSpeedTaskConfigCaptured, resetDownloadSpeedState, stopDownloadSpeedRowPruneTimer } =
-  useDownloadSpeed({
-    clearDownloadSpeedTraceEntries,
-  });
+const {
+  activeDownloadConcurrency,
+  activeDownloadEnabled,
+  activeDownloadSampleIntervalMs,
+  activeDownloadURL,
+  activeMinDownloadMBs,
+  captureDownloadSpeedTaskConfig,
+  downloadSpeedRows,
+  downloadSpeedState,
+  ensureDownloadSpeedRowPruneTimer,
+  isDownloadSpeedTaskConfigCaptured,
+  resetDownloadSpeedState,
+  stopDownloadSpeedRowPruneTimer,
+} = useDownloadSpeed({
+  clearDownloadSpeedTraceEntries,
+});
 const {
   androidBatteryStatus,
   androidKeepAliveStatus,
@@ -333,6 +345,8 @@ const {
   removeSource,
   refreshDroppedSources,
   applyDetectedSourceName,
+  syncDetectedSourceName,
+  markSourceNameEdited,
   applySourceStatuses,
   inspectSource,
   currentSourceSignature,
@@ -554,6 +568,7 @@ const probeEventApplyDeps: ProbeEventApplyDeps = {
   downloadSpeedRows,
   activeDownloadConcurrency,
   activeDownloadSampleIntervalMs,
+  activeDownloadURL,
   activeMinDownloadMBs,
   resetDownloadSpeedState,
   ensureDownloadSpeedRowPruneTimer,
@@ -776,6 +791,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :download-speed-enabled="activeDownloadEnabled"
       :download-speed-rows="downloadSpeedRows"
       :download-speed-state="downloadSpeedState"
+      :active-download-url="activeDownloadURL"
       :export-history="exportHistory"
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
@@ -785,7 +801,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :no-sources="noSources"
       platform="desktop"
       :process-trace="processTrace"
-      :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort }"
+      :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort, url: settings.probeURL }"
       :progress-percent="progressPercent"
       :status-label="dashboardStatusLabel"
       :status-tone="status.tone"
@@ -879,6 +895,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @auto-save-pending="scheduleSourceAutoSave('input')"
       @delete-source-profile="removeSourceProfile"
       @detect-source-name="applyDetectedSourceName"
+      @sync-source-name="syncDetectedSourceName"
+      @source-name-input="markSourceNameEdited"
       @preview="inspectSource($event)"
       @preview-request="inspectSource($event)"
       @remove="handleRemoveSource"
@@ -981,6 +999,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :download-speed-enabled="activeDownloadEnabled"
       :download-speed-rows="downloadSpeedRows"
       :download-speed-state="downloadSpeedState"
+      :active-download-url="activeDownloadURL"
       :export-history="exportHistory"
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
@@ -990,7 +1009,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :no-sources="noSources"
       platform="mobile"
       :process-trace="processTrace"
-      :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort }"
+      :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort, url: settings.probeURL }"
       :progress-percent="progressPercent"
       :status-label="dashboardStatusLabel"
       :status-tone="status.tone"
@@ -1084,6 +1103,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @auto-save-pending="scheduleSourceAutoSave('input')"
       @delete-source-profile="removeSourceProfile"
       @detect-source-name="applyDetectedSourceName"
+      @sync-source-name="syncDetectedSourceName"
+      @source-name-input="markSourceNameEdited"
       @preview="inspectSource($event)"
       @preview-request="inspectSource($event)"
       @remove="handleRemoveSource"

@@ -1,5 +1,6 @@
-# CFST-GUI
+# CFST-GUI — Cloudflare CDN 优选 IP 测速与 DNS 自动推送工具
 
+[![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261103-f36f45?style=flat-square)](https://wails.io/)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
@@ -7,16 +8,24 @@
 
 **简体中文** | [English](README.en.md)
 
-CFST-GUI 是一个基于 Wails + Vue + Capacitor 的 Cloudflare/CDN IP 测速工具，提供可视化任务面板、输入源管理、结果导出、配置同步、DNS 记录读取、DNS 平台自检和自动推送能力。
+**CFST-GUI** 是一款跨平台 **Cloudflare / CDN 优选 IP 测速工具**（CloudflareSpeedTest GUI），基于 **Wails + Vue 3 + Capacitor** 构建，覆盖 **Windows 桌面 GUI、Linux WebUI（HTTP 服务）与 Android 应用**。内置四阶段漏斗测速（IP 池 → TCP 延迟 → Trace / COLO 追踪 → 文件测速）与 **MICS 抽样**，提供可视化输入源管理、DoH/ECH 解析、结果导出、WebDAV 同步、三级金丝雀运维、DNS 记录读取自检以及 Cloudflare / 阿里云 DNS / DNSPod / DNSHE 自动推送能力。
 
-同一套 Vue 前端与 Go 共享内核（`internal/kernel/appcore`、`internal/kernel/domain/...`、`internal/kernel/infra/...`）通过三端适配器服务三种形态：Wails 桌面 GUI、Linux WebUI（HTTP 服务）和 Android 应用。
+同一套 Vue 前端与 Go 共享内核（`internal/kernel/appcore`、`internal/kernel/domain/...`、`internal/kernel/infra/...`）通过三端适配器统一驱动桌面端、WebUI 与 Android。
 
 <img width="640" height="360" alt="桌面" src="https://github.com/user-attachments/assets/07745332-578d-4df6-b72c-dfe715d0f5dc" />
 <img width="360" height="640" alt="photo_2026-11-28_15-20-18" src="https://github.com/user-attachments/assets/a9823272-4d80-46b3-bdad-55f93da1025f" />
 
+## 新手教程
+
+首次使用建议先按以下文档快速完成基础配置（5 分钟内跑出真实可用的优选 IP）：
+
+- **[CFST-GUI 新手入门教程（推荐）](docs/guide/CFST-GUI入门教程.md)**：从 COLO 地理词典、输入源添加、MICS 抽样、Error 1034 原理排查到三大阶段参数与启动测速的完整教程。
+- **[四步快速上手](docs/guide/quick-start.md)**：只覆盖一次测速前的核心四步——设置导出目录、处理 COLO 词典、设置输入源、启动测速。
+- **[产品定位与安装建议](docs/guide/介绍产品.md)**：了解 Windows / Android / WebUI 各平台发行资产与适用场景。
+
 ## 当前状态
 
-- 桌面端 Wails v3.2.0-nightly.20261103 + Go 1.27.4，默认原生桌面 GUI
+- 桌面端 Wails v3.2.0-nightly.20261205 + Go 1.27.4，默认原生桌面 GUI
 - 前端 Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript（`vue-tsc` + 独立 `tsc`）+ Phosphor Icons
 - Android Capacitor 8.6.2 WebView + Kotlin Plugin（前台服务、WorkManager、SAF、权限、安装更新）+ gomobile AAR；发布基线 JDK 25、AGP 9.5.1、Gradle 9.9.1、SDK/target 37、Build Tools 37.0.0、NDK 30.0.16248370
 - 发行产物只覆盖 Windows 和 Android，统一输出到 `build/artifacts/release/`；GitHub Release 不发布 Linux、Docker、macOS 或 iOS 资产
@@ -25,7 +34,7 @@ CFST-GUI 是一个基于 Wails + Vue + Capacitor 的 Cloudflare/CDN IP 测速工
 
 | 能力 | 说明 |
 | --- | --- |
-| 桌面测速 | 固定 4 阶段：IP 池 → TCP 延迟 → 追踪探测 → 文件测速。极速模式只跑前三个阶段，完整模式追加文件测速。支持丢包率上限（默认 15%，最高 100%）、地区码和下载速度阈值过滤，结果页可排序、分页、按 IPv4/IPv6 与国家/地区筛选，本地保留 30 天测速历史（跨批次默认按 IP 去重取最新），并支持 Top-N 复制 IP。 |
+| 桌面测速 | 固定 4 阶段：IP 池 → TCP 延迟 → 追踪探测 → 文件测速。默认使用完整模式执行全部四阶段；极速模式只跑前三个阶段。支持丢包率上限（默认 15%，最高 100%）、地区码和下载速度阈值过滤，结果页可排序、分页、按 IPv4/IPv6 与国家/地区筛选，本地保留 30 天测速历史（跨批次默认按 IP 去重取最新），并支持 Top-N 复制 IP。 |
 | 任务控制 | 运行中或暂停中的任务可显式终止，终止会中断输入源加载、网络探测、重试等待和测速后推送，并以「已终止」状态结束，不计为失败或完成。暂停覆盖输入源准备、探测、重试/冷却、CSV 导出、推送和结果持久化；不可回滚的外部写操作会先完成当前安全步骤。 |
 | 输入源 | 来自远程 URL、本地文件或手动输入。按行清洗，跳过空行与 `#` 注释，解析 IP/CIDR 与域名（域名用系统本地 DNS 解析）。候选处理支持 `traverse` 与 MICS 抽样，候选总量由 `probe.source_pool_limit`（默认 65536）统一约束。桌面用系统文件对话框，Android 用 SAF 选择器（导入文件复制到 app 私有目录，持久授权仅用于导出目录）。 |
 | 探测策略 | 设置页把三个阶段与 MICS 抽样折叠成四行摘要，展开后编辑并发、超时、有效状态码、地区码白黑名单、测速时长与速率依据等；单位内联在输入框右侧，`0` 显示为「不限制」，区间冲突给红框提示，阶段 1 超时小于延迟上限时给黄色警告并可一键同步。完整口径见[配置详解](docs/guide/configuration.md)和[行为基线](docs/dev/behavior-baseline.md)。 |
@@ -67,7 +76,7 @@ CFST-GUI 是一个基于 Wails + Vue + Capacitor 的 Cloudflare/CDN IP 测速工
 Go 1.27.4、Node.js 26.12.1 + pnpm 12.16.1、Wails v3 CLI。日常主环境是 PowerShell 7；跨平台 `.sh` 脚本通过 Git for Windows 提供的 `bash.exe` 调用，不需要 WSL。Linux 和 macOS 目标仍需对应平台工具链。
 
 ```powershell
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261103
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
 pnpm install
 ```
 
@@ -157,7 +166,7 @@ bash scripts/checks/release-preflight.sh <version>   # 发版前检查
 
 ## 注意事项
 
-- 默认文件测速 URL 为 `https://speed.cloudflare.com/__down?bytes=99999999`（该端点拒绝 ≥ `100000000`）；旧版本的默认地址在配置归一化时自动跟随，自定义地址不受影响。
+- 默认文件测速 URL 为 `https://speed.cloudflare.com/__down?bytes=99999999`（该端点拒绝 ≥ `100000000`），内置备用地址 `https://st.net24.de5.net/512m` 并默认开启 429 轮换模式（遇到 429 自动切换下一个测速地址并立即重测，支持添加多个地址与快捷切换）；旧版本的默认地址在配置归一化时自动跟随，自定义地址不受影响。
 - HTTP 出口统一使用共享客户端，文件测速默认优先 HTTP/3，失败回退 TCP 上的 HTTP/1.1/2；来源抓取与追踪探测固定走 TCP，不让 QUIC 握手吃掉抓取或追踪超时；测速 GET 带 `no-store`/`no-cache` 并校验长度、Range 与 Digest/MD5/SHA256 响应头。TLS 证书校验默认关闭，可在「网络与任务 → TLS 证书校验」开启；远端来源抓取和更新包始终校验。
 - 测速结果会受代理、运营商、路由器策略和本地网络状态影响；追踪探测、文件测速与大规模扫描可能触发远端或网络侧限制。
 - DNS 读取页不会修改线上记录；定时任务和测速后自动推送会真实创建、更新或删除记录，启用前请先读取并确认记录名与分流规则。

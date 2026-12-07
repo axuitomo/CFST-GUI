@@ -14,6 +14,7 @@ export interface DownloadSpeedState {
   elapsedMs: number;
   ip: string;
   port?: number;
+  url?: string;
 }
 
 export interface DownloadSpeedDeps {
@@ -30,12 +31,14 @@ export function useDownloadSpeed(_deps: DownloadSpeedDeps = {}) {
     elapsedMs: 0,
     ip: "",
     port: 0,
+    url: "",
   });
   const downloadSpeedRows = reactive<DownloadSpeedRow[]>([]);
   // 任务启动时从配置快照里锁定，运行中改设置不影响当前任务的展示与行 TTL。
   const activeDownloadConcurrency = ref(1);
   const activeDownloadSampleIntervalMs = ref(1000);
   const activeDownloadEnabled = ref(false);
+  const activeDownloadURL = ref("");
   const activeMinDownloadMBs = ref(0);
   // 启动时已用 launchConfig 锁定过一次展示口径；之后只有空闲态重新加载配置才允许覆盖。
   let downloadSpeedTaskConfigCaptured = false;
@@ -74,6 +77,7 @@ export function useDownloadSpeed(_deps: DownloadSpeedDeps = {}) {
       downloadSpeedState.colo = "";
       downloadSpeedState.ip = "";
       downloadSpeedState.port = 0;
+      downloadSpeedState.url = "";
     }
   }
 
@@ -83,11 +87,13 @@ export function useDownloadSpeed(_deps: DownloadSpeedDeps = {}) {
       download_speed_sample_interval_ms: number;
       strategy: ProbeStrategy;
       thresholds?: { min_download_mb_s?: number };
+      url?: string;
     };
   }) {
     activeDownloadConcurrency.value = positiveCount(snapshot.probe.concurrency.stage3, 1, 16);
     activeDownloadSampleIntervalMs.value = positiveCount(snapshot.probe.download_speed_sample_interval_ms, 1000);
     activeDownloadEnabled.value = snapshot.probe.strategy === "full";
+    activeDownloadURL.value = String(snapshot.probe.url || "").trim();
     const rawMinSpeed = Number(snapshot.probe.thresholds?.min_download_mb_s);
     activeMinDownloadMBs.value = Number.isFinite(rawMinSpeed) && rawMinSpeed > 0 ? rawMinSpeed : 0;
     downloadSpeedTaskConfigCaptured = true;
@@ -101,6 +107,7 @@ export function useDownloadSpeed(_deps: DownloadSpeedDeps = {}) {
     activeDownloadConcurrency,
     activeDownloadEnabled,
     activeDownloadSampleIntervalMs,
+    activeDownloadURL,
     activeMinDownloadMBs,
     captureDownloadSpeedTaskConfig,
     downloadSpeedRows,

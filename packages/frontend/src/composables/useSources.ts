@@ -44,6 +44,10 @@ export function useSources(deps: SourcesDeps) {
   const sourceGroupColoFilterMode = ref<ColoFilterMode | "">("allow");
   const sources = ref<SourceDraft[]>([]);
   const pendingEmptySourceIds = ref(new Set<string>());
+  const manualSourceNameIds = new Set<string>();
+  const autoDetectedNames = new Map<string, string>();
+  const defaultSourceNames = new Map<string, string>();
+  const lastObservedSourceMeta = new Map<string, { kind: SourceKind; url: string }>();
   let lastSavedSourceProfileSignature = "";
   let lastSavedSourceSignature = "";
 
@@ -97,18 +101,22 @@ export function useSources(deps: SourcesDeps) {
 
   function createSourceDraft(kind: SourceKind): SourceDraft {
     sourceSeed.value += 1;
+    const defaultName = `输入源 ${sourceSeed.value}`;
+    const id = `source-${Date.now()}-${sourceSeed.value}`;
+    defaultSourceNames.set(id, defaultName);
+    lastObservedSourceMeta.set(id, { kind, url: "" });
     return {
       content: "",
       colo_filter: "",
       colo_filter_mode: "allow",
       enabled: true,
-      id: `source-${Date.now()}-${sourceSeed.value}`,
+      id,
       ip_limit: -1,
       ip_mode: sourceGroupIPMode.value || "traverse",
       kind,
       last_fetched_at: "",
       last_fetched_count: 0,
-      name: `输入源 ${sourceSeed.value}`,
+      name: defaultName,
       path: "",
       status_text: "",
       url: "",
@@ -151,15 +159,59 @@ export function useSources(deps: SourcesDeps) {
     }
   }
 
+  function syncSourceNameBaseline(source: Pick<SourceDraft, "id" | "kind" | "name" | "url">, index: number) {
+    if (lastObservedSourceMeta.has(source.id)) {
+      return;
+    }
+    lastObservedSourceMeta.set(source.id, { kind: source.kind, url: source.url });
+    const trimmedName = source.name.trim();
+    if (isDefaultSourceName(trimmedName)) {
+      defaultSourceNames.set(source.id, trimmedName || `输入源 ${index + 1}`);
+      return;
+    }
+    if (source.kind === "url") {
+      const detected = detectSourceNameFromUrl(source.url);
+      if (detected && trimmedName === detected) {
+        autoDetectedNames.set(source.id, detected);
+        return;
+      }
+    }
+    manualSourceNameIds.add(source.id);
+  }
+
+  function markSourceNameEdited(sourceId: string) {
+    const index = sources.value.findIndex((entry) => entry.id === sourceId);
+    const source = index >= 0 ? sources.value[index] : null;
+    if (!source) {
+      return;
+    }
+    if (!lastObservedSourceMeta.has(sourceId)) {
+      lastObservedSourceMeta.set(sourceId, { kind: source.kind, url: source.url });
+    }
+    const trimmed = source.name.trim();
+    if (isDefaultSourceName(trimmed)) {
+      manualSourceNameIds.delete(sourceId);
+      autoDetectedNames.delete(sourceId);
+      if (trimmed) {
+        defaultSourceNames.set(sourceId, trimmed);
+      } else if (!defaultSourceNames.has(sourceId)) {
+        defaultSourceNames.set(sourceId, `输入源 ${index + 1}`);
+      }
+      return;
+    }
+    manualSourceNameIds.add(sourceId);
+    autoDetectedNames.delete(sourceId);
+  }
+
   function detectedSourceName(source: Pick<SourceDraft, "kind" | "url">) {
-    if (source.kind !== "url") {
+    if (source.kind !== "url" || sourceInputIssue({ kind: "url", content: "", path: "", url: source.url }) !== "") {
       return "";
     }
     return detectSourceNameFromUrl(source.url);
   }
 
   function shouldAutoFillSourceName(source: Pick<SourceDraft, "kind" | "name" | "url">) {
-    return deps.autoDetectSourceName() && source.kind === "url" && isDefaultSourceName(source.name) && Boolean(source.url.trim());
+    return deps.autoDetectSourceName() && source.kind === "url" && isDefaultSourceName(source.name) && Boolean(source.url.trim()) && sourceInputIssue({ kind: "url", content: "", path: "", url: source.url }) === "";
   }
 
   function sourceNameForPayload(source: SourceDraft, index: number) {
@@ -172,22 +224,61 @@ export function useSources(deps: SourcesDeps) {
     return source.name.trim() || `输入源 ${index + 1}`;
   }
 
-  function applyDetectedSourceName(sourceId: string) {
-    const source = sources.value.find((entry) => entry.id === sourceId);
+  function applyDetectedSourceName(sourceId: string, options: { showDuplicateToast?: boolean } = {}) {
+    const index = sources.value.findIndex((entry) => entry.id === sourceId);
+    const source = index >= 0 ? sources.value[index] : null;
     if (!source) {
       return;
     }
+    syncSourceNameBaseline(source, index);
+    const prevMeta = lastObservedSourceMeta.get(sourceId);
+    const urlOrKindChanged = prevMeta ? prevMeta.url !== source.url || prevMeta.kind !== source.kind : false;
+    lastObservedSourceMeta.set(sourceId, { kind: source.kind, url: source.url });
+
     // 链接失焦即“添加/修改完成”的时刻：此刻提示重复，比等到保存被阻止更直接。
-    if (duplicateSourceIds.value.has(sourceId)) {
+    if (options.showDuplicateToast !== false && duplicateSourceIds.value.has(sourceId)) {
       showToast(duplicateSourceUrlIssue, "error");
     }
-    if (!shouldAutoFillSourceName(source)) {
+
+    if (source.kind !== "url") {
+      if (!manualSourceNameIds.has(sourceId) && autoDetectedNames.has(sourceId) && source.name.trim() === autoDetectedNames.get(sourceId)) {
+        source.name = defaultSourceNames.get(sourceId) || `输入源 ${index + 1}`;
+        autoDetectedNames.delete(sourceId);
+      }
       return;
     }
-    const detected = detectedSourceName(source);
-    if (detected) {
-      source.name = detected;
+
+    if (!deps.autoDetectSourceName() || manualSourceNameIds.has(sourceId)) {
+      return;
     }
+
+    const trimmedUrl = source.url.trim();
+    if (!trimmedUrl) {
+      if (autoDetectedNames.has(sourceId) && source.name.trim() === autoDetectedNames.get(sourceId)) {
+        source.name = defaultSourceNames.get(sourceId) || `输入源 ${index + 1}`;
+        autoDetectedNames.delete(sourceId);
+      }
+      return;
+    }
+
+    const detected = detectedSourceName(source);
+    if (!detected) {
+      return;
+    }
+
+    const trimmedName = source.name.trim();
+    const matchesTrackedAuto = autoDetectedNames.get(sourceId) === trimmedName;
+    const matchesPreviousUrl = Boolean(urlOrKindChanged && prevMeta?.url && detectSourceNameFromUrl(prevMeta.url) === trimmedName);
+    if (!isDefaultSourceName(trimmedName) && !(urlOrKindChanged && (matchesTrackedAuto || matchesPreviousUrl))) {
+      return;
+    }
+
+    source.name = detected;
+    autoDetectedNames.set(sourceId, detected);
+  }
+
+  function syncDetectedSourceName(sourceId: string) {
+    applyDetectedSourceName(sourceId, { showDuplicateToast: false });
   }
 
   function hasUsableSourceInput(source: Pick<SourceDraft, "content" | "kind" | "path" | "url">) {
@@ -414,12 +505,27 @@ export function useSources(deps: SourcesDeps) {
   watch(
     () => sources.value.map((source) => [source.id, hasUsableSourceInput(source)] as const),
     (entries) => {
-      for (const [id, usable] of entries) {
+      const activeIds = new Set<string>();
+      entries.forEach(([id, usable], index) => {
+        activeIds.add(id);
+        const source = sources.value[index];
+        if (source) {
+          syncSourceNameBaseline(source, index);
+        }
         if (usable && pendingEmptySourceIds.value.has(id)) {
           clearPendingEmptySource(id);
         }
+      });
+      for (const trackedId of lastObservedSourceMeta.keys()) {
+        if (!activeIds.has(trackedId)) {
+          lastObservedSourceMeta.delete(trackedId);
+          autoDetectedNames.delete(trackedId);
+          defaultSourceNames.delete(trackedId);
+          manualSourceNameIds.delete(trackedId);
+        }
       }
     },
+    { flush: "sync", immediate: true },
   );
 
   watch(
@@ -459,6 +565,8 @@ export function useSources(deps: SourcesDeps) {
     applyDroppedSourcePaths,
     refreshDroppedSources,
     applyDetectedSourceName,
+    syncDetectedSourceName,
+    markSourceNameEdited,
     applySourceStatuses,
     applySourcePreview,
     inspectSource,

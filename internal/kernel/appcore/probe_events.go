@@ -102,6 +102,10 @@ func stageRejectReasonLabel(reason string) string {
 }
 
 func (s *Service) emitProbeProgress(taskID, stage string, processed, passed, failed, total, qualifiedTarget int) {
+	s.emitProbeProgressWithURL(taskID, stage, processed, passed, failed, total, qualifiedTarget, "")
+}
+
+func (s *Service) emitProbeProgressWithURL(taskID, stage string, processed, passed, failed, total, qualifiedTarget int, activeURL string) {
 	if !s.runtime.ShouldEmitProgress(stage, processed, total, s.now()) {
 		return
 	}
@@ -110,13 +114,20 @@ func (s *Service) emitProbeProgress(taskID, stage string, processed, passed, fai
 		// 文件测速设了「达到成功 IP 数后停止」：真实分母是配额，候选总数会提前收工，进度条按配额走。
 		payload["qualified_target"] = qualifiedTarget
 	}
+	if trimmedURL := strings.TrimSpace(activeURL); trimmedURL != "" {
+		payload["url"] = trimmedURL
+	}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.progress", TaskID: taskID, Payload: payload})
 	// 进度事件此前只走界面事件流，日志里看不到跑到哪一步；每阶段约 10 条落盘即可对齐时间轴。
 	if s.runtime.ShouldLogProgress(stage, processed, total) {
-		s.DebugLogger().Event("stage.detail", map[string]any{
+		detail := map[string]any{
 			"counts":  map[string]any{"failed": failed, "passed": passed, "processed": processed, "total": total},
 			"message": "阶段进度。", "reason": "stage_progress", "stage": stage, "task_id": taskID,
-		})
+		}
+		if trimmedURL := strings.TrimSpace(activeURL); trimmedURL != "" {
+			detail["url"] = trimmedURL
+		}
+		s.DebugLogger().Event("stage.detail", detail)
 	}
 }
 
@@ -179,7 +190,23 @@ func (s *Service) emitProbeSpeed(taskID string, sample task.DownloadSpeedSample)
 		"elapsed_ms": sample.ElapsedMS, "ip": sample.IP, "measured_bytes": sample.MeasuredBytes,
 		"measured_elapsed_ms": sample.MeasuredElapsedMS, "port": sample.Port, "sample_bytes": sample.SampleBytes,
 		"sample_elapsed_ms": sample.SampleElapsedMS, "stage": sample.Stage, "test_port": sample.Port, "transfer_complete": sample.TransferComplete,
+		"url": sample.URL,
 	}})
+}
+
+func (s *Service) emitDownloadURLRotated(taskID string, rotation task.DownloadURLRotation) {
+	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{
+		Event:  "probe.url_rotated",
+		TaskID: taskID,
+		Payload: map[string]any{
+			"from_url": rotation.FromURL,
+			"ip":       rotation.IP,
+			"message":  fmt.Sprintf("文件测速遇到 429 限流，测速地址已从 %s 轮换为 %s。", rotation.FromURL, rotation.ToURL),
+			"stage":    rotation.Stage,
+			"to_url":   rotation.ToURL,
+			"url":      rotation.ToURL,
+		},
+	})
 }
 
 func (s *Service) waitProbePaused(taskID, stage, ip string) {
@@ -353,6 +380,7 @@ func debugProbeConfigSummary(cfg probecore.ProbeConfig) map[string]any {
 		"routines": cfg.Routines, "skip_first_latency_sample": cfg.SkipFirstLatency, "stage3_limit": cfg.Stage3Limit,
 		"strategy": cfg.Strategy, "tcp_port": cfg.TCPPort, "trace_colo_mode": cfg.TraceColoMode,
 		"trace_url": cfg.TraceURL, "source_colo_filter_phase": cfg.SourceColoFilterPhase,
+		"download_url_rotation_on_429": cfg.DownloadURLRotationOn429, "download_urls": cfg.DownloadURLs,
 		"url": cfg.URL, "user_agent": cfg.UserAgent, "write_output": cfg.WriteOutput,
 	}
 }

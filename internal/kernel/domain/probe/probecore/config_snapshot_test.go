@@ -35,6 +35,12 @@ func TestDefaultConfigSnapshotPlatformOptions(t *testing.T) {
 	if got := desktopProbe["verify_tls_certificate"]; got != false {
 		t.Fatalf("desktop verify_tls_certificate = %#v, want false", got)
 	}
+	if got := desktopProbe["download_url_rotation_on_429"]; got != true {
+		t.Fatalf("desktop download_url_rotation_on_429 = %#v, want true", got)
+	}
+	if got, ok := desktopProbe["download_urls"].([]string); !ok || !reflect.DeepEqual(got, DefaultFileTestURLs()) {
+		t.Fatalf("desktop download_urls = %#v, want %#v", desktopProbe["download_urls"], DefaultFileTestURLs())
+	}
 	desktopCloudflare := testConfigMap(t, desktop["cloudflare"])
 	if got := desktopCloudflare["top_n"]; got != DefaultCloudflareUploadTopN {
 		t.Fatalf("desktop cloudflare top_n = %#v, want %d", got, DefaultCloudflareUploadTopN)
@@ -296,6 +302,12 @@ func TestConfigSnapshotToProbeConfigMapsLegacySanitizedFields(t *testing.T) {
 	}
 	if cfg.OutputFile != filepath.Join("/tmp/cfst", "legacy.csv") {
 		t.Fatalf("OutputFile = %q", cfg.OutputFile)
+	}
+	if !cfg.DownloadURLRotationOn429 {
+		t.Fatal("DownloadURLRotationOn429 = false, want true default on legacy snapshot")
+	}
+	if len(cfg.DownloadURLs) == 0 || cfg.DownloadURLs[0] != "https://download.example.com/file.bin" {
+		t.Fatalf("DownloadURLs = %#v, want custom legacy url preserved first", cfg.DownloadURLs)
 	}
 }
 

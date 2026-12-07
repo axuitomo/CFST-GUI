@@ -41,9 +41,9 @@ func (e *Engine) cloudflare403Outcome(response *http.Response) (string, bool) {
 	return downloadReasonForbidden, true
 }
 
-func (e *Engine) probeDownloadRange(ctx context.Context, client *http.Client, profile httpcfg.Profile) (downloadRangeProbe, error) {
+func (e *Engine) probeDownloadRange(ctx context.Context, client *http.Client, profile httpcfg.Profile, targetURL string) (downloadRangeProbe, error) {
 	probeRange := "bytes=0-" + strconv.Itoa(downloadContentSniffBytes-1)
-	req, err := e.newDownloadRequest(ctx, profile, e.downloadURLWithNonce("probe"), probeRange)
+	req, err := e.newDownloadRequest(ctx, profile, e.downloadURLWithNonce(targetURL, "probe"), probeRange)
 	if err != nil {
 		return downloadRangeProbe{}, downloadRequestCreateError{err: err}
 	}
@@ -111,7 +111,7 @@ func unexpectedDownloadContentReason(contentType string, prefix []byte) string {
 	return ""
 }
 
-func (e *Engine) runDownloadRangeWorkers(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, probe downloadRangeProbe, onTransferStart func()) {
+func (e *Engine) runDownloadRangeWorkers(ctx context.Context, client *http.Client, profile httpcfg.Profile, targetURL string, ip *net.IPAddr, measurement *downloadMeasurement, probe downloadRangeProbe, onTransferStart func()) {
 	workerCount := e.config.DownloadGetConcurrency
 	if workerCount <= 0 {
 		workerCount = defaultDownloadGetConcurrency
@@ -140,13 +140,13 @@ func (e *Engine) runDownloadRangeWorkers(ctx context.Context, client *http.Clien
 		wg.Add(1)
 		go func(segmentID int, start, end int64) {
 			defer wg.Done()
-			e.downloadRangeWorker(ctx, client, profile, ip, measurement, segmentID+1, start, end, probe.totalSize, bufferSize, onTransferStart)
+			e.downloadRangeWorker(ctx, client, profile, targetURL, ip, measurement, segmentID+1, start, end, probe.totalSize, bufferSize, onTransferStart)
 		}(workerID, rangeStart, rangeEnd)
 	}
 	wg.Wait()
 }
 
-func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, segmentID int, baseStart, baseEnd, totalSize int64, bufferSize int, onTransferStart func()) {
+func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, targetURL string, ip *net.IPAddr, measurement *downloadMeasurement, segmentID int, baseStart, baseEnd, totalSize int64, bufferSize int, onTransferStart func()) {
 	buffer := make([]byte, bufferSize)
 	rangeStart, rangeEnd := baseStart, baseEnd
 	sequence := 0
@@ -156,9 +156,9 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 		}
 		offset := rangeStart
 		for offset <= rangeEnd && ctx.Err() == nil && measurement.elapsed() < e.config.Timeout {
-			req, err := e.newDownloadRequest(ctx, profile, e.downloadURLWithNonce("range-"+strconv.Itoa(segmentID)), "bytes="+strconv.FormatInt(offset, 10)+"-"+strconv.FormatInt(rangeEnd, 10))
+			req, err := e.newDownloadRequest(ctx, profile, e.downloadURLWithNonce(targetURL, "range-"+strconv.Itoa(segmentID)), "bytes="+strconv.FormatInt(offset, 10)+"-"+strconv.FormatInt(rangeEnd, 10))
 			if err != nil {
-				e.logDownloadReconnect(ip, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "request_create_failed", rangeStart, rangeEnd)
+				e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "request_create_failed", rangeStart, rangeEnd)
 				return
 			}
 			response, err := client.Do(req)
@@ -166,7 +166,7 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 				if ctx.Err() != nil || measurement.hasValidMeasurement() {
 					return
 				}
-				e.logDownloadReconnect(ip, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "range_request_error", rangeStart, rangeEnd)
+				e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "range_request_error", rangeStart, rangeEnd)
 				return
 			}
 			if response.StatusCode != http.StatusPartialContent {
@@ -185,7 +185,7 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 				if measurement.hasValidMeasurement() {
 					return
 				}
-				e.logDownloadReconnect(ip, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, rangeStart, rangeEnd)
+				e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, rangeStart, rangeEnd)
 				return
 			}
 			contentStart, contentEnd, _, ok := parseContentRange(response.Header.Get("Content-Range"))
@@ -194,7 +194,7 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 				if measurement.hasValidMeasurement() {
 					return
 				}
-				e.logDownloadReconnect(ip, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "range_header_mismatch", rangeStart, rangeEnd)
+				e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "range_header_mismatch", rangeStart, rangeEnd)
 				return
 			}
 			integrity := newDownloadIntegrity(response, contentEnd-contentStart+1)
@@ -212,29 +212,29 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 			}
 			if isDownloadIntegrityFailure(reason) {
 				measurement.markIntegrityFailure(reason)
-				e.logDownloadReconnect(ip, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, rangeStart, rangeEnd)
+				e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, rangeStart, rangeEnd)
 				return
 			}
 			if ctx.Err() != nil || measurement.elapsed() >= e.config.Timeout {
 				return
 			}
-			e.logDownloadReconnect(ip, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, offset, rangeEnd)
+			e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, offset, rangeEnd)
 			if offset <= rangeStart {
 				return
 			}
 		}
 		sequence++
 		measurement.setTransferComplete(true)
-		e.logDownloadReconnect(ip, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "segment_complete", rangeStart, rangeEnd)
+		e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "segment_complete", rangeStart, rangeEnd)
 	}
 }
 
-func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, ip *net.IPAddr, measurement *downloadMeasurement, onTransferStart func()) {
+func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client, profile httpcfg.Profile, targetURL string, ip *net.IPAddr, measurement *downloadMeasurement, onTransferStart func()) {
 	buffer := make([]byte, e.downloadBufferSize())
 	for segment := 1; ctx.Err() == nil && measurement.elapsed() < e.config.Timeout; segment++ {
-		req, err := e.newDownloadRequest(ctx, profile, e.downloadURLWithNonce("full-"+strconv.Itoa(segment)), "")
+		req, err := e.newDownloadRequest(ctx, profile, e.downloadURLWithNonce(targetURL, "full-"+strconv.Itoa(segment)), "")
 		if err != nil {
-			e.logDownloadReconnect(ip, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "request_create_failed", -1, -1)
+			e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "request_create_failed", -1, -1)
 			return
 		}
 		response, err := client.Do(req)
@@ -242,7 +242,7 @@ func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client,
 			if ctx.Err() != nil || measurement.hasValidMeasurement() {
 				return
 			}
-			e.logDownloadReconnect(ip, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "get_error", -1, -1)
+			e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "get_error", -1, -1)
 			return
 		}
 		if response.StatusCode != http.StatusOK {
@@ -261,7 +261,7 @@ func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client,
 			if measurement.hasValidMeasurement() {
 				return
 			}
-			e.logDownloadReconnect(ip, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, -1, -1)
+			e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, -1, -1)
 			return
 		}
 		measurement.setColoFromHeader(response.Header)
@@ -272,12 +272,12 @@ func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client,
 		_ = response.Body.Close()
 		if isDownloadIntegrityFailure(reason) {
 			measurement.markIntegrityFailure(reason)
-			e.logDownloadReconnect(ip, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, -1, -1)
+			e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, -1, -1)
 			return
 		}
 		if reason == "segment_complete" || (contentLength >= 0 && nextOffset >= contentLength) {
 			measurement.setTransferComplete(true)
-			e.logDownloadReconnect(ip, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "segment_complete", -1, -1)
+			e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "segment_complete", -1, -1)
 			continue
 		}
 		if ctx.Err() != nil || measurement.elapsed() >= e.config.Timeout {
@@ -289,7 +289,7 @@ func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client,
 		if reason == "" {
 			reason = "body_disconnected"
 		}
-		e.logDownloadReconnect(ip, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, -1, -1)
+		e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, -1, -1)
 	}
 }
 

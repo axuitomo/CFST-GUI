@@ -260,3 +260,15 @@ func TestBuildSourceEntriesPreserveCIDRForPreview(t *testing.T) {
 		t.Fatalf("entries = %#v, want %#v (CIDR tokens preserved without expanding hosts)", result.Entries, want)
 	}
 }
+
+func TestBuildSourceEntriesRejectsEmptyHTMLWebpage(t *testing.T) {
+	_, err := BuildSourceEntries(SourceBuildOptions{
+		Raw:   `<!DOCTYPE html><html><head><script src="https://cdn.example.com/app.js"></script></head><body><div>Loading</div></body></html>`,
+		Name:  "VPS789",
+		Mode:  "traverse",
+		Limit: 16,
+	})
+	if err == nil || !strings.Contains(err.Error(), "HTML 网页") {
+		t.Fatalf("err = %v, want HTML webpage rejection error", err)
+	}
+}

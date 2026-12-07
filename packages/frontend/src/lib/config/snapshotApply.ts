@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 import { normalizeConfigSnapshot, type ConfigSnapshot } from "../bridge";
 import type { SourceDraft } from "../sources/types";
 import type { SourceGroupIPMode } from "../sources/groups";
-import { DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_FILE_TEST_URL, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
+import { DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
 import { normalizeUTCOffsetMinutes } from "../app/time";
 import { asCount, asNullableNumber, asNumber, boundedCount, nonNegativeCount, positiveCount, schedulerDailyTimesFromText, schedulerTriggerModeFromSnapshot } from "../app/valueCoerce";
 
@@ -106,6 +106,8 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.probeDownloadSpeedMetric = normalized.probe.download_speed_metric;
   settings.probeDownloadSpeedSampleIntervalMs = normalized.probe.download_speed_sample_interval_ms;
   settings.probeDownloadTimeSeconds = normalized.probe.download_time_seconds;
+  settings.probeDownloadURLRotationOn429 = normalized.probe.download_url_rotation_on_429;
+  settings.probeDownloadURLs = normalized.probe.download_urls.length > 0 ? [...normalized.probe.download_urls] : [...DEFAULT_FILE_TEST_URLS];
   settings.probeDownloadWarmupSeconds = normalized.probe.download_warmup_seconds;
   settings.probeEventThrottleMs = normalized.probe.event_throttle_ms;
   settings.probeHostHeader = normalized.probe.host_header || "";
@@ -197,7 +199,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.skippedUpdateVersion = normalized.ui.skipped_update_version || "";
   settings.themeDarkStart = normalized.ui.theme_dark_start || "19:00";
   settings.themeLightStart = normalized.ui.theme_light_start || "07:00";
-  settings.themeMode = normalized.ui.theme_mode || "auto_system_time";
+  settings.themeMode = normalized.ui.theme_mode || "auto_time";
   settings.utcOffsetMinutes = normalizeUTCOffsetMinutes(normalized.ui.utc_offset_minutes);
   settings.webdavEnabled = normalized.backup.webdav.enabled;
   settings.webdavLastBackupAt = normalized.backup.webdav.last_backup_at;

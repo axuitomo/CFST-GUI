@@ -55,4 +55,15 @@ describe("applySurfaceTheme", () => {
 
     expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenCalledWith(true);
   });
+
+  it("records themeMode and passes followSystem flag to Android surface bridge", async () => {
+    const store = stubBrowserStorage();
+    const { applySurfaceTheme } = await import("./surfaceTheme");
+
+    applySurfaceTheme("dark", "auto_system_time");
+
+    expect(store.get("cfst.surface-theme")).toBe("dark");
+    expect(store.get("cfst.theme-mode")).toBe("auto_system_time");
+    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenLastCalledWith(true, true);
+  });
 });

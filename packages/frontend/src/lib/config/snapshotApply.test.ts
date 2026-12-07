@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { reactive, ref } from "vue";
 import { normalizeConfigSnapshot } from "../bridge";
 import { applyConfigSnapshotFrom, type ConfigSnapshotApplyDeps } from "./snapshotApply";
-import { createDefaultSettingsForm, DEFAULT_FILE_TEST_URL, DEFAULT_PROBE_USER_AGENT } from "./settingsForm";
+import { createDefaultSettingsForm, DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_FILE_TEST_URL, DEFAULT_PROBE_USER_AGENT } from "./settingsForm";
 import type { SourceDraft } from "../sources/types";
 import type { SourceGroupIPMode } from "../sources/groups";
 
@@ -31,13 +31,15 @@ describe("hydration defaults", () => {
     const { deps, settings } = makeDeps();
     applyConfigSnapshotFrom(normalizeConfigSnapshot({}), deps);
     expect(settings.probeURL).toBe(DEFAULT_FILE_TEST_URL);
+    expect(settings.probeDownloadURLs).toEqual([DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL]);
+    expect(settings.probeDownloadURLRotationOn429).toBe(true);
     expect(settings.probeUserAgent).toBe(DEFAULT_PROBE_USER_AGENT);
-    expect(settings.themeMode).toBe("auto_system_time");
+    expect(settings.themeMode).toBe("auto_time");
     expect(settings.webdavRemotePath).toBe("cfst-gui-config.zip");
     expect(settings.githubBranch).toBe("main");
     expect(settings.exportOverwrite).toBe("replace_on_start");
-    expect(settings.probeStrategy).toBe("fast");
-    expect(settings.probeDisableDownload).toBe(true);
+    expect(settings.probeStrategy).toBe("full");
+    expect(settings.probeDisableDownload).toBe(false);
   });
 
   it("scheduler draft follows committed interval or falls back to 60", () => {
