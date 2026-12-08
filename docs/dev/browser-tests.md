@@ -31,9 +31,9 @@ pnpm exec playwright test --project=firefox --project=webkit --grep-invert @layo
 
 - `packages/frontend/src/components/ui/sourceControls.browser.test.ts`：反馈状态的响应式替换、重复添加同类来源、输入组模式更新、禁用按钮、实际计算的 OKLab 颜色、主题往返、390px 宽度和手机布局过渡。
 - `tests/ui-regression.spec.ts`:5 个主页面在桌面 1280×900 与手机 390×844 下的 Aria 快照与布局断言；系统主题往返；固定主题保存与刷新恢复；URL 收起隐藏、编辑时显示以及切换主题后保留同一个编辑器与草稿；1023/1024px 边界反复切换时只挂载一个 Shell。用例结束时检查未捕获的页面错误。
-- `tests/sources-workflow.spec.ts`：输入组复制、来源校验、预览失效、旧模式兼容及节点筛选；主动延迟旧配置保存响应，验证空组的新筛选设置不会被回写覆盖。它与整页回归复用 `tests/helpers/source-backend.ts` 的有状态 API fixture。
+- `tests/sources-workflow.spec.ts`：输入组复制、来源校验、预览失效、旧模式兼容及节点筛选；主动延迟旧输入组保存响应，验证空组的新筛选设置不会被回写覆盖。它与整页回归复用 `tests/helpers/source-backend.ts` 的有状态 API fixture。
 
-颜色转换保留最多 7 位小数；Stylelint 仅对 `oklab()` 允许这一精度，其他数值仍限制为 4 位，避免为满足格式规则而改变原色。
+颜色转换保留最多 7 位小数；`oklab()` 精度不作额外截断，避免为满足格式规则而改变原色。
 
 Browser Mode 使用独立配置并复用 Vite 的 Vue/Tailwind 插件；浏览器测试显式使用 Vapor 运行时。Node 配置排除 `*.browser.test.ts`，避免把组件测试放进 Node 执行。未增加组件渲染库。
 

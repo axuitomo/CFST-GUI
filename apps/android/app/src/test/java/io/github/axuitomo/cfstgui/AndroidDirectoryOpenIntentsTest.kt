@@ -41,9 +41,10 @@ class AndroidDirectoryOpenIntentsTest {
 
     @Test
     fun permissionLossUsesExplicitExportDirectoryMessage() {
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidTargetOpener.requireExportTreeUriPermission(false)
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidTargetOpener.requireExportTreeUriPermission(false)
+            }
 
         assertEquals(CfstPlugin.EXPORT_DIRECTORY_PERMISSION_LOST_MESSAGE, error.message)
     }
@@ -53,7 +54,8 @@ class AndroidDirectoryOpenIntentsTest {
     }
 
     companion object {
-        private const val TREE_URI = "content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcf"
+        private const val TREE_URI =
+            "content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcf"
         private const val DOCUMENT_URI =
             "content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcf/document/primary%3ADownload%2Fcf"
     }

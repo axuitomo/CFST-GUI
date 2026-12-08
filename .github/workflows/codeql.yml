@@ -39,6 +39,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Prepare the Android toolchain used by the Kotlin Gradle project.
       - name: Set up JDK for Java
@@ -107,7 +109,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
-          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
           gomobile init
       # Initializes the CodeQL tools for scanning.
       - name: Initialize CodeQL

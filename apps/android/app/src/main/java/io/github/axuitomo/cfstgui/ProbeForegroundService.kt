@@ -13,23 +13,21 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.Executor
+import org.json.JSONArray
+import org.json.JSONObject
 
 class ProbeForegroundService : Service() {
     private val notificationListener = CfstRuntime.ProbeEventListener { eventJSON ->
         handleProbeEvent(eventJSON)
     }
 
-    @Volatile
-    private var currentTaskId = ""
+    @Volatile private var currentTaskId = ""
 
     // 阶段汇总是「刚结束那一段」的结论，而下一条进度事件在毫秒内就会到达；只闪一下等于看不到，
     // 所以把它挂在后续进度/测速通知的第二行，直到下一个阶段汇总替换它；新任务启动时清空。
-    @Volatile
-    private var lastStageSummary = ""
+    @Volatile private var lastStageSummary = ""
 
     private data class StartReservation(
         val accepted: Boolean,
@@ -63,7 +61,10 @@ class ProbeForegroundService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        Log.w(TAG, "Android stopped probe foreground service after reaching system time limit (fgsType=$fgsType).")
+        Log.w(
+            TAG,
+            "Android stopped probe foreground service after reaching system time limit (fgsType=$fgsType).",
+        )
         val wasActive: Boolean
         val activeTaskId: String
         synchronized(startLock) {
@@ -98,11 +99,12 @@ class ProbeForegroundService : Service() {
         if (!reservation.accepted) {
             return handleRejectedStart(action, startId, reservation)
         }
-        val taskIdForRun = if (action == ACTION_START) {
-            extractTaskId(intent?.getStringExtra(EXTRA_PAYLOAD))
-        } else {
-            ""
-        }
+        val taskIdForRun =
+            if (action == ACTION_START) {
+                extractTaskId(intent?.getStringExtra(EXTRA_PAYLOAD))
+            } else {
+                ""
+            }
         if (!promoteToForeground(action, taskIdForRun, startId, reservation.generation)) {
             return START_NOT_STICKY
         }
@@ -121,27 +123,33 @@ class ProbeForegroundService : Service() {
     }
 
     private fun handleInvalidStartAction(startId: Int): Int {
-        val keepRunning = synchronized(startLock) {
-            if (executionActive || foregroundRunning) {
-                latestStartId = startId
-                true
-            } else {
-                pendingStart = false
-                false
+        val keepRunning =
+            synchronized(startLock) {
+                if (executionActive || foregroundRunning) {
+                    latestStartId = startId
+                    true
+                } else {
+                    pendingStart = false
+                    false
+                }
             }
-        }
         if (!keepRunning) {
             stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
-    private fun handleRejectedStart(action: String, startId: Int, reservation: StartReservation): Int {
-        val logMessage = if (action == ACTION_START_SCHEDULED) {
-            "Ignored scheduled background task because another task start is already queued or active."
-        } else {
-            "Ignored duplicated background task start request because another task is already queued or active."
-        }
+    private fun handleRejectedStart(
+        action: String,
+        startId: Int,
+        reservation: StartReservation,
+    ): Int {
+        val logMessage =
+            if (action == ACTION_START_SCHEDULED) {
+                "Ignored scheduled background task because another task start is already queued or active."
+            } else {
+                "Ignored duplicated background task start request because another task is already queued or active."
+            }
         Log.w(TAG, logMessage)
         if (action == ACTION_START_SCHEDULED) {
             rearmSchedulerSafely()
@@ -185,11 +193,12 @@ class ProbeForegroundService : Service() {
             )
             false
         } catch (error: IllegalStateException) {
-            val message = if (isForegroundStartNotAllowed(error)) {
-                "Android 当前受后台限制，无法启动前台服务，请放行省电策略或切回前台重试。"
-            } else {
-                "Android 前台服务状态异常，无法继续启动任务。"
-            }
+            val message =
+                if (isForegroundStartNotAllowed(error)) {
+                    "Android 当前受后台限制，无法启动前台服务，请放行省电策略或切回前台重试。"
+                } else {
+                    "Android 前台服务状态异常，无法继续启动任务。"
+                }
             val stopTargetId = releaseExecutionLocked(generation)
             handleForegroundPromotionFailure(
                 action,
@@ -229,7 +238,8 @@ class ProbeForegroundService : Service() {
     }
 
     private fun isForegroundStartNotAllowed(error: Throwable): Boolean {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && error is ForegroundServiceStartNotAllowedException
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            error is ForegroundServiceStartNotAllowedException
     }
 
     private fun executeManualForegroundRun(
@@ -243,11 +253,12 @@ class ProbeForegroundService : Service() {
             try {
                 var response = serviceRuntime.invoke("probe.run", payload ?: "{}")
                 if (!exportURI.isNullOrBlank()) {
-                    response = serviceRuntime.copyProbeExportToURI(
-                        applicationContext,
-                        response.orEmpty(),
-                        exportURI,
-                    )
+                    response =
+                        serviceRuntime.copyProbeExportToURI(
+                            applicationContext,
+                            response.orEmpty(),
+                            exportURI,
+                        )
                     recordAndroidExportResult(taskIdForRun, response, exportURI)
                 }
                 if (response.isNullOrBlank()) {
@@ -262,7 +273,11 @@ class ProbeForegroundService : Service() {
         }
     }
 
-    private fun executeScheduledForegroundRun(taskIdForRun: String, startId: Int, generation: Long) {
+    private fun executeScheduledForegroundRun(
+        taskIdForRun: String,
+        startId: Int,
+        generation: Long,
+    ) {
         serviceRuntime.executor().execute {
             try {
                 val response = serviceRuntime.invoke("scheduler.run", "{}")
@@ -291,36 +306,57 @@ class ProbeForegroundService : Service() {
         }
     }
 
-    private fun reserveExecutionLocked(action: String, startId: Int): StartReservation = synchronized(startLock) {
-        if (executionActive) {
+    private fun reserveExecutionLocked(action: String, startId: Int): StartReservation =
+        synchronized(startLock) {
+            if (executionActive) {
+                latestStartId = startId
+                return StartReservation(
+                    accepted = false,
+                    keepExistingForeground = true,
+                    generation = 0L,
+                )
+            }
+            if (action == ACTION_START_SCHEDULED && pendingStart) {
+                latestStartId = startId
+                return StartReservation(
+                    accepted = false,
+                    keepExistingForeground = foregroundRunning,
+                    generation = 0L,
+                )
+            }
+            if (
+                (action == ACTION_START_SCHEDULED || !pendingStart) &&
+                    serviceRuntime.hasRunningOrPausedTask()
+            ) {
+                return StartReservation(
+                    accepted = false,
+                    keepExistingForeground = foregroundRunning,
+                    generation = 0L,
+                )
+            }
+            if (action == ACTION_START) {
+                pendingStart = false
+            }
+            executionActive = true
             latestStartId = startId
-            return StartReservation(accepted = false, keepExistingForeground = true, generation = 0L)
+            executionGeneration += 1
+            StartReservation(
+                accepted = true,
+                keepExistingForeground = foregroundRunning,
+                generation = executionGeneration,
+            )
         }
-        if (action == ACTION_START_SCHEDULED && pendingStart) {
-            latestStartId = startId
-            return StartReservation(accepted = false, keepExistingForeground = foregroundRunning, generation = 0L)
-        }
-        if ((action == ACTION_START_SCHEDULED || !pendingStart) && serviceRuntime.hasRunningOrPausedTask()) {
-            return StartReservation(accepted = false, keepExistingForeground = foregroundRunning, generation = 0L)
-        }
-        if (action == ACTION_START) {
-            pendingStart = false
-        }
-        executionActive = true
-        latestStartId = startId
-        executionGeneration += 1
-        StartReservation(accepted = true, keepExistingForeground = foregroundRunning, generation = executionGeneration)
-    }
 
-    private fun releaseExecutionLocked(generation: Long): Int = synchronized(startLock) {
-        if (generation != executionGeneration) {
-            return 0
+    private fun releaseExecutionLocked(generation: Long): Int =
+        synchronized(startLock) {
+            if (generation != executionGeneration) {
+                return 0
+            }
+            val stopTargetId = latestStartId
+            executionActive = false
+            foregroundRunning = false
+            stopTargetId
         }
-        val stopTargetId = latestStartId
-        executionActive = false
-        foregroundRunning = false
-        stopTargetId
-    }
 
     private fun finishForegroundExecution(generation: Long, fallbackStartId: Int) {
         synchronized(startLock) {
@@ -335,17 +371,38 @@ class ProbeForegroundService : Service() {
         }
     }
 
-    private fun recordAndroidExportResult(fallbackTaskId: String?, responseJSON: String?, exportURI: String?) {
+    private fun recordAndroidExportResult(
+        fallbackTaskId: String?,
+        responseJSON: String?,
+        exportURI: String?,
+    ) {
         try {
             val command = JSONObject(responseJSON ?: "{}")
             val data = command.optJSONObject("data") ?: return
-            val status = firstNonEmpty(data.optString("android_export_status", ""), data.optString("androidExportStatus", ""))
+            val status =
+                firstNonEmpty(
+                    data.optString("android_export_status", ""),
+                    data.optString("androidExportStatus", ""),
+                )
             if (status.isEmpty()) {
                 return
             }
-            val targetURI = firstNonEmpty(data.optString("android_export_uri", ""), data.optString("androidExportUri", ""), exportURI)
-            val sourcePath = firstNonEmpty(data.optString("android_export_source_path", ""), data.optString("androidExportSourcePath", ""))
-            var message = firstNonEmpty(data.optString("android_export_error", ""), data.optString("androidExportError", ""))
+            val targetURI =
+                firstNonEmpty(
+                    data.optString("android_export_uri", ""),
+                    data.optString("androidExportUri", ""),
+                    exportURI,
+                )
+            val sourcePath =
+                firstNonEmpty(
+                    data.optString("android_export_source_path", ""),
+                    data.optString("androidExportSourcePath", ""),
+                )
+            var message =
+                firstNonEmpty(
+                    data.optString("android_export_error", ""),
+                    data.optString("androidExportError", ""),
+                )
             val written = status == "written"
             if (message.isEmpty()) {
                 message = if (written) "Android 系统导出文件已写入。" else "Android 系统导出文件失败。"
@@ -422,11 +479,12 @@ class ProbeForegroundService : Service() {
         if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) {
             return
         }
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "CFST 后台任务",
-            NotificationManager.IMPORTANCE_LOW,
-        )
+        val channel =
+            NotificationChannel(
+                CHANNEL_ID,
+                "CFST 后台任务",
+                NotificationManager.IMPORTANCE_LOW,
+            )
         channel.description = "保持 CFST Android 长任务在前台服务中执行。"
         manager.createNotificationChannel(channel)
     }
@@ -466,14 +524,19 @@ class ProbeForegroundService : Service() {
     private fun startForegroundCompat() {
         val notification = buildNotification("任务运行中", "CFST 正在执行后台任务。")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
             return
         }
         startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun updateNotification(title: String, content: String) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val manager =
+            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.notify(NOTIFICATION_ID, buildNotification(title, content))
     }
 
@@ -490,23 +553,34 @@ class ProbeForegroundService : Service() {
             }
             val payload = event.optJSONObject("payload")
             when (event.optString("event", "")) {
-                "probe.preprocessed" -> updateNotification("正在准备任务", formatPreprocessContent(payload))
-                "probe.progress" -> updateNotification(
-                    stageTitle(payload?.optString("stage", "").orEmpty()),
-                    formatProgressContent(payload) + stageSummarySuffix(),
-                )
+                "probe.preprocessed" ->
+                    updateNotification("正在准备任务", formatPreprocessContent(payload))
+                "probe.progress" ->
+                    updateNotification(
+                        stageTitle(payload?.optString("stage", "").orEmpty()),
+                        formatProgressContent(payload) + stageSummarySuffix(),
+                    )
                 "probe.stage_summary" -> {
                     lastStageSummary = AndroidStageSummary.formatContent(payload)
-                    updateNotification(stageSummaryTitle(payload?.optString("stage", "").orEmpty()), lastStageSummary)
+                    updateNotification(
+                        stageSummaryTitle(payload?.optString("stage", "").orEmpty()),
+                        lastStageSummary,
+                    )
                 }
-                "probe.speed" -> updateNotification("文件测速中", formatSpeedContent(payload) + stageSummarySuffix())
+                "probe.speed" ->
+                    updateNotification("文件测速中", formatSpeedContent(payload) + stageSummarySuffix())
                 "probe.partial_export" -> updateNotification("结果已落盘", formatExportContent(payload))
-                "probe.cooling" -> updateNotification(
-                    "任务冷却中",
-                    payload?.optString("reason", "任务正在冷却。") ?: "任务正在等待恢复或安全停止。",
-                )
+                "probe.cooling" ->
+                    updateNotification(
+                        "任务冷却中",
+                        payload?.optString("reason", "任务正在冷却。") ?: "任务正在等待恢复或安全停止。",
+                    )
                 "probe.completed" -> updateNotification("任务已完成", formatCompletedContent(payload))
-                "probe.failed" -> updateNotification("任务失败", payload?.optString("message", "后台探测任务失败。") ?: "后台探测任务失败。")
+                "probe.failed" ->
+                    updateNotification(
+                        "任务失败",
+                        payload?.optString("message", "后台探测任务失败。") ?: "后台探测任务失败。",
+                    )
             }
         } catch (error: Exception) {
             Log.e(TAG, "Failed to update notification from probe event", error)
@@ -520,7 +594,13 @@ class ProbeForegroundService : Service() {
         val accepted = payload.optInt("accepted", 0)
         val filtered = payload.optInt("filtered", 0)
         val invalid = payload.optInt("invalid", 0)
-        return String.format(Locale.ROOT, "候选 %d，通过 %d，过滤 %d。", accepted + filtered + invalid, accepted, filtered + invalid)
+        return String.format(
+            Locale.ROOT,
+            "候选 %d，通过 %d，过滤 %d。",
+            accepted + filtered + invalid,
+            accepted,
+            filtered + invalid,
+        )
     }
 
     private fun formatProgressContent(payload: JSONObject?): String {
@@ -532,7 +612,14 @@ class ProbeForegroundService : Service() {
         val passed = payload.optInt("passed", 0)
         val failed = payload.optInt("failed", 0)
         if (total > 0) {
-            return String.format(Locale.ROOT, "已处理 %d/%d，通过 %d，失败 %d。", processed, total, passed, failed)
+            return String.format(
+                Locale.ROOT,
+                "已处理 %d/%d，通过 %d，失败 %d。",
+                processed,
+                total,
+                passed,
+                failed,
+            )
         }
         return String.format(Locale.ROOT, "已处理 %d，通过 %d，失败 %d。", processed, passed, failed)
     }
@@ -558,7 +645,8 @@ class ProbeForegroundService : Service() {
         if (payload == null) {
             return "后台探测任务已完成。"
         }
-        val results = payload.optInt("result_count", payload.optInt("passed", payload.optInt("exported", 0)))
+        val results =
+            payload.optInt("result_count", payload.optInt("passed", payload.optInt("exported", 0)))
         return if (results > 0) {
             String.format(Locale.ROOT, "任务完成，可用结果 %d 条。", results)
         } else {
@@ -571,7 +659,8 @@ class ProbeForegroundService : Service() {
         return when (stage?.trim().orEmpty()) {
             "stage0_pool" -> "输入预处理"
             "stage1_tcp" -> "TCP测延迟"
-            "stage2_trace", "stage2_head" -> "追踪探测"
+            "stage2_trace",
+            "stage2_head" -> "追踪探测"
             "stage3_get" -> "文件测速"
             "post_probe_push" -> "自动推送"
             else -> fallback
@@ -616,7 +705,8 @@ class ProbeForegroundService : Service() {
 
     companion object {
         private const val ACTION_START = "io.github.axuitomo.cfstgui.action.START_PROBE"
-        private const val ACTION_START_SCHEDULED = "io.github.axuitomo.cfstgui.action.START_SCHEDULED_PROBE"
+        private const val ACTION_START_SCHEDULED =
+            "io.github.axuitomo.cfstgui.action.START_SCHEDULED_PROBE"
         private const val CHANNEL_ID = "cfst_probe"
         private const val NOTIFICATION_ID = 7010
         private const val EXTRA_PAYLOAD = "payload"
@@ -624,64 +714,61 @@ class ProbeForegroundService : Service() {
         private const val TAG = "ProbeFgService"
         private val startLock = Any()
 
-        internal val defaultRuntime: ServiceRuntime = object : ServiceRuntime {
-            override fun hasRunningOrPausedTask(): Boolean = CfstRuntime.hasRunningOrPausedTask()
+        internal val defaultRuntime: ServiceRuntime =
+            object : ServiceRuntime {
+                override fun hasRunningOrPausedTask(): Boolean =
+                    CfstRuntime.hasRunningOrPausedTask()
 
-            override fun executor(): Executor = CfstRuntime.executor()
+                override fun executor(): Executor = CfstRuntime.executor()
 
-            override fun invoke(command: String, payloadJSON: String): String? =
-                CfstRuntime.service().invoke(command, payloadJSON)
+                override fun invoke(command: String, payloadJSON: String): String? =
+                    CfstRuntime.service().invoke(command, payloadJSON)
 
-            override fun copyProbeExportToURI(
-                context: Context,
-                responseJSON: String,
-                exportURI: String,
-            ): String? = AndroidStorageBridge.copyProbeExportToURI(context, responseJSON, exportURI)
+                override fun copyProbeExportToURI(
+                    context: Context,
+                    responseJSON: String,
+                    exportURI: String,
+                ): String? =
+                    AndroidStorageBridge.copyProbeExportToURI(context, responseJSON, exportURI)
 
-            override fun emitSyntheticProbeEvent(
-                taskId: String?,
-                event: String,
-                payload: JSONObject?,
-            ) = CfstRuntime.emitSyntheticProbeEvent(taskId, event, payload)
+                override fun emitSyntheticProbeEvent(
+                    taskId: String?,
+                    event: String,
+                    payload: JSONObject?,
+                ) = CfstRuntime.emitSyntheticProbeEvent(taskId, event, payload)
 
-            override fun scheduleFromStatus(context: Context, statusResponse: String) =
-                SchedulerWorker.scheduleFromStatus(context, statusResponse)
-        }
+                override fun scheduleFromStatus(context: Context, statusResponse: String) =
+                    SchedulerWorker.scheduleFromStatus(context, statusResponse)
+            }
 
-        @Volatile
-        internal var serviceRuntime: ServiceRuntime = defaultRuntime
+        @Volatile internal var serviceRuntime: ServiceRuntime = defaultRuntime
 
-        @Volatile
-        private var pendingStart = false
+        @Volatile private var pendingStart = false
 
-        @Volatile
-        private var executionActive = false
+        @Volatile private var executionActive = false
 
-        @Volatile
-        private var foregroundRunning = false
+        @Volatile private var foregroundRunning = false
 
         private var latestStartId = 0
         private var executionGeneration = 0L
 
         @JvmStatic
-        fun markStartQueuedIfIdle(): Boolean = synchronized(startLock) {
-            if (pendingStart || executionActive || serviceRuntime.hasRunningOrPausedTask()) {
-                false
-            } else {
-                pendingStart = true
-                true
+        fun markStartQueuedIfIdle(): Boolean =
+            synchronized(startLock) {
+                if (pendingStart || executionActive || serviceRuntime.hasRunningOrPausedTask()) {
+                    false
+                } else {
+                    pendingStart = true
+                    true
+                }
             }
-        }
 
         @JvmStatic
         fun clearQueuedStart() {
-            synchronized(startLock) {
-                pendingStart = false
-            }
+            synchronized(startLock) { pendingStart = false }
         }
 
-        @JvmStatic
-        fun isForegroundRunning(): Boolean = foregroundRunning
+        @JvmStatic fun isForegroundRunning(): Boolean = foregroundRunning
 
         @JvmStatic
         fun startIntent(context: Context, payload: String?, exportURI: String?): Intent =

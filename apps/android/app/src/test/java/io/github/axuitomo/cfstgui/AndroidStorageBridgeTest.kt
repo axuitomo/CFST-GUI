@@ -8,8 +8,16 @@ import org.junit.Test
 class AndroidStorageBridgeTest {
     @Test
     fun detectsSafTreeUriForPersistentExportDirectory() {
-        assertTrue(AndroidStorageBridge.isTreeURIString("content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcf"))
-        assertFalse(AndroidStorageBridge.isTreeURIString("content://com.android.externalstorage.documents/document/primary%3ADownload%2Fcf%2Fresult.csv"))
+        assertTrue(
+            AndroidStorageBridge.isTreeURIString(
+                "content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcf",
+            ),
+        )
+        assertFalse(
+            AndroidStorageBridge.isTreeURIString(
+                "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fcf%2Fresult.csv",
+            ),
+        )
         assertFalse(AndroidStorageBridge.isTreeURIString("/sdcard/Download/cf/result.csv"))
     }
 
@@ -17,7 +25,9 @@ class AndroidStorageBridgeTest {
     fun reportsPermissionLossForTreeUri() {
         assertEquals(
             "Android 未持有所选导出目录的持久化权限，请重新选择导出目录。",
-            AndroidStorageBridge.persistentExportTargetError("content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcf"),
+            AndroidStorageBridge.persistentExportTargetError(
+                "content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcf",
+            ),
         )
     }
 

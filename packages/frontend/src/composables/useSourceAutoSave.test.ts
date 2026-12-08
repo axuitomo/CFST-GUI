@@ -173,4 +173,31 @@ describe("scheduleSourceAutoSave", () => {
       vi.useRealTimers();
     }
   });
+
+  it("marks saved when profile update alone settles baselines and marks error on failure", async () => {
+    let unsaved = true;
+    const states: string[] = [];
+    const { deps, persistConfig, updateActiveSourceProfileQuietly } = makeDeps({
+      activeSourceProfileSourceSignature: () => "different",
+      sourcePageHasUnsavedChanges: () => unsaved,
+      lastSavedSourceSignature: () => "current",
+      lastSavedSourceProfileSignature: () => "profile",
+      markSaving: () => states.push("saving"),
+      markSaved: () => states.push("saved"),
+      markError: () => states.push("error"),
+    });
+    updateActiveSourceProfileQuietly.mockImplementationOnce(async () => {
+      unsaved = false;
+      return true;
+    });
+    const api = useSourceAutoSave(deps);
+    expect(await api.autoSaveSourcePage("input")).toBe(true);
+    expect(persistConfig).not.toHaveBeenCalled();
+    expect(states).toEqual(["saving", "saved"]);
+
+    unsaved = true;
+    updateActiveSourceProfileQuietly.mockResolvedValueOnce(false);
+    expect(await api.autoSaveSourcePage("input")).toBe(false);
+    expect(states).toEqual(["saving", "saved", "saving", "error"]);
+  });
 });

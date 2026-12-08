@@ -399,6 +399,16 @@ const sourceAutoSaveApi = useSourceAutoSave({
       markSaveState("saving");
     }
   },
+  markSaved: () => {
+    if (saveState.value === "saving") {
+      markSaveState("saved");
+    }
+  },
+  markError: () => {
+    if (saveState.value === "saving") {
+      markSaveState("error");
+    }
+  },
   markIdle: () => {
     if (saveState.value === "pending") {
       markSaveState("idle");

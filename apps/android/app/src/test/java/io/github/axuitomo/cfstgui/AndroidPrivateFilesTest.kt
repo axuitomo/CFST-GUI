@@ -1,6 +1,9 @@
 package io.github.axuitomo.cfstgui
 
 import android.net.Uri
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,9 +11,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -39,10 +39,18 @@ class AndroidPrivateFilesTest {
         val source = File(context.cacheDir, "source.csv")
         Files.write(source.toPath(), "ip,latency".toByteArray(StandardCharsets.UTF_8))
 
-        val copied = AndroidPrivateFiles.copyImportUriToPrivateFile(context, Uri.fromFile(source), "../source.csv")
+        val copied =
+            AndroidPrivateFiles.copyImportUriToPrivateFile(
+                context,
+                Uri.fromFile(source),
+                "../source.csv",
+            )
 
         assertEquals("imports", requireNotNull(copied.parentFile).name)
         assertTrue(copied.name.endsWith("-.._source.csv"))
-        assertEquals("ip,latency", String(Files.readAllBytes(copied.toPath()), StandardCharsets.UTF_8))
+        assertEquals(
+            "ip,latency",
+            String(Files.readAllBytes(copied.toPath()), StandardCharsets.UTF_8),
+        )
     }
 }

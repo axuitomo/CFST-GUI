@@ -33,7 +33,10 @@ class AndroidKeepAliveForegroundService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        Log.w(TAG, "Android stopped the keep-alive service after its foreground-service time limit.")
+        Log.w(
+            TAG,
+            "Android stopped the keep-alive service after its foreground-service time limit.",
+        )
         running = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
@@ -63,11 +66,12 @@ class AndroidKeepAliveForegroundService : Service() {
         if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) {
             return
         }
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "CFST 后台保活",
-            NotificationManager.IMPORTANCE_LOW,
-        )
+        val channel =
+            NotificationChannel(
+                CHANNEL_ID,
+                "CFST 后台保活",
+                NotificationManager.IMPORTANCE_LOW,
+            )
         channel.description = "保持 CFST Android 后台服务常驻，提高定时任务稳定性。"
         manager.createNotificationChannel(channel)
     }
@@ -107,15 +111,23 @@ class AndroidKeepAliveForegroundService : Service() {
     private fun startForegroundCompat() {
         val notification = buildNotification(AndroidUploadNotificationState.notificationText(this))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
             return
         }
         startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun updateNotification() {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        manager.notify(NOTIFICATION_ID, buildNotification(AndroidUploadNotificationState.notificationText(this)))
+        val manager =
+            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.notify(
+            NOTIFICATION_ID,
+            buildNotification(AndroidUploadNotificationState.notificationText(this)),
+        )
     }
 
     companion object {
@@ -124,11 +136,9 @@ class AndroidKeepAliveForegroundService : Service() {
         private const val NOTIFICATION_ID = 7030
         private const val TAG = "AndroidKeepAlive"
 
-        @Volatile
-        private var running = false
+        @Volatile private var running = false
 
-        @JvmStatic
-        fun isRunning(): Boolean = running
+        @JvmStatic fun isRunning(): Boolean = running
 
         @JvmStatic
         fun startIntent(context: Context): Intent =

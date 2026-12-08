@@ -1,15 +1,6 @@
 package io.github.axuitomo.cfstgui
 
 import android.net.Uri
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -19,23 +10,48 @@ import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AndroidUpdateDownloadsTest {
     @Test
     fun createsGithubProxyCandidatesForGithubURLs() {
-        val candidates = AndroidUpdateDownloads.githubDownloadCandidates(" https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk ")
+        val candidates =
+            AndroidUpdateDownloads.githubDownloadCandidates(
+                " https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk ",
+            )
 
-        assertEquals("https://ghproxy.vip/https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk", candidates[0])
-        assertEquals("https://gh.3w.pm/https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk", candidates[1])
-        assertEquals("https://gh.ddlc.top/https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk", candidates[2])
-        assertEquals("https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk", candidates[3])
+        assertEquals(
+            "https://ghproxy.vip/https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk",
+            candidates[0],
+        )
+        assertEquals(
+            "https://gh.3w.pm/https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk",
+            candidates[1],
+        )
+        assertEquals(
+            "https://gh.ddlc.top/https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk",
+            candidates[2],
+        )
+        assertEquals(
+            "https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk",
+            candidates[3],
+        )
     }
 
     @Test
     fun keepsNonGithubURLAsSingleCandidate() {
-        val candidates = AndroidUpdateDownloads.githubDownloadCandidates("https://example.test/app.apk")
+        val candidates =
+            AndroidUpdateDownloads.githubDownloadCandidates("https://example.test/app.apk")
 
         assertEquals(1, candidates.size)
         assertEquals("https://example.test/app.apk", candidates[0])
@@ -46,7 +62,8 @@ class AndroidUpdateDownloadsTest {
     fun metadataUsesOnlyOfficialHTTPSIncludingRedirects() {
         val official = "https://github.com/axuitomo/CFST-GUI/releases/download/v1/manifest.json"
         val cdn = "https://release-assets.githubusercontent.com/fixture/manifest.json"
-        for (target in listOf(cdn, "https://attacker.invalid/manifest", "http://github.com/manifest")) {
+        for (target in
+            listOf(cdn, "https://attacker.invalid/manifest", "http://github.com/manifest")) {
             val calls = mutableListOf<String>()
             val read = {
                 AndroidUpdateDownloads.readURL(official, "1.8.2") { url ->
@@ -60,7 +77,8 @@ class AndroidUpdateDownloadsTest {
 
                         override fun getResponseCode() = if (calls.size == 1) 302 else 200
 
-                        override fun getHeaderField(name: String) = if (name == "Location") target else null
+                        override fun getHeaderField(name: String) =
+                            if (name == "Location") target else null
 
                         override fun getInputStream(): InputStream = "ok-json".byteInputStream()
                     }
@@ -74,10 +92,13 @@ class AndroidUpdateDownloadsTest {
                 assertEquals(listOf(official), calls)
             }
         }
-        val untrusted = listOf(
-            "http://github.com/a", "https://github.com.attacker.invalid/a",
-            "https://user@github.com/a", "https://github.com:8443/a",
-        )
+        val untrusted =
+            listOf(
+                "http://github.com/a",
+                "https://github.com.attacker.invalid/a",
+                "https://user@github.com/a",
+                "https://github.com:8443/a",
+            )
         for (url in untrusted) {
             assertFalse(AndroidUpdateDownloads.isOfficialMetadataURL(url))
         }
@@ -85,15 +106,24 @@ class AndroidUpdateDownloadsTest {
 
     @Test
     fun invalidHashIsRejectedBeforeAnyCandidateStarts() {
-        val urls = listOf(
-            "https://example.test/app.apk", "https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk",
-        )
+        val urls =
+            listOf(
+                "https://example.test/app.apk",
+                "https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk",
+            )
         for (url in urls) {
             for (hash in listOf(null, "", "abc123", "z".repeat(64))) {
                 val downloader = RacingCandidateDownloader()
                 assertThrows(IllegalStateException::class.java) {
                     AndroidUpdateDownloads.downloadUpdatePackage(
-                        url, "app.apk", "fixture", hash, "1.8.2", downloader, RecordingVerifier(), RecordingRemover(),
+                        url,
+                        "app.apk",
+                        "fixture",
+                        hash,
+                        "1.8.2",
+                        downloader,
+                        RecordingVerifier(),
+                        RecordingRemover(),
                     )
                 }
                 assertTrue(downloader.calls.isEmpty())
@@ -105,28 +135,31 @@ class AndroidUpdateDownloadsTest {
     fun fastestVerifiedGithubCandidateWins() {
         val rawURL = "https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk"
         val candidates = AndroidUpdateDownloads.githubDownloadCandidates(rawURL)
-        val downloader = RacingCandidateDownloader(
-            expectedStarts = candidates.size,
-            delays = mapOf(
-                candidates[0] to 250L,
-                candidates[1] to 40L,
-                candidates[2] to 220L,
-                candidates[3] to 200L,
-            ),
-        )
+        val downloader =
+            RacingCandidateDownloader(
+                expectedStarts = candidates.size,
+                delays =
+                    mapOf(
+                        candidates[0] to 250L,
+                        candidates[1] to 40L,
+                        candidates[2] to 220L,
+                        candidates[3] to 200L,
+                    ),
+            )
         val verifier = RecordingVerifier()
         val remover = RecordingRemover()
 
-        val updatePackage = AndroidUpdateDownloads.downloadUpdatePackage(
-            rawURL,
-            "app.apk",
-            "应用内更新/app.apk",
-            "a".repeat(64),
-            "1.8.2",
-            downloader,
-            verifier,
-            remover,
-        )
+        val updatePackage =
+            AndroidUpdateDownloads.downloadUpdatePackage(
+                rawURL,
+                "app.apk",
+                "应用内更新/app.apk",
+                "a".repeat(64),
+                "1.8.2",
+                downloader,
+                verifier,
+                remover,
+            )
 
         assertEquals(candidates.toSet(), downloader.calls.toSet())
         assertEquals(downloader.fileFor(candidates[1]), updatePackage.file)
@@ -138,28 +171,31 @@ class AndroidUpdateDownloadsTest {
     fun sha256FailedCandidateIsRemovedWhileOtherCandidatesContinue() {
         val rawURL = "https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk"
         val candidates = AndroidUpdateDownloads.githubDownloadCandidates(rawURL)
-        val downloader = RacingCandidateDownloader(
-            expectedStarts = candidates.size,
-            delays = mapOf(
-                candidates[0] to 30L,
-                candidates[1] to 80L,
-                candidates[2] to 220L,
-                candidates[3] to 200L,
-            ),
-        )
+        val downloader =
+            RacingCandidateDownloader(
+                expectedStarts = candidates.size,
+                delays =
+                    mapOf(
+                        candidates[0] to 30L,
+                        candidates[1] to 80L,
+                        candidates[2] to 220L,
+                        candidates[3] to 200L,
+                    ),
+            )
         val verifier = RecordingVerifier(failingFiles = setOf(downloader.fileFor(candidates[0])))
         val remover = RecordingRemover()
 
-        val updatePackage = AndroidUpdateDownloads.downloadUpdatePackage(
-            rawURL,
-            "app.apk",
-            "应用内更新/app.apk",
-            "a".repeat(64),
-            "1.8.2",
-            downloader,
-            verifier,
-            remover,
-        )
+        val updatePackage =
+            AndroidUpdateDownloads.downloadUpdatePackage(
+                rawURL,
+                "app.apk",
+                "应用内更新/app.apk",
+                "a".repeat(64),
+                "1.8.2",
+                downloader,
+                verifier,
+                remover,
+            )
 
         assertEquals(downloader.fileFor(candidates[1]), updatePackage.file)
         assertTrue(verifier.verifiedFiles.contains(downloader.fileFor(candidates[0])))
@@ -172,24 +208,29 @@ class AndroidUpdateDownloadsTest {
         val rawURL = "https://github.com/axuitomo/CFST-GUI/releases/download/v1/app.apk"
         val candidates = AndroidUpdateDownloads.githubDownloadCandidates(rawURL)
         val downloader = RacingCandidateDownloader(expectedStarts = candidates.size)
-        val verifier = RecordingVerifier(failingFiles = candidates.map { downloader.fileFor(it) }.toSet())
+        val verifier =
+            RecordingVerifier(failingFiles = candidates.map { downloader.fileFor(it) }.toSet())
         val remover = RecordingRemover()
 
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidUpdateDownloads.downloadUpdatePackage(
-                rawURL,
-                "app.apk",
-                "应用内更新/app.apk",
-                "b".repeat(64),
-                "1.8.2",
-                downloader,
-                verifier,
-                remover,
-            )
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidUpdateDownloads.downloadUpdatePackage(
+                    rawURL,
+                    "app.apk",
+                    "应用内更新/app.apk",
+                    "b".repeat(64),
+                    "1.8.2",
+                    downloader,
+                    verifier,
+                    remover,
+                )
+            }
 
         assertTrue(error.message.orEmpty().contains("下载 APK 失败"))
-        assertEquals(candidates.map { downloader.fileFor(it) }.toSet(), remover.removedFiles.toSet())
+        assertEquals(
+            candidates.map { downloader.fileFor(it) }.toSet(),
+            remover.removedFiles.toSet(),
+        )
     }
 
     @Test
@@ -199,19 +240,29 @@ class AndroidUpdateDownloadsTest {
         val expectedSHA256 = sha256(body)
 
         LocalHttpServer.start(200, body).use { server ->
-            val updatePackage = AndroidUpdateDownloads.downloadUpdatePackage(
-                context,
-                server.url(),
-                "cfst-gui-android-release.apk",
-                expectedSHA256,
-                "1.8.2",
-            ) { file -> Uri.parse("content://io.github.axuitomo.cfstgui.fileprovider/${file.name}") }
+            val updatePackage =
+                AndroidUpdateDownloads.downloadUpdatePackage(
+                    context,
+                    server.url(),
+                    "cfst-gui-android-release.apk",
+                    expectedSHA256,
+                    "1.8.2",
+                ) { file ->
+                    Uri.parse("content://io.github.axuitomo.cfstgui.fileprovider/${file.name}")
+                }
 
             assertTrue(server.await())
-            assertEquals(File(context.filesDir, "update_downloads/cfst-gui-android-release.apk"), updatePackage.file)
+            assertEquals(
+                File(context.filesDir, "update_downloads/cfst-gui-android-release.apk"),
+                updatePackage.file,
+            )
             assertEquals("content", updatePackage.uri.scheme)
             assertEquals("应用内更新/cfst-gui-android-release.apk", updatePackage.displayPath)
-            assertFalse(AndroidUpdateInstaller.updateDownloadDirectory(context).listFiles().orEmpty().any { it.name.endsWith(".part") })
+            assertFalse(
+                AndroidUpdateInstaller.updateDownloadDirectory(context).listFiles().orEmpty().any {
+                    it.name.endsWith(".part")
+                },
+            )
         }
     }
 
@@ -231,7 +282,8 @@ class AndroidUpdateDownloadsTest {
             }
 
             assertTrue(server.await())
-            val files = AndroidUpdateInstaller.updateDownloadDirectory(context).listFiles().orEmpty()
+            val files =
+                AndroidUpdateInstaller.updateDownloadDirectory(context).listFiles().orEmpty()
             assertTrue(files.isEmpty())
         }
     }
@@ -240,7 +292,9 @@ class AndroidUpdateDownloadsTest {
     fun joinsErrorMessages() {
         assertEquals(
             "first；second",
-            AndroidUpdateDownloads.joinErrorMessages(listOf(IllegalStateException(" first "), IllegalArgumentException("second"))),
+            AndroidUpdateDownloads.joinErrorMessages(
+                listOf(IllegalStateException(" first "), IllegalArgumentException("second")),
+            ),
         )
     }
 
@@ -288,7 +342,10 @@ class AndroidUpdateDownloadsTest {
     ) : AndroidUpdateDownloads.DownloadVerifier {
         val verifiedFiles = Collections.synchronizedList(mutableListOf<File>())
 
-        override fun verify(updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage, expectedSHA256: String?) {
+        override fun verify(
+            updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage,
+            expectedSHA256: String?,
+        ) {
             verifiedFiles.add(updatePackage.file)
             if (failingFiles.contains(updatePackage.file)) {
                 throw IllegalStateException("SHA failed")
@@ -304,16 +361,18 @@ class AndroidUpdateDownloadsTest {
         }
     }
 
-    private class LocalHttpServer private constructor(
+    private class LocalHttpServer
+    private constructor(
         private val socket: ServerSocket,
         status: Int,
         body: String,
     ) : AutoCloseable {
         private val handled = CountDownLatch(1)
-        private val thread = Thread({ handle(status, body) }, "cfst-test-http-server").apply {
-            isDaemon = true
-            start()
-        }
+        private val thread =
+            Thread({ handle(status, body) }, "cfst-test-http-server").apply {
+                isDaemon = true
+                start()
+            }
 
         fun url(): String {
             return "http://127.0.0.1:${socket.localPort}/asset"
@@ -334,10 +393,11 @@ class AndroidUpdateDownloadsTest {
                     readRequest(client.getInputStream())
                     val content = body.toByteArray(StandardCharsets.UTF_8)
                     val reason = if (status in 200..299) "OK" else "Error"
-                    val headers = "HTTP/1.1 $status $reason\r\n" +
-                        "Content-Length: ${content.size}\r\n" +
-                        "Connection: close\r\n" +
-                        "\r\n"
+                    val headers =
+                        "HTTP/1.1 $status $reason\r\n" +
+                            "Content-Length: ${content.size}\r\n" +
+                            "Connection: close\r\n" +
+                            "\r\n"
                     val output = client.getOutputStream()
                     output.write(headers.toByteArray(StandardCharsets.UTF_8))
                     output.write(content)
@@ -374,7 +434,9 @@ class AndroidUpdateDownloadsTest {
 
     private companion object {
         fun sha256(value: String): String {
-            val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(StandardCharsets.UTF_8))
+            val digest =
+                MessageDigest.getInstance("SHA-256")
+                    .digest(value.toByteArray(StandardCharsets.UTF_8))
             return AndroidUpdateIntegrity.bytesToHex(digest)
         }
     }

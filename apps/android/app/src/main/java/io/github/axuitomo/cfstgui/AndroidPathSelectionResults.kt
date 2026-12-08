@@ -13,7 +13,12 @@ object AndroidPathSelectionResults {
     private const val TAG = "AndroidPathSelection"
 
     @JvmStatic
-    fun commandForResult(context: Context, mode: String?, resultCode: Int, resultData: Intent?): JSObject {
+    fun commandForResult(
+        context: Context,
+        mode: String?,
+        resultCode: Int,
+        resultData: Intent?,
+    ): JSObject {
         val normalizedMode = AndroidPathSelection.normalizeMode(mode)
         val data = JSObject()
         data.put("mode", normalizedMode)
@@ -21,7 +26,12 @@ object AndroidPathSelectionResults {
         val uri = resultData?.data
         if (resultCode != Activity.RESULT_OK || uri == null) {
             data.put("canceled", true)
-            return AndroidPluginCommands.command("PATH_SELECTION_CANCELED", data, "已取消系统文件选择。", true)
+            return AndroidPluginCommands.command(
+                "PATH_SELECTION_CANCELED",
+                data,
+                "已取消系统文件选择。",
+                true,
+            )
         }
 
         val displayName = AndroidPrivateFiles.queryDisplayName(context, uri)
@@ -38,7 +48,12 @@ object AndroidPathSelectionResults {
                 AndroidPathSelection.isConfigArchiveExportMode(normalizedMode) -> {
                 data.put("target_uri", uri.toString())
                 data.put("path", displayName.ifEmpty { uri.toString() })
-                AndroidPluginCommands.command("PATH_SELECTED", data, exportFileMessage(normalizedMode), true)
+                AndroidPluginCommands.command(
+                    "PATH_SELECTED",
+                    data,
+                    exportFileMessage(normalizedMode),
+                    true,
+                )
             }
             AndroidPathSelection.isConfigArchiveImportMode(normalizedMode) -> {
                 data.put("content_base64", AndroidPrivateFiles.readUriBase64(context, uri))
@@ -51,7 +66,8 @@ object AndroidPathSelectionResults {
                 AndroidPluginCommands.command("PATH_SELECTED", data, "已读取配置文件。", true)
             }
             else -> {
-                val copied = AndroidPrivateFiles.copyImportUriToPrivateFile(context, uri, displayName)
+                val copied =
+                    AndroidPrivateFiles.copyImportUriToPrivateFile(context, uri, displayName)
                 data.put("path", copied.absolutePath)
                 AndroidPluginCommands.command("PATH_SELECTED", data, "已选择输入源文件。", true)
             }
@@ -59,7 +75,10 @@ object AndroidPathSelectionResults {
     }
 
     private fun exportFileMessage(mode: String): String {
-        return if (AndroidPathSelection.isConfigExportMode(mode) || AndroidPathSelection.isConfigArchiveExportMode(mode)) {
+        return if (
+            AndroidPathSelection.isConfigExportMode(mode) ||
+                AndroidPathSelection.isConfigArchiveExportMode(mode)
+        ) {
             "已选择配置导出文件。"
         } else {
             "已选择导出文件。"

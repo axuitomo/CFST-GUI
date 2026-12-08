@@ -1,7 +1,11 @@
 # detekt 2.x turned `ignorePropertyDeclaration` and `ignoreLocalVariableDeclaration` on by default
 # for MagicNumber. The Android Kotlin gate keeps the stricter detekt 1.x behaviour, where only
 # constant declarations are exempt, so magic numbers outside `const val` still fail the build.
+# StringShouldBeRawString (added in 2.0.0-alpha.7) is disabled so escaped single-line JSON/Regex
+# literals in tests and helpers remain concise.
 style:
   MagicNumber:
     ignorePropertyDeclaration: false
     ignoreLocalVariableDeclaration: false
+  StringShouldBeRawString:
+    active: false

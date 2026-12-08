@@ -19,29 +19,26 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@capacitor/core": "^8.6.2",
+    "@capacitor/core": "^9.1.0",
     "@phosphor-icons/vue": "^2.2.1",
     "@wailsio/runtime": "3.2.0-nightly.20261205",
     "motion-v": "^2.13.0",
-    "vue": "3.6.0-rc.15"
+    "vue": "3.6.0-rc.17"
   },
   "devDependencies": {
-    "@capacitor/android": "^8.6.2",
-    "@capacitor/cli": "^8.6.2",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
     "@tailwindcss/vite": "^4.3.5",
-    "@vitejs/plugin-vue": "6.0.11",
-    "@vitest/browser-playwright": "5.1.1",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "playwright": "1.65.1",
-    "postcss": "8.5.32",
-    "stylelint": "^18.0.0",
-    "stylelint-config-standard": "^41.0.0",
+    "@vitejs/plugin-vue": "6.1.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "playwright": "1.65.2",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "typescript7": "npm:typescript@7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "5.1.1",
-    "vue-tsc": "3.3.14"
+    "vite": "^8.4.1",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.1"
   }
 }

@@ -34,16 +34,21 @@ class AndroidUpdateReleaseTest {
 
     @Test
     fun checkPayloadKeepsCurrentReleaseUnavailable() {
-        val payload = AndroidUpdateRelease.checkForUpdatesPayload("1.8.2", JSONObject().put("tag_name", "v1.8.2"))
+        val payload =
+            AndroidUpdateRelease.checkForUpdatesPayload(
+                "1.8.2",
+                JSONObject().put("tag_name", "v1.8.2"),
+            )
         assertFalse(payload.getBoolean("update_available", true) == true)
         assertEquals(AndroidUpdateRelease.RELEASE_PAGE_URL, payload.getString("release_url"))
     }
 
     @Test
     fun checkPayloadRejectsMissingReleaseTag() {
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidUpdateRelease.checkForUpdatesPayload("1.8.2", JSONObject())
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidUpdateRelease.checkForUpdatesPayload("1.8.2", JSONObject())
+            }
         assertEquals("GitHub Release 缺少版本号（tag_name）。", error.message)
     }
 
@@ -51,7 +56,11 @@ class AndroidUpdateReleaseTest {
     fun applyAndroidAssetFallsBackToOfficialUniversalApkDigest() {
         val name = "cfst-gui-android-release.apk"
         val payload = JSObject()
-        AndroidUpdateRelease.applyAndroidAsset(releaseAsset(name, "sha256:" + hash.uppercase()), payload, "1.8.2")
+        AndroidUpdateRelease.applyAndroidAsset(
+            releaseAsset(name, "sha256:" + hash.uppercase()),
+            payload,
+            "1.8.2",
+        )
         assertEquals(name, payload.getString("asset_name"))
         assertEquals(hash, payload.getString("sha256"))
     }
@@ -71,7 +80,9 @@ class AndroidUpdateReleaseTest {
         for (digest in listOf("", "sha512:$hash", "sha256:short", "sha256:" + "z".repeat(64))) {
             assertThrows(IllegalStateException::class.java) {
                 AndroidUpdateRelease.applyAndroidAsset(
-                    releaseAsset("cfst-gui-android-release.apk", digest), JSObject(), "1.8.2",
+                    releaseAsset("cfst-gui-android-release.apk", digest),
+                    JSObject(),
+                    "1.8.2",
                 )
             }
         }
@@ -81,18 +92,30 @@ class AndroidUpdateReleaseTest {
     fun manifestHashIsRequiredOrUsesMatchingOfficialApkDigest() {
         val name = "cfst-gui-android-release.apk"
         val release = releaseAsset(name, "sha256:$hash")
-        release.getJSONArray("assets").put(
-            JSONObject().put("name", "cfst-gui-update-manifest.json")
-                .put("browser_download_url", "https://github.com/axuitomo/CFST-GUI/releases/download/v1/manifest.json"),
-        )
-        for (manifestHash in listOf(hash, "", "invalid")) {
-            val manifest = JSONObject().put(
-                "assets",
-                JSONArray().put(
-                    JSONObject().put("platform", "android").put("abi", "universal")
-                        .put("name", name).put("sha256", manifestHash),
-                ),
+        release
+            .getJSONArray("assets")
+            .put(
+                JSONObject()
+                    .put("name", "cfst-gui-update-manifest.json")
+                    .put(
+                        "browser_download_url",
+                        "https://github.com/axuitomo/CFST-GUI/releases/download/v1/manifest.json",
+                    ),
             )
+        for (manifestHash in listOf(hash, "", "invalid")) {
+            val manifest =
+                JSONObject()
+                    .put(
+                        "assets",
+                        JSONArray()
+                            .put(
+                                JSONObject()
+                                    .put("platform", "android")
+                                    .put("abi", "universal")
+                                    .put("name", name)
+                                    .put("sha256", manifestHash),
+                            ),
+                    )
             val payload = JSObject()
             val apply = {
                 AndroidUpdateRelease.applyAndroidAsset(release, payload, "1.8.2") { url, _ ->
@@ -112,9 +135,14 @@ class AndroidUpdateReleaseTest {
 
     @Test
     fun applyAndroidAssetRejectsMissingApk() {
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidUpdateRelease.applyAndroidAsset(JSONObject().put("assets", JSONArray()), JSObject(), "1.8.2")
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidUpdateRelease.applyAndroidAsset(
+                    JSONObject().put("assets", JSONArray()),
+                    JSObject(),
+                    "1.8.2",
+                )
+            }
         assertEquals("GitHub Release 缺少 Android APK 资产。", error.message)
     }
 
@@ -137,12 +165,19 @@ class AndroidUpdateReleaseTest {
         assertFalse(betaPayload.getBoolean("update_available", true) == true)
     }
 
-    private fun releaseAsset(name: String, digest: String): JSONObject = JSONObject().put(
-        "assets",
-        JSONArray().put(
-            JSONObject().put("name", name)
-                .put("browser_download_url", "https://github.com/axuitomo/CFST-GUI/releases/download/v1/$name")
-                .put("digest", digest),
-        ),
-    )
+    private fun releaseAsset(name: String, digest: String): JSONObject =
+        JSONObject()
+            .put(
+                "assets",
+                JSONArray()
+                    .put(
+                        JSONObject()
+                            .put("name", name)
+                            .put(
+                                "browser_download_url",
+                                "https://github.com/axuitomo/CFST-GUI/releases/download/v1/$name",
+                            )
+                            .put("digest", digest),
+                    ),
+            )
 }

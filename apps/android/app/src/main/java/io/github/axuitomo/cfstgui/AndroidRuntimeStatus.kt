@@ -6,7 +6,12 @@ import org.json.JSONObject
 
 object AndroidRuntimeStatus {
     @JvmStatic
-    fun payload(service: Service, foregroundServiceRunning: Boolean, battery: JSObject, keepAlive: JSObject? = null): JSObject {
+    fun payload(
+        service: Service,
+        foregroundServiceRunning: Boolean,
+        battery: JSObject,
+        keepAlive: JSObject? = null,
+    ): JSObject {
         return payloadFromSnapshots(
             service.invoke("task.get", "{}"),
             service.invoke("runtime.status", "{}"),
@@ -26,11 +31,12 @@ object AndroidRuntimeStatus {
     ): JSObject {
         val data = JSObject()
         val snapshotCommand = JSONObject(snapshotJSON)
-        val snapshot = if (snapshotCommand.optBoolean("ok", false)) {
-            snapshotCommand.optJSONObject("data")
-        } else {
-            null
-        }
+        val snapshot =
+            if (snapshotCommand.optBoolean("ok", false)) {
+                snapshotCommand.optJSONObject("data")
+            } else {
+                null
+            }
         val hasTaskSnapshot = snapshot != null
         val taskId = snapshot?.optString("task_id", "").orEmpty()
         val sessionState = snapshot?.optString("session_state", "").orEmpty()

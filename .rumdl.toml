@@ -1,0 +1,29 @@
+[global]
+flavor = "gfm"
+cache = false
+respect_gitignore = true
+disable = [
+  "MD013",
+  "MD024",
+  "MD029",
+  "MD033",
+  "MD036",
+  "MD040",
+  "MD041",
+  "MD046",
+  "MD076",
+]
+exclude = [
+  "node_modules",
+  ".pnpm-store",
+  "dist",
+  "build",
+  ".tmp",
+  "test-results",
+  "playwright-report",
+  "cfst-results",
+  ".agents",
+  ".codegraph",
+  ".git",
+  ".idea",
+]

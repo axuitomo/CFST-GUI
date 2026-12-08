@@ -38,11 +38,12 @@ class MainActivity : BridgeActivity() {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         lastNightModeMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         // 主题必须在 super.onCreate 之前确定；跟随系统模式下直接按系统 uiMode 判定，否则读缓存值。
-        val launchTheme = if (AndroidSurfaceTheme.effectiveDark(this)) {
-            R.style.AppTheme_NoActionBarLaunch_Dark
-        } else {
-            R.style.AppTheme_NoActionBarLaunch
-        }
+        val launchTheme =
+            if (AndroidSurfaceTheme.effectiveDark(this)) {
+                R.style.AppTheme_NoActionBarLaunch_Dark
+            } else {
+                R.style.AppTheme_NoActionBarLaunch
+            }
         setTheme(launchTheme)
         registerPlugin(CfstPlugin::class.java)
         val webViewDebuggingEnabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -50,12 +51,20 @@ class MainActivity : BridgeActivity() {
         super.onCreate(savedInstanceState)
         bridge?.addWebViewListener(
             object : WebViewListener() {
-                override fun onRenderProcessGone(webView: WebView, detail: RenderProcessGoneDetail): Boolean {
-                    // An unhandled renderer exit makes WebViewClient kill this app process, which would
+                override fun onRenderProcessGone(
+                    webView: WebView,
+                    detail: RenderProcessGoneDetail,
+                ): Boolean {
+                    // An unhandled renderer exit makes WebViewClient kill this app process, which
+                    // would
                     // abort a running probe and mark its task snapshot as recovery_required.
-                    Log.w(TAG, "WebView renderer gone (crashed=${detail.didCrash()}), scheduling WebView rebuild")
+                    Log.w(
+                        TAG,
+                        "WebView renderer gone (crashed=${detail.didCrash()}), scheduling WebView rebuild",
+                    )
                     rendererGone = true
-                    // Rebuild outside the WebView callback; the dead WebView is only replaced once visible.
+                    // Rebuild outside the WebView callback; the dead WebView is only replaced once
+                    // visible.
                     webView.post { rebuildWebViewIfNeeded() }
                     return true
                 }
@@ -67,7 +76,10 @@ class MainActivity : BridgeActivity() {
         File(cacheDir, "export").listFiles()?.forEach { it.delete() }
         configureEdgeToEdgeAndInsets()
         applyWebViewPolicies()
-        backCallback = createAndroidBackCallback(this) { !canInterceptBack || bridge?.webView == null || rendererGone }
+        backCallback =
+            createAndroidBackCallback(this) {
+                !canInterceptBack || bridge?.webView == null || rendererGone
+            }
         backCallback.isEnabled = false
         onBackPressedDispatcher.addCallback(this, backCallback)
         // Capacitor 内置 SystemBars.load() 会向主线程投递一次 setStyle()，
@@ -103,11 +115,12 @@ class MainActivity : BridgeActivity() {
         val nightModeMask = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (nightModeMask != lastNightModeMask) {
             lastNightModeMask = nightModeMask
-            val currentTheme = if (AndroidSurfaceTheme.effectiveDark(this)) {
-                R.style.AppTheme_NoActionBarLaunch_Dark
-            } else {
-                R.style.AppTheme_NoActionBarLaunch
-            }
+            val currentTheme =
+                if (AndroidSurfaceTheme.effectiveDark(this)) {
+                    R.style.AppTheme_NoActionBarLaunch_Dark
+                } else {
+                    R.style.AppTheme_NoActionBarLaunch
+                }
             theme.applyStyle(currentTheme, true)
             (bridge?.getPlugin("Cfst")?.instance as? CfstPlugin)?.notifySystemThemeChanged(
                 nightModeMask == Configuration.UI_MODE_NIGHT_YES,
@@ -122,7 +135,8 @@ class MainActivity : BridgeActivity() {
             return
         }
         // The WebView whose renderer exited cannot be reused, so a new activity recreates the
-        // Capacitor bridge and WebView while this process, and the Go core running the probe, stay alive.
+        // Capacitor bridge and WebView while this process, and the Go core running the probe, stay
+        // alive.
         rendererGone = false
         recreate()
     }
@@ -136,28 +150,33 @@ class MainActivity : BridgeActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
+            window.attributes =
+                window.attributes.apply {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
         }
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.show(WindowInsetsCompat.Type.systemBars())
 
-        val host = (bridge?.webView?.parent as? View) ?: findViewById(android.R.id.content) ?: return
+        val host =
+            (bridge?.webView?.parent as? View) ?: findViewById(android.R.id.content) ?: return
         insetHost = host
-        val legacyMinDeltaPx = AndroidWindowInsetsState.defaultLegacyImeMinDeltaPx(resources.displayMetrics.density)
+        val legacyMinDeltaPx =
+            AndroidWindowInsetsState.defaultLegacyImeMinDeltaPx(resources.displayMetrics.density)
         ViewCompat.setOnApplyWindowInsetsListener(host) { target, insets ->
-            lastInjectedNativeInsets = applyHostWindowInsets(
-                target,
-                insets,
-                legacyMinDeltaPx,
-                windowInsetsState,
-                window.decorView.hasWindowFocus(),
-                isInMultiWindowMode,
-                bridge?.webView,
-                resources.displayMetrics.density,
-                lastInjectedNativeInsets,
-            )
+            lastInjectedNativeInsets =
+                applyHostWindowInsets(
+                    target,
+                    insets,
+                    legacyMinDeltaPx,
+                    windowInsetsState,
+                    window.decorView.hasWindowFocus(),
+                    isInMultiWindowMode,
+                    bridge?.webView,
+                    resources.displayMetrics.density,
+                    lastInjectedNativeInsets,
+                )
             WindowInsetsCompat.Builder(insets)
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
                 .setVisible(WindowInsetsCompat.Type.ime(), false)
@@ -170,7 +189,8 @@ class MainActivity : BridgeActivity() {
         canInterceptBack = enabled
         runOnUiThread {
             if (::backCallback.isInitialized) {
-                backCallback.isEnabled = canInterceptBack && bridge?.webView != null && !rendererGone
+                backCallback.isEnabled =
+                    canInterceptBack && bridge?.webView != null && !rendererGone
             }
         }
     }
@@ -180,9 +200,7 @@ class MainActivity : BridgeActivity() {
         host.post { ViewCompat.requestApplyInsets(host) }
     }
 
-    /**
-     * 配置 WebView 颜色与后台让位策略：禁用系统强制深色，并在不可见时让渡 renderer 优先级。
-     */
+    /** 配置 WebView 颜色与后台让位策略：禁用系统强制深色，并在不可见时让渡 renderer 优先级。 */
     @Suppress("DEPRECATION")
     private fun applyWebViewPolicies() {
         val webView = bridge?.webView ?: return
@@ -230,38 +248,46 @@ private fun applyHostWindowInsets(
     rawDensity: Float,
     previousNativeInsets: WindowInsetsPadding?,
 ): WindowInsetsPadding? {
-    val systemBarTypes = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+    val systemBarTypes =
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
     val stableSystemBars = insets.getInsetsIgnoringVisibility(systemBarTypes)
     val visibleSystemBars = insets.getInsets(systemBarTypes)
     val rawIme = insets.getInsets(WindowInsetsCompat.Type.ime())
-    val resolvedIme = AndroidWindowInsetsState.resolveImeInsets(
-        ImeInsetsInput(
-            sdkInt = Build.VERSION.SDK_INT,
-            imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()),
-            imeBottom = rawIme.bottom,
-            visibleSystemBottom = visibleSystemBars.bottom,
-            stableSystemBottom = stableSystemBars.bottom,
-            legacyMinDeltaPx = legacyMinDeltaPx,
-        ),
-    )
+    val resolvedIme =
+        AndroidWindowInsetsState.resolveImeInsets(
+            ImeInsetsInput(
+                sdkInt = Build.VERSION.SDK_INT,
+                imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime()),
+                imeBottom = rawIme.bottom,
+                visibleSystemBottom = visibleSystemBars.bottom,
+                stableSystemBottom = stableSystemBars.bottom,
+                legacyMinDeltaPx = legacyMinDeltaPx,
+            ),
+        )
     // Edge-to-Edge 安全区交由 WebView 原生 env(safe-area-inset-*) 承担，
     // insetHost 仅负责 IME 软键盘底部避让，避免全屏页面出现原生黑边/白边。
-    val update = windowInsetsState.update(
-        WindowInsetsInput(
-            systemBarsLeft = 0,
-            systemBarsTop = 0,
-            systemBarsRight = 0,
-            systemBarsBottom = 0,
-            imeBottom = resolvedIme.bottom,
-            imeVisible = resolvedIme.visible,
-            hasWindowFocus = hasWindowFocus,
-            isInMultiWindowMode = isInMultiWindowMode,
-        ),
-    )
+    val update =
+        windowInsetsState.update(
+            WindowInsetsInput(
+                systemBarsLeft = 0,
+                systemBarsTop = 0,
+                systemBarsRight = 0,
+                systemBarsBottom = 0,
+                imeBottom = resolvedIme.bottom,
+                imeVisible = resolvedIme.visible,
+                hasWindowFocus = hasWindowFocus,
+                isInMultiWindowMode = isInMultiWindowMode,
+            ),
+        )
     if (update.changed) {
         target.setPadding(0, 0, 0, update.padding.bottom)
     }
-    return syncNativeSafeAreaFallbackVars(webView, rawDensity, stableSystemBars, previousNativeInsets)
+    return syncNativeSafeAreaFallbackVars(
+        webView,
+        rawDensity,
+        stableSystemBars,
+        previousNativeInsets,
+    )
 }
 
 private fun syncNativeSafeAreaFallbackVars(
@@ -273,25 +299,27 @@ private fun syncNativeSafeAreaFallbackVars(
     var result = previous
     if (webView != null) {
         val density = rawDensity.coerceAtLeast(1f)
-        val next = WindowInsetsPadding(
-            left = (systemBars.left / density).toInt().coerceAtLeast(0),
-            top = (systemBars.top / density).toInt().coerceAtLeast(0),
-            right = (systemBars.right / density).toInt().coerceAtLeast(0),
-            bottom = (systemBars.bottom / density).toInt().coerceAtLeast(0),
-        )
-        if (previous != next) {
-            val script = String.format(
-                Locale.ROOT,
-                "(function(){var s=document.documentElement.style;" +
-                    "s.setProperty('--cfst-native-safe-top','%dpx');" +
-                    "s.setProperty('--cfst-native-safe-bottom','%dpx');" +
-                    "s.setProperty('--cfst-native-safe-left','%dpx');" +
-                    "s.setProperty('--cfst-native-safe-right','%dpx');})()",
-                next.top,
-                next.bottom,
-                next.left,
-                next.right,
+        val next =
+            WindowInsetsPadding(
+                left = (systemBars.left / density).toInt().coerceAtLeast(0),
+                top = (systemBars.top / density).toInt().coerceAtLeast(0),
+                right = (systemBars.right / density).toInt().coerceAtLeast(0),
+                bottom = (systemBars.bottom / density).toInt().coerceAtLeast(0),
             )
+        if (previous != next) {
+            val script =
+                String.format(
+                    Locale.ROOT,
+                    "(function(){var s=document.documentElement.style;" +
+                        "s.setProperty('--cfst-native-safe-top','%dpx');" +
+                        "s.setProperty('--cfst-native-safe-bottom','%dpx');" +
+                        "s.setProperty('--cfst-native-safe-left','%dpx');" +
+                        "s.setProperty('--cfst-native-safe-right','%dpx');})()",
+                    next.top,
+                    next.bottom,
+                    next.left,
+                    next.right,
+                )
             webView.post { webView.evaluateJavascript(script, null) }
             result = next
         }
@@ -310,7 +338,8 @@ private fun createAndroidBackCallback(
                 dispatchAndroidSystemBack(activity, this)
                 return
             }
-            val script = "window.__cfstHandleAndroidBack ? Boolean(window.__cfstHandleAndroidBack()) : false"
+            val script =
+                "window.__cfstHandleAndroidBack ? Boolean(window.__cfstHandleAndroidBack()) : false"
             webView.evaluateJavascript(script) { result ->
                 if (result?.trim() != "true" && !activity.isFinishing && !activity.isDestroyed) {
                     activity.runOnUiThread { dispatchAndroidSystemBack(activity, this) }

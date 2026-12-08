@@ -27,7 +27,7 @@ cfst-gui-android-arm64-v8a-debug.apk
 
 ```bash
 pnpm --dir packages/frontend install
-go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
 gomobile init
 bash scripts/build/build-android-mobile.sh
 ```

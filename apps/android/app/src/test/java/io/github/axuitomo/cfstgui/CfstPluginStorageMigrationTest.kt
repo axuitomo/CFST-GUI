@@ -1,12 +1,12 @@
 package io.github.axuitomo.cfstgui
 
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 
 class CfstPluginStorageMigrationTest {
     @Test
@@ -83,7 +83,9 @@ class CfstPluginStorageMigrationTest {
         assertTrue(AndroidUpdatePackages.isUpdatePackageFile("cfst-gui-android-release.apk"))
         assertTrue(AndroidUpdatePackages.isUpdatePackageFile("cfst-gui-android-release.apk.2.part"))
         assertFalse(AndroidUpdatePackages.isUpdatePackageFile("other.apk"))
-        assertFalse(AndroidUpdatePackages.isUpdatePackageFile("cfst-gui-android-release.apk.backup"))
+        assertFalse(
+            AndroidUpdatePackages.isUpdatePackageFile("cfst-gui-android-release.apk.backup"),
+        )
         assertFalse(AndroidUpdatePackages.isUpdatePackageFile("notes.txt"))
     }
 

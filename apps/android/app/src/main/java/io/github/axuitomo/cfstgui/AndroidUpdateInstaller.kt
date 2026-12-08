@@ -25,30 +25,28 @@ object AndroidUpdateInstaller {
     private const val KEY_PENDING_AWAITING_PERMISSION = "pending_awaiting_permission"
     private const val TAG = "AndroidUpdateInstaller"
 
-    @Volatile
-    private var appInForeground = false
+    @Volatile private var appInForeground = false
 
     @JvmStatic
     fun setAppForeground(inForeground: Boolean) {
         appInForeground = inForeground
     }
 
-    @JvmStatic
-    fun isAppForeground(): Boolean = appInForeground
+    @JvmStatic fun isAppForeground(): Boolean = appInForeground
 
     @JvmStatic
     fun canRequestPackageInstalls(context: Context): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
     }
 
     @JvmStatic
     fun manageUnknownAppSourcesIntent(context: Context): Intent {
         return Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}"),
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            )
+            .apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     }
 
     @JvmStatic
@@ -87,40 +85,50 @@ object AndroidUpdateInstaller {
             clearPendingInstall(context)
             val apkFile = File(pendingPath)
             if (apkFile.isFile && canRequestPackageInstalls(context)) {
-                resumedInstall = try {
-                    startInstall(context, contentUriForFile(context, apkFile))
-                    true
-                } catch (error: ActivityNotFoundException) {
-                    Log.e(TAG, "Failed to resume pending APK installation.", error)
-                    false
-                } catch (error: SecurityException) {
-                    Log.e(TAG, "Security error while resuming pending APK installation.", error)
-                    false
-                }
+                resumedInstall =
+                    try {
+                        startInstall(context, contentUriForFile(context, apkFile))
+                        true
+                    } catch (error: ActivityNotFoundException) {
+                        Log.e(TAG, "Failed to resume pending APK installation.", error)
+                        false
+                    } catch (error: SecurityException) {
+                        Log.e(TAG, "Security error while resuming pending APK installation.", error)
+                        false
+                    }
             } else if (apkFile.isFile && awaitingPermission) {
-                Log.w(TAG, "Returned from install permission settings without package install approval.")
+                Log.w(
+                    TAG,
+                    "Returned from install permission settings without package install approval.",
+                )
             }
         }
         return resumedInstall
     }
 
     @JvmStatic
-    fun displayDownloadPath(fileName: String): String = "$DISPLAY_UPDATE_DIRECTORY/${safePackageFileName(fileName)}"
+    fun displayDownloadPath(fileName: String): String =
+        "$DISPLAY_UPDATE_DIRECTORY/${safePackageFileName(fileName)}"
 
     @JvmStatic
     fun safePackageFileName(assetName: String?): String {
-        val leafName = assetName
-            ?.replace('\\', '/')
-            ?.substringAfterLast('/')
-            ?.trim()
-            .orEmpty()
-        val normalized = leafName.map { character ->
-            if (character.isLetterOrDigit() || character == '.' || character == '_' || character == '-') {
-                character
-            } else {
-                '_'
-            }
-        }.joinToString("").trim('.', '_', '-')
+        val leafName = assetName?.replace('\\', '/')?.substringAfterLast('/')?.trim().orEmpty()
+        val normalized =
+            leafName
+                .map { character ->
+                    if (
+                        character.isLetterOrDigit() ||
+                            character == '.' ||
+                            character == '_' ||
+                            character == '-'
+                    ) {
+                        character
+                    } else {
+                        '_'
+                    }
+                }
+                .joinToString("")
+                .trim('.', '_', '-')
         val safeName = normalized.ifEmpty { DEFAULT_APK_NAME }
         return if (safeName.lowercase(Locale.ROOT).endsWith(".apk")) {
             safeName
@@ -130,10 +138,12 @@ object AndroidUpdateInstaller {
     }
 
     @JvmStatic
-    fun updateDownloadDirectory(context: Context): File = File(context.filesDir, UPDATE_DOWNLOAD_DIRECTORY_NAME)
+    fun updateDownloadDirectory(context: Context): File =
+        File(context.filesDir, UPDATE_DOWNLOAD_DIRECTORY_NAME)
 
     @JvmStatic
-    fun updatePackageFile(context: Context, fileName: String): File = File(updateDownloadDirectory(context), safePackageFileName(fileName))
+    fun updatePackageFile(context: Context, fileName: String): File =
+        File(updateDownloadDirectory(context), safePackageFileName(fileName))
 
     @JvmStatic
     fun prepareUpdateDirectory(context: Context): File {
@@ -180,7 +190,10 @@ object AndroidUpdateInstaller {
     }
 
     @JvmStatic
-    fun recordDownloadedPackage(context: Context, updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage) {
+    fun recordDownloadedPackage(
+        context: Context,
+        updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage,
+    ) {
         val paths = downloadedPackagePaths(context).toMutableSet()
         paths.add(updatePackage.file.absolutePath)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
@@ -189,7 +202,10 @@ object AndroidUpdateInstaller {
     }
 
     @JvmStatic
-    fun removeDownloadedPackage(context: Context, updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage): Int {
+    fun removeDownloadedPackage(
+        context: Context,
+        updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage,
+    ): Int {
         val removed = deleteFile(updatePackage.file) + deleteUpdatePartFiles(context)
         forgetDownloadedPackage(context, updatePackage.file)
         return removed
@@ -212,7 +228,10 @@ object AndroidUpdateInstaller {
     }
 
     @JvmStatic
-    fun schedulePackageCleanup(context: Context, updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage) {
+    fun schedulePackageCleanup(
+        context: Context,
+        updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage,
+    ) {
         // 不再起 10 分钟休眠守护线程，仅清理解压/下载残留的 .part 临时文件；
         // 完整 APK 交由 UpdatePackageCleanupReceiver（MY_PACKAGE_REPLACED）及下次启动时清理。
         if (updatePackage.file.name.isNotBlank()) {
@@ -221,14 +240,16 @@ object AndroidUpdateInstaller {
     }
 
     private fun downloadedPackagePaths(context: Context): Set<String> {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getStringSet(KEY_FILE_PATHS, emptySet())
             ?.toSet()
             .orEmpty()
     }
 
     private fun legacyDownloadedPackageIds(context: Context): Set<String> {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getStringSet(KEY_DOWNLOAD_IDS, emptySet())
             ?.toSet()
             .orEmpty()
@@ -252,7 +273,11 @@ object AndroidUpdateInstaller {
         var deleted = 0
         for (file in files) {
             val normalizedName = file.name.lowercase(Locale.ROOT)
-            if (file.isFile && (normalizedName.endsWith(".apk") || normalizedName.endsWith(".part")) && file.delete()) {
+            if (
+                file.isFile &&
+                    (normalizedName.endsWith(".apk") || normalizedName.endsWith(".part")) &&
+                    file.delete()
+            ) {
                 deleted++
             }
         }
@@ -268,7 +293,8 @@ object AndroidUpdateInstaller {
         if (ids.isEmpty()) {
             return 0
         }
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return 0
+        val manager =
+            context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return 0
         return manager.remove(*ids.toLongArray())
     }
 }

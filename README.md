@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
-[![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261103-f36f45?style=flat-square)](https://wails.io/)
+[![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261205-f36f45?style=flat-square)](https://wails.io/)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-TG%E7%BE%A4%E7%BB%84-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/CFSTGUI)
 
@@ -27,7 +27,7 @@
 
 - 桌面端 Wails v3.2.0-nightly.20261205 + Go 1.27.4，默认原生桌面 GUI
 - 前端 Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript（`vue-tsc` + 独立 `tsc`）+ Phosphor Icons
-- Android Capacitor 8.6.2 WebView + Kotlin Plugin（前台服务、WorkManager、SAF、权限、安装更新）+ gomobile AAR；发布基线 JDK 25、AGP 9.5.1、Gradle 9.9.1、SDK/target 37、Build Tools 37.0.0、NDK 30.0.16248370
+- Android Capacitor 9.1.1 WebView + Kotlin Plugin（前台服务、WorkManager、SAF、权限、安装更新）+ gomobile AAR；发布基线 JDK 25、AGP 9.5.3、Gradle 9.9.3、SDK/target 37、Build Tools 37.0.0、NDK 30.0.16248370
 - 发行产物只覆盖 Windows 和 Android，统一输出到 `build/artifacts/release/`；GitHub Release 不发布 Linux、Docker、macOS 或 iOS 资产
 
 ## 功能概览
@@ -126,7 +126,7 @@ internal/
 build/             共享图标与嵌入资源（assets*.go）、build/config.yml 统一构建配置、windows/ 安装器清单与本地产物（artifacts/，不提交）
 scripts/           构建（build/）、质量门禁（checks/）、开发辅助（dev/）和共享函数（lib/）
 docs/              guide/ 用户指南、dev/ 开发者、integration/ 集成、mobile/ 移动端、reference/ 接口参考、release-notes/ 版本记录、plan/ 维护记录
-tests/             Playwright 端到端用例、视觉基线与 ARIA 快照
+tests/             Playwright 端到端用例、布局几何断言与 ARIA 快照
 devtools/          CDP 调试脚本（提交）与第三方运行时库、浏览器档案（不提交）
 ```
 
@@ -138,7 +138,7 @@ Go module 路径为 `github.com/axuitomo/CFST-GUI`。构建产物统一放在 `b
 & .\scripts\checks\ci-local.ps1          # 一键本地质量门禁
 & .\scripts\checks\check.ps1              # Go 测试 + 前端单测/typecheck/build
 pnpm check:fast                           # 秒级闭环：只跑变更区域的最小检查集
-& .\scripts\checks\lint.ps1               # go vet、golangci-lint、shellcheck、actionlint、Oxlint、stylelint、markdownlint、ktlint/detekt
+& .\scripts\checks\lint.ps1               # go vet、golangci-lint、shellcheck、actionlint、zizmor、Oxlint、rumdl、ktfmt/ktlint/detekt
 bash scripts/dev/format.sh                # 格式化
 & .\scripts\dev\audit.ps1                 # 依赖校验与安全审计
 & .\scripts\checks\verify-generated.ps1   # Wails/前端生成物一致性

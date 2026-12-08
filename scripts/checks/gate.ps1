@@ -92,13 +92,13 @@ $fullScope = $All -or ($changed.Count -eq 0)
 $goChanged = @($changed | Where-Object { $_ -match '\.go$' -or $_ -eq 'go.mod' -or $_ -eq 'go.sum' })
 $frontendChanged = $fullScope -or (@($changed | Where-Object { $_ -like 'packages/frontend/*' }).Count -gt 0)
 $goNeeded = $fullScope -or ($goChanged.Count -gt 0)
-$scriptChanged = if ($fullScope) {
+$scriptChanged = @(if ($fullScope) {
     $allScripts = @(Get-ChildItem (Join-Path $script:CfstRoot "scripts") -Recurse -File -Filter "*.sh" | Sort-Object FullName | ForEach-Object { $_.FullName.Substring($script:CfstRoot.Length + 1) -replace '\\', '/' })
     if (Test-Path -LiteralPath (Join-Path $script:CfstRoot ".githooks/pre-commit")) { $allScripts += ".githooks/pre-commit" }
     $allScripts
 } else {
-    @($changed | Where-Object { $_ -like 'scripts/*.sh' -or $_ -eq '.githooks/pre-commit' })
-}
+    $changed | Where-Object { $_ -like 'scripts/*.sh' -or $_ -eq '.githooks/pre-commit' }
+})
 $dnsKindNeeded = $fullScope -or (@($changed | Where-Object {
     $_ -match '^internal/kernel/(appcore|domain)/dns' -or $_ -match '^packages/frontend/src/lib/(dns|bridge)'
 }).Count -gt 0)

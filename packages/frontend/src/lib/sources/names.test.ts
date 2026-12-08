@@ -118,6 +118,8 @@ describe("source name detection", () => {
 
   it("does not misclassify unrelated URLs containing short substrings like jz", () => {
     expect(detectSourceNameFromUrl("https://example.com/jzz-mirror/ips.txt")).toBe("Jzz Mirror");
+    expect(detectSourceNameFromUrl("https://evil-uouin.com/cloudflare.html")).not.toBe("麒麟");
+    expect(detectSourceNameFromUrl("https://evil-wetest.vip/page/cloudfront/address_v4.html")).not.toBe("微测");
   });
 
   it("recognizes default and imported placeholder names", () => {

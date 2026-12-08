@@ -7,9 +7,7 @@ import java.util.Locale
 object AndroidOpenIntents {
     @JvmStatic
     fun linkIntent(uri: Uri): Intent =
-        Intent(Intent.ACTION_VIEW, uri).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        Intent(Intent.ACTION_VIEW, uri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     @JvmStatic
     fun viewFileIntent(uri: Uri, mimeType: String): Intent =
@@ -20,11 +18,12 @@ object AndroidOpenIntents {
 
     @JvmStatic
     fun shareFileChooserIntent(uri: Uri, mimeType: String): Intent {
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeType
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
+        val shareIntent =
+            Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         return Intent.createChooser(shareIntent, "打开文件").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

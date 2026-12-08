@@ -20,6 +20,8 @@ export interface SourceAutoSaveDeps {
   showToast: (message: string, tone?: ToastTone) => void;
   markPending?: () => void;
   markSaving?: () => void;
+  markSaved?: () => void;
+  markError?: () => void;
   markIdle?: () => void;
 }
 
@@ -128,6 +130,7 @@ export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
               appendLog("source.auto_save.skipped", { reason });
               lastSourceAutoSaveSkippedSignature = skippedSignature;
             }
+            deps.markError?.();
             return false;
           }
           if (currentSourceAutoSaveSignature() === beforeSignature) {
@@ -136,6 +139,7 @@ export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
         }
       } while (rerunRequested && sourcePageHasUnsavedChanges());
       lastSourceAutoSaveSkippedSignature = "";
+      deps.markSaved?.();
       return true;
     })();
 

@@ -27,3 +27,9 @@ ktlint_standard_property-naming = disabled
 ktlint_standard_string-template-indent = disabled
 ktlint_standard_trailing-comma-on-call-site = disabled
 ktlint_standard_trailing-comma-on-declaration-site = disabled
+# Formatting rules owned by ktfmt (kotlinLangStyle): ktfmt sorts imports strictly
+# lexicographically and wraps multiline if/else and conditions at 100 columns.
+ktlint_standard_import-ordering = disabled
+ktlint_standard_multiline-if-else = disabled
+ktlint_standard_if-else-wrapping = disabled
+ktlint_standard_condition-wrapping = disabled

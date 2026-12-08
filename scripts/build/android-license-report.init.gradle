@@ -11,7 +11,7 @@ initscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.github.jk1:gradle-license-report:3.1.5'
+        classpath 'com.github.jk1:gradle-license-report:3.1.6'
     }
 }
 

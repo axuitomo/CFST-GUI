@@ -49,9 +49,7 @@ object AndroidUpdateIntegrity {
     @JvmStatic
     fun requireSHA256(value: String?): String {
         val normalized = value?.trim().orEmpty().lowercase(Locale.ROOT)
-        check(Regex("[0-9a-f]{64}").matches(normalized)) {
-            "缺少有效的可信 SHA256，已拒绝自动安装；请打开官方发布页。"
-        }
+        check(Regex("[0-9a-f]{64}").matches(normalized)) { "缺少有效的可信 SHA256，已拒绝自动安装；请打开官方发布页。" }
         return normalized
     }
 
@@ -62,8 +60,8 @@ object AndroidUpdateIntegrity {
 
     @JvmStatic
     fun verifySHA256(contentResolver: ContentResolver, uri: Uri, expected: String?) {
-        val input = contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("无法读取下载完成的更新包：$uri")
+        val input =
+            contentResolver.openInputStream(uri) ?: throw IllegalStateException("无法读取下载完成的更新包：$uri")
         verifySHA256(input, expected)
     }
 

@@ -39,20 +39,36 @@ class AndroidOpenIntentsTest {
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals(uri, intent.data)
         assertEquals("text/csv", intent.type)
-        assertTrue(hasFlags(intent.flags, Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        assertTrue(
+            hasFlags(
+                intent.flags,
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            ),
+        )
     }
 
     @Test
     fun shareFileChooserWrapsSendIntent() {
         val uri = Uri.parse("content://example.test/result.csv")
         val chooser = AndroidOpenIntents.shareFileChooserIntent(uri, "text/csv")
-        val target = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
+        val target =
+            requireNotNull(
+                IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java),
+            )
 
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
-        assertTrue(hasFlags(chooser.flags, Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        assertTrue(
+            hasFlags(
+                chooser.flags,
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            ),
+        )
         assertEquals(Intent.ACTION_SEND, target.action)
         assertEquals("text/csv", target.type)
-        assertEquals(uri, IntentCompat.getParcelableExtra(target, Intent.EXTRA_STREAM, Uri::class.java))
+        assertEquals(
+            uri,
+            IntentCompat.getParcelableExtra(target, Intent.EXTRA_STREAM, Uri::class.java),
+        )
     }
 
     private fun hasFlags(actualFlags: Int, expectedFlags: Int): Boolean {

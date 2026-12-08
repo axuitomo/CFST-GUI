@@ -26,12 +26,14 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   ghcr:
     name: Build GHCR image (${{ matrix.arch }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +45,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Verify Docker version
         run: |
@@ -130,10 +134,11 @@ jobs:
           outputs: type=image,name=${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Export image digest
+        env:
+          BUILD_DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           mkdir -p /tmp/digests
-          digest="${{ steps.build.outputs.digest }}"
-          digest="${digest#sha256:}"
+          digest="${BUILD_DIGEST#sha256:}"
           touch "/tmp/digests/$digest"
 
       - name: Upload image digest
@@ -148,6 +153,9 @@ jobs:
     needs:
       - ghcr
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     env:
       IMAGE_NAME: ghcr.io/axuitomo/cfst-gui
     steps:
@@ -187,19 +195,23 @@ jobs:
         working-directory: /tmp/digests
         env:
           PUBLISH_LATEST: ${{ inputs.publish_latest }}
+          IMAGE_VERSION: ${{ steps.version.outputs.version }}
+          IMAGE_V_VERSION: ${{ steps.version.outputs.v_version }}
         run: |
           sources=()
           for digest in *; do
             sources+=("$IMAGE_NAME@sha256:$digest")
           done
           tags=(
-            -t "$IMAGE_NAME:${{ steps.version.outputs.version }}"
-            -t "$IMAGE_NAME:${{ steps.version.outputs.v_version }}"
+            -t "$IMAGE_NAME:$IMAGE_VERSION"
+            -t "$IMAGE_NAME:$IMAGE_V_VERSION"
           )
-          if [[ "$PUBLISH_LATEST" == "true" && "$VERSION" != *-* ]]; then
+          if [[ "$PUBLISH_LATEST" == "true" && "$IMAGE_VERSION" != *-* ]]; then
             tags+=(-t "$IMAGE_NAME:latest")
           fi
           docker buildx imagetools create "${tags[@]}" "${sources[@]}"
 
       - name: Inspect published image
-        run: docker buildx imagetools inspect "$IMAGE_NAME:${{ steps.version.outputs.version }}"
+        env:
+          IMAGE_VERSION: ${{ steps.version.outputs.version }}
+        run: docker buildx imagetools inspect "$IMAGE_NAME:$IMAGE_VERSION"

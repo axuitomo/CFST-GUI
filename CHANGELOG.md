@@ -2,6 +2,26 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [Unreleased]
+
+### 安全
+
+- **修复 CodeQL 分配大小溢出与 URL 子串匹配告警**：`internal/kernel/domain/probe/probecore/probe_config.go`（`normalizeFileTestURLList`）与 `internal/kernel/domain/probe/task/download_helpers.go`（`buildEngineDownloadURLList`）改用无加法运算的 `max(len(rawURLs), ...)` 初始化容量，消除 `go/allocation-size-overflow`；`packages/frontend/src/lib/sources/names.ts` 新增 `isHostOrSubdomain` 精确域名后缀判定，替代 `wetest.vip` / `uouin.com` 的宽松 `endsWith` 子串匹配，修复 `js/incomplete-url-substring-sanitization` 并补充 `names.test.ts` 回归用例。
+- **GitHub Actions 工作流安全加固与审计门禁接入**：全量工作流（`.github/workflows/{android-release-resubmit,codeql,container,quality,release,security-audit,upload-results-template}.yml`）为 `actions/checkout` 添加 `persist-credentials: false`，将 `container.yml` 与 `release.yml` 的写权限收窄到对应 job，并通过 `env:` 传递 `${{ ... }}` 变量消除模板注入风险；新增 `.github/zizmor.yml`、`pnpm lint:actions` 与 `.github/actions/quality-gate/action.yml` / `scripts/checks/lint.{ps1,sh}` 的 `zizmor` 安全审计步骤。
+- **Dependabot `minimatch` 与三端依赖升级**：`pnpm-workspace.yaml` 与 `pnpm-lock.yaml` 将 `minimatch` 覆盖升至 `^11.0.11`（修复 `GHSA-3924-r96c-gp9w` / `CVE-2026-141514`），同步升级 `brace-expansion`、`glob`、`tar` 等前端传递依赖及 Go 侧 `quic-go`、`modernc.org/sqlite`、`golang.org/x/crypto`、`golang.org/x/mobile` 等依赖，并刷新 `THIRD-PARTY-NOTICES.md` 与 `scripts/build/licenses/android-release-runtime.json`。
+
+### 修复
+
+- **修复输入源静默自动保存后状态停留在「保存中…」及 WebUI E2E 回归**：`packages/frontend/src/composables/useSourceAutoSave.ts` 新增 `markSaved` / `markError` 回调并由 `packages/frontend/src/App.vue` 接入，当 `updateActiveSourceProfileQuietly` 已完成保存并同步基线而跳过冗余 `config.save` 时正确推进保存状态（补充 `useSourceAutoSave.test.ts` 单测）；同步更新 `tests/sources-workflow.spec.ts` 中空输入组并发竞态与保存状态流转用例拦截 `source_profiles.update_current`，修复 `WebUI smoke test` 失败。
+
+### 变更
+
+- **Android 与工程化工具链对齐升级**：
+  - Android 工程同步升级至 Capacitor `9.1.1`、Cordova Android `15.1.0`、AGP `9.5.3`、Gradle `9.9.3`、KGP `2.5.0`、`androidx.core` `1.19.1`、`detekt` `2.0.0-alpha.7`、`ktlint` 插件 `15.0.0` 与 `gomobile` `v0.0.0-20261202152028-1141fba19917`；引入 `ktfmt`（`0.28.0`）与 `ktlintTestSourceSetCheck` 格式化 `apps/android/app/src/{main,test}` Kotlin 源码并更新 detekt baseline，移除不再使用的 `capacitor-cordova-android-plugins` 模块引用。
+  - 前端样式与文档检查精简统一：以 `packages/frontend/src/styles.css` 原生 `@theme` 替代已删除的 `tailwind.config.cjs`；移除 `stylelint`（`.stylelintrc.json`）与 `markdownlint-cli2`（`.markdownlint-cli2.jsonc`），改用 `rumdl`（`.rumdl.toml`）检查 Markdown；升级 Vite `8.4.1`、Vue `3.6.0-rc.17`、Playwright `1.65.2`、`oxlint` `1.97.0`、`oxfmt` `0.82.0` 与 `golangci-lint` `v2.15.0`。
+  - 跨平台检查与本地开发环境脚本统一：新增 `scripts/checks/format-check.mjs`、`scripts/checks/frontend-boundary.mjs`、`lefthook.yml`（`pnpm hooks:install`）与 `mise.toml`，并更新 `.githooks/pre-commit` 与 `scripts/checks/{doctor.sh,format-check.*,frontend-boundary.*,gate.ps1,lint.*}`、`scripts/dev/{bootstrap.sh,format.sh}`。
+- **全量文档审计与基线同步**：更新 `README.md`、`README.en.md`、`docs/dev/{agent-workflow-validation,architecture-constraints,browser-tests,commands}.md`、`docs/guide/deployment.md` 与 `docs/mobile/{android-debug,android-mobile}.md`，同步 Wails 徽标版本（`v3.2.0-nightly.20261205`）、`gomobile` 版本、Android/前端工具链基线，移除 Stylelint 过时说明并补充 `rumdl`、`zizmor`、`ktfmt`、`lefthook`、`mise.toml` 验证入口。
+
 ## [2.2.8] - 2026-12-07
 
 本版默认开启完整四阶段下载测速与多测速地址 429 自动轮换，增强 HTML 输入源提取与名称自动同步能力，并将默认主题模式调整为随本地时间切换，同时全面修复桌面端、WebUI 与 Android 端「跟随系统」主题同步、首帧防闪屏与下拉选择自动保存问题。

@@ -20,7 +20,11 @@ class AndroidTargetOpenerTest {
     fun opensHttpLinksWithViewIntent() {
         val starter = RecordingStarter(true)
 
-        AndroidTargetOpener.openTargetPath(RuntimeEnvironment.getApplication(), " https://example.test/release ", starter)
+        AndroidTargetOpener.openTargetPath(
+            RuntimeEnvironment.getApplication(),
+            " https://example.test/release ",
+            starter,
+        )
 
         assertEquals(1, starter.intents.size)
         val intent = starter.intents[0]
@@ -42,18 +46,33 @@ class AndroidTargetOpenerTest {
         assertEquals(2, starter.intents.size)
         assertEquals(Intent.ACTION_VIEW, starter.intents[0].action)
         assertEquals(Intent.ACTION_CHOOSER, starter.intents[1].action)
-        val chooserTarget = requireNotNull(IntentCompat.getParcelableExtra(starter.intents[1], Intent.EXTRA_INTENT, Intent::class.java))
+        val chooserTarget =
+            requireNotNull(
+                IntentCompat.getParcelableExtra(
+                    starter.intents[1],
+                    Intent.EXTRA_INTENT,
+                    Intent::class.java,
+                ),
+            )
         assertEquals(Intent.ACTION_SEND, chooserTarget.action)
-        assertEquals(Uri.parse("content://example.test/result.csv"), IntentCompat.getParcelableExtra(chooserTarget, Intent.EXTRA_STREAM, Uri::class.java))
+        assertEquals(
+            Uri.parse("content://example.test/result.csv"),
+            IntentCompat.getParcelableExtra(chooserTarget, Intent.EXTRA_STREAM, Uri::class.java),
+        )
     }
 
     @Test
     fun missingTargetPathIsRejectedBeforeStartingIntent() {
         val starter = RecordingStarter(true)
 
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            AndroidTargetOpener.openTargetPath(RuntimeEnvironment.getApplication(), "  ", starter)
-        }
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                AndroidTargetOpener.openTargetPath(
+                    RuntimeEnvironment.getApplication(),
+                    "  ",
+                    starter,
+                )
+            }
 
         assertEquals("缺少可打开的目标路径。", error.message)
         assertTrue(starter.intents.isEmpty())
@@ -64,9 +83,10 @@ class AndroidTargetOpenerTest {
         val context = RuntimeEnvironment.getApplication()
         val starter = RecordingStarter(true)
 
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidTargetOpener.openTargetPath(context, context.filesDir.absolutePath, starter)
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidTargetOpener.openTargetPath(context, context.filesDir.absolutePath, starter)
+            }
 
         assertTrue(error.message?.contains("SAF") == true)
         assertTrue(starter.intents.isEmpty())
@@ -75,13 +95,17 @@ class AndroidTargetOpenerTest {
     @Test
     fun localDirectoryUsesFileManagerChooser() {
         val starter = RecordingStarter(true)
-        val chooser = AndroidTargetOpener.directoryChooserIntent(Uri.parse("content://example.test/runtime"))
+        val chooser =
+            AndroidTargetOpener.directoryChooserIntent(Uri.parse("content://example.test/runtime"))
 
         starter.tryStart(chooser)
 
         assertEquals(1, starter.intents.size)
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
-        val target = requireNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
+        val target =
+            requireNotNull(
+                IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java),
+            )
         assertEquals(Intent.ACTION_VIEW, target.action)
         assertEquals(DocumentsContract.Document.MIME_TYPE_DIR, target.type)
         assertEquals("content://example.test/runtime", target.dataString)
@@ -89,9 +113,10 @@ class AndroidTargetOpenerTest {
 
     @Test
     fun exportTreePermissionMessageStaysCompatible() {
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidTargetOpener.requireExportTreeUriPermission(false)
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidTargetOpener.requireExportTreeUriPermission(false)
+            }
 
         assertEquals(CfstPlugin.EXPORT_DIRECTORY_PERMISSION_LOST_MESSAGE, error.message)
     }

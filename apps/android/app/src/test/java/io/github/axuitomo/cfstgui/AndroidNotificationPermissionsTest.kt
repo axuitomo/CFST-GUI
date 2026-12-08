@@ -20,7 +20,12 @@ class AndroidNotificationPermissionsTest {
     fun preAndroid13DoesNotRequireRuntimeNotificationPermission() {
         val context = RuntimeEnvironment.getApplication()
 
-        val payload = AndroidNotificationPermissions.statusPayload(context, PermissionState.DENIED.toString(), null)
+        val payload =
+            AndroidNotificationPermissions.statusPayload(
+                context,
+                PermissionState.DENIED.toString(),
+                null,
+            )
 
         assertFalse(AndroidNotificationPermissions.supported())
         assertTrue(AndroidNotificationPermissions.granted(context))
@@ -38,9 +43,15 @@ class AndroidNotificationPermissionsTest {
     @Config(sdk = [35])
     fun android13AndLaterReportsGrantedNotificationPermission() {
         val context = RuntimeEnvironment.getApplication()
-        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        Shadows.shadowOf(RuntimeEnvironment.getApplication())
+            .grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
-        val payload = AndroidNotificationPermissions.statusPayload(context, PermissionState.GRANTED.toString(), null)
+        val payload =
+            AndroidNotificationPermissions.statusPayload(
+                context,
+                PermissionState.GRANTED.toString(),
+                null,
+            )
 
         assertTrue(AndroidNotificationPermissions.supported())
         assertTrue(AndroidNotificationPermissions.granted(context))
@@ -57,9 +68,18 @@ class AndroidNotificationPermissionsTest {
     @Config(sdk = [35])
     fun android13AndLaterReportsInitialDeniedPermissionAsRequestableWhenActivityExists() {
         val context = RuntimeEnvironment.getApplication()
-        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val activity =
+            org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java)
+                .setup()
+                .get()
 
-        val payload = AndroidNotificationPermissions.statusPayload(context, PermissionState.DENIED.toString(), activity, 0)
+        val payload =
+            AndroidNotificationPermissions.statusPayload(
+                context,
+                PermissionState.DENIED.toString(),
+                activity,
+                0,
+            )
 
         assertFalse(AndroidNotificationPermissions.granted(context))
         assertFalse(payload.getBoolean("granted", true) == true)
@@ -72,9 +92,18 @@ class AndroidNotificationPermissionsTest {
     @Config(sdk = [35])
     fun android13AndLaterReportsFirstDeniedRequestAsStillRequestable() {
         val context = RuntimeEnvironment.getApplication()
-        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val activity =
+            org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java)
+                .setup()
+                .get()
 
-        val payload = AndroidNotificationPermissions.statusPayload(context, PermissionState.DENIED.toString(), activity, 1)
+        val payload =
+            AndroidNotificationPermissions.statusPayload(
+                context,
+                PermissionState.DENIED.toString(),
+                activity,
+                1,
+            )
 
         assertFalse(payload.getBoolean("granted", true) == true)
         assertTrue(payload.getBoolean("can_request", false) == true)
@@ -87,7 +116,13 @@ class AndroidNotificationPermissionsTest {
     fun android13AndLaterRecommendsSettingsAfterRepeatedDeniedRequestCanNoLongerPrompt() {
         val context = RuntimeEnvironment.getApplication()
 
-        val payload = AndroidNotificationPermissions.statusPayload(context, PermissionState.DENIED.toString(), null, 2)
+        val payload =
+            AndroidNotificationPermissions.statusPayload(
+                context,
+                PermissionState.DENIED.toString(),
+                null,
+                2,
+            )
 
         assertFalse(payload.getBoolean("granted", true) == true)
         assertFalse(payload.getBoolean("can_request", true) == true)

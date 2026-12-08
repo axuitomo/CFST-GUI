@@ -29,11 +29,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 object AndroidUpdateDownloads {
-    private val githubDownloadProxyPrefixes = arrayOf(
-        "https://ghproxy.vip/",
-        "https://gh.3w.pm/",
-        "https://gh.ddlc.top/",
-    )
+    private val githubDownloadProxyPrefixes =
+        arrayOf(
+            "https://ghproxy.vip/",
+            "https://gh.3w.pm/",
+            "https://gh.ddlc.top/",
+        )
     private const val updateMetadataTimeoutMs = 8000
     private const val maxMetadataBytes = 2 * 1024 * 1024
     private const val updateDownloadTimeoutMs = 10 * 60 * 1000L
@@ -55,7 +56,12 @@ object AndroidUpdateDownloads {
     )
 
     fun interface CandidateDownloader {
-        fun download(candidateURL: String, fileName: String, displayPath: String, appVersion: String?): DownloadedUpdatePackage
+        fun download(
+            candidateURL: String,
+            fileName: String,
+            displayPath: String,
+            appVersion: String?,
+        ): DownloadedUpdatePackage
     }
 
     private interface CancellableCandidateDownloader : CandidateDownloader {
@@ -102,10 +108,13 @@ object AndroidUpdateDownloads {
     fun readURL(
         rawURL: String?,
         appVersion: String?,
-        openConnection: (URL) -> HttpURLConnection = { it.openConnection(Proxy.NO_PROXY) as HttpURLConnection },
+        openConnection: (URL) -> HttpURLConnection = {
+            it.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        },
     ): String {
         var address = URI(rawURL?.trim().orEmpty())
-        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(updateMetadataTimeoutMs.toLong())
+        val deadline =
+            System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(updateMetadataTimeoutMs.toLong())
         val timeoutExecutor = Executors.newSingleThreadScheduledExecutor()
         try {
             repeat(6) {
@@ -113,20 +122,25 @@ object AndroidUpdateDownloads {
                 check(System.nanoTime() < deadline) { "更新元数据读取超时。" }
                 check(isOfficialMetadataURL(address.toString())) { "更新元数据必须来自 GitHub 官方 HTTPS 地址。" }
                 val connection = openConnection(address.toURL())
-                val timeoutTask = timeoutExecutor.schedule(
-                    { connection.disconnect() }, maxOf(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS,
-                )
+                val timeoutTask =
+                    timeoutExecutor.schedule(
+                        { connection.disconnect() },
+                        maxOf(0L, deadline - System.nanoTime()),
+                        TimeUnit.NANOSECONDS,
+                    )
                 try {
                     connection.instanceFollowRedirects = false
-                    val remainingMs = maxOf(1L, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())).toInt()
+                    val remainingMs =
+                        maxOf(1L, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()))
+                            .toInt()
                     connection.connectTimeout = remainingMs
                     connection.readTimeout = remainingMs
                     connection.setRequestProperty("Accept", "application/vnd.github+json")
                     connection.setRequestProperty("User-Agent", userAgent(appVersion))
                     val status = connection.responseCode
                     if (status in listOf(301, 302, 303, 307, 308)) {
-                        val location = connection.getHeaderField("Location")
-                            ?: error("更新元数据重定向缺少 Location。")
+                        val location =
+                            connection.getHeaderField("Location") ?: error("更新元数据重定向缺少 Location。")
                         address = address.resolve(location)
                         return@repeat
                     }
@@ -163,17 +177,26 @@ object AndroidUpdateDownloads {
             uri.scheme == "https" &&
                 uri.rawUserInfo == null &&
                 (uri.port == -1 || uri.port == 443) &&
-                uri.host in setOf(
-                    "github.com", "api.github.com",
-                    "release-assets.githubusercontent.com", "objects.githubusercontent.com",
-                )
+                uri.host in
+                    setOf(
+                        "github.com",
+                        "api.github.com",
+                        "release-assets.githubusercontent.com",
+                        "objects.githubusercontent.com",
+                    )
         } catch (_: java.net.URISyntaxException) {
             false
         }
     }
 
     @JvmStatic
-    fun downloadUpdatePackage(context: Context, rawURL: String?, fileName: String, expectedSHA256: String?, appVersion: String?): DownloadedUpdatePackage {
+    fun downloadUpdatePackage(
+        context: Context,
+        rawURL: String?,
+        fileName: String,
+        expectedSHA256: String?,
+        appVersion: String?,
+    ): DownloadedUpdatePackage {
         return downloadUpdatePackage(context, rawURL, fileName, expectedSHA256, appVersion, null)
     }
 
@@ -186,7 +209,14 @@ object AndroidUpdateDownloads {
         appVersion: String?,
         progressListener: DownloadProgressListener?,
     ): DownloadedUpdatePackage {
-        return downloadUpdatePackage(context, rawURL, fileName, expectedSHA256, appVersion, progressListener) { file ->
+        return downloadUpdatePackage(
+            context,
+            rawURL,
+            fileName,
+            expectedSHA256,
+            appVersion,
+            progressListener,
+        ) { file ->
             AndroidUpdateInstaller.contentUriForFile(context, file)
         }
     }
@@ -200,7 +230,15 @@ object AndroidUpdateDownloads {
         appVersion: String?,
         uriResolver: PackageUriResolver,
     ): DownloadedUpdatePackage {
-        return downloadUpdatePackage(context, rawURL, fileName, expectedSHA256, appVersion, null, uriResolver)
+        return downloadUpdatePackage(
+            context,
+            rawURL,
+            fileName,
+            expectedSHA256,
+            appVersion,
+            null,
+            uriResolver,
+        )
     }
 
     @JvmStatic
@@ -223,20 +261,19 @@ object AndroidUpdateDownloads {
         progressTracker.emit(0L, 0L, force = true)
         val downloader = HttpCandidateDownloader(context, downloadDeadlineNanos(), progressTracker)
         try {
-            val downloadedPart = downloadUpdatePackage(
-                rawURL,
-                safeFileName,
-                displayPath,
-                trustedSHA256,
-                appVersion,
-                downloader,
-                DownloadVerifier { updatePackage, expected ->
-                    AndroidUpdateIntegrity.verifySHA256(updatePackage.file, expected)
-                },
-                DownloadRemover { updatePackage ->
-                    deleteFile(updatePackage.file)
-                },
-            )
+            val downloadedPart =
+                downloadUpdatePackage(
+                    rawURL,
+                    safeFileName,
+                    displayPath,
+                    trustedSHA256,
+                    appVersion,
+                    downloader,
+                    DownloadVerifier { updatePackage, expected ->
+                        AndroidUpdateIntegrity.verifySHA256(updatePackage.file, expected)
+                    },
+                    DownloadRemover { updatePackage -> deleteFile(updatePackage.file) },
+                )
             moveReplacing(downloadedPart.file, finalFile)
             progressTracker.complete()
             val uri = uriResolver.resolve(finalFile)
@@ -267,7 +304,14 @@ object AndroidUpdateDownloads {
         }
         if (candidates.size == 1) {
             return downloadAndVerifyCandidate(
-                candidates[0], fileName, displayPath, trustedSHA256, appVersion, downloader, verifier, remover,
+                candidates[0],
+                fileName,
+                displayPath,
+                trustedSHA256,
+                appVersion,
+                downloader,
+                verifier,
+                remover,
             )
         }
         val executor = Executors.newFixedThreadPool(candidates.size)
@@ -275,19 +319,32 @@ object AndroidUpdateDownloads {
         val futures = ArrayList<Future<DownloadedUpdatePackage>>()
         val winnerClaimed = AtomicBoolean(false)
         for (candidate in candidates) {
-            futures.add(completion.submit(Callable {
-                downloadAndVerifyCandidate(
-                    candidate, fileName, displayPath, trustedSHA256, appVersion,
-                    downloader, verifier, remover, winnerClaimed,
-                )
-            }))
+            futures.add(
+                completion.submit(
+                    Callable {
+                        downloadAndVerifyCandidate(
+                            candidate,
+                            fileName,
+                            displayPath,
+                            trustedSHA256,
+                            appVersion,
+                            downloader,
+                            verifier,
+                            remover,
+                            winnerClaimed,
+                        )
+                    },
+                ),
+            )
         }
         val errors = ArrayList<Exception>()
         var winnerPackage: DownloadedUpdatePackage? = null
         var interruptedError: InterruptedException? = null
         try {
             var completed = 0
-            while (completed < candidates.size && winnerPackage == null && interruptedError == null) {
+            while (
+                completed < candidates.size && winnerPackage == null && interruptedError == null
+            ) {
                 try {
                     winnerPackage = completion.take().get()
                     cancelRemaining(futures, downloader)
@@ -339,8 +396,7 @@ object AndroidUpdateDownloads {
         return builder.toString()
     }
 
-    @JvmStatic
-    fun partFileName(fileName: String): String = "$fileName.${UUID.randomUUID()}.part"
+    @JvmStatic fun partFileName(fileName: String): String = "$fileName.${UUID.randomUUID()}.part"
 
     private class ProgressTracker(private val listener: DownloadProgressListener?) {
         private var maxBytesRead: Long = 0L
@@ -360,11 +416,12 @@ object AndroidUpdateDownloads {
                 if (bytesRead >= maxBytesRead) {
                     maxBytesRead = bytesRead
                     emitTotal = knownTotalBytes
-                    percent = if (emitTotal > 0L) {
-                        ((bytesRead * PERCENT_MAX) / emitTotal).toInt().coerceIn(0, PERCENT_MAX)
-                    } else {
-                        -1
-                    }
+                    percent =
+                        if (emitTotal > 0L) {
+                            ((bytesRead * PERCENT_MAX) / emitTotal).toInt().coerceIn(0, PERCENT_MAX)
+                        } else {
+                            -1
+                        }
                     val now = System.nanoTime()
                     val elapsedMs = TimeUnit.NANOSECONDS.toMillis(now - lastEmitNanos)
                     if (force || percent != lastPercent || elapsedMs >= PROGRESS_EMIT_INTERVAL_MS) {
@@ -396,9 +453,15 @@ object AndroidUpdateDownloads {
         private val deadlineNanos: Long,
         private val progressTracker: ProgressTracker,
     ) : CancellableCandidateDownloader {
-        private val activeConnections = Collections.newSetFromMap(ConcurrentHashMap<HttpURLConnection, Boolean>())
+        private val activeConnections =
+            Collections.newSetFromMap(ConcurrentHashMap<HttpURLConnection, Boolean>())
 
-        override fun download(candidateURL: String, fileName: String, displayPath: String, appVersion: String?): DownloadedUpdatePackage {
+        override fun download(
+            candidateURL: String,
+            fileName: String,
+            displayPath: String,
+            appVersion: String?,
+        ): DownloadedUpdatePackage {
             return downloadCandidateToPartFile(
                 context,
                 candidateURL,
@@ -472,7 +535,12 @@ object AndroidUpdateDownloads {
             connection.setRequestProperty("Accept", APK_MIME_TYPE)
             connection.setRequestProperty("User-Agent", userAgent(appVersion))
             activeConnections.add(connection)
-            timeoutTask = timeoutExecutor.schedule({ connection.disconnect() }, remainingTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            timeoutTask =
+                timeoutExecutor.schedule(
+                    { connection.disconnect() },
+                    remainingTimeoutMs.toLong(),
+                    TimeUnit.MILLISECONDS,
+                )
             val status = connection.responseCode
             throwIfDeadlineExpired(deadlineNanos)
             if (status !in 200..299) {
@@ -512,7 +580,10 @@ object AndroidUpdateDownloads {
         }
     }
 
-    private fun cancelRemaining(futures: List<Future<DownloadedUpdatePackage>>, downloader: CandidateDownloader) {
+    private fun cancelRemaining(
+        futures: List<Future<DownloadedUpdatePackage>>,
+        downloader: CandidateDownloader,
+    ) {
         if (downloader is CancellableCandidateDownloader) {
             downloader.cancelActiveDownloads()
         }
@@ -526,7 +597,12 @@ object AndroidUpdateDownloads {
     private fun moveReplacing(source: File, target: File) {
         target.parentFile?.mkdirs()
         try {
-            Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            Files.move(
+                source.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
         } catch (_: AtomicMoveNotSupportedException) {
             Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
@@ -560,9 +636,11 @@ object AndroidUpdateDownloads {
         return result
     }
 
-    private fun userAgent(appVersion: String?): String = "CFST-GUI/" + appVersion.orEmpty().ifEmpty { "1.0" }
+    private fun userAgent(appVersion: String?): String =
+        "CFST-GUI/" + appVersion.orEmpty().ifEmpty { "1.0" }
 
-    private fun downloadDeadlineNanos(): Long = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(updateDownloadTimeoutMs)
+    private fun downloadDeadlineNanos(): Long =
+        System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(updateDownloadTimeoutMs)
 
     private fun remainingDeadlineMillis(deadlineNanos: Long): Int {
         val remainingNanos = deadlineNanos - System.nanoTime()

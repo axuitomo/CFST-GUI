@@ -16,13 +16,14 @@ class AndroidRuntimeStatusTest {
         keepAlive.put("enabled", true)
         keepAlive.put("running", true)
 
-        val payload = AndroidRuntimeStatus.payloadFromSnapshots(
-            "{\"ok\":true,\"data\":{\"task_id\":\"task-1\",\"session_state\":\"paused_runtime\",\"runtime_attached\":true,\"resume_capable\":true}}",
-            "{\"ok\":true,\"data\":{\"worker\":\"ready\"}}",
-            true,
-            battery,
-            keepAlive,
-        )
+        val payload =
+            AndroidRuntimeStatus.payloadFromSnapshots(
+                "{\"ok\":true,\"data\":{\"task_id\":\"task-1\",\"session_state\":\"paused_runtime\",\"runtime_attached\":true,\"resume_capable\":true}}",
+                "{\"ok\":true,\"data\":{\"worker\":\"ready\"}}",
+                true,
+                battery,
+                keepAlive,
+            )
         val data = JSONObject(payload.toString())
 
         assertTrue(data.getBoolean("foreground_service_running"))
@@ -40,12 +41,13 @@ class AndroidRuntimeStatusTest {
 
     @Test
     fun payloadUsesEmptyTaskFieldsWhenSnapshotCommandFailed() {
-        val payload = AndroidRuntimeStatus.payloadFromSnapshots(
-            "{\"ok\":false,\"data\":{\"task_id\":\"ignored\"}}",
-            "{\"ok\":true}",
-            false,
-            JSObject(),
-        )
+        val payload =
+            AndroidRuntimeStatus.payloadFromSnapshots(
+                "{\"ok\":false,\"data\":{\"task_id\":\"ignored\"}}",
+                "{\"ok\":true}",
+                false,
+                JSObject(),
+            )
         val data = JSONObject(payload.toString())
 
         assertFalse(data.getBoolean("foreground_service_running"))

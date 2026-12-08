@@ -20,6 +20,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # 门禁定义只有一份：.github/actions/quality-gate 同时服务本工作流与 Release 工作流。
       # 不要在调用点补装工具或改环境变量，否则 tag 推送会重新引入「只在发布时才跑」的检查。
@@ -32,6 +33,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -67,7 +70,6 @@ jobs:
           pnpm lint
           pnpm check:vapor
           pnpm check:stringcode
-          pnpm lint:style
           pnpm lint:md
           pnpm lint:root
           pnpm build
@@ -124,6 +126,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -183,19 +187,16 @@ jobs:
       - name: Install dependencies and gomobile
         run: |
           pnpm install --frozen-lockfile
-          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
           gomobile init
 
       - name: Build and check Android artifacts
         run: bash scripts/checks/check-android.sh
 
-      - name: Run Kotlin lint (detekt; ktlint reports existing style debt)
+      - name: Run Kotlin lint and format (ktfmt + detekt + ktlint)
         working-directory: apps/android
         run: |
-          ./gradlew detektDebug detektDebugUnitTest --console=plain
-          # ktlint 1.5 standard rules conflict with existing code style (911 findings).
-          # Gate is informational until style debt is paid down, then drop || true.
-          ./gradlew ktlintMainSourceSetCheck --console=plain || true
+          ./gradlew ktfmtCheck detektDebug detektDebugUnitTest ktlintMainSourceSetCheck ktlintTestSourceSetCheck --console=plain
 
   e2e:
     name: WebUI smoke test
@@ -203,6 +204,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7

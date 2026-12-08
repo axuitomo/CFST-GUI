@@ -1,12 +1,12 @@
 package io.github.axuitomo.cfstgui
 
 import android.content.ContextWrapper
+import java.io.File
+import java.nio.file.Files
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.nio.file.Files
 
 class AndroidStorageDirectoryTest {
     @Test
@@ -16,7 +16,11 @@ class AndroidStorageDirectoryTest {
             val context = FilesDirContext(root)
             val initializer = RecordingInitializer()
 
-            val command = JSONObject(AndroidStorageDirectory.commandForDeprecatedChange(context, initializer).toString())
+            val command =
+                JSONObject(
+                    AndroidStorageDirectory.commandForDeprecatedChange(context, initializer)
+                        .toString(),
+                )
             val data = command.getJSONObject("data")
             val migration = data.getJSONObject("migration")
             val storage = data.getJSONObject("storage")

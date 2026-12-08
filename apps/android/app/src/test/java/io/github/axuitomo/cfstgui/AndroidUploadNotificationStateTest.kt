@@ -21,53 +21,63 @@ class AndroidUploadNotificationStateTest {
     fun notificationTextDefaultsBeforeUpload() {
         val context = RuntimeEnvironment.getApplication()
 
-        assertEquals("常驻通知栏运行中，定时任务和后台测速更稳定。", AndroidUploadNotificationState.notificationText(context))
+        assertEquals(
+            "常驻通知栏运行中，定时任务和后台测速更稳定。",
+            AndroidUploadNotificationState.notificationText(context),
+        )
     }
 
     @Test
     fun recordFromEventPersistsUploadSummary() {
         val context = RuntimeEnvironment.getApplication()
-        val recorded = AndroidUploadNotificationState.recordFromEvent(
-            context,
-            """
-            {
-              "event":"upload.notification",
-              "payload":{
-                "source":"scheduled_probe",
-                "status":"partial",
-                "cloudflare_status":"completed",
-                "cloudflare_upload_count":3,
-                "github_status":"failed",
-                "github_upload_count":0
-              }
-            }
-            """.trimIndent(),
-        )
+        val recorded =
+            AndroidUploadNotificationState.recordFromEvent(
+                context,
+                """
+                {
+                  "event":"upload.notification",
+                  "payload":{
+                    "source":"scheduled_probe",
+                    "status":"partial",
+                    "cloudflare_status":"completed",
+                    "cloudflare_upload_count":3,
+                    "github_status":"failed",
+                    "github_upload_count":0
+                  }
+                }
+                """
+                    .trimIndent(),
+            )
 
         assertTrue(recorded)
-        assertEquals("最近上传：定时任务自动上传 部分完成；CF 完成 3条，GitHub 失败 0条", AndroidUploadNotificationState.notificationText(context))
+        assertEquals(
+            "最近上传：定时任务自动上传 部分完成；CF 完成 3条，GitHub 失败 0条",
+            AndroidUploadNotificationState.notificationText(context),
+        )
     }
 
     @Test
     fun recordFromEventShowsEveryDnsProvider() {
         val context = RuntimeEnvironment.getApplication()
-        val recorded = AndroidUploadNotificationState.recordFromEvent(
-            context,
-            """
-            {
-              "event":"upload.notification",
-              "payload":{
-                "source":"scheduled_probe",
-                "status":"partial",
-                "providers":[
-                  {"provider":"cloudflare","label":"Cloudflare (edge.example.com)","status":"completed","upload_count":2},
-                  {"provider":"dnshe","label":"DNSHE (api.example.com)","status":"failed","upload_count":0},
-                  {"provider":"github","label":"GitHub","status":"skipped","upload_count":0}
-                ]
-              }
-            }
-            """.trimIndent(),
-        )
+        val recorded =
+            AndroidUploadNotificationState.recordFromEvent(
+                context,
+                """
+                {
+                  "event":"upload.notification",
+                  "payload":{
+                    "source":"scheduled_probe",
+                    "status":"partial",
+                    "providers":[
+                      {"provider":"cloudflare","label":"Cloudflare (edge.example.com)","status":"completed","upload_count":2},
+                      {"provider":"dnshe","label":"DNSHE (api.example.com)","status":"failed","upload_count":0},
+                      {"provider":"github","label":"GitHub","status":"skipped","upload_count":0}
+                    ]
+                  }
+                }
+                """
+                    .trimIndent(),
+            )
 
         assertTrue(recorded)
         assertEquals(
@@ -88,9 +98,13 @@ class AndroidUploadNotificationStateTest {
                 {"event":"upload.notification","payload":{"status":"completed","providers":[
                   {"provider":"cloudflare","label":"$label","status":"completed","upload_count":1}
                 ]}}
-                """.trimIndent(),
+                """
+                    .trimIndent(),
             )
-            assertTrue(AndroidUploadNotificationState.notificationText(context).endsWith("$expected 完成 1条"))
+            assertTrue(
+                AndroidUploadNotificationState.notificationText(context)
+                    .endsWith("$expected 完成 1条"),
+            )
         }
     }
 
@@ -99,15 +113,17 @@ class AndroidUploadNotificationStateTest {
     @Test
     fun abortedStatusIsDistinguishedFromSkipped() {
         val context = RuntimeEnvironment.getApplication()
-        val recorded = AndroidUploadNotificationState.recordFromEvent(
-            context,
-            """
-            {"event":"upload.notification","payload":{"source":"scheduled_probe","status":"aborted","providers":[
-              {"provider":"cloudflare","label":"Cloudflare","status":"aborted","upload_count":0},
-              {"provider":"github","label":"GitHub","status":"skipped","upload_count":0}
-            ]}}
-            """.trimIndent(),
-        )
+        val recorded =
+            AndroidUploadNotificationState.recordFromEvent(
+                context,
+                """
+                {"event":"upload.notification","payload":{"source":"scheduled_probe","status":"aborted","providers":[
+                  {"provider":"cloudflare","label":"Cloudflare","status":"aborted","upload_count":0},
+                  {"provider":"github","label":"GitHub","status":"skipped","upload_count":0}
+                ]}}
+                """
+                    .trimIndent(),
+            )
 
         assertTrue(recorded)
         assertEquals(
@@ -119,15 +135,17 @@ class AndroidUploadNotificationStateTest {
     @Test
     fun halfSuccessStatusIsFormattedAsHalfSuccess() {
         val context = RuntimeEnvironment.getApplication()
-        val recorded = AndroidUploadNotificationState.recordFromEvent(
-            context,
-            """
-            {"event":"upload.notification","payload":{"source":"post_probe_push","status":"half_success","providers":[
-              {"provider":"cloudflare","label":"Cloudflare","status":"half_success","upload_count":2},
-              {"provider":"github","label":"GitHub","status":"completed","upload_count":2}
-            ]}}
-            """.trimIndent(),
-        )
+        val recorded =
+            AndroidUploadNotificationState.recordFromEvent(
+                context,
+                """
+                {"event":"upload.notification","payload":{"source":"post_probe_push","status":"half_success","providers":[
+                  {"provider":"cloudflare","label":"Cloudflare","status":"half_success","upload_count":2},
+                  {"provider":"github","label":"GitHub","status":"completed","upload_count":2}
+                ]}}
+                """
+                    .trimIndent(),
+            )
 
         assertTrue(recorded)
         assertEquals(

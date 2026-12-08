@@ -25,7 +25,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -75,6 +74,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # 与 Quality 工作流共用同一份门禁定义，发布不能再跑一套独立的环境或检查范围。
       - name: Run quality gate
@@ -99,6 +100,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -243,6 +246,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -291,7 +296,7 @@ jobs:
 
       - name: Install gomobile
         run: |
-          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-197770444867
           gomobile init
 
       - name: Install Wails Linux dependencies
@@ -364,6 +369,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Download release assets
         uses: actions/download-artifact@v8
@@ -374,11 +381,13 @@ jobs:
 
       - name: Verify Windows and Android artifacts
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
         run: |
           test -f build/artifacts/release/downloaded/cfst-gui-windows-amd64.exe
           test -f build/artifacts/release/downloaded/cfst-gui-windows-amd64-portable.exe
           test -f build/artifacts/release/downloaded/cfst-gui-android-arm64-v8a-release.apk
-          echo "Verified Windows and Android artifacts for v${{ needs.metadata.outputs.version }}"
+          echo "Verified Windows and Android artifacts for v$RELEASE_VERSION"
 
       - name: Arrange assets
         run: |
@@ -394,8 +403,10 @@ jobs:
           bash scripts/build/build-release.sh manifest
 
       - name: Prepare release notes
+        env:
+          RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
         run: |
-          NOTES="docs/release-notes/v${{ needs.metadata.outputs.version }}.md"
+          NOTES="docs/release-notes/v${RELEASE_VERSION}.md"
           mkdir -p build/artifacts/release
           if [ -f "$NOTES" ]; then
             # 发布说明会原样成为 Release 正文，占位模板会发布出空正文，这里直接失败。
@@ -405,9 +416,9 @@ jobs:
             fi
             cp "$NOTES" build/artifacts/release/release-notes.md
           else
-            printf "CFST-GUI %s\n" "${{ needs.metadata.outputs.version }}" > build/artifacts/release/release-notes.md
+            printf "CFST-GUI %s\n" "$RELEASE_VERSION" > build/artifacts/release/release-notes.md
           fi
-          printf '\n\nCorresponding Source (build commit): https://github.com/%s/archive/%s.tar.gz\nRelease tag source: https://github.com/%s/archive/refs/tags/v%s.tar.gz\nBuild instructions: https://github.com/%s/blob/%s/docs/guide/deployment.md\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "${{ needs.metadata.outputs.version }}" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> build/artifacts/release/release-notes.md
+          printf '\n\nCorresponding Source (build commit): https://github.com/%s/archive/%s.tar.gz\nRelease tag source: https://github.com/%s/archive/refs/tags/v%s.tar.gz\nBuild instructions: https://github.com/%s/blob/%s/docs/guide/deployment.md\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$RELEASE_VERSION" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> build/artifacts/release/release-notes.md
           cp LICENSE build/artifacts/release/LICENSE
           cp THIRD-PARTY-NOTICES.md build/artifacts/release/THIRD-PARTY-NOTICES.md
 

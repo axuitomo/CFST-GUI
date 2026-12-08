@@ -1,5 +1,6 @@
 apply plugin: 'com.android.application'
 apply plugin: 'org.jlleitschuh.gradle.ktlint'
+apply plugin: 'com.ncorti.ktfmt.gradle'
 apply plugin: 'dev.detekt'
 
 def releaseKeystore = System.getenv("CFST_ANDROID_KEYSTORE")
@@ -103,7 +104,6 @@ dependencies {
     testImplementation "org.robolectric:robolectric:$robolectricVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'
@@ -116,7 +116,7 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
-// detekt 2.0.0-alpha.6 bundles kotlin-compiler-embeddable 2.1.0, which supports up to JVM 23;
+// detekt 2.0.0-alpha.7 bundles kotlin-compiler-embeddable 2.1.0, which supports up to JVM 23;
 // keep detekt jvmTarget pinned at 17 until detekt upgrades to a Kotlin 2.3+ compiler supporting JVM 25.
 tasks.withType(dev.detekt.gradle.Detekt).configureEach {
     jvmTarget = "17"
@@ -128,6 +128,16 @@ tasks.withType(dev.detekt.gradle.DetektCreateBaselineTask).configureEach {
 // carries deliberate overrides instead of a full copy of the detekt defaults.
 detekt {
     buildUponDefaultConfig = true
+}
+
+// Enforce deterministic Kotlin formatting via ktfmt (4-space Kotlinlang style aligned with .editorconfig).
+ktfmt {
+    kotlinLangStyle()
+}
+// ktfmt-gradle 0.28.0 holds a NamedDomainObjectCreatingProvider in __ktfmtClasspath__,
+// which fails Gradle 9 configuration-cache serialization unless opted out per task.
+tasks.withType(com.ncorti.ktfmt.gradle.tasks.KtfmtBaseTask).configureEach {
+    notCompatibleWithConfigurationCache("ktfmt-gradle 0.28.0 is not configuration-cache compatible")
 }
 
 // detekt 2.x only reports rules that need binding context in the type-resolved variant tasks.

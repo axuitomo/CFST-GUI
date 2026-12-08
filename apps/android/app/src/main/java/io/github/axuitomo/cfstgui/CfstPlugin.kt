@@ -1,4 +1,5 @@
 package io.github.axuitomo.cfstgui
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,17 +17,18 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
-import mobileapi.Service
-import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import mobileapi.Service
+import org.json.JSONObject
 
 @CapacitorPlugin(
     name = "Cfst",
-    permissions = [
-        Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS]),
-    ],
+    permissions =
+        [
+            Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS]),
+        ],
 )
 class CfstPlugin : Plugin() {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -39,20 +41,26 @@ class CfstPlugin : Plugin() {
     // SDK and gomobile initialization errors must not escape the plugin executor.
     @Suppress("TooGenericExceptionCaught")
     override fun load() {
-        selectPathLauncher = bridge.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val call = synchronized(this) {
-                val current = pendingSelectPathCall
-                pendingSelectPathCall = null
-                current
+        selectPathLauncher =
+            bridge.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                result ->
+                val call =
+                    synchronized(this) {
+                        val current = pendingSelectPathCall
+                        pendingSelectPathCall = null
+                        current
+                    }
+                handleSelectPathResult(call, result)
             }
-            handleSelectPathResult(call, result)
-        }
         val sink = CfstRuntime.ProbeEventListener { eventJSON ->
             val normalizedEventJSON = AndroidPluginCommands.normalizeJSON(eventJSON)
             try {
                 notifyListeners("probe:event", JSObject(normalizedEventJSON))
             } catch (error: Exception) {
-                logPluginError("Failed to decode normalized probe event, retrying with the raw payload.", error)
+                logPluginError(
+                    "Failed to decode normalized probe event, retrying with the raw payload.",
+                    error,
+                )
                 try {
                     notifyListeners("probe:event", JSObject(eventJSON))
                 } catch (rawError: Exception) {
@@ -74,15 +82,19 @@ class CfstPlugin : Plugin() {
         executor.execute {
             try {
                 AndroidUpdateInstaller.cleanupDownloadedPackages(context)
-                val runtimeDir = AndroidStorageState.resolveRuntimeDirectory(
-                    context,
-                    AndroidStorageState.readStorageBootstrap(context),
-                )
+                val runtimeDir =
+                    AndroidStorageState.resolveRuntimeDirectory(
+                        context,
+                        AndroidStorageState.readStorageBootstrap(context),
+                    )
                 CfstRuntime.setPluginListener(sink)
                 service = CfstRuntime.service()
                 CfstRuntime.ensureInitialized(context, runtimeDir)
             } catch (error: Exception) {
-                logPluginError("Failed to initialize storage-backed runtime directory, falling back to default private storage.", error)
+                logPluginError(
+                    "Failed to initialize storage-backed runtime directory, falling back to default private storage.",
+                    error,
+                )
                 CfstRuntime.setPluginListener(sink)
                 try {
                     service = CfstRuntime.service()
@@ -105,7 +117,10 @@ class CfstPlugin : Plugin() {
     @PluginMethod
     fun Invoke(call: PluginCall) {
         val command = call.getString("command", "")?.trim()?.lowercase().orEmpty()
-        val payload = AndroidPluginCommands.normalizeJSON(call.getString("payload_json", "{}")?.ifBlank { "{}" } ?: "{}")
+        val payload =
+            AndroidPluginCommands.normalizeJSON(
+                call.getString("payload_json", "{}")?.ifBlank { "{}" } ?: "{}",
+            )
         if (AndroidPluginCommands.usesDedicatedExecutor(command)) {
             dispatchDedicatedCommand(call, command, payload)
             return
@@ -123,24 +138,50 @@ class CfstPlugin : Plugin() {
                     rejectWithLog(call, "Invoke(probe.start)", error)
                 }
             }
-            "probe.pause", "probe.cancel" -> {
+            "probe.pause",
+            "probe.cancel" -> {
                 try {
                     val response = service.invoke(command, payload)
-                    call.resolve(JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)))
+                    call.resolve(
+                        JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)),
+                    )
                 } catch (error: Exception) {
                     rejectWithLog(call, "Invoke($command)", error)
                 }
             }
-            "config.export", "archive.export", "results.export_csv", "debug.export", "diagnostics.export" -> {
+            "config.export",
+            "archive.export",
+            "results.export_csv",
+            "debug.export",
+            "diagnostics.export" -> {
                 executor.execute {
                     try {
-                        val response = when (command) {
-                            "config.export" -> AndroidExportFlow.exportConfig(context, payload) { request -> service.invoke(command, request) }
-                            "archive.export" -> AndroidExportFlow.exportConfigArchive(context, payload) { request -> service.invoke(command, request) }
-                            "results.export_csv" -> AndroidExportFlow.exportResultsCSV(context, payload) { request -> service.invoke(command, request) }
-                            "debug.export" -> AndroidExportFlow.exportDebugLog(context, payload) { request -> service.invoke(command, request) }
-                            else -> AndroidExportFlow.exportDiagnosticPackage(context, payload) { request -> service.invoke(command, request) }
-                        }
+                        val response =
+                            when (command) {
+                                "config.export" ->
+                                    AndroidExportFlow.exportConfig(context, payload) { request ->
+                                        service.invoke(command, request)
+                                    }
+                                "archive.export" ->
+                                    AndroidExportFlow.exportConfigArchive(context, payload) {
+                                        request ->
+                                        service.invoke(command, request)
+                                    }
+                                "results.export_csv" ->
+                                    AndroidExportFlow.exportResultsCSV(context, payload) { request
+                                        ->
+                                        service.invoke(command, request)
+                                    }
+                                "debug.export" ->
+                                    AndroidExportFlow.exportDebugLog(context, payload) { request ->
+                                        service.invoke(command, request)
+                                    }
+                                else ->
+                                    AndroidExportFlow.exportDiagnosticPackage(context, payload) {
+                                        request ->
+                                        service.invoke(command, request)
+                                    }
+                            }
                         call.resolve(JSObject(response))
                     } catch (error: Exception) {
                         rejectWithLog(call, "Invoke($command)", error)
@@ -150,7 +191,12 @@ class CfstPlugin : Plugin() {
             "storage.set" -> {
                 executor.execute {
                     try {
-                        call.resolve(AndroidStorageDirectory.commandForDeprecatedChange(context) { runtimeDir -> service.init(runtimeDir) })
+                        call.resolve(
+                            AndroidStorageDirectory.commandForDeprecatedChange(context) { runtimeDir
+                                ->
+                                service.init(runtimeDir)
+                            },
+                        )
                     } catch (error: Exception) {
                         rejectWithLog(call, "Invoke(storage.set)", error)
                     }
@@ -170,12 +216,15 @@ class CfstPlugin : Plugin() {
     }
 
     private fun dispatchDedicatedCommand(call: PluginCall, command: String, payload: String) {
-        // Preserve service initialization order, then release the bridge queue before long COLO work.
+        // Preserve service initialization order, then release the bridge queue before long COLO
+        // work.
         executor.execute {
             coloExecutor.execute {
                 try {
                     val response = service.invoke(command, payload)
-                    call.resolve(JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)))
+                    call.resolve(
+                        JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)),
+                    )
                 } catch (error: Exception) {
                     rejectWithLog(call, "Invoke($command)", error)
                 }
@@ -184,12 +233,15 @@ class CfstPlugin : Plugin() {
     }
 
     private fun dispatchSourceCommand(call: PluginCall, command: String, payload: String) {
-        // Offload slow network source preview/fetch so single-thread config/profile saves never stall.
+        // Offload slow network source preview/fetch so single-thread config/profile saves never
+        // stall.
         executor.execute {
             sourceExecutor.execute {
                 try {
                     val response = service.invoke(command, payload)
-                    call.resolve(JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)))
+                    call.resolve(
+                        JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)),
+                    )
                 } catch (error: Exception) {
                     rejectWithLog(call, "Invoke($command)", error)
                 }
@@ -209,14 +261,30 @@ class CfstPlugin : Plugin() {
 
     @PluginMethod
     fun GetAppInfo(call: PluginCall) {
-        call.resolve(AndroidPluginCommands.command("APP_INFO_READY", AndroidAppInfo.appInfoPayload(context), "应用信息已读取。", true))
+        call.resolve(
+            AndroidPluginCommands.command(
+                "APP_INFO_READY",
+                AndroidAppInfo.appInfoPayload(context),
+                "应用信息已读取。",
+                true,
+            ),
+        )
     }
 
     @PluginMethod
     fun GetAndroidRuntimeStatus(call: PluginCall) {
         executor.execute {
             try {
-                call.resolve(JSObject(AndroidPluginCommands.commandJSON("ANDROID_RUNTIME_STATUS", androidRuntimeStatusPayload(), "Android 运行时状态已读取。", true)))
+                call.resolve(
+                    JSObject(
+                        AndroidPluginCommands.commandJSON(
+                            "ANDROID_RUNTIME_STATUS",
+                            androidRuntimeStatusPayload(),
+                            "Android 运行时状态已读取。",
+                            true,
+                        ),
+                    ),
+                )
             } catch (error: Exception) {
                 rejectWithLog(call, "GetAndroidRuntimeStatus", error)
             }
@@ -227,7 +295,16 @@ class CfstPlugin : Plugin() {
     fun CheckBatteryOptimization(call: PluginCall) {
         executor.execute {
             try {
-                call.resolve(JSObject(AndroidPluginCommands.commandJSON("ANDROID_BATTERY_STATUS", batteryOptimizationPayload(), "省电策略状态已读取。", true)))
+                call.resolve(
+                    JSObject(
+                        AndroidPluginCommands.commandJSON(
+                            "ANDROID_BATTERY_STATUS",
+                            batteryOptimizationPayload(),
+                            "省电策略状态已读取。",
+                            true,
+                        ),
+                    ),
+                )
             } catch (error: Exception) {
                 rejectWithLog(call, "CheckBatteryOptimization", error)
             }
@@ -237,7 +314,14 @@ class CfstPlugin : Plugin() {
     @PluginMethod
     fun CheckKeepAliveStatus(call: PluginCall) {
         startKeepAliveIfAllowed()
-        call.resolve(AndroidPluginCommands.command("ANDROID_KEEP_ALIVE_STATUS", keepAlivePayload(), "通知栏保活状态已读取。", true))
+        call.resolve(
+            AndroidPluginCommands.command(
+                "ANDROID_KEEP_ALIVE_STATUS",
+                keepAlivePayload(),
+                "通知栏保活状态已读取。",
+                true,
+            ),
+        )
     }
 
     @PluginMethod
@@ -247,59 +331,95 @@ class CfstPlugin : Plugin() {
         val manager = context.getSystemService(NotificationManager::class.java)
         val channelId = "cfst_results"
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "CFST 通知", NotificationManager.IMPORTANCE_HIGH)
-            val attributes = android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
-                .build()
+            val channel =
+                NotificationChannel(channelId, "CFST 通知", NotificationManager.IMPORTANCE_HIGH)
+            val attributes =
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                    .build()
             channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, attributes)
             manager.createNotificationChannel(channel)
         }
-        val isTiramisuOrNewer = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+        val isTiramisuOrNewer =
+            android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
         // 短路求值：POST_NOTIFICATIONS 仅存在于 API 33+，低于该版本就不必查询。
-        val lacksNotificationPermission = isTiramisuOrNewer &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        val lacksNotificationPermission =
+            isTiramisuOrNewer &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
         if (lacksNotificationPermission) {
-            val permissionRequired = AndroidPluginCommands.command(
-                "ANDROID_NOTIFICATION_PERMISSION_REQUIRED",
-                notificationPermissionPayload(),
-                "请先允许通知权限。",
-                false,
-            )
+            val permissionRequired =
+                AndroidPluginCommands.command(
+                    "ANDROID_NOTIFICATION_PERMISSION_REQUIRED",
+                    notificationPermissionPayload(),
+                    "请先允许通知权限。",
+                    false,
+                )
             call.resolve(permissionRequired)
             return
         }
-        val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
-        manager.notify((System.currentTimeMillis() and Int.MAX_VALUE.toLong()).toInt(), notification)
-        call.resolve(AndroidPluginCommands.command("ANDROID_NOTIFICATION_SENT", JSObject(), "通知已发送。", true))
+        val notification =
+            NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .build()
+        manager.notify(
+            (System.currentTimeMillis() and Int.MAX_VALUE.toLong()).toInt(),
+            notification,
+        )
+        call.resolve(
+            AndroidPluginCommands.command("ANDROID_NOTIFICATION_SENT", JSObject(), "通知已发送。", true),
+        )
     }
 
     @PluginMethod
     fun CheckNotificationPermission(call: PluginCall) {
-        call.resolve(AndroidPluginCommands.command("ANDROID_NOTIFICATION_PERMISSION", notificationPermissionPayload(), "通知权限状态已读取。", true))
+        call.resolve(
+            AndroidPluginCommands.command(
+                "ANDROID_NOTIFICATION_PERMISSION",
+                notificationPermissionPayload(),
+                "通知权限状态已读取。",
+                true,
+            ),
+        )
     }
 
     @PluginMethod
     fun RequestNotificationPermission(call: PluginCall) {
         if (!notificationPermissionSupported() || notificationPermissionGranted()) {
-            call.resolve(AndroidPluginCommands.command("ANDROID_NOTIFICATION_PERMISSION", notificationPermissionPayload(), "通知权限已允许。", true))
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "ANDROID_NOTIFICATION_PERMISSION",
+                    notificationPermissionPayload(),
+                    "通知权限已允许。",
+                    true,
+                ),
+            )
             return
         }
         val payload = notificationPermissionPayload()
         if (payload.getBoolean("can_request", false) != true) {
-            call.resolve(AndroidPluginCommands.command("ANDROID_NOTIFICATION_PERMISSION", payload, payload.optString("message", "通知权限未允许。"), false))
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "ANDROID_NOTIFICATION_PERMISSION",
+                    payload,
+                    payload.optString("message", "通知权限未允许。"),
+                    false,
+                ),
+            )
             return
         }
-        requestPermissionForAlias(AndroidNotificationPermissions.ALIAS, call, "notificationPermissionCallback")
+        requestPermissionForAlias(
+            AndroidNotificationPermissions.ALIAS,
+            call,
+            "notificationPermissionCallback",
+        )
     }
 
     @PermissionCallback
@@ -326,7 +446,14 @@ class CfstPlugin : Plugin() {
     fun OpenNotificationSettings(call: PluginCall) {
         try {
             AndroidNotificationPermissions.openSettings(context)
-            call.resolve(AndroidPluginCommands.command("ANDROID_NOTIFICATION_SETTINGS_OPENED", notificationPermissionPayload(), "已打开 Android 通知权限设置。", true))
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "ANDROID_NOTIFICATION_SETTINGS_OPENED",
+                    notificationPermissionPayload(),
+                    "已打开 Android 通知权限设置。",
+                    true,
+                ),
+            )
         } catch (error: Exception) {
             rejectWithLog(call, "OpenNotificationSettings", error)
         }
@@ -337,7 +464,14 @@ class CfstPlugin : Plugin() {
         try {
             val enabled = call.getBoolean("enabled", true) == true
             val data = AndroidKeepAliveState.setEnabled(context, enabled)
-            call.resolve(AndroidPluginCommands.command("ANDROID_KEEP_ALIVE_UPDATED", data, data.optString("message", "通知栏保活状态已更新。"), true))
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "ANDROID_KEEP_ALIVE_UPDATED",
+                    data,
+                    data.optString("message", "通知栏保活状态已更新。"),
+                    true,
+                ),
+            )
         } catch (error: Exception) {
             rejectWithLog(call, "SetKeepAliveEnabled", error)
         }
@@ -346,16 +480,14 @@ class CfstPlugin : Plugin() {
     @Suppress("FunctionNaming")
     @PluginMethod
     fun GetSystemTheme(call: PluginCall) {
-        val data = JSObject().apply {
-            put("dark", AndroidSurfaceTheme.isSystemDark(context))
-        }
-        call.resolve(AndroidPluginCommands.command("ANDROID_SYSTEM_THEME", data, "系统主题状态已读取。", true))
+        val data = JSObject().apply { put("dark", AndroidSurfaceTheme.isSystemDark(context)) }
+        call.resolve(
+            AndroidPluginCommands.command("ANDROID_SYSTEM_THEME", data, "系统主题状态已读取。", true),
+        )
     }
 
     fun notifySystemThemeChanged(dark: Boolean) {
-        val data = JSObject().apply {
-            put("dark", dark)
-        }
+        val data = JSObject().apply { put("dark", dark) }
         notifyListeners("system:theme_changed", data)
     }
 
@@ -369,11 +501,15 @@ class CfstPlugin : Plugin() {
             } else {
                 AndroidSurfaceTheme.setDark(context, dark)
             }
-            bridge.executeOnMainThread {
-                (activity as? MainActivity)?.refreshSurfaceColors()
-            }
+            bridge.executeOnMainThread { (activity as? MainActivity)?.refreshSurfaceColors() }
             val message = "原生窗口底色已同步当前主题。"
-            val data = AndroidPluginCommands.command("ANDROID_SURFACE_THEME_UPDATED", JSObject(), message, true)
+            val data =
+                AndroidPluginCommands.command(
+                    "ANDROID_SURFACE_THEME_UPDATED",
+                    JSObject(),
+                    message,
+                    true,
+                )
             call.resolve(data)
         } catch (error: Exception) {
             rejectWithLog(call, "SetSurfaceTheme", error)
@@ -385,10 +521,15 @@ class CfstPlugin : Plugin() {
     fun SetBackIntercept(call: PluginCall) {
         val enabled = call.getBoolean("enabled", false) == true
         (activity as? MainActivity)?.setCanInterceptBack(enabled)
-        val data = JSObject().apply {
-            put("enabled", enabled)
-        }
-        call.resolve(AndroidPluginCommands.command("ANDROID_BACK_INTERCEPT_UPDATED", data, "返回拦截状态已同步。", true))
+        val data = JSObject().apply { put("enabled", enabled) }
+        call.resolve(
+            AndroidPluginCommands.command(
+                "ANDROID_BACK_INTERCEPT_UPDATED",
+                data,
+                "返回拦截状态已同步。",
+                true,
+            ),
+        )
     }
 
     @PluginMethod
@@ -399,7 +540,14 @@ class CfstPlugin : Plugin() {
                 openBatteryOptimizationSettings(mode)
                 val data = batteryOptimizationPayload()
                 data.put("mode", mode?.trim().orEmpty())
-                call.resolve(AndroidPluginCommands.command("ANDROID_BATTERY_SETTINGS_OPENED", data, "已打开 Android 省电策略设置。", true))
+                call.resolve(
+                    AndroidPluginCommands.command(
+                        "ANDROID_BATTERY_SETTINGS_OPENED",
+                        data,
+                        "已打开 Android 省电策略设置。",
+                        true,
+                    ),
+                )
             } catch (error: Exception) {
                 rejectWithLog(call, "OpenBatteryOptimizationSettings", error)
             }
@@ -409,7 +557,12 @@ class CfstPlugin : Plugin() {
     @PluginMethod
     fun CheckForUpdates(call: PluginCall) {
         runAsync(call) {
-            AndroidPluginCommands.commandJSON("UPDATE_CHECK_OK", AndroidUpdateRelease.checkForUpdatesPayload(appVersion()), "更新检查完成。", true)
+            AndroidPluginCommands.commandJSON(
+                "UPDATE_CHECK_OK",
+                AndroidUpdateRelease.checkForUpdatesPayload(appVersion()),
+                "更新检查完成。",
+                true,
+            )
         }
     }
 
@@ -417,21 +570,29 @@ class CfstPlugin : Plugin() {
     fun DownloadAndInstallUpdate(call: PluginCall) {
         executor.execute {
             try {
-                val listener = AndroidUpdateDownloads.DownloadProgressListener { bytesRead, totalBytes, percent ->
-                    val payload = JSObject()
-                    payload.put("bytes_read", bytesRead)
-                    payload.put("total_bytes", totalBytes)
-                    payload.put("percent", percent)
-                    val envelope = JSObject()
-                    envelope.put("event", "update.progress")
-                    envelope.put("schema_version", "cfst-gui-event-v2")
-                    envelope.put("task_id", "")
-                    envelope.put("seq", 0)
-                    envelope.put("ts", "")
-                    envelope.put("payload", payload)
-                    notifyListeners("probe:event", envelope)
-                }
-                call.resolve(AndroidUpdateInstallFlow.commandForDownloadAndInstall(context, appVersion(), listener))
+                val listener =
+                    AndroidUpdateDownloads.DownloadProgressListener { bytesRead, totalBytes, percent
+                        ->
+                        val payload = JSObject()
+                        payload.put("bytes_read", bytesRead)
+                        payload.put("total_bytes", totalBytes)
+                        payload.put("percent", percent)
+                        val envelope = JSObject()
+                        envelope.put("event", "update.progress")
+                        envelope.put("schema_version", "cfst-gui-event-v2")
+                        envelope.put("task_id", "")
+                        envelope.put("seq", 0)
+                        envelope.put("ts", "")
+                        envelope.put("payload", payload)
+                        notifyListeners("probe:event", envelope)
+                    }
+                call.resolve(
+                    AndroidUpdateInstallFlow.commandForDownloadAndInstall(
+                        context,
+                        appVersion(),
+                        listener,
+                    ),
+                )
             } catch (error: Exception) {
                 call.reject(error.message, error)
             }
@@ -451,21 +612,33 @@ class CfstPlugin : Plugin() {
     fun OpenLogDirectory(call: PluginCall) {
         try {
             val payload = JSONObject(call.data.toString())
-            val config = payload.optJSONObject("config")
-                ?: payload.optJSONObject("config_snapshot")
-                ?: payload.optJSONObject("configSnapshot")
+            val config =
+                payload.optJSONObject("config")
+                    ?: payload.optJSONObject("config_snapshot")
+                    ?: payload.optJSONObject("configSnapshot")
             val exportConfig = config?.optJSONObject("export")
-            val targetUri = listOf(
-                payload.optString("target_uri"),
-                payload.optString("targetUri"),
-                payload.optString("uri"),
-                exportConfig?.optString("target_uri").orEmpty(),
-                exportConfig?.optString("targetUri").orEmpty(),
-            ).firstOrNull { it.isNotBlank() }.orEmpty()
+            val targetUri =
+                listOf(
+                        payload.optString("target_uri"),
+                        payload.optString("targetUri"),
+                        payload.optString("uri"),
+                        exportConfig?.optString("target_uri").orEmpty(),
+                        exportConfig?.optString("targetUri").orEmpty(),
+                    )
+                    .firstOrNull { it.isNotBlank() }
+                    .orEmpty()
             if (targetUri.isBlank()) {
-                call.resolve(AndroidPluginCommands.command("LOG_DIRECTORY_EXPORT_TARGET_REQUIRED", null, "请先选择 Android SAF 导出目录或导出诊断包。", false))
+                call.resolve(
+                    AndroidPluginCommands.command(
+                        "LOG_DIRECTORY_EXPORT_TARGET_REQUIRED",
+                        null,
+                        "请先选择 Android SAF 导出目录或导出诊断包。",
+                        false,
+                    ),
+                )
             } else {
-                val permissionError = AndroidStorageBridge.checkExportTreePermissionError(context, targetUri)
+                val permissionError =
+                    AndroidStorageBridge.checkExportTreePermissionError(context, targetUri)
                 if (permissionError != null) {
                     call.resolve(
                         AndroidPluginCommands.command(
@@ -477,11 +650,19 @@ class CfstPlugin : Plugin() {
                     )
                     return
                 }
-                val data = JSObject().apply {
-                    put("target_uri", targetUri)
-                    put("uri", targetUri)
-                }
-                call.resolve(AndroidPluginCommands.command("LOG_DIRECTORY_EXPORT_TARGET", data, "已定位 Android SAF 导出目录。", true))
+                val data =
+                    JSObject().apply {
+                        put("target_uri", targetUri)
+                        put("uri", targetUri)
+                    }
+                call.resolve(
+                    AndroidPluginCommands.command(
+                        "LOG_DIRECTORY_EXPORT_TARGET",
+                        data,
+                        "已定位 Android SAF 导出目录。",
+                        true,
+                    ),
+                )
             }
         } catch (error: Exception) {
             rejectWithLog(call, "OpenLogDirectory", error)
@@ -492,7 +673,12 @@ class CfstPlugin : Plugin() {
     fun OpenPath(call: PluginCall) {
         executor.execute {
             try {
-                call.resolve(AndroidExternalNavigation.openPathCommand(context, call.getString("targetPath", "")))
+                call.resolve(
+                    AndroidExternalNavigation.openPathCommand(
+                        context,
+                        call.getString("targetPath", ""),
+                    ),
+                )
             } catch (error: Exception) {
                 call.reject(error.message, error)
             }
@@ -508,14 +694,28 @@ class CfstPlugin : Plugin() {
             data.put("mode", mode)
             data.put("path", defaultRuntimeDir().absolutePath)
             data.put("directory", defaultRuntimeDir().absolutePath)
-            call.resolve(AndroidPluginCommands.command("PATH_SELECTION_DEPRECATED", data, "当前版本不再支持自定义储存目录，Android 固定使用应用私有目录。", true))
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "PATH_SELECTION_DEPRECATED",
+                    data,
+                    "当前版本不再支持自定义储存目录，Android 固定使用应用私有目录。",
+                    true,
+                ),
+            )
             return
         }
-        val intent = AndroidPathSelection.pickerIntent(
-            mode,
-            call.getString("defaultFileName", call.getString("default_file_name", "result.csv")),
-            AndroidPayloads.firstNonEmpty(call.getString("current_path", ""), call.getString("currentPath", "")),
-        )
+        val intent =
+            AndroidPathSelection.pickerIntent(
+                mode,
+                call.getString(
+                    "defaultFileName",
+                    call.getString("default_file_name", "result.csv"),
+                ),
+                AndroidPayloads.firstNonEmpty(
+                    call.getString("current_path", ""),
+                    call.getString("currentPath", ""),
+                ),
+            )
         synchronized(this) {
             if (pendingSelectPathCall != null) {
                 call.reject("已有系统文件选择正在进行。")
@@ -561,7 +761,12 @@ class CfstPlugin : Plugin() {
     }
 
     private fun androidRuntimeStatusPayload(): JSObject {
-        return AndroidRuntimeStatus.payload(service, isProbeForegroundServiceRunning(), batteryOptimizationPayload(), keepAlivePayload())
+        return AndroidRuntimeStatus.payload(
+            service,
+            isProbeForegroundServiceRunning(),
+            batteryOptimizationPayload(),
+            keepAlivePayload(),
+        )
     }
 
     private fun batteryOptimizationPayload(): JSObject {
@@ -610,7 +815,9 @@ class CfstPlugin : Plugin() {
     private fun runAsync(call: PluginCall, traceAction: String = "runAsync", action: () -> String) {
         executor.execute {
             try {
-                call.resolve(JSObject(AndroidPluginCommands.finalizeServiceResponse(context, action())))
+                call.resolve(
+                    JSObject(AndroidPluginCommands.finalizeServiceResponse(context, action())),
+                )
             } catch (error: Exception) {
                 rejectWithLog(call, traceAction, error)
             }
@@ -658,6 +865,5 @@ class CfstPlugin : Plugin() {
         const val BRIDGE_TRACE_ENABLED = true
         const val EXPORT_DIRECTORY_PERMISSION_LOST_MESSAGE = "Android 未持有所选导出目录的持久化权限，请重新选择导出目录。"
         const val EXPORT_DIRECTORY_OPEN_ERROR_MESSAGE = "系统无法打开该导出目录，请安装或启用文件管理器后重试。"
-
     }
 }

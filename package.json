@@ -18,11 +18,12 @@
     "wails:generate": "wails3 generate bindings -d packages/frontend/bindings ./apps/desktop",
     "format": "cd packages/frontend && node node_modules/oxfmt/bin/oxfmt --write \"src/**/*.{ts,vue,css}\" \"*.{ts,json}\"",
     "format:check": "cd packages/frontend && node node_modules/oxfmt/bin/oxfmt --check \"src/**/*.{ts,vue,css}\" \"*.{ts,json}\"",
+    "hooks:install": "lefthook install --reset-hooks-path",
     "lint": "cd packages/frontend && node node_modules/oxlint/bin/oxlint --deny-warnings src vite.config.ts capacitor.config.ts vitest.config.ts vitest.browser.config.ts",
     "lint:fix": "cd packages/frontend && node node_modules/oxlint/bin/oxlint --deny-warnings --fix src vite.config.ts capacitor.config.ts vitest.config.ts vitest.browser.config.ts",
     "lint:root": "node node_modules/oxlint/bin/oxlint --deny-warnings playwright.config.ts tests",
-    "lint:md": "markdownlint-cli2",
-    "lint:style": "cd packages/frontend && pnpm exec stylelint \"src/**/*.css\"",
+    "lint:md": "rumdl check .",
+    "lint:actions": "zizmor .github/",
     "preview": "cd packages/frontend && node node_modules/vite/bin/vite.js preview",
     "test": "cd packages/frontend && node node_modules/vitest/vitest.mjs run",
     "test:browser": "pnpm --dir packages/frontend test:browser",
@@ -33,10 +34,11 @@
     "typecheck": "cd packages/frontend && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@types/node": "^26.6.6",
-    "markdownlint-cli2": "^0.24.1",
-    "oxlint": "^1.94.0",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^26.6.11",
+    "lefthook": "^2.3.2",
+    "oxlint": "^1.97.0",
+    "rumdl": "^0.3.11",
     "typescript": "~7.0.2"
   }
 }

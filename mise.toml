@@ -1,0 +1,13 @@
+# Unified toolchain version declaration for mise (https://mise.jdx.dev).
+# Keeps local dev aligned with .github/actions/quality-gate/action.yml.
+
+[tools]
+go = "1.27.4"
+node = "26.12.1"
+pnpm = "12.16.1"
+java = "temurin-25"
+"github:golangci/golangci-lint" = "2.15.0"
+"github:rhysd/actionlint" = "latest"
+"github:zizmorcore/zizmor" = "1.33.1"
+"npm:lefthook" = "2.3.2"
+"npm:rumdl" = "0.3.11"

@@ -51,6 +51,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.metadata.outputs.tag }}
+          persist-credentials: false
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
@@ -98,7 +99,7 @@ jobs:
 
       - name: Install gomobile
         run: |
-          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
           gomobile init
 
       - name: Install Wails system dependencies

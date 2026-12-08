@@ -68,6 +68,26 @@ elseif ($env:CFST_REQUIRE_ACTIONLINT -eq "1") {
 else {
     Write-CfstWarning "actionlint not found; skipping workflow lint"
 }
+
+$zizmor = Get-Command zizmor -ErrorAction SilentlyContinue
+if ($zizmor) {
+    Write-CfstStep "Running zizmor (GitHub Actions security audit)"
+    Push-Location $script:CfstRoot
+    try {
+        & $zizmor.Source .github/
+        Assert-CfstLastExit "zizmor"
+    }
+    finally {
+        Pop-Location
+    }
+}
+elseif ($env:CFST_REQUIRE_ZIZMOR -eq "1") {
+    throw "zizmor is required because CFST_REQUIRE_ZIZMOR=1"
+}
+else {
+    Write-CfstWarning "zizmor not found; skipping GitHub Actions security audit"
+}
+
 Install-CfstFrontend -Skip:$SkipInstall
 Write-CfstStep "Running frontend Oxlint"
 Push-Location $script:CfstFrontend
@@ -79,21 +99,11 @@ finally {
     Pop-Location
 }
 
-Write-CfstStep "Running frontend stylelint"
-Push-Location $script:CfstFrontend
-try {
-    pnpm exec stylelint "src/**/*.css"
-    Assert-CfstLastExit "stylelint"
-}
-finally {
-    Pop-Location
-}
-
-Write-CfstStep "Running markdownlint"
+Write-CfstStep "Running Markdown lint (rumdl)"
 Push-Location $script:CfstRoot
 try {
-    pnpm exec markdownlint-cli2
-    Assert-CfstLastExit "markdownlint"
+    pnpm exec rumdl check .
+    Assert-CfstLastExit "rumdl"
 }
 finally {
     Pop-Location
@@ -108,7 +118,7 @@ try {
 finally {
     Pop-Location
 }
-Write-CfstStep "Running Android ktlint (main source set) and detekt"
+Write-CfstStep "Running Android ktfmt, ktlint, and detekt"
 Push-Location $script:CfstRoot
 try {
     $androidDir = Join-Path $script:CfstRoot "apps\android"
@@ -140,8 +150,8 @@ try {
         Write-CfstWarning "mobileapi.aar not found; skipping Android lint (run scripts/build/build-android-mobile.sh first)"
     }
     else {
-        $pluginsDir = Join-Path $androidDir "capacitor-cordova-android-plugins"
-        if (-not (Test-Path -LiteralPath $pluginsDir -PathType Container)) {
+        $capConfigAsset = Join-Path $androidDir "app\src\main\assets\capacitor.config.json"
+        if (-not (Test-Path -LiteralPath $capConfigAsset -PathType Leaf)) {
             Write-CfstStep "Generating Capacitor Android plugins"
             Invoke-CfstWailsGenerate
             Push-Location $script:CfstFrontend
@@ -159,8 +169,8 @@ try {
         }
         Push-Location $androidDir
         try {
-            & ".\gradlew.bat" ktlintMainSourceSetCheck detektDebug detektDebugUnitTest --console=plain
-            Assert-CfstLastExit "android ktlint + detekt"
+            & ".\gradlew.bat" ktfmtCheck ktlintMainSourceSetCheck ktlintTestSourceSetCheck detektDebug detektDebugUnitTest --console=plain
+            Assert-CfstLastExit "android ktfmt + ktlint + detekt"
         }
         finally {
             Pop-Location

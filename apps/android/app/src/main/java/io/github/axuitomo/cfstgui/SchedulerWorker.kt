@@ -1,6 +1,5 @@
 package io.github.axuitomo.cfstgui
 
-import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.util.Log
 import androidx.work.ExistingWorkPolicy
@@ -8,12 +7,13 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 
-class SchedulerWorker(context: Context, workerParams: WorkerParameters) : Worker(context, workerParams) {
+class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
+    Worker(context, workerParams) {
     override fun doWork(): Result {
         val context = applicationContext
         return try {
@@ -24,21 +24,24 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) : Worker
             // inside our own ProbeForegroundService, which declares dataSync and calls
             // startForeground with the correct type. The worker only needs to survive
             // long enough to hand off to that service.
-            CfstRuntime.ensureInitialized(context, AndroidStorageState.defaultRuntimeDir(context).absolutePath)
+            CfstRuntime.ensureInitialized(
+                context,
+                AndroidStorageState.defaultRuntimeDir(context).absolutePath,
+            )
             val serviceIntent = ProbeForegroundService.startScheduledIntent(context)
             context.startForegroundService(serviceIntent)
             Result.success()
-        } catch (error: ForegroundServiceStartNotAllowedException) {
-            Log.w(
-                TAG,
-                "Android blocked scheduled foreground service start in background; " +
-                    "battery optimization exemption is recommended.",
-                error,
-            )
-            rearmSchedulerAfterFailure(context)
-            Result.failure()
         } catch (error: IllegalStateException) {
-            Log.e(TAG, "Android scheduled probe failed due to illegal service state", error)
+            if (AndroidProbeStart.isForegroundServiceStartNotAllowedError(error)) {
+                Log.w(
+                    TAG,
+                    "Android blocked scheduled foreground service start in background; " +
+                        "battery optimization exemption is recommended.",
+                    error,
+                )
+            } else {
+                Log.e(TAG, "Android scheduled probe failed due to illegal service state", error)
+            }
             rearmSchedulerAfterFailure(context)
             Result.failure()
         } catch (error: SecurityException) {
@@ -56,7 +59,8 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) : Worker
         try {
             scheduleFromStatus(context, CfstRuntime.service().invoke("scheduler.refresh", "{}"))
         } catch (_: Exception) {
-            // Keep WorkManager failure handling simple; scheduler can be rearmed on next config save/app launch.
+            // Keep WorkManager failure handling simple; scheduler can be rearmed on next config
+            // save/app launch.
             Log.w(TAG, "Failed to re-arm Android scheduler after probe failure")
         }
     }
@@ -67,7 +71,10 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) : Worker
 
         @JvmStatic
         fun refresh(context: Context): String {
-            CfstRuntime.ensureInitialized(context, AndroidStorageState.defaultRuntimeDir(context).absolutePath)
+            CfstRuntime.ensureInitialized(
+                context,
+                AndroidStorageState.defaultRuntimeDir(context).absolutePath,
+            )
             val response = CfstRuntime.service().invoke("scheduler.refresh", "{}")
             scheduleFromStatus(context, response)
             return response
@@ -92,11 +99,14 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) : Worker
                     cancel(context)
                     return
                 }
-                val delayMs = maxOf(0L, Duration.between(Instant.now(), Instant.parse(nextRunAt)).toMillis())
-                val request = OneTimeWorkRequest.Builder(SchedulerWorker::class.java)
-                    .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-                    .build()
-                WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+                val delayMs =
+                    maxOf(0L, Duration.between(Instant.now(), Instant.parse(nextRunAt)).toMillis())
+                val request =
+                    OneTimeWorkRequest.Builder(SchedulerWorker::class.java)
+                        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                        .build()
+                WorkManager.getInstance(context)
+                    .enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
             } catch (error: Exception) {
                 Log.e(TAG, "Failed to schedule Android worker", error)
                 cancel(context)

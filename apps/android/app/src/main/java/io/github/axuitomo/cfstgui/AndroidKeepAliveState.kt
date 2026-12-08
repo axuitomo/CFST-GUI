@@ -13,7 +13,9 @@ object AndroidKeepAliveState {
 
     @JvmStatic
     fun enabled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
+        return context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, true)
     }
 
     @JvmStatic
@@ -73,7 +75,12 @@ object AndroidKeepAliveState {
         return data
     }
 
-    private fun statusMessage(supported: Boolean, enabled: Boolean, running: Boolean, notificationGranted: Boolean): String {
+    private fun statusMessage(
+        supported: Boolean,
+        enabled: Boolean,
+        running: Boolean,
+        notificationGranted: Boolean,
+    ): String {
         if (!supported) {
             return "Android 15 及以上由 WorkManager 和系统调度后台任务，不启动常驻 dataSync 保活服务。"
         }

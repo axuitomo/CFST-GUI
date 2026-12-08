@@ -606,9 +606,10 @@ func DefaultFileTestURLs() []string {
 }
 
 func normalizeFileTestURLList(primaryURL string, rawURLs []string) ([]string, []string) {
-	cleaned := make([]string, 0, len(rawURLs)+2)
+	capacity := max(len(rawURLs), 2)
+	cleaned := make([]string, 0, capacity)
 	invalid := make([]string, 0)
-	seen := make(map[string]struct{}, len(rawURLs)+2)
+	seen := make(map[string]struct{}, capacity)
 	addValid := func(raw string, recordInvalid bool) {
 		candidate := NormalizeProbeURLInput(raw)
 		if candidate == "" {

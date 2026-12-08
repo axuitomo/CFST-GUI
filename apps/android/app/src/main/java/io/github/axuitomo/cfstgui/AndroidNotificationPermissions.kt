@@ -25,13 +25,13 @@ object AndroidNotificationPermissions {
         fun tryStart(intent: Intent): Boolean
     }
 
-    @JvmStatic
-    fun supported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    @JvmStatic fun supported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     @JvmStatic
     fun granted(context: Context): Boolean {
         return !supported() ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
     }
 
     @JvmStatic
@@ -41,7 +41,9 @@ object AndroidNotificationPermissions {
 
     @JvmStatic
     fun deniedRequestCount(context: Context): Int {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_DENIED_REQUEST_COUNT, 0)
+        return context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_DENIED_REQUEST_COUNT, 0)
     }
 
     @JvmStatic
@@ -72,13 +74,22 @@ object AndroidNotificationPermissions {
     ): JSObject {
         val supported = supported()
         val granted = granted(context)
-        val shouldShowRationale = supported && activity != null && activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-        val openSettingsRecommended = supported && !granted && deniedRequestCount >= 2 && !shouldShowRationale
+        val shouldShowRationale =
+            supported &&
+                activity != null &&
+                activity.shouldShowRequestPermissionRationale(
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+        val openSettingsRecommended =
+            supported && !granted && deniedRequestCount >= 2 && !shouldShowRationale
         val canRequest = supported && !granted && activity != null && !openSettingsRecommended
         val data = JSObject()
         data.put("supported", supported)
         data.put("granted", granted)
-        data.put("state", if (supported) permissionState.orEmpty() else PermissionState.GRANTED.toString())
+        data.put(
+            "state",
+            if (supported) permissionState.orEmpty() else PermissionState.GRANTED.toString(),
+        )
         data.put("should_show_rationale", shouldShowRationale)
         data.put("can_request", canRequest)
         data.put("open_settings_recommended", openSettingsRecommended)
@@ -102,18 +113,21 @@ object AndroidNotificationPermissions {
 
     @JvmStatic
     fun openSettings(context: Context) {
-        openSettings(context, IntentStarter { intent ->
-            try {
-                context.startActivity(intent)
-                true
-            } catch (error: ActivityNotFoundException) {
-                Log.e(TAG, "Failed to start Android notification settings intent.", error)
-                false
-            } catch (error: SecurityException) {
-                Log.e(TAG, "Failed to start Android notification settings intent.", error)
-                false
-            }
-        })
+        openSettings(
+            context,
+            IntentStarter { intent ->
+                try {
+                    context.startActivity(intent)
+                    true
+                } catch (error: ActivityNotFoundException) {
+                    Log.e(TAG, "Failed to start Android notification settings intent.", error)
+                    false
+                } catch (error: SecurityException) {
+                    Log.e(TAG, "Failed to start Android notification settings intent.", error)
+                    false
+                }
+            },
+        )
     }
 
     @JvmStatic
@@ -129,16 +143,13 @@ object AndroidNotificationPermissions {
     @JvmStatic
     fun settingsIntents(context: Context): List<Intent> {
         return listOf(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            },
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = "package:${context.packageName}".toUri()
-            },
-        ).map { intent ->
-            intent.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        }
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                },
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = "package:${context.packageName}".toUri()
+                },
+            )
+            .map { intent -> intent.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) } }
     }
 }

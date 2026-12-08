@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
-[![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261103-f36f45?style=flat-square)](https://wails.io/)
+[![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261205-f36f45?style=flat-square)](https://wails.io/)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-TG%20Group-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/CFSTGUI)
 
@@ -26,7 +26,7 @@ New to CFST-GUI? Follow these guides first to configure sources and find fast Cl
 
 - Desktop: Wails v3.2.0-nightly.20261205 + Go 1.27.4, native desktop GUI by default
 - Frontend: Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript (`vue-tsc` plus standalone `tsc`) + Phosphor Icons
-- Android: Capacitor 8.6.2 WebView + Kotlin Plugin (foreground service, WorkManager, SAF, permissions, update install) + gomobile AAR; release baseline JDK 25, AGP 9.5.1, Gradle 9.9.1, SDK/target 37, Build Tools 37.0.0, NDK 30.0.16248370
+- Android: Capacitor 9.1.1 WebView + Kotlin Plugin (foreground service, WorkManager, SAF, permissions, update install) + gomobile AAR; release baseline JDK 25, AGP 9.5.3, Gradle 9.9.3, SDK/target 37, Build Tools 37.0.0, NDK 30.0.16248370
 - Release artifacts cover Windows and Android only, all written to `build/artifacts/release/`; GitHub Releases publish no Linux, Docker, macOS, or iOS assets
 
 ## Features
@@ -125,7 +125,7 @@ internal/
 build/             Shared icons/embed assets (assets*.go), unified config.yml, windows/ installer manifest, and local artifacts (not committed)
 scripts/           Build (build/), quality gates (checks/), developer helpers (dev/), and shared functions (lib/)
 docs/              guide/ user guides, dev/ developer docs, integration/ integrations, mobile/ mobile, reference/ interface reference, release-notes/ version history, plan/ maintenance records
-tests/             Playwright end-to-end cases, visual baselines, and ARIA snapshots
+tests/             Playwright end-to-end cases, layout geometry assertions, and ARIA snapshots
 devtools/          CDP debugging scripts (committed) and third-party runtime libraries plus browser profiles (not committed)
 ```
 
@@ -137,7 +137,7 @@ The Go module path is `github.com/axuitomo/CFST-GUI`. Build artifacts all live u
 & .\scripts\checks\ci-local.ps1          # one-shot local quality gate
 & .\scripts\checks\check.ps1              # Go tests + frontend unit tests/typecheck/build
 pnpm check:fast                           # second-level loop: minimal check set for changed areas
-& .\scripts\checks\lint.ps1               # go vet, golangci-lint, shellcheck, actionlint, Oxlint, stylelint, markdownlint, ktlint/detekt
+& .\scripts\checks\lint.ps1               # go vet, golangci-lint, shellcheck, actionlint, zizmor, Oxlint, rumdl, ktfmt/ktlint/detekt
 bash scripts/dev/format.sh                # formatting
 & .\scripts\dev\audit.ps1                 # dependency verification and security audit
 & .\scripts\checks\verify-generated.ps1   # Wails/frontend generated-file consistency

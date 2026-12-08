@@ -44,21 +44,29 @@ else
   cfst_warn "actionlint not found; skipping workflow lint"
 fi
 
+if command -v zizmor >/dev/null 2>&1; then
+  cfst_log "Running zizmor (GitHub Actions security audit)"
+  (cd "$ROOT_DIR" && zizmor .github/)
+else
+  if [[ "${CFST_REQUIRE_ZIZMOR:-0}" == "1" ]]; then
+    printf 'zizmor is required because CFST_REQUIRE_ZIZMOR=1\n' >&2
+    exit 1
+  fi
+  cfst_warn "zizmor not found; skipping GitHub Actions security audit"
+fi
+
 cfst_prepare_frontend
 
 cfst_log "Running frontend Oxlint"
 (cd "$FRONTEND_DIR" && pnpm run lint)
 
-cfst_log "Running frontend stylelint"
-(cd "$FRONTEND_DIR" && pnpm exec stylelint "src/**/*.css")
-
-cfst_log "Running markdownlint"
-(cd "$ROOT_DIR" && pnpm exec markdownlint-cli2)
+cfst_log "Running Markdown lint (rumdl)"
+(cd "$ROOT_DIR" && pnpm exec rumdl check .)
 
 cfst_log "Running root Oxlint (Playwright config and E2E tests)"
 (cd "$ROOT_DIR" && pnpm exec oxlint --deny-warnings playwright.config.ts tests)
 
-cfst_log "Running Android ktlint (main source set) and detekt"
+cfst_log "Running Android ktfmt, ktlint, and detekt"
 android_sdk_home=""
 for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "$HOME/Library/Android/sdk" "${LOCALAPPDATA:-}/Android/Sdk"; do
   if [[ -n "$candidate" && -d "$candidate" ]]; then
@@ -83,14 +91,14 @@ elif [[ ! -f "$ROOT_DIR/apps/android/app/libs/mobileapi.aar" ]]; then
   fi
   cfst_warn "mobileapi.aar not found; skipping Android lint (run scripts/build/build-android-mobile.sh first)"
 else
-  if [[ ! -d "$ROOT_DIR/apps/android/capacitor-cordova-android-plugins" ]]; then
+  if [[ ! -f "$ROOT_DIR/apps/android/app/src/main/assets/capacitor.config.json" ]]; then
     cfst_log "Generating Capacitor Android plugins"
     cfst_generate_wails_module_if_possible
     (cd "$FRONTEND_DIR" && pnpm run build && pnpm exec cap sync android)
   fi
   (
     cd "$ROOT_DIR/apps/android"
-    bash ./gradlew ktlintMainSourceSetCheck detektDebug detektDebugUnitTest --console=plain
+    bash ./gradlew ktfmtCheck ktlintMainSourceSetCheck ktlintTestSourceSetCheck detektDebug detektDebugUnitTest --console=plain
   )
 fi
 

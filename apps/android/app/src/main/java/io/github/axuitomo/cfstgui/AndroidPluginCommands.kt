@@ -95,7 +95,11 @@ object AndroidPluginCommands {
             attachStorageState(context, command)
         } catch (error: Exception) {
             Log.e(TAG, "Failed to attach Android storage state to plugin response.", error)
-            appendWarning(command, command.optJSONObject("data"), "Android 储存状态附加失败：" + error.message)
+            appendWarning(
+                command,
+                command.optJSONObject("data"),
+                "Android 储存状态附加失败：" + error.message,
+            )
         }
         return command.toString()
     }

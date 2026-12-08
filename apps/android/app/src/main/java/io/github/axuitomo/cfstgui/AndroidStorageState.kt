@@ -2,7 +2,6 @@ package io.github.axuitomo.cfstgui
 
 import android.content.Context
 import com.getcapacitor.JSObject
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
@@ -12,6 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import org.json.JSONObject
 
 object AndroidStorageState {
     private const val STORAGE_BACKEND_PRIVATE = "private"
@@ -19,8 +19,10 @@ object AndroidStorageState {
     private const val STORAGE_BOOTSTRAP_SCHEMA = "cfst-gui-storage-v2"
     private const val LEGACY_BACKEND_FIELD = "_legacy_backend"
     private const val LEGACY_STORAGE_URI_FIELD = "_legacy_storage_uri"
-    private const val LEGACY_MIRROR_MIGRATION_ATTEMPTED = "legacy_storage_mirror_migration_attempted"
-    private const val LEGACY_MIRROR_MIGRATION_COMPLETED = "legacy_storage_mirror_migration_completed"
+    private const val LEGACY_MIRROR_MIGRATION_ATTEMPTED =
+        "legacy_storage_mirror_migration_attempted"
+    private const val LEGACY_MIRROR_MIGRATION_COMPLETED =
+        "legacy_storage_mirror_migration_completed"
     private const val LEGACY_MIRROR_MIGRATION_ERROR = "legacy_storage_mirror_migration_error"
 
     @JvmStatic
@@ -31,14 +33,16 @@ object AndroidStorageState {
     }
 
     @JvmStatic
-    fun defaultRuntimeDir(context: Context): File = try {
-        context.getExternalFilesDir(null) ?: context.filesDir
-    } catch (_: Exception) {
-        context.filesDir
-    }
+    fun defaultRuntimeDir(context: Context): File =
+        try {
+            context.getExternalFilesDir(null) ?: context.filesDir
+        } catch (_: Exception) {
+            context.filesDir
+        }
 
     @JvmStatic
-    fun storageBootstrapFile(context: Context): File = File(context.filesDir, "storage-bootstrap.json")
+    fun storageBootstrapFile(context: Context): File =
+        File(context.filesDir, "storage-bootstrap.json")
 
     @JvmStatic
     fun defaultStorageBootstrap(context: Context): JSONObject {
@@ -70,14 +74,21 @@ object AndroidStorageState {
                 input.copyTo(output)
                 val source = JSONObject(output.toString(Charsets.UTF_8.name()))
                 val normalized = normalizeStorageBootstrap(context, source)
-                normalized.put(LEGACY_BACKEND_FIELD, source.optString("backend", source.optString("storage_backend", "")))
-                normalized.put(LEGACY_STORAGE_URI_FIELD, source.optString("storage_uri", source.optString("storageUri", "")))
+                normalized.put(
+                    LEGACY_BACKEND_FIELD,
+                    source.optString("backend", source.optString("storage_backend", "")),
+                )
+                normalized.put(
+                    LEGACY_STORAGE_URI_FIELD,
+                    source.optString("storage_uri", source.optString("storageUri", "")),
+                )
                 normalized
             }
         } catch (error: Exception) {
             // A corrupt bootstrap must not prevent the app from using its private default storage.
-            val bootstrap = defaultStorageBootstrap(context)
-                .put("last_sync_error", "读取储存引导文件失败，已回退到应用私有目录：${error.message ?: "格式错误"}")
+            val bootstrap =
+                defaultStorageBootstrap(context)
+                    .put("last_sync_error", "读取储存引导文件失败，已回退到应用私有目录：${error.message ?: "格式错误"}")
             writeStorageBootstrap(context, bootstrap)
             bootstrap
         }
@@ -87,17 +98,38 @@ object AndroidStorageState {
     fun normalizeStorageBootstrap(context: Context, source: JSONObject): JSONObject {
         return defaultStorageBootstrap(context)
             .put("backend", STORAGE_BACKEND_PRIVATE)
-            .put("display_name", source.optString("display_name", source.optString("displayName", "")))
-            .put("last_sync_at", source.optString("last_sync_at", source.optString("lastSyncAt", "")))
-            .put("last_sync_error", source.optString("last_sync_error", source.optString("lastSyncError", "")))
-            .put("permission_ok", source.optBoolean("permission_ok", source.optBoolean("permissionOk", true)))
-            .put("portable_mode", source.optBoolean("portable_mode", source.optBoolean("portableMode", false)))
+            .put(
+                "display_name",
+                source.optString("display_name", source.optString("displayName", "")),
+            )
+            .put(
+                "last_sync_at",
+                source.optString("last_sync_at", source.optString("lastSyncAt", "")),
+            )
+            .put(
+                "last_sync_error",
+                source.optString("last_sync_error", source.optString("lastSyncError", "")),
+            )
+            .put(
+                "permission_ok",
+                source.optBoolean("permission_ok", source.optBoolean("permissionOk", true)),
+            )
+            .put(
+                "portable_mode",
+                source.optBoolean("portable_mode", source.optBoolean("portableMode", false)),
+            )
             .put("schema_version", STORAGE_BOOTSTRAP_SCHEMA)
-            .put("setup_completed", source.optBoolean("setup_completed", source.optBoolean("setupCompleted", true)))
+            .put(
+                "setup_completed",
+                source.optBoolean("setup_completed", source.optBoolean("setupCompleted", true)),
+            )
             .put("storage_dir", defaultRuntimeDir(context).absolutePath)
             .put("storage_uri", "")
             .putLegacyMigration(source)
-            .put("updated_at", source.optString("updated_at", source.optString("updatedAt", nowRFC3339UTC())))
+            .put(
+                "updated_at",
+                source.optString("updated_at", source.optString("updatedAt", nowRFC3339UTC())),
+            )
     }
 
     @JvmStatic
@@ -141,13 +173,21 @@ object AndroidStorageState {
             )
             mergeMigrationResult(
                 migration,
-                migrateLegacySafMirrorIfNeeded(context, bootstrap, storageMirrorDir(context), defaultDir),
+                migrateLegacySafMirrorIfNeeded(
+                    context,
+                    bootstrap,
+                    storageMirrorDir(context),
+                    defaultDir,
+                ),
             )
         }
         if (migration.attempted) {
             bootstrap.put(LEGACY_MIRROR_MIGRATION_ATTEMPTED, true)
             bootstrap.put(LEGACY_MIRROR_MIGRATION_COMPLETED, migration.completed)
-            bootstrap.put(LEGACY_MIRROR_MIGRATION_ERROR, AndroidStorageMigration.joinMessages(migration.failed))
+            bootstrap.put(
+                LEGACY_MIRROR_MIGRATION_ERROR,
+                AndroidStorageMigration.joinMessages(migration.failed),
+            )
         }
         bootstrap.put("backend", STORAGE_BACKEND_PRIVATE)
         bootstrap.put("last_sync_at", "")
@@ -191,8 +231,14 @@ object AndroidStorageState {
         status.put("health", health)
         status.put("last_sync_at", "")
         status.put("last_sync_error", "")
-        status.put("legacy_storage_mirror_migration_attempted", bootstrap.optBoolean(LEGACY_MIRROR_MIGRATION_ATTEMPTED, false))
-        status.put("legacy_storage_mirror_migration_completed", bootstrap.optBoolean(LEGACY_MIRROR_MIGRATION_COMPLETED, false))
+        status.put(
+            "legacy_storage_mirror_migration_attempted",
+            bootstrap.optBoolean(LEGACY_MIRROR_MIGRATION_ATTEMPTED, false),
+        )
+        status.put(
+            "legacy_storage_mirror_migration_completed",
+            bootstrap.optBoolean(LEGACY_MIRROR_MIGRATION_COMPLETED, false),
+        )
         status.put("legacy_storage_mirror_migration_error", migrationError)
         status.put("log_uri", "")
         status.put("permission_ok", true)
@@ -235,9 +281,10 @@ object AndroidStorageState {
         }
         val legacyBackend = bootstrap.optString(LEGACY_BACKEND_FIELD, "").trim()
         val legacyStorageURI = bootstrap.optString(LEGACY_STORAGE_URI_FIELD, "").trim()
-        if (legacyBackend != STORAGE_BACKEND_SAF_MIRROR &&
-            legacyStorageURI.isEmpty() &&
-            !AndroidStorageMigration.hasKnownData(mirrorDir)
+        if (
+            legacyBackend != STORAGE_BACKEND_SAF_MIRROR &&
+                legacyStorageURI.isEmpty() &&
+                !AndroidStorageMigration.hasKnownData(mirrorDir)
         ) {
             return AndroidStorageMigration.LegacyMirrorMigrationResult()
         }

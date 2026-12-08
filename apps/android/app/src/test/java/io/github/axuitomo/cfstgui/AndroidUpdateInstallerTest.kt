@@ -15,7 +15,10 @@ import org.robolectric.annotation.Config
 class AndroidUpdateInstallerTest {
     @Test
     fun safePackageFileNameSanitizesReleaseAssetName() {
-        assertEquals("unsafe_name_.bin.apk", AndroidUpdateInstaller.safePackageFileName("../unsafe name?.bin"))
+        assertEquals(
+            "unsafe_name_.bin.apk",
+            AndroidUpdateInstaller.safePackageFileName("../unsafe name?.bin"),
+        )
         assertEquals("cfst-gui-android-release.apk", AndroidUpdateInstaller.safePackageFileName(""))
     }
 
@@ -38,19 +41,30 @@ class AndroidUpdateInstallerTest {
     fun fileProviderAuthorityUsesApplicationPackage() {
         val context = RuntimeEnvironment.getApplication()
 
-        assertEquals(context.packageName + ".fileprovider", AndroidUpdateInstaller.fileProviderAuthority(context))
+        assertEquals(
+            context.packageName + ".fileprovider",
+            AndroidUpdateInstaller.fileProviderAuthority(context),
+        )
     }
 
     @Test
     fun installIntentForUriUsesApkMimeTypeAndGrantsReadAccess() {
-        val apkUri = Uri.parse("content://io.github.axuitomo.cfstgui.fileprovider/update_downloads/cfst-gui-android-release.apk")
+        val apkUri =
+            Uri.parse(
+                "content://io.github.axuitomo.cfstgui.fileprovider/update_downloads/cfst-gui-android-release.apk",
+            )
 
         val intent = AndroidUpdateInstaller.installIntentForUri(apkUri)
 
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals("application/vnd.android.package-archive", intent.type)
         assertEquals(apkUri, intent.data)
-        assertTrue(hasFlags(intent.flags, Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        assertTrue(
+            hasFlags(
+                intent.flags,
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            ),
+        )
     }
 
     private fun hasFlags(actualFlags: Int, expectedFlags: Int): Boolean {

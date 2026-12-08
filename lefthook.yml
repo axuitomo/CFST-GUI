@@ -1,0 +1,27 @@
+# Lefthook Git hooks configuration (cross-platform replacement for .githooks/pre-commit).
+# Install locally with: pnpm hooks:install
+
+pre-commit:
+  parallel: true
+  commands:
+    go-shared-core-boundary:
+      glob: "*.go"
+      run: >
+        go test ./internal/kernel/appcore/ -count=1
+        -run "TestSharedCorePackagesDoNotTransitivelyImportPlatform|TestSharedInternalPackagesDoNotImportPlatformAdapters|TestPlatformInvokeDoesNotReimplementSharedCommands"
+
+    frontend-platform-boundary:
+      glob: "packages/frontend/src/**/*.{ts,js,vue}"
+      run: node scripts/checks/frontend-boundary.mjs
+
+    frontend-vapor-mode:
+      glob: "packages/frontend/**/*.{ts,js,vue,json}"
+      run: node scripts/checks/vapor-mode.mjs
+
+    no-string-code:
+      glob: "{packages/frontend/src/**/*.{ts,js,vue},*.go,internal/**/*.go,apps/**/*.go,scripts/build/*.sh}"
+      run: node scripts/checks/no-string-code.mjs
+
+    dns-provider-kinds:
+      glob: "{internal/kernel/*/dns*,packages/frontend/src/lib/dns*,packages/frontend/src/lib/bridge*}"
+      run: node scripts/checks/dns-provider-kinds.mjs

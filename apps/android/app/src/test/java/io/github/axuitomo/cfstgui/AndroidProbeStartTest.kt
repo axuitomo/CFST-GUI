@@ -19,15 +19,17 @@ class AndroidProbeStartTest {
     fun alreadyRunningReturnsCompatibleCommandWithoutStartingService() {
         val starter = RecordingStarter(false)
 
-        val command = JSONObject(
-            AndroidProbeStart.startProbe(
-                RuntimeEnvironment.getApplication(),
-                "{\"task_id\":\"ignored\"}",
-                "task-1",
-                AndroidProbeStart.StartGate { false },
-                starter,
-            ).toString(),
-        )
+        val command =
+            JSONObject(
+                AndroidProbeStart.startProbe(
+                        RuntimeEnvironment.getApplication(),
+                        "{\"task_id\":\"ignored\"}",
+                        "task-1",
+                        AndroidProbeStart.StartGate { false },
+                        starter,
+                    )
+                    .toString(),
+            )
 
         assertEquals("PROBE_ALREADY_RUNNING", command.getString("code"))
         assertFalse(command.getBoolean("ok"))
@@ -40,19 +42,24 @@ class AndroidProbeStartTest {
     fun acceptedStartInjectsAndroidExportUriAndStartsForegroundService() {
         val context = RuntimeEnvironment.getApplication()
         val starter = RecordingStarter(false)
-        val targetUri = "content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcfst"
+        val targetUri =
+            "content://com.android.externalstorage.documents/tree/primary%3ADownload%2Fcfst"
         val payload = "{\"config\":{\"export\":{\"targetUri\":\"$targetUri\"}}}"
 
-        val command = JSONObject(
-            AndroidProbeStart.startProbe(
-                context,
-                payload,
-                "task-2",
-                AndroidProbeStart.StartGate { true },
-                AndroidProbeStart.ExportTargetValidator { _, exportURI -> assertEquals(targetUri, exportURI) },
-                starter,
-            ).toString(),
-        )
+        val command =
+            JSONObject(
+                AndroidProbeStart.startProbe(
+                        context,
+                        payload,
+                        "task-2",
+                        AndroidProbeStart.StartGate { true },
+                        AndroidProbeStart.ExportTargetValidator { _, exportURI ->
+                            assertEquals(targetUri, exportURI)
+                        },
+                        starter,
+                    )
+                    .toString(),
+            )
 
         assertEquals("PROBE_ACCEPTED", command.getString("code"))
         assertTrue(command.getBoolean("ok"))
@@ -71,23 +78,25 @@ class AndroidProbeStartTest {
     fun startFailurePropagatesErrorAfterClearingQueuedStart() {
         val context = RuntimeEnvironment.getApplication()
 
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidProbeStart.startProbe(
-                context,
-                "{}",
-                "task-3",
-                AndroidProbeStart.StartGate { true },
-                AndroidProbeStart.ExportTargetValidator { _, _ -> },
-                AndroidProbeStart.ForegroundServiceStarter {
-                    throw IllegalStateException("boom")
-                },
-            )
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidProbeStart.startProbe(
+                    context,
+                    "{}",
+                    "task-3",
+                    AndroidProbeStart.StartGate { true },
+                    AndroidProbeStart.ExportTargetValidator { _, _ -> },
+                    AndroidProbeStart.ForegroundServiceStarter {
+                        throw IllegalStateException("boom")
+                    },
+                )
+            }
 
         assertEquals("boom", error.message)
     }
 
-    private class RecordingStarter(private val fail: Boolean) : AndroidProbeStart.ForegroundServiceStarter {
+    private class RecordingStarter(private val fail: Boolean) :
+        AndroidProbeStart.ForegroundServiceStarter {
         val intents: MutableList<Intent> = ArrayList()
 
         override fun startForegroundService(intent: Intent) {

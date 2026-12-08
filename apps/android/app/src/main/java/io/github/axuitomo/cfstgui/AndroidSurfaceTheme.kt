@@ -5,8 +5,8 @@ import android.content.res.Configuration
 import androidx.core.content.edit
 
 /**
- * 记住前端当前的主题（浅色 / 深色）及是否跟随系统，供启动窗口主题、Activity 窗口背景和 WebView 底色复用。
- * 跟随系统模式下直接按系统 uiMode 判定明暗，避免系统切换深浅色后冷启动或配置变更沿用过期缓存。
+ * 记住前端当前的主题（浅色 / 深色）及是否跟随系统，供启动窗口主题、Activity 窗口背景和 WebView 底色复用。 跟随系统模式下直接按系统 uiMode
+ * 判定明暗，避免系统切换深浅色后冷启动或配置变更沿用过期缓存。
  */
 object AndroidSurfaceTheme {
     private const val PREFS_NAME = "cfst_android_surface_theme"
@@ -15,12 +15,16 @@ object AndroidSurfaceTheme {
 
     @JvmStatic
     fun dark(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_DARK, false)
+        return context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DARK, false)
     }
 
     @JvmStatic
     fun followSystem(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_FOLLOW_SYSTEM, false)
+        return context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_FOLLOW_SYSTEM, false)
     }
 
     @JvmStatic

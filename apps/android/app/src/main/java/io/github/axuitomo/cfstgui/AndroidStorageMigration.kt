@@ -6,34 +6,30 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 object AndroidStorageMigration {
-    private val legacyMirrorRootFiles = arrayOf(
-        "cfip-log.txt",
-        "cloudflare-colo-locations.json",
-        "cloudflare-colos-ipv4.csv",
-        "cloudflare-colos-ipv6.csv",
-        "cloudflare-colos.csv",
-        "cloudflare-countries.json",
-        "local-ip-ranges.csv",
-        "mobile-config.json",
-        "source-profiles.json",
-    )
+    private val legacyMirrorRootFiles =
+        arrayOf(
+            "cfip-log.txt",
+            "cloudflare-colo-locations.json",
+            "cloudflare-colos-ipv4.csv",
+            "cloudflare-colos-ipv6.csv",
+            "cloudflare-colos.csv",
+            "cloudflare-countries.json",
+            "local-ip-ranges.csv",
+            "mobile-config.json",
+            "source-profiles.json",
+        )
     private val legacyMirrorRootDirectories = arrayOf("backups", "exports", "imports", "tasks")
 
     class LegacyMirrorMigrationResult {
-        @JvmField
-        var attempted = false
+        @JvmField var attempted = false
 
-        @JvmField
-        var completed = false
+        @JvmField var completed = false
 
-        @JvmField
-        val copied: MutableList<String> = ArrayList()
+        @JvmField val copied: MutableList<String> = ArrayList()
 
-        @JvmField
-        val failed: MutableList<String> = ArrayList()
+        @JvmField val failed: MutableList<String> = ArrayList()
 
-        @JvmField
-        val skipped: MutableList<String> = ArrayList()
+        @JvmField val skipped: MutableList<String> = ArrayList()
     }
 
     @JvmStatic
@@ -43,11 +39,12 @@ object AndroidStorageMigration {
         overwriteExisting: Boolean = true,
     ): LegacyMirrorMigrationResult {
         val result = LegacyMirrorMigrationResult()
-        if (mirrorDir == null ||
-            targetDir == null ||
-            !mirrorDir.isDirectory ||
-            sameCanonicalFile(mirrorDir, targetDir) ||
-            !hasKnownData(mirrorDir)
+        if (
+            mirrorDir == null ||
+                targetDir == null ||
+                !mirrorDir.isDirectory ||
+                sameCanonicalFile(mirrorDir, targetDir) ||
+                !hasKnownData(mirrorDir)
         ) {
             return result
         }
@@ -58,10 +55,22 @@ object AndroidStorageMigration {
             return result
         }
         for (name in legacyMirrorRootFiles) {
-            copyLegacyMirrorEntry(File(mirrorDir, name), File(targetDir, name), name, overwriteExisting, result)
+            copyLegacyMirrorEntry(
+                File(mirrorDir, name),
+                File(targetDir, name),
+                name,
+                overwriteExisting,
+                result,
+            )
         }
         for (name in legacyMirrorRootDirectories) {
-            copyLegacyMirrorEntry(File(mirrorDir, name), File(targetDir, name), name, overwriteExisting, result)
+            copyLegacyMirrorEntry(
+                File(mirrorDir, name),
+                File(targetDir, name),
+                name,
+                overwriteExisting,
+                result,
+            )
         }
         result.completed = result.failed.isEmpty()
         return result
@@ -129,7 +138,13 @@ object AndroidStorageMigration {
                 return
             }
             for (child in children) {
-                copyLegacyMirrorEntry(child, File(target, child.name), "$relativePath/${child.name}", overwriteExisting, result)
+                copyLegacyMirrorEntry(
+                    child,
+                    File(target, child.name),
+                    "$relativePath/${child.name}",
+                    overwriteExisting,
+                    result,
+                )
             }
             return
         }
@@ -156,7 +171,12 @@ object AndroidStorageMigration {
         try {
             Files.copy(source.toPath(), temporary.toPath(), StandardCopyOption.REPLACE_EXISTING)
             try {
-                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                Files.move(
+                    temporary.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }

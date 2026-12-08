@@ -83,6 +83,9 @@ class AndroidKeepAliveStateTest {
 
         assertTrue(AndroidKeepAliveState.supported())
         assertTrue(started)
-        assertEquals(AndroidKeepAliveForegroundService::class.java.name, intent.component?.className)
+        assertEquals(
+            AndroidKeepAliveForegroundService::class.java.name,
+            intent.component?.className,
+        )
     }
 }

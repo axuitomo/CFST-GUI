@@ -30,7 +30,7 @@ pnpm --dir packages/frontend dev
 
 ## 前端与验证
 
-前端命令可在仓库根目录通过 pnpm 脚本执行。当前前端工具链基线为 Node.js 26.12.1、pnpm 12.16.1、Vite 8.3、Tailwind CSS 4.3、TypeScript 6 API 和 `vue-tsc` 3；独立 `pnpm tsc:ts7` 使用 TypeScript 7.0.2 的 `tsc`。Tailwind 由 `@tailwindcss/vite` 接入，生产构建会刷新 `packages/frontend/dist` 中的 hashed assets。
+前端命令可在仓库根目录通过 pnpm 脚本执行。当前前端工具链基线为 Node.js 26.12.1、pnpm 12.16.1、Vite 8.4、Tailwind CSS 4.3、TypeScript 6 API 和 `vue-tsc` 3；独立 `pnpm tsc:ts7` 使用 TypeScript 7.0.2 的 `tsc`。Tailwind 由 `@tailwindcss/vite` 接入，生产构建会刷新 `packages/frontend/dist` 中的 hashed assets。
 
 在 Windows PowerShell 的仓库根目录运行 pnpm 脚本：
 
@@ -40,20 +40,24 @@ pnpm check:fast
 pnpm check:tests
 pnpm test
 pnpm lint
+pnpm lint:md
+pnpm lint:actions
+pnpm format:check
 pnpm typecheck
 pnpm build
 pnpm check:notices
+pnpm hooks:install
 & .\scripts\checks\gate.ps1
 & .\scripts\checks\check.ps1
 & .\scripts\checks\lint.ps1
 & .\scripts\checks\ci-local.ps1
 ```
 
-`gate.ps1`（`pnpm gate`）仅校验零网络、高置信核心不变量（边界、Vapor、no-string-code、DNS kind 一致性、类型与 `go vet`），与测试执行解耦；`pnpm check:tests`（即 `check.ps1 -TestsOnly`）仅运行 Go、适配层、前端单测和 Probe Worker 测试；`check.ps1` 执行全量不变量、全套测试与单次生产构建；`lint.ps1` 执行 `go vet`、`golangci-lint`（errcheck/staticcheck/ineffassign/unused/revive/goimports）、shellcheck（>=0.10.0，与 CI 同版本线，旧版本由 `doctor.sh` 报 mismatch）、`actionlint`、前端 Oxlint、stylelint、markdownlint、根级 Oxlint 和 Android ktlint/detekt（`ktlintMainSourceSetCheck` + `detektDebug` + `detektDebugUnitTest`）；`ci-local.ps1` 组合格式、lint、功能测试与生成物一致性检查，外网依赖审计默认拆出（可通过 `-IncludeAudit` 或 `.github/workflows/security-audit.yml` 独立触发）。`pnpm check:notices` 需要先生成 `packages/frontend/dist`（即先执行 `pnpm build`），用于依赖变化后校验 `THIRD-PARTY-NOTICES.md` 是否过期；CI 的 Windows 兼容任务会在前端构建后执行同一检查。运行前先确认 `node --version` 和 `pnpm --version` 可用；仓库不要求 WSL，跨平台环境仍可使用同名 `.sh` 脚本。
+`gate.ps1`（`pnpm gate`）仅校验零网络、高置信核心不变量（边界、Vapor、no-string-code、DNS kind 一致性、类型与 `go vet`），与测试执行解耦；`pnpm check:tests`（即 `check.ps1 -TestsOnly`）仅运行 Go、适配层、前端单测和 Probe Worker 测试；`check.ps1` 执行全量不变量、全套测试与单次生产构建；`lint.ps1` 执行 `go vet`、`golangci-lint`（errcheck/staticcheck/ineffassign/unused/revive/goimports）、shellcheck（>=0.10.0，与 CI 同版本线，旧版本由 `doctor.sh` 报 mismatch）、`actionlint`、`zizmor`（GitHub Actions 安全审计）、前端 Oxlint、`rumdl`（Markdown 校验）、根级 Oxlint 和 Android ktfmt/ktlint/detekt（`ktfmtCheck` + `ktlintMainSourceSetCheck` + `ktlintTestSourceSetCheck` + `detektDebug` + `detektDebugUnitTest`）；`ci-local.ps1` 组合格式、lint、功能测试与生成物一致性检查，外网依赖审计默认拆出（可通过 `-IncludeAudit` 或 `.github/workflows/security-audit.yml` 独立触发）。本地统一工具链版本声明在 `mise.toml`（与 CI `.github/actions/quality-gate/action.yml` 对齐），Git pre-commit 钩子可通过 `pnpm hooks:install`（`lefthook.yml`）安装。`pnpm check:notices` 需要先生成 `packages/frontend/dist`（即先执行 `pnpm build`），用于依赖变化后校验 `THIRD-PARTY-NOTICES.md` 是否过期；CI 的 Windows 兼容任务会在前端构建后执行同一检查。运行前先确认 `node --version` 和 `pnpm --version` 可用；仓库不要求 WSL，跨平台环境仍可使用同名 `.sh` 脚本。
 
 `scripts/dev/audit.sh` / `audit.ps1` 的 `pnpm audit` 默认指向 `https://registry.npmjs.org` 的审计端点，因为 npmmirror 等镜像不实现该接口，会让门禁直接报错而不是执行审计；需要换端点时设置 `CFST_NPM_AUDIT_REGISTRY`，需要调整阻断级别时设置 `CFST_PNPM_AUDIT_LEVEL`（默认 `moderate`），跳过整段依赖审计时设置 `CFST_SKIP_AUDIT=1`。
 
-Android Kotlin 静态检查使用 detekt `2.0.0-alpha.6`（plugin id `dev.detekt`）。2.x 只在带类型解析的 variant 任务里运行需要绑定上下文的规则，因此 Kotlin 门禁固定跑 `detektDebug`（`src/main`）和 `detektDebugUnitTest`（`src/test`），两者各自维护 baseline：`apps/android/app/detekt-baseline-debug.xml` 与 `apps/android/app/detekt-baseline-debugUnitTest.xml`；规则覆盖 `apps/android/config/detekt/detekt.yml` 与 detekt 内置默认配置叠加，用于把 `MagicNumber` 恢复为“只豁免常量声明”的严格行为。
+Android Kotlin 静态检查使用 detekt `2.0.0-alpha.7`（plugin id `dev.detekt`）。2.x 只在带类型解析的 variant 任务里运行需要绑定上下文的规则，因此 Kotlin 门禁固定跑 `detektDebug`（`src/main`）和 `detektDebugUnitTest`（`src/test`），两者各自维护 baseline：`apps/android/app/detekt-baseline-debug.xml` 与 `apps/android/app/detekt-baseline-debugUnitTest.xml`；规则覆盖 `apps/android/config/detekt/detekt.yml` 与 detekt 内置默认配置叠加，用于把 `MagicNumber` 恢复为“只豁免常量声明”的严格行为。
 
 Go 侧测试在仓库根目录执行：
 

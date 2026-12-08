@@ -17,7 +17,11 @@ import org.robolectric.shadows.ShadowBuild
 class AndroidBatterySettingsTest {
     @Test
     fun settingsModeOpensBatteryOptimizationSettings() {
-        val intent = AndroidBatterySettings.settingsIntent(TestContext("io.github.axuitomo.cfstgui"), "settings")
+        val intent =
+            AndroidBatterySettings.settingsIntent(
+                TestContext("io.github.axuitomo.cfstgui"),
+                "settings",
+            )
 
         assertEquals(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, intent.action)
         assertTrue(hasFlags(intent.flags, Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -25,7 +29,11 @@ class AndroidBatterySettingsTest {
 
     @Test
     fun requestModeTargetsCurrentPackage() {
-        val intent = AndroidBatterySettings.settingsIntent(TestContext("io.github.axuitomo.cfstgui"), "request")
+        val intent =
+            AndroidBatterySettings.settingsIntent(
+                TestContext("io.github.axuitomo.cfstgui"),
+                "request",
+            )
 
         assertEquals(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, intent.action)
         assertEquals("package:io.github.axuitomo.cfstgui", intent.dataString)
@@ -33,7 +41,11 @@ class AndroidBatterySettingsTest {
 
     @Test
     fun detailsModeTargetsApplicationDetails() {
-        val intent = AndroidBatterySettings.settingsIntent(TestContext("io.github.axuitomo.cfstgui"), "details")
+        val intent =
+            AndroidBatterySettings.settingsIntent(
+                TestContext("io.github.axuitomo.cfstgui"),
+                "details",
+            )
 
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
         assertEquals("package:io.github.axuitomo.cfstgui", intent.dataString)
@@ -57,7 +69,11 @@ class AndroidBatterySettingsTest {
         ShadowBuild.setManufacturer("xiaomi")
         val starter = RecordingStarter(true)
 
-        AndroidBatterySettings.openSettings(TestContext("io.github.axuitomo.cfstgui"), "settings", starter)
+        AndroidBatterySettings.openSettings(
+            TestContext("io.github.axuitomo.cfstgui"),
+            "settings",
+            starter,
+        )
 
         assertEquals(1, starter.intents.size)
         assertEquals(
@@ -72,15 +88,25 @@ class AndroidBatterySettingsTest {
         ShadowBuild.setManufacturer("xiaomi")
         val starter = RecordingStarter(false, false, true)
 
-        AndroidBatterySettings.openSettings(TestContext("io.github.axuitomo.cfstgui"), "settings", starter)
+        AndroidBatterySettings.openSettings(
+            TestContext("io.github.axuitomo.cfstgui"),
+            "settings",
+            starter,
+        )
 
         assertEquals(3, starter.intents.size)
         assertEquals(
             "com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity",
             requireNotNull(starter.intents[0].component).flattenToString(),
         )
-        assertEquals("com.miui.securitycenter/com.miui.powercenter.PowerSettings", requireNotNull(starter.intents[1].component).flattenToString())
-        assertEquals(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, starter.intents[2].action)
+        assertEquals(
+            "com.miui.securitycenter/com.miui.powercenter.PowerSettings",
+            requireNotNull(starter.intents[1].component).flattenToString(),
+        )
+        assertEquals(
+            Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+            starter.intents[2].action,
+        )
     }
 
     @Test
@@ -88,9 +114,14 @@ class AndroidBatterySettingsTest {
         ShadowBuild.setManufacturer("")
         val starter = RecordingStarter(false)
 
-        val error = assertThrows(IllegalStateException::class.java) {
-            AndroidBatterySettings.openSettings(TestContext("io.github.axuitomo.cfstgui"), "details", starter)
-        }
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                AndroidBatterySettings.openSettings(
+                    TestContext("io.github.axuitomo.cfstgui"),
+                    "details",
+                    starter,
+                )
+            }
 
         assertEquals("系统无法打开省电策略设置。", error.message)
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, starter.intents[0].action)

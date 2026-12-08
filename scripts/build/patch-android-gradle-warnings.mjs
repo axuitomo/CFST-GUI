@@ -7,7 +7,7 @@ const rootDir = path.resolve(
   "..",
   "..",
 );
-const agpVersion = process.env.CFST_ANDROID_GRADLE_PLUGIN_VERSION || "9.5.1";
+const agpVersion = process.env.CFST_ANDROID_GRADLE_PLUGIN_VERSION || "9.5.3";
 const files = [
   "apps/android/app/capacitor.build.gradle",
   "apps/android/capacitor-cordova-android-plugins/build.gradle",

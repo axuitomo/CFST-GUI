@@ -11,7 +11,7 @@
 | Wails | `v3.2.0-nightly.20261205`（`wails3` CLI 与 Go 模块版本必须匹配） |
 | Node.js / pnpm | Node.js `26.12.1`、pnpm `12.16.1` |
 | 前端 | Vue 3、Vite 8、Tailwind CSS 4、TypeScript 6，脚本在 `packages/frontend/package.json` |
-| Android | Capacitor `8.6.2`、Cordova Android `15.0.0`、gomobile、AGP `9.5.1`、Gradle `9.9.1`、AGP 9 内置 Kotlin（顶层 KGP classpath `2.4.21`）、Android SDK platform `android-37.0`、Build Tools `37.0.0`、cmdline-tools `20.0`、NDK `30.0.16248370` |
+| Android | Capacitor `9.1.1`、Cordova Android `15.1.0`、gomobile、AGP `9.5.3`、Gradle `9.9.3`、AGP 9 内置 Kotlin（顶层 KGP classpath `2.5.0`）、Android SDK platform `android-37.0`、Build Tools `37.0.0`、cmdline-tools `20.0`、NDK `30.0.16248370` |
 | JDK | Android 构建要求 JDK 25（当前验证环境为 `25.0.4.1`）；Gradle JVM 和 Android 子项目 compile options 都以 Java 25 bytecode 为发布基线 |
 
 除非本表或对应构建文件明确要求精确版本，开发机和 CI 使用的环境版本不得低于上述基线；升级版本还必须满足仓库锁文件、插件和目标平台的兼容性要求。Wails 当前用 `3.2.0` 线的夜版（`v3.2.0-nightly.<日期>`）：夜版之间可能带 API 或 CLI 参数变化，必须按仓库钉住的这一个版本判定，不能凭语义版本号认为“更高的数字就更安全”，也不要跨日期混用 Go 模块、`wails3` CLI 和 `@wailsio/runtime` 三端版本。
@@ -37,7 +37,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
 pnpm --dir packages/frontend install
 ```
 
-前端样式由 Tailwind CSS 4 通过 `@tailwindcss/vite` 接入 Vite 8；`packages/frontend/src/styles.css` 使用 `@import "tailwindcss"` 和 `@config "../tailwind.config.cjs"`（不再使用 PostCSS/autoprefixer 配置）。`pnpm build` 会刷新 `packages/frontend/dist` 中的 hashed JS/CSS 资产，随后由桌面、WebUI 和 Android 构建复用。`packages/frontend/dist` 是构建产物、不入库（仅保留 `.gitkeep` 占位以保证 `//go:embed` 可编译），因此任何桌面/WebUI/Android 出货构建都必须先跑前端构建；漏构建会在启动时直接报错提示先 `pnpm --dir packages/frontend build`，不会回退到旧界面。静态资源对 `index.html` 下发 `no-cache`、对带 hash 的 `assets/*` 下发 `immutable`，避免覆盖安装后读到旧缓存；WebUI 还会对文本类资源（`.js`/`.css`/`.html`/`.svg`/`.json` 等）做 gzip，主 bundle 从约 789 KB 压到约 216 KB，手机与局域网访问走的正是这条路径。Range 请求与非文本资源不压缩，桌面端的资源由 Wails 自己的资源服务提供、不受影响。
+前端样式由 Tailwind CSS 4 通过 `@tailwindcss/vite` 接入 Vite 8；`packages/frontend/src/styles.css` 使用 `@import "tailwindcss"` 与原生 `@theme` 定义主题变量（不再使用 `tailwind.config.cjs` 与 PostCSS/autoprefixer 配置）。`pnpm build` 会刷新 `packages/frontend/dist` 中的 hashed JS/CSS 资产，随后由桌面、WebUI 和 Android 构建复用。`packages/frontend/dist` 是构建产物、不入库（仅保留 `.gitkeep` 占位以保证 `//go:embed` 可编译），因此任何桌面/WebUI/Android 出货构建都必须先跑前端构建；漏构建会在启动时直接报错提示先 `pnpm --dir packages/frontend build`，不会回退到旧界面。静态资源对 `index.html` 下发 `no-cache`、对带 hash 的 `assets/*` 下发 `immutable`，避免覆盖安装后读到旧缓存；WebUI 还会对文本类资源（`.js`/`.css`/`.html`/`.svg`/`.json` 等）做 gzip，主 bundle 从约 789 KB 压到约 216 KB，手机与局域网访问走的正是这条路径。Range 请求与非文本资源不压缩，桌面端的资源由 Wails 自己的资源服务提供、不受影响。
 
 启动桌面开发模式：
 
@@ -274,7 +274,7 @@ docker run --rm \
 安装 gomobile：
 
 ```powershell
-go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
+go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
 gomobile init
 ```
 
@@ -318,9 +318,9 @@ Release 构建在复制发布资产前运行 `scripts/checks/verify-android-rele
 
 Android 新配置默认开启探测调试日志，已有配置中明确关闭日志的设置会保留。主 Release 和 Android Release Resubmit 工作流将 Debug APK 单独上传到 `android-debug` CI artifact；GitHub Release 和自动更新使用 Release APK。Debug APK 可附加调试，但使用 debug 签名，不能覆盖正式签名的同包名应用。下载及安装说明见 [Android 构建产物](../mobile/android-mobile.md#outputs)。
 
-Android 发布基线固定为 Capacitor `8.6.2`、Cordova Android `15.0.0`、AGP `9.5.1`、Gradle `9.9.1`、AGP 9 内置 Kotlin（顶层 KGP classpath 固定 `2.4.21`）、SDK platform `android-37.0`、Build Tools `37.0.0`、cmdline-tools `20.0` 和 NDK `30.0.16248370`。`apps/android/build.gradle` 会强制校验当前 Gradle JVM 是 JDK 25，并通过顶层 `subprojects` 配置把 Android 子项目 compile options 统一覆盖为 Java 25 bytecode；`app/build.gradle` 不再显式应用 `org.jetbrains.kotlin.android`。`app/capacitor.build.gradle` 等带有 “DO NOT EDIT” 注释的文件由 `pnpm exec cap sync android` 生成，如果模板默认值写 Java 21，不手工编辑生成文件，以顶层覆盖保持一致。
+Android 发布基线固定为 Capacitor `9.1.1`、Cordova Android `15.1.0`、AGP `9.5.3`、Gradle `9.9.3`、AGP 9 内置 Kotlin（顶层 KGP classpath 固定 `2.5.0`）、SDK platform `android-37.0`、Build Tools `37.0.0`、cmdline-tools `20.0` 和 NDK `30.0.16248370`。`apps/android/build.gradle` 会强制校验当前 Gradle JVM 是 JDK 25，并通过顶层 `subprojects` 配置把 Android 子项目 compile options 统一覆盖为 Java 25 bytecode；`app/build.gradle` 不再显式应用 `org.jetbrains.kotlin.android`。`app/capacitor.build.gradle` 等带有 “DO NOT EDIT” 注释的文件由 `pnpm exec cap sync android` 生成，如果模板默认值写 Java 21，不手工编辑生成文件，以顶层覆盖保持一致。
 
-AndroidX 依赖按最新稳定更新；`androidx.core` 升到 `1.19.0`，因此 compile SDK 同步升到 `android-37.0`。本地 Android SDK 需要安装 `cmdline-tools;latest`、`platforms;android-37.0`、`build-tools;37.0.0` 和 `ndk;30.0.16248370` 后再运行 Android 构建。
+AndroidX 依赖按最新稳定更新；`androidx.core` 升到 `1.19.1`，因此 compile SDK 同步升到 `android-37.0`。本地 Android SDK 需要安装 `cmdline-tools;latest`、`platforms;android-37.0`、`build-tools;37.0.0` 和 `ndk;30.0.16248370` 后再运行 Android 构建。
 
 Android 原生代码位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/`，当前以 Kotlin 为唯一主语言；`CfstPlugin.kt` 保持 Capacitor plugin 入口，具体能力拆分到 `Android*` Kotlin 文件并由 `src/test` 下的 Kotlin 单元测试覆盖。
 

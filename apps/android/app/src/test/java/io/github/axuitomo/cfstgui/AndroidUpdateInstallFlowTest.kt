@@ -3,6 +3,7 @@ package io.github.axuitomo.cfstgui
 import android.content.Context
 import android.net.Uri
 import com.getcapacitor.JSObject
+import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -23,16 +23,18 @@ class AndroidUpdateInstallFlowTest {
         val installer = RecordingInstaller()
         val cleanup = RecordingCleanup()
 
-        val command = JSONObject(
-            AndroidUpdateInstallFlow.commandForDownloadAndInstall(
-                RuntimeEnvironment.getApplication(),
-                "1.8.2",
-                { payload(false, "", "", "") },
-                downloader,
-                installer,
-                cleanup,
-            ).toString(),
-        )
+        val command =
+            JSONObject(
+                AndroidUpdateInstallFlow.commandForDownloadAndInstall(
+                        RuntimeEnvironment.getApplication(),
+                        "1.8.2",
+                        { payload(false, "", "", "") },
+                        downloader,
+                        installer,
+                        cleanup,
+                    )
+                    .toString(),
+            )
 
         assertEquals("UPDATE_NOT_AVAILABLE", command.getString("code"))
         assertTrue(command.getBoolean("ok"))
@@ -50,16 +52,25 @@ class AndroidUpdateInstallFlowTest {
         val installer = RecordingInstaller()
         val cleanup = RecordingCleanup()
 
-        val command = JSONObject(
-            AndroidUpdateInstallFlow.commandForDownloadAndInstall(
-                context,
-                "1.8.2",
-                { payload(true, "cfst-gui-android-release.apk", "https://example.test/app.apk", sha256) },
-                downloader,
-                installer,
-                cleanup,
-            ).toString(),
-        )
+        val command =
+            JSONObject(
+                AndroidUpdateInstallFlow.commandForDownloadAndInstall(
+                        context,
+                        "1.8.2",
+                        {
+                            payload(
+                                true,
+                                "cfst-gui-android-release.apk",
+                                "https://example.test/app.apk",
+                                sha256,
+                            )
+                        },
+                        downloader,
+                        installer,
+                        cleanup,
+                    )
+                    .toString(),
+            )
         val data = command.getJSONObject("data")
 
         assertEquals("UPDATE_INSTALL_READY", command.getString("code"))
@@ -72,8 +83,16 @@ class AndroidUpdateInstallFlowTest {
         assertEquals(sha256, downloader.expectedSHA256)
         assertEquals("1.8.2", downloader.appVersion)
         assertEquals("cfst-gui-android-release.apk", downloader.fileName)
-        assertEquals(Uri.parse("content://io.github.axuitomo.cfstgui.fileprovider/update_downloads/cfst-gui-android-release.apk"), installer.uri)
-        assertEquals(File(context.filesDir, "update_downloads/cfst-gui-android-release.apk"), cleanup.updatePackage.file)
+        assertEquals(
+            Uri.parse(
+                "content://io.github.axuitomo.cfstgui.fileprovider/update_downloads/cfst-gui-android-release.apk",
+            ),
+            installer.uri,
+        )
+        assertEquals(
+            File(context.filesDir, "update_downloads/cfst-gui-android-release.apk"),
+            cleanup.updatePackage.file,
+        )
     }
 
     @Test
@@ -83,9 +102,12 @@ class AndroidUpdateInstallFlowTest {
         val cleanup = RecordingCleanup()
         org.junit.Assert.assertThrows(IllegalStateException::class.java) {
             AndroidUpdateInstallFlow.commandForDownloadAndInstall(
-                RuntimeEnvironment.getApplication(), "1.8.2",
+                RuntimeEnvironment.getApplication(),
+                "1.8.2",
                 { payload(true, "app.apk", "https://example.test/app.apk", "") },
-                downloader, installer, cleanup,
+                downloader,
+                installer,
+                cleanup,
             )
         }
         assertEquals(0, downloader.calls)
@@ -102,19 +124,28 @@ class AndroidUpdateInstallFlowTest {
         val cleanup = RecordingCleanup()
         var settingsOpened = 0
 
-        val command = JSONObject(
-            AndroidUpdateInstallFlow.commandForDownloadAndInstall(
-                context,
-                "1.8.2",
-                { payload(true, "cfst-gui-android-release.apk", "https://example.test/app.apk", sha256) },
-                downloader,
-                installer,
-                cleanup,
-                { false },
-                { true },
-                { settingsOpened++ },
-            ).toString(),
-        )
+        val command =
+            JSONObject(
+                AndroidUpdateInstallFlow.commandForDownloadAndInstall(
+                        context,
+                        "1.8.2",
+                        {
+                            payload(
+                                true,
+                                "cfst-gui-android-release.apk",
+                                "https://example.test/app.apk",
+                                sha256,
+                            )
+                        },
+                        downloader,
+                        installer,
+                        cleanup,
+                        { false },
+                        { true },
+                        { settingsOpened++ },
+                    )
+                    .toString(),
+            )
         val data = command.getJSONObject("data")
 
         assertEquals("UPDATE_INSTALL_READY", command.getString("code"))
@@ -133,19 +164,28 @@ class AndroidUpdateInstallFlowTest {
         val installer = RecordingInstaller()
         val cleanup = RecordingCleanup()
 
-        val command = JSONObject(
-            AndroidUpdateInstallFlow.commandForDownloadAndInstall(
-                context,
-                "1.8.2",
-                { payload(true, "cfst-gui-android-release.apk", "https://example.test/app.apk", sha256) },
-                downloader,
-                installer,
-                cleanup,
-                { true },
-                { false },
-                { },
-            ).toString(),
-        )
+        val command =
+            JSONObject(
+                AndroidUpdateInstallFlow.commandForDownloadAndInstall(
+                        context,
+                        "1.8.2",
+                        {
+                            payload(
+                                true,
+                                "cfst-gui-android-release.apk",
+                                "https://example.test/app.apk",
+                                sha256,
+                            )
+                        },
+                        downloader,
+                        installer,
+                        cleanup,
+                        { true },
+                        { false },
+                        {},
+                    )
+                    .toString(),
+            )
         val data = command.getJSONObject("data")
 
         assertEquals("UPDATE_INSTALL_READY", command.getString("code"))
@@ -155,7 +195,12 @@ class AndroidUpdateInstallFlowTest {
         AndroidUpdateInstaller.clearPendingInstall(context)
     }
 
-    private fun payload(updateAvailable: Boolean, assetName: String, downloadURL: String, sha256: String): JSObject {
+    private fun payload(
+        updateAvailable: Boolean,
+        assetName: String,
+        downloadURL: String,
+        sha256: String,
+    ): JSObject {
         val payload = JSObject()
         payload.put("update_available", updateAvailable)
         payload.put("asset_name", assetName)
@@ -185,7 +230,9 @@ class AndroidUpdateInstallFlowTest {
             this.appVersion = appVersion
             return AndroidUpdateDownloads.DownloadedUpdatePackage(
                 File(context.filesDir, "update_downloads/$fileName"),
-                Uri.parse("content://io.github.axuitomo.cfstgui.fileprovider/update_downloads/$fileName"),
+                Uri.parse(
+                    "content://io.github.axuitomo.cfstgui.fileprovider/update_downloads/$fileName",
+                ),
                 fileName,
                 AndroidUpdateInstaller.displayDownloadPath(fileName),
             )
@@ -206,7 +253,10 @@ class AndroidUpdateInstallFlowTest {
         var calls = 0
         lateinit var updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage
 
-        override fun schedule(context: Context, updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage) {
+        override fun schedule(
+            context: Context,
+            updatePackage: AndroidUpdateDownloads.DownloadedUpdatePackage,
+        ) {
             calls++
             this.updatePackage = updatePackage
         }

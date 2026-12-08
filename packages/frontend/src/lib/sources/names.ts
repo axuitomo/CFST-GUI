@@ -157,6 +157,7 @@ const hasAnyToken = (parts: ParsedSourceUrl, tokens: string[]) => tokens.some((t
 const lastStem = (parts: ParsedSourceUrl) => (parts.pathParts[parts.pathParts.length - 1] || "").replace(/\.[a-z0-9]{1,8}$/i, "").toLowerCase();
 const joinName = (base: string, suffix?: string) => (suffix ? `${base} ${suffix}` : base);
 const isBestCfHost = (hostname: string) => hostname === "bestcf.pages.dev" || hostname === "bestcf.eu.cc";
+const isHostOrSubdomain = (hostname: string, domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
 
 function queryParam(parts: ParsedSourceUrl, key: string): string {
   for (const [k, v] of parts.searchParams.entries()) {
@@ -224,8 +225,8 @@ function detectSpecialSourceName(parts: ParsedSourceUrl): string {
     if (topMatch) return joinName(`VPS789 TOP${topMatch[1]}`, topMatch[2]);
     return "VPS789";
   }
-  if (hostname.endsWith("wetest.vip")) return "微测";
-  if (hostname.endsWith("uouin.com")) return "麒麟";
+  if (isHostOrSubdomain(hostname, "wetest.vip")) return "微测";
+  if (isHostOrSubdomain(hostname, "uouin.com")) return "麒麟";
   if (hasAnyToken(parts, ["gslege"])) {
     if (stem === "cfxyz") return "Gslege 测速";
     return joinName("Gslege", REGION_CODES.has(stem) ? stem.toUpperCase() : "");

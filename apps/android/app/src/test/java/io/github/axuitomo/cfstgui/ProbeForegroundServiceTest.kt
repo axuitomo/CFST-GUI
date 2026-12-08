@@ -3,6 +3,11 @@ package io.github.axuitomo.cfstgui
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -15,11 +20,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 // 常驻通知的阶段汇总行为:立即显示、作为第二行黏在后续进度/测速通知上、
 // 被下一段汇总替换、换任务时清空。事件走 CfstRuntime,与真机同一条分发路径。
@@ -30,7 +30,8 @@ class ProbeForegroundServiceTest {
     fun stageSummaryShowsFunnelWithStageTitle() {
         val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
         try {
-            val firstStagePayload = stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
+            val firstStagePayload =
+                stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
             emit("task-1", "probe.stage_summary", firstStagePayload)
 
             assertEquals("TCP测延迟汇总", lastTitle())
@@ -44,7 +45,8 @@ class ProbeForegroundServiceTest {
     fun stageSummarySticksAsSecondLineUntilTheNextSummary() {
         val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
         try {
-            val firstStagePayload = stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
+            val firstStagePayload =
+                stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
             emit("task-1", "probe.stage_summary", firstStagePayload)
             val firstSummary = lastText()
 
@@ -59,7 +61,8 @@ class ProbeForegroundServiceTest {
             assertEquals("1.1.1.1 当前 12.35 MB/s，均速 8.90 MB/s。\n上一阶段：$firstSummary", lastText())
 
             // 下一段汇总替换上一段,之后黏的是新汇总。
-            val nextStagePayload = stageSummaryPayload("stage2_trace", 2, 2, reasonEntry("状态码不匹配", 2), 3_000L)
+            val nextStagePayload =
+                stageSummaryPayload("stage2_trace", 2, 2, reasonEntry("状态码不匹配", 2), 3_000L)
             emit("task-1", "probe.stage_summary", nextStagePayload)
             val secondSummary = lastText()
             assertEquals("追踪探测汇总", lastTitle())
@@ -80,7 +83,8 @@ class ProbeForegroundServiceTest {
     fun newTaskDropsThePreviousStageSummary() {
         val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
         try {
-            val firstStagePayload = stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
+            val firstStagePayload =
+                stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
             emit("task-1", "probe.stage_summary", firstStagePayload)
 
             emit("task-2", "probe.progress", progressPayload("stage1_tcp"))
@@ -88,7 +92,8 @@ class ProbeForegroundServiceTest {
             assertFalse(lastText().contains("上一阶段"))
 
             // 新任务自己的汇总照常显示并黏住。
-            val taskTwoStagePayload = stageSummaryPayload("stage1_tcp", 1, 7, reasonEntry("TCP 无响应", 7), 9_000L)
+            val taskTwoStagePayload =
+                stageSummaryPayload("stage1_tcp", 1, 7, reasonEntry("TCP 无响应", 7), 9_000L)
             emit("task-2", "probe.stage_summary", taskTwoStagePayload)
             emit("task-2", "probe.speed", speedPayload())
             assertEquals(
@@ -110,34 +115,39 @@ class ProbeForegroundServiceTest {
         val invokedCommands = CopyOnWriteArrayList<Pair<String, String>>()
         val rearmedCount = CopyOnWriteArrayList<String>()
 
-        ProbeForegroundService.serviceRuntime = object : ProbeForegroundService.ServiceRuntime {
-            override fun hasRunningOrPausedTask(): Boolean = false
+        ProbeForegroundService.serviceRuntime =
+            object : ProbeForegroundService.ServiceRuntime {
+                override fun hasRunningOrPausedTask(): Boolean = false
 
-            override fun executor(): Executor = executor
+                override fun executor(): Executor = executor
 
-            override fun invoke(command: String, payloadJSON: String): String {
-                invokedCommands.add(command to payloadJSON)
-                if (command == "probe.run") {
-                    firstStarted.countDown()
-                    assertTrue(allowFinish.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
-                    return """{"ok":true,"task_id":"task-1",""" +
-                        """"data":{"android_export_status":"written","results":[]}}"""
+                override fun invoke(command: String, payloadJSON: String): String {
+                    invokedCommands.add(command to payloadJSON)
+                    if (command == "probe.run") {
+                        firstStarted.countDown()
+                        assertTrue(allowFinish.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                        return """{"ok":true,"task_id":"task-1",""" +
+                            """"data":{"android_export_status":"written","results":[]}}"""
+                    }
+                    return """{"ok":true}"""
                 }
-                return """{"ok":true}"""
+
+                override fun copyProbeExportToURI(
+                    context: Context,
+                    responseJSON: String,
+                    exportURI: String,
+                ): String = responseJSON
+
+                override fun emitSyntheticProbeEvent(
+                    taskId: String?,
+                    event: String,
+                    payload: JSONObject?,
+                ) = Unit
+
+                override fun scheduleFromStatus(context: Context, statusResponse: String) {
+                    rearmedCount.add(statusResponse)
+                }
             }
-
-            override fun copyProbeExportToURI(
-                context: Context,
-                responseJSON: String,
-                exportURI: String,
-            ): String = responseJSON
-
-            override fun emitSyntheticProbeEvent(taskId: String?, event: String, payload: JSONObject?) = Unit
-
-            override fun scheduleFromStatus(context: Context, statusResponse: String) {
-                rearmedCount.add(statusResponse)
-            }
-        }
 
         val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
         val service = controller.get()
@@ -184,8 +194,9 @@ class ProbeForegroundServiceTest {
 
             assertFalse(ProbeForegroundService.isForegroundRunning())
             assertTrue(shadowOf(service).isStoppedBySelf)
-            val recordExport = invokedCommands.firstOrNull { it.first == "probe.record_export" }
-                ?: error("expected probe.record_export to be invoked")
+            val recordExport =
+                invokedCommands.firstOrNull { it.first == "probe.record_export" }
+                    ?: error("expected probe.record_export to be invoked")
             assertEquals("task-1", JSONObject(recordExport.second).getString("task_id"))
         } finally {
             allowFinish.countDown()
@@ -204,35 +215,40 @@ class ProbeForegroundServiceTest {
         val executor = Executors.newSingleThreadExecutor()
         val syntheticEvents = CopyOnWriteArrayList<Triple<String?, String, JSONObject?>>()
 
-        ProbeForegroundService.serviceRuntime = object : ProbeForegroundService.ServiceRuntime {
-            override fun hasRunningOrPausedTask(): Boolean = false
+        ProbeForegroundService.serviceRuntime =
+            object : ProbeForegroundService.ServiceRuntime {
+                override fun hasRunningOrPausedTask(): Boolean = false
 
-            override fun executor(): Executor = executor
+                override fun executor(): Executor = executor
 
-            override fun invoke(command: String, payloadJSON: String): String {
-                if (command == "probe.run") {
-                    firstStarted.countDown()
-                    allowFinish.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                override fun invoke(command: String, payloadJSON: String): String {
+                    if (command == "probe.run") {
+                        firstStarted.countDown()
+                        allowFinish.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        return """{"ok":true}"""
+                    }
+                    if (command == "probe.cancel") {
+                        cancelInvoked.countDown()
+                    }
                     return """{"ok":true}"""
                 }
-                if (command == "probe.cancel") {
-                    cancelInvoked.countDown()
+
+                override fun copyProbeExportToURI(
+                    context: Context,
+                    responseJSON: String,
+                    exportURI: String,
+                ): String = responseJSON
+
+                override fun emitSyntheticProbeEvent(
+                    taskId: String?,
+                    event: String,
+                    payload: JSONObject?,
+                ) {
+                    syntheticEvents.add(Triple(taskId, event, payload))
                 }
-                return """{"ok":true}"""
+
+                override fun scheduleFromStatus(context: Context, statusResponse: String) = Unit
             }
-
-            override fun copyProbeExportToURI(
-                context: Context,
-                responseJSON: String,
-                exportURI: String,
-            ): String = responseJSON
-
-            override fun emitSyntheticProbeEvent(taskId: String?, event: String, payload: JSONObject?) {
-                syntheticEvents.add(Triple(taskId, event, payload))
-            }
-
-            override fun scheduleFromStatus(context: Context, statusResponse: String) = Unit
-        }
 
         val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
         val service = controller.get()
@@ -251,7 +267,9 @@ class ProbeForegroundServiceTest {
             assertFalse(ProbeForegroundService.isForegroundRunning())
             assertTrue(shadowOf(service).isStoppedBySelf)
             assertTrue(shadowOf(service).isForegroundStopped)
-            assertTrue(syntheticEvents.any { it.first == "task-timeout" && it.second == "probe.failed" })
+            assertTrue(
+                syntheticEvents.any { it.first == "task-timeout" && it.second == "probe.failed" },
+            )
             allowFinish.countDown()
             assertTrue(cancelInvoked.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
         } finally {
@@ -280,7 +298,12 @@ class ProbeForegroundServiceTest {
         durationMS: Long,
     ): JSONObject {
         val total = passed + failed
-        val counts = JSONObject().put("input", total).put("total", total).put("passed", passed).put("failed", failed)
+        val counts =
+            JSONObject()
+                .put("input", total)
+                .put("total", total)
+                .put("passed", passed)
+                .put("failed", failed)
         return JSONObject()
             .put("stage", stage)
             .put("duration_ms", durationMS)
@@ -311,21 +334,33 @@ class ProbeForegroundServiceTest {
     }
 
     private fun lastTitle(): String {
-        return lastNotification().extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        return lastNotification()
+            .extras
+            .getCharSequence(Notification.EXTRA_TITLE)
+            ?.toString()
+            .orEmpty()
     }
 
     private fun lastBigText(): String {
-        return lastNotification().extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+        return lastNotification()
+            .extras
+            .getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?.toString()
+            .orEmpty()
     }
 
     private fun lastText(): String {
-        return lastNotification().extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        return lastNotification()
+            .extras
+            .getCharSequence(Notification.EXTRA_TEXT)
+            ?.toString()
+            .orEmpty()
     }
 
     private fun lastNotification(): Notification {
-        val manager = RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
-            ?: error("Robolectric 没有提供 NotificationManager")
-        return shadowOf(manager).allNotifications.lastOrNull()
-            ?: error("前台服务没有更新通知")
+        val manager =
+            RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
+                ?: error("Robolectric 没有提供 NotificationManager")
+        return shadowOf(manager).allNotifications.lastOrNull() ?: error("前台服务没有更新通知")
     }
 }

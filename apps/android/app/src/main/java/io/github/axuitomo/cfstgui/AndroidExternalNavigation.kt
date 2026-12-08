@@ -12,14 +12,18 @@ object AndroidExternalNavigation {
 
     @JvmStatic
     fun openReleasePageCommand(context: Context): JSObject {
-        return openReleasePageCommand(context, ActivityStarter { intent -> context.startActivity(intent) })
+        return openReleasePageCommand(
+            context,
+            ActivityStarter { intent -> context.startActivity(intent) },
+        )
     }
 
     @JvmStatic
     fun openReleasePageCommand(context: Context, starter: ActivityStarter): JSObject {
-        val intent = Intent(Intent.ACTION_VIEW, AndroidUpdateRelease.RELEASE_PAGE_URL.toUri()).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val intent =
+            Intent(Intent.ACTION_VIEW, AndroidUpdateRelease.RELEASE_PAGE_URL.toUri()).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         starter.startActivity(intent)
         val data = JSObject()
         data.put("release_url", AndroidUpdateRelease.RELEASE_PAGE_URL)
@@ -33,7 +37,11 @@ object AndroidExternalNavigation {
     }
 
     @JvmStatic
-    fun openPathCommand(context: Context, targetPath: String?, starter: AndroidTargetOpener.IntentStarter): JSObject {
+    fun openPathCommand(
+        context: Context,
+        targetPath: String?,
+        starter: AndroidTargetOpener.IntentStarter,
+    ): JSObject {
         AndroidTargetOpener.openTargetPath(context, targetPath, starter)
         return openPathCommandData(targetPath)
     }

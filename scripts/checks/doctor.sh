@@ -117,6 +117,8 @@ else
   fi
 fi
 check_cmd "shellcheck" shellcheck 0 "shellcheck --version"
+check_cmd "actionlint" actionlint 0 "actionlint -version"
+check_cmd "zizmor" zizmor 0 "zizmor --version"
 # CI 的 ubuntu-latest 提供 shellcheck >= 0.10.0。更旧的本机版本会静默放过 SC2221/SC2222 这类
 # 新规则，门禁就在发布时才第一次报出来（v2.1.4 因此红过），所以按最低版本断言。
 shellcheck_min_version="0.10.0"

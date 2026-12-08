@@ -64,19 +64,23 @@ object WebViewDevToolsRelay {
     }
 
     private fun relayAsync(client: Socket) {
-        Thread({
-            client.use { downstream ->
-                try {
-                    downstream.soTimeout = HEADER_TIMEOUT_MILLIS
-                    forward(readHeaders(downstream.getInputStream()), downstream)
-                } catch (error: IOException) {
-                    Log.w(TAG, "WebView CDP relay connection failed.", error)
-                }
+        Thread(
+                {
+                    client.use { downstream ->
+                        try {
+                            downstream.soTimeout = HEADER_TIMEOUT_MILLIS
+                            forward(readHeaders(downstream.getInputStream()), downstream)
+                        } catch (error: IOException) {
+                            Log.w(TAG, "WebView CDP relay connection failed.", error)
+                        }
+                    }
+                },
+                "webview-cdp-client",
+            )
+            .apply {
+                isDaemon = true
+                start()
             }
-        }, "webview-cdp-client").apply {
-            isDaemon = true
-            start()
-        }
     }
 
     private fun forward(request: ByteArray, downstream: Socket) {
@@ -102,18 +106,23 @@ object WebViewDevToolsRelay {
     }
 
     private fun bridge(downstream: Socket, upstream: LocalSocket) {
-        val downstreamToUpstream = Thread({
-            try {
-                downstream.getInputStream().copyTo(upstream.outputStream)
-            } catch (_: IOException) {
-                // The peer closing the DevTools connection is expected.
-            } finally {
-                runCatching { upstream.shutdownOutput() }
-            }
-        }, "webview-cdp-upstream").apply {
-            isDaemon = true
-            start()
-        }
+        val downstreamToUpstream =
+            Thread(
+                    {
+                        try {
+                            downstream.getInputStream().copyTo(upstream.outputStream)
+                        } catch (_: IOException) {
+                            // The peer closing the DevTools connection is expected.
+                        } finally {
+                            runCatching { upstream.shutdownOutput() }
+                        }
+                    },
+                    "webview-cdp-upstream",
+                )
+                .apply {
+                    isDaemon = true
+                    start()
+                }
         try {
             upstream.inputStream.copyTo(downstream.getOutputStream())
             downstream.getOutputStream().flush()
@@ -149,7 +158,8 @@ object WebViewDevToolsRelay {
             return false
         }
         return when (header.substringAfter(':', "").trim()) {
-            "devtools://devtools", "chrome-devtools://" -> true
+            "devtools://devtools",
+            "chrome-devtools://" -> true
             else -> false
         }
     }

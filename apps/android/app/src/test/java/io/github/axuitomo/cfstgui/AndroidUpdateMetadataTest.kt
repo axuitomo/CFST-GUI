@@ -1,14 +1,14 @@
 package io.github.axuitomo.cfstgui
 
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 class AndroidUpdateMetadataTest {
     private val url = "https://github.com/axuitomo/CFST-GUI/releases/download/v1/manifest.json"
@@ -40,14 +40,15 @@ class AndroidUpdateMetadataTest {
 
     @Test
     fun cancellationIsCheckedBetweenMetadataReads() {
-        val input = object : InputStream() {
-            override fun read(): Int {
-                Thread.currentThread().interrupt()
-                return 1
-            }
+        val input =
+            object : InputStream() {
+                override fun read(): Int {
+                    Thread.currentThread().interrupt()
+                    return 1
+                }
 
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = read()
-        }
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int = read()
+            }
         val connection = FixtureConnection(URL(url), input)
         try {
             assertThrows(InterruptedException::class.java) {
@@ -62,15 +63,17 @@ class AndroidUpdateMetadataTest {
     @Test(timeout = 12000)
     fun continuousSlowMetadataCannotExtendOverallDeadline() {
         lateinit var connection: FixtureConnection
-        val input = object : InputStream() {
-            override fun read(): Int {
-                Thread.sleep(25)
-                if (connection.disconnected) throw IOException("fixture disconnected at deadline")
-                return 1
-            }
+        val input =
+            object : InputStream() {
+                override fun read(): Int {
+                    Thread.sleep(25)
+                    if (connection.disconnected)
+                        throw IOException("fixture disconnected at deadline")
+                    return 1
+                }
 
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = read()
-        }
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int = read()
+            }
         connection = FixtureConnection(URL(url), input)
         assertThrows(Exception::class.java) {
             AndroidUpdateDownloads.readURL(url, "fixture") { connection }
@@ -84,8 +87,7 @@ class AndroidUpdateMetadataTest {
         private val status: Int = 200,
         private val location: String? = null,
     ) : HttpURLConnection(url) {
-        @Volatile
-        var disconnected = false
+        @Volatile var disconnected = false
 
         override fun connect() = Unit
 
@@ -97,7 +99,8 @@ class AndroidUpdateMetadataTest {
 
         override fun getResponseCode(): Int = status
 
-        override fun getHeaderField(name: String): String? = if (name == "Location") location else null
+        override fun getHeaderField(name: String): String? =
+            if (name == "Location") location else null
 
         override fun getInputStream(): InputStream = body
     }

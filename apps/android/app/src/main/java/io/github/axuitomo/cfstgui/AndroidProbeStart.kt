@@ -3,6 +3,8 @@ package io.github.axuitomo.cfstgui
 import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.getcapacitor.JSObject
 
 object AndroidProbeStart {
@@ -61,26 +63,38 @@ object AndroidProbeStart {
         targetValidator: ExportTargetValidator,
         starter: ForegroundServiceStarter,
     ): JSObject {
-        val result: JSObject = if (!startGate.markStartQueuedIfIdle()) {
-            commandForAlreadyRunning(taskId)
-        } else {
-            try {
-                val exportURI = AndroidPayloads.extractExportTargetURI(payload)
-                targetValidator.requireWritableTarget(context, exportURI)
-                val normalizedPayload = AndroidPayloads.withAndroidExportURI(payload, exportURI)
-                val startIntent = ProbeForegroundService.startIntent(context, normalizedPayload, exportURI)
-                starter.startForegroundService(startIntent)
-                commandForAccepted(taskId, exportURI)
-            } catch (_: ForegroundServiceStartNotAllowedException) {
-                ProbeForegroundService.clearQueuedStart()
-                commandForForegroundStartBlocked(taskId)
-            } catch (error: Exception) {
-                ProbeForegroundService.clearQueuedStart()
-                throw error
+        val result: JSObject =
+            if (!startGate.markStartQueuedIfIdle()) {
+                commandForAlreadyRunning(taskId)
+            } else {
+                try {
+                    val exportURI = AndroidPayloads.extractExportTargetURI(payload)
+                    targetValidator.requireWritableTarget(context, exportURI)
+                    val normalizedPayload = AndroidPayloads.withAndroidExportURI(payload, exportURI)
+                    val startIntent =
+                        ProbeForegroundService.startIntent(context, normalizedPayload, exportURI)
+                    starter.startForegroundService(startIntent)
+                    commandForAccepted(taskId, exportURI)
+                } catch (error: Exception) {
+                    ProbeForegroundService.clearQueuedStart()
+                    if (isForegroundServiceStartNotAllowedError(error)) {
+                        commandForForegroundStartBlocked(taskId)
+                    } else {
+                        throw error
+                    }
+                }
             }
-        }
         return result
     }
+
+    @JvmStatic
+    fun isForegroundServiceStartNotAllowedError(error: Throwable): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            isForegroundServiceStartNotAllowedApi31(error)
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun isForegroundServiceStartNotAllowedApi31(error: Throwable): Boolean =
+        error is ForegroundServiceStartNotAllowedException
 
     @JvmStatic
     fun commandForForegroundStartBlocked(taskId: String?): JSObject {

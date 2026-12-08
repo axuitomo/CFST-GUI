@@ -2,9 +2,9 @@ package io.github.axuitomo.cfstgui
 
 import android.content.Context
 import android.util.Base64
+import java.nio.charset.StandardCharsets
 import org.json.JSONArray
 import org.json.JSONObject
-import java.nio.charset.StandardCharsets
 
 object AndroidExportResponses {
     @JvmStatic
@@ -22,7 +22,11 @@ object AndroidExportResponses {
     }
 
     @JvmStatic
-    fun writeConfigArchiveToURI(context: Context, responseJSON: String, targetURI: String?): String {
+    fun writeConfigArchiveToURI(
+        context: Context,
+        responseJSON: String,
+        targetURI: String?,
+    ): String {
         return writeBase64Export(
             context,
             responseJSON,
@@ -35,7 +39,11 @@ object AndroidExportResponses {
     }
 
     @JvmStatic
-    fun writeDiagnosticPackageExportToURI(context: Context, responseJSON: String, targetURI: String?): String {
+    fun writeDiagnosticPackageExportToURI(
+        context: Context,
+        responseJSON: String,
+        targetURI: String?,
+    ): String {
         return writeBase64Export(
             context,
             responseJSON,
@@ -61,7 +69,11 @@ object AndroidExportResponses {
     }
 
     @JvmStatic
-    fun writeDebugLogExportToURI(context: Context, responseJSON: String, targetURI: String?): String {
+    fun writeDebugLogExportToURI(
+        context: Context,
+        responseJSON: String,
+        targetURI: String?,
+    ): String {
         return writeBase64Export(
             context,
             responseJSON,
@@ -90,13 +102,14 @@ object AndroidExportResponses {
             if (content.isEmpty()) {
                 return exportWriteFailed(command, data, emptyMessage, failedCommand)
             }
-            val writtenURI = AndroidStorageBridge.writeBytesToSafTarget(
-                context,
-                targetURI,
-                data.optString("file_name", fallbackFileName),
-                content.toByteArray(StandardCharsets.UTF_8),
-                true,
-            )
+            val writtenURI =
+                AndroidStorageBridge.writeBytesToSafTarget(
+                    context,
+                    targetURI,
+                    data.optString("file_name", fallbackFileName),
+                    content.toByteArray(StandardCharsets.UTF_8),
+                    true,
+                )
             markWritten(data, writtenURI, contentField)
             command.toString()
         } catch (error: Exception) {
@@ -121,13 +134,14 @@ object AndroidExportResponses {
                 return exportWriteFailed(command, data, emptyMessage, failedCommand)
             }
             val content = Base64.decode(contentBase64, Base64.DEFAULT)
-            val writtenURI = AndroidStorageBridge.writeBytesToSafTarget(
-                context,
-                targetURI,
-                data.optString("file_name", fallbackFileName),
-                content,
-                true,
-            )
+            val writtenURI =
+                AndroidStorageBridge.writeBytesToSafTarget(
+                    context,
+                    targetURI,
+                    data.optString("file_name", fallbackFileName),
+                    content,
+                    true,
+                )
             markWritten(data, writtenURI, "content_base64")
             command.toString()
         } catch (error: Exception) {
@@ -135,7 +149,11 @@ object AndroidExportResponses {
         }
     }
 
-    private fun writeFailureResponse(responseJSON: String, message: String, failedCommand: FailedCommand?): String {
+    private fun writeFailureResponse(
+        responseJSON: String,
+        message: String,
+        failedCommand: FailedCommand?,
+    ): String {
         return try {
             val command = JSONObject(responseJSON)
             val data = command.optJSONObject("data")

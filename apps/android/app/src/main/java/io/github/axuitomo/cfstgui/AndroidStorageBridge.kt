@@ -4,13 +4,13 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 object AndroidStorageBridge {
     @JvmStatic
@@ -54,7 +54,11 @@ object AndroidStorageBridge {
             val source = File(outputFile)
             if (!source.exists()) {
                 markAndroidExportFailed(data, exportURI, outputFile, "Android 导出文件不存在，无法写入系统选择的目标。")
-                appendWarning(command, data, data.optString("android_export_error", "Android 导出文件不存在，无法写入系统选择的目标。"))
+                appendWarning(
+                    command,
+                    data,
+                    data.optString("android_export_error", "Android 导出文件不存在，无法写入系统选择的目标。"),
+                )
                 return command.toString()
             }
             val writtenURI = copyFileToSafTarget(context, exportURI, source, false)
@@ -95,12 +99,13 @@ object AndroidStorageBridge {
             throw IllegalArgumentException("Android SAF 导出内容为空。")
         }
         if (isTreeURIString(normalizedTargetURI)) {
-            val writtenURI = writeBytesToTree(
-                context,
-                normalizedTargetURI.toUri(),
-                safTargetFileName(targetFileName, "result.csv"),
-                content,
-            )
+            val writtenURI =
+                writeBytesToTree(
+                    context,
+                    normalizedTargetURI.toUri(),
+                    safTargetFileName(targetFileName, "result.csv"),
+                    content,
+                )
             return writtenURI.toString()
         }
         val documentUri = normalizedTargetURI.toUri()
@@ -176,7 +181,8 @@ object AndroidStorageBridge {
 
     @Throws(Exception::class)
     private fun writeFileToTree(context: Context, treeUri: Uri, source: File): Uri {
-        val target = ensureWritableTreeFile(context, treeUri, safTargetFileName(source.name, "result.csv"))
+        val target =
+            ensureWritableTreeFile(context, treeUri, safTargetFileName(source.name, "result.csv"))
         FileInputStream(source).use { input ->
             context.contentResolver.openOutputStream(target.uri, "wt").use { output ->
                 if (output == null) {
@@ -189,7 +195,12 @@ object AndroidStorageBridge {
     }
 
     @Throws(Exception::class)
-    private fun writeBytesToTree(context: Context, treeUri: Uri, targetFileName: String, content: ByteArray): Uri {
+    private fun writeBytesToTree(
+        context: Context,
+        treeUri: Uri,
+        targetFileName: String,
+        content: ByteArray,
+    ): Uri {
         val target = ensureWritableTreeFile(context, treeUri, targetFileName)
         context.contentResolver.openOutputStream(target.uri, "wt").use { output ->
             if (output == null) {
@@ -200,7 +211,11 @@ object AndroidStorageBridge {
         return target.uri
     }
 
-    private fun ensureWritableTreeFile(context: Context, treeUri: Uri?, fileName: String): DocumentFile {
+    private fun ensureWritableTreeFile(
+        context: Context,
+        treeUri: Uri?,
+        fileName: String,
+    ): DocumentFile {
         if (!hasPersistedUriPermission(context, treeUri)) {
             throw IllegalStateException(persistentExportTargetError(treeUri?.toString().orEmpty()))
         }
@@ -310,7 +325,11 @@ object AndroidStorageBridge {
     }
 
     @Throws(Exception::class)
-    private fun markAndroidExportWritten(data: JSONObject?, exportURI: String?, sourcePath: String?) {
+    private fun markAndroidExportWritten(
+        data: JSONObject?,
+        exportURI: String?,
+        sourcePath: String?,
+    ) {
         if (data == null) {
             return
         }
@@ -325,7 +344,12 @@ object AndroidStorageBridge {
     }
 
     @Throws(Exception::class)
-    private fun markAndroidExportFailed(data: JSONObject?, exportURI: String?, sourcePath: String?, message: String?) {
+    private fun markAndroidExportFailed(
+        data: JSONObject?,
+        exportURI: String?,
+        sourcePath: String?,
+        message: String?,
+    ) {
         if (data == null) {
             return
         }

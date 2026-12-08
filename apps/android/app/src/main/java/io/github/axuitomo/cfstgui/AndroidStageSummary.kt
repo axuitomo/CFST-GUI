@@ -1,8 +1,8 @@
 package io.github.axuitomo.cfstgui
 
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 // `probe.stage_summary` 的通知文案:漏斗计数 + 淘汰原因 + 阶段耗时。
 // 口径与 WebUI 的「阶段汇总」一致,两端看到的是同一组数字。
@@ -23,11 +23,12 @@ object AndroidStageSummary {
         val total = counts.positiveInt("total")
         val input = counts.positiveInt("input").takeIf { it > 0 } ?: total
         val passed = counts.positiveInt("passed")
-        val failed = if (counts != null && counts.has("failed")) {
-            counts.positiveInt("failed")
-        } else {
-            (total - passed).coerceAtLeast(0)
-        }
+        val failed =
+            if (counts != null && counts.has("failed")) {
+                counts.positiveInt("failed")
+            } else {
+                (total - passed).coerceAtLeast(0)
+            }
         val skipped = counts.positiveInt("skipped")
         val skippedSuffix = if (skipped > 0) " / 未测 $skipped" else ""
         val reasonText = reasonText(payload.optJSONArray("reasons"))
@@ -43,17 +44,20 @@ object AndroidStageSummary {
     @JvmStatic
     fun formatSuffix(summary: String): String = if (summary.isBlank()) "" else "\n上一阶段：" + summary
 
-    private fun JSONObject?.positiveInt(key: String): Int = (this?.optInt(key, 0) ?: 0).coerceAtLeast(0)
+    private fun JSONObject?.positiveInt(key: String): Int =
+        (this?.optInt(key, 0) ?: 0).coerceAtLeast(0)
 
     private fun reasonText(reasons: JSONArray?): String {
         val entries = ArrayList<String>()
         if (reasons != null) {
             for (index in 0 until reasons.length()) {
                 val item = reasons.optJSONObject(index)
-                val label = AndroidPayloads.firstNonEmpty(
-                    item?.optString("label", "").orEmpty(),
-                    item?.optString("reason", "").orEmpty(),
-                ).trim()
+                val label =
+                    AndroidPayloads.firstNonEmpty(
+                            item?.optString("label", "").orEmpty(),
+                            item?.optString("reason", "").orEmpty(),
+                        )
+                        .trim()
                 val count = item?.optInt("count", 0) ?: 0
                 if (label.isNotEmpty() && count > 0) {
                     entries.add(String.format(Locale.ROOT, "%s %d", label, count))
@@ -73,8 +77,15 @@ object AndroidStageSummary {
         val minutes = seconds / SECONDS_PER_MINUTE
         return when {
             seconds < SECONDS_PER_MINUTE -> String.format(Locale.ROOT, "%d 秒", seconds)
-            minutes < MINUTES_PER_HOUR -> String.format(Locale.ROOT, "%d 分 %d 秒", minutes, seconds % SECONDS_PER_MINUTE)
-            else -> String.format(Locale.ROOT, "%d 时 %d 分", minutes / MINUTES_PER_HOUR, minutes % MINUTES_PER_HOUR)
+            minutes < MINUTES_PER_HOUR ->
+                String.format(Locale.ROOT, "%d 分 %d 秒", minutes, seconds % SECONDS_PER_MINUTE)
+            else ->
+                String.format(
+                    Locale.ROOT,
+                    "%d 时 %d 分",
+                    minutes / MINUTES_PER_HOUR,
+                    minutes % MINUTES_PER_HOUR,
+                )
         }
     }
 }

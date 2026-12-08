@@ -8,32 +8,32 @@ Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/bu
 
 | Package | Version | License | Scope | Author metadata |
 | --- | --- | --- | --- | --- |
-| @capacitor/android | 8.6.2 | MIT | Android runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
+| @capacitor/android | 9.1.1 | MIT | Android runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
 | tailwindcss | 4.3.5 | MIT | Bundled CSS | Not specified |
 | @babel/helper-string-parser | 7.29.14 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
 | @babel/helper-validator-identifier | 7.29.7 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
 | @babel/parser | 7.29.14 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
 | @babel/types | 7.29.14 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
-| @capacitor/core | 8.6.2 | MIT | Frontend runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
+| @capacitor/core | 9.1.0 | MIT | Frontend runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | Frontend runtime | Justin Ridgewell <justin@ridgewell.name> |
 | @phosphor-icons/vue | 2.2.1 | MIT | Frontend runtime | Not specified |
 | @types/web-bluetooth | 0.0.21 | MIT | Frontend runtime | Not specified |
-| @vue/compiler-core | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/compiler-dom | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/compiler-sfc | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/compiler-ssr | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/compiler-vapor | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/reactivity | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/runtime-core | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/runtime-dom | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/runtime-vapor | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/server-renderer | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
-| @vue/shared | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
+| @vue/compiler-core | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/compiler-dom | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/compiler-sfc | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/compiler-ssr | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/compiler-vapor | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/reactivity | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/runtime-core | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/runtime-dom | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/runtime-vapor | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/server-renderer | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @vue/shared | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 | @vueuse/core | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
 | @vueuse/metadata | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
 | @vueuse/shared | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
 | @wailsio/runtime | 3.2.0-nightly.20261205 | MIT | Frontend runtime | The Wails Team |
-| csstype | 3.2.3 | MIT | Frontend runtime | Fredrik Nicol <fredrik.nicol@gmail.com> |
+| csstype | 3.2.4 | MIT | Frontend runtime | Fredrik Nicol <fredrik.nicol@gmail.com> |
 | entities | 7.0.1 | BSD-2-Clause | Frontend runtime | Felix Boehm <me@feedic.com> |
 | estree-walker | 2.0.2 | MIT | Frontend runtime | Rich Harris |
 | framer-motion | 14.14.0 | MIT | Frontend runtime | Matt Perry |
@@ -44,10 +44,10 @@ Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/bu
 | motion-v | 2.13.0 | MIT | Frontend runtime | Not specified |
 | nanoid | 3.3.20 | MIT | Frontend runtime | Andrey Sitnik <andrey@sitnik.ru> |
 | picocolors | 1.1.1 | ISC | Frontend runtime | Alexey Raspopov |
-| postcss | 8.5.32 | MIT | Frontend runtime | Andrey Sitnik <andrey@sitnik.es> |
-| source-map-js | 1.2.2 | BSD-3-Clause | Frontend runtime | Valentin 7rulnik Semirulnik <v7rulnik@gmail.com> |
+| postcss | 8.5.34 | MIT | Frontend runtime | Andrey Sitnik <andrey@sitnik.es> |
+| source-map-js | 1.3.0 | BSD-3-Clause | Frontend runtime | Valentin 7rulnik Semirulnik <v7rulnik@gmail.com> |
 | tslib | 2.8.1 | 0BSD | Frontend runtime | Microsoft Corp. |
-| vue | 3.6.0-rc.15 | MIT | Frontend runtime | Evan You |
+| vue | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 
 ## Android Release Runtime (Maven)
 
@@ -56,6 +56,7 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 | Module | Version | License | POM project URL |
 | --- | --- | --- | --- |
 | androidx.activity:activity | 1.13.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/activity#1.13.0> |
+| androidx.activity:activity-ktx | 1.13.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/activity#1.13.0> |
 | androidx.annotation:annotation | 1.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/annotation#1.10.0> |
 | androidx.annotation:annotation-experimental | 1.4.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/annotation#1.4.1> |
 | androidx.annotation:annotation-jvm | 1.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/annotation#1.10.0> |
@@ -63,15 +64,15 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 | androidx.appcompat:appcompat-resources | 1.8.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/appcompat#1.8.0> |
 | androidx.arch.core:core-common | 2.2.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/arch-core#2.2.0> |
 | androidx.arch.core:core-runtime | 2.2.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/arch-core#2.2.0> |
-| androidx.collection:collection | 1.4.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/collection#1.4.2> |
-| androidx.collection:collection-jvm | 1.4.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/collection#1.4.2> |
+| androidx.collection:collection | 1.6.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/collection#1.6.0> |
+| androidx.collection:collection-jvm | 1.6.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/collection#1.6.0> |
 | androidx.compose.runtime:runtime-annotation | 1.9.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.9.0> |
 | androidx.compose.runtime:runtime-annotation-android | 1.9.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.9.0> |
 | androidx.concurrent:concurrent-futures | 1.1.0 | Apache-2.0 | <https://developer.android.com/topic/libraries/architecture/index.html> |
 | androidx.concurrent:concurrent-futures-ktx | 1.1.0 | Apache-2.0 | <https://developer.android.com/topic/libraries/architecture/index.html> |
 | androidx.coordinatorlayout:coordinatorlayout | 1.3.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/coordinatorlayout#1.3.0> |
-| androidx.core:core | 1.19.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.19.0> |
-| androidx.core:core-ktx | 1.19.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.19.0> |
+| androidx.core:core | 1.19.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.19.1> |
+| androidx.core:core-ktx | 1.19.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.19.1> |
 | androidx.core:core-splashscreen | 1.2.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.2.0> |
 | androidx.core:core-viewtree | 1.0.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.0.0> |
 | androidx.cursoradapter:cursoradapter | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
@@ -80,16 +81,24 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 | androidx.drawerlayout:drawerlayout | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
 | androidx.emoji2:emoji2 | 1.3.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/emoji2#1.3.0> |
 | androidx.emoji2:emoji2-views-helper | 1.3.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/emoji2#1.3.0> |
-| androidx.fragment:fragment | 1.8.9 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/fragment#1.8.9> |
+| androidx.fragment:fragment | 1.9.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/fragment#1.9.1> |
 | androidx.interpolator:interpolator | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
-| androidx.lifecycle:lifecycle-common | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
-| androidx.lifecycle:lifecycle-livedata | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
-| androidx.lifecycle:lifecycle-livedata-core | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
-| androidx.lifecycle:lifecycle-process | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
-| androidx.lifecycle:lifecycle-runtime | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
-| androidx.lifecycle:lifecycle-service | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
-| androidx.lifecycle:lifecycle-viewmodel | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
-| androidx.lifecycle:lifecycle-viewmodel-savedstate | 2.6.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2> |
+| androidx.lifecycle:lifecycle-common | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-common-jvm | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-livedata | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-livedata-core | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-livedata-core-ktx | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-process | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-runtime | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-runtime-android | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-runtime-ktx | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-runtime-ktx-android | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-service | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-viewmodel | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-viewmodel-android | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-viewmodel-ktx | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-viewmodel-savedstate | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
+| androidx.lifecycle:lifecycle-viewmodel-savedstate-android | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
 | androidx.loader:loader | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
 | androidx.navigationevent:navigationevent | 1.0.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/navigationevent#1.0.0> |
 | androidx.navigationevent:navigationevent-android | 1.0.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/navigationevent#1.0.0> |
@@ -99,27 +108,32 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 | androidx.room:room-common-jvm | 2.7.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/room#2.7.0> |
 | androidx.room:room-runtime | 2.7.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/room#2.7.0> |
 | androidx.room:room-runtime-android | 2.7.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/room#2.7.0> |
-| androidx.savedstate:savedstate | 1.2.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/savedstate#1.2.1> |
+| androidx.savedstate:savedstate | 1.4.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/savedstate#1.4.0> |
+| androidx.savedstate:savedstate-android | 1.4.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/savedstate#1.4.0> |
+| androidx.savedstate:savedstate-ktx | 1.4.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/savedstate#1.4.0> |
 | androidx.sqlite:sqlite | 2.5.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/sqlite#2.5.0> |
 | androidx.sqlite:sqlite-android | 2.5.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/sqlite#2.5.0> |
 | androidx.sqlite:sqlite-framework | 2.5.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/sqlite#2.5.0> |
 | androidx.sqlite:sqlite-framework-android | 2.5.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/sqlite#2.5.0> |
 | androidx.startup:startup-runtime | 1.1.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/startup#1.1.1> |
-| androidx.tracing:tracing | 1.2.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/tracing#1.2.0> |
-| androidx.tracing:tracing-ktx | 1.2.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/tracing#1.2.0> |
+| androidx.tracing:tracing | 2.0.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/tracing#2.0.0> |
+| androidx.tracing:tracing-android | 2.0.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/tracing#2.0.0> |
+| androidx.tracing:tracing-ktx | 2.0.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/tracing#2.0.0> |
 | androidx.vectordrawable:vectordrawable | 1.1.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx> |
 | androidx.vectordrawable:vectordrawable-animated | 1.1.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx> |
 | androidx.versionedparcelable:versionedparcelable | 1.1.1 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
 | androidx.viewpager:viewpager | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
-| androidx.webkit:webkit | 1.16.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/webkit#1.16.0> |
+| androidx.webkit:webkit | 1.18.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/webkit#1.18.0> |
 | androidx.work:work-runtime | 2.12.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/work#2.12.0> |
 | com.google.guava:listenablefuture | 1.0 | Apache-2.0 | Not specified |
-| org.apache.cordova:framework | 15.0.0 | Apache-2.0 | <https://cordova.apache.org> |
-| org.jetbrains.kotlin:kotlin-stdlib | 2.4.21 | Apache-2.0 | <https://kotlinlang.org/> |
+| org.jetbrains.kotlin:kotlin-stdlib | 2.5.0 | Apache-2.0 | <https://kotlinlang.org/> |
 | org.jetbrains.kotlinx:kotlinx-coroutines-android | 1.9.0 | Apache-2.0 | <https://github.com/Kotlin/kotlinx.coroutines> |
 | org.jetbrains.kotlinx:kotlinx-coroutines-bom | 1.9.0 | Apache-2.0 | <https://github.com/Kotlin/kotlinx.coroutines> |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core | 1.9.0 | Apache-2.0 | <https://github.com/Kotlin/kotlinx.coroutines> |
 | org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm | 1.9.0 | Apache-2.0 | <https://github.com/Kotlin/kotlinx.coroutines> |
+| org.jetbrains.kotlinx:kotlinx-serialization-bom | 1.7.3 | Apache-2.0 | <https://github.com/Kotlin/kotlinx.serialization> |
+| org.jetbrains.kotlinx:kotlinx-serialization-core | 1.7.3 | Apache-2.0 | <https://github.com/Kotlin/kotlinx.serialization> |
+| org.jetbrains.kotlinx:kotlinx-serialization-core-jvm | 1.7.3 | Apache-2.0 | <https://github.com/Kotlin/kotlinx.serialization> |
 | org.jetbrains:annotations | 23.0.0 | Apache-2.0 | <https://github.com/JetBrains/java-annotations> |
 | org.jspecify:jspecify | 1.0.0 | Apache-2.0 | <http://jspecify.org/> |
 
@@ -155,17 +169,17 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | github.com/mattn/go-runewidth | v0.0.31 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/mattn/go-runewidth/LICENSE |
 | github.com/oxtoacart/bpool | v0.0.0-20190530202638-03653db5a59c | Windows desktop/installer | github.com/oxtoacart/bpool/LICENSE |
 | github.com/quic-go/qpack | v0.6.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/quic-go/qpack/LICENSE.md |
-| github.com/quic-go/quic-go | v0.65.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
+| github.com/quic-go/quic-go | v0.66.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
 | github.com/wailsapp/wails/v3 | v3.2.0-nightly.20261205 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/wailsapp/wails/v3/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE, github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE, github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE |
-| go.opentelemetry.io/auto/sdk | v1.2.1 | Windows desktop/installer | go.opentelemetry.io/auto/sdk/LICENSE |
-| go.opentelemetry.io/otel | v1.47.0 | Windows desktop/installer | go.opentelemetry.io/otel/LICENSE |
-| go.opentelemetry.io/otel/log | v1.47.0 | Windows desktop/installer | go.opentelemetry.io/otel/log/LICENSE |
-| go.opentelemetry.io/otel/metric | v1.47.0 | Windows desktop/installer | go.opentelemetry.io/otel/metric/LICENSE |
-| go.opentelemetry.io/otel/trace | v1.47.0 | Windows desktop/installer | go.opentelemetry.io/otel/trace/LICENSE |
+| go.opentelemetry.io/auto/sdk | v1.2.2 | Windows desktop/installer | go.opentelemetry.io/auto/sdk/LICENSE |
+| go.opentelemetry.io/otel | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/LICENSE |
+| go.opentelemetry.io/otel/log | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/log/LICENSE |
+| go.opentelemetry.io/otel/metric | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/metric/LICENSE |
+| go.opentelemetry.io/otel/trace | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/trace/LICENSE |
 | go.uber.org/multierr | v1.11.0 | Windows desktop/installer | go.uber.org/multierr/LICENSE.txt |
 | go.uber.org/zap | v1.28.0 | Windows desktop/installer | go.uber.org/zap/LICENSE |
-| golang.org/x/crypto | v0.59.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/crypto/LICENSE |
-| golang.org/x/mobile | v0.0.0-20261117202452-47699113848a | Android gomobile binding runtime | golang.org/x/mobile/LICENSE |
+| golang.org/x/crypto | v0.60.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/crypto/LICENSE |
+| golang.org/x/mobile | v0.0.0-20261202152028-1141fba19917 | Android gomobile binding runtime | golang.org/x/mobile/LICENSE |
 | golang.org/x/net | v0.63.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/net/LICENSE |
 | golang.org/x/sys | v0.50.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/sys/LICENSE, golang.org/x/sys/unix/LICENSE |
 | golang.org/x/term | v0.48.0 | macOS desktop, macOS desktop arm64 | golang.org/x/term/LICENSE |
@@ -236,7 +250,7 @@ THE SOFTWARE.
 
 ### MIT
 
-Source files: `@capacitor/android@8.6.2 (LICENSE)`, `@capacitor/core@8.6.2 (LICENSE)`
+Source files: `@capacitor/android@9.1.1 (LICENSE)`, `@capacitor/core@9.1.0 (LICENSE)`
 
 ````text
 MIT License
@@ -346,7 +360,7 @@ Source files: `@types/web-bluetooth@0.0.21 (LICENSE)`
 
 ### MIT
 
-Source files: `@vue/compiler-core@3.6.0-rc.15 (LICENSE)`, `@vue/compiler-dom@3.6.0-rc.15 (LICENSE)`, `@vue/compiler-sfc@3.6.0-rc.15 (LICENSE)`, `@vue/compiler-ssr@3.6.0-rc.15 (LICENSE)`, `@vue/compiler-vapor@3.6.0-rc.15 (LICENSE)`, `@vue/reactivity@3.6.0-rc.15 (LICENSE)`, `@vue/runtime-core@3.6.0-rc.15 (LICENSE)`, `@vue/runtime-dom@3.6.0-rc.15 (LICENSE)`, `@vue/runtime-vapor@3.6.0-rc.15 (LICENSE)`, `@vue/server-renderer@3.6.0-rc.15 (LICENSE)`, `@vue/shared@3.6.0-rc.15 (LICENSE)`, `vue@3.6.0-rc.15 (LICENSE)`
+Source files: `@vue/compiler-core@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-dom@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-sfc@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-ssr@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-vapor@3.6.0-rc.17 (LICENSE)`, `@vue/reactivity@3.6.0-rc.17 (LICENSE)`, `@vue/runtime-core@3.6.0-rc.17 (LICENSE)`, `@vue/runtime-dom@3.6.0-rc.17 (LICENSE)`, `@vue/runtime-vapor@3.6.0-rc.17 (LICENSE)`, `@vue/server-renderer@3.6.0-rc.17 (LICENSE)`, `@vue/shared@3.6.0-rc.17 (LICENSE)`, `vue@3.6.0-rc.17 (LICENSE)`
 
 ````text
 The MIT License (MIT)
@@ -430,7 +444,7 @@ SOFTWARE.
 
 ### Android archive license/notice, Apache-2.0
 
-Source files: `Android Release runtime (Apache-2.0)`, `androidx.activity:activity:1.13.0/activity-1.13.0.aar!/META-INF/androidx/activity/activity/LICENSE.txt`, `androidx.annotation:annotation-jvm:1.10.0/annotation-jvm-1.10.0.jar!/META-INF/androidx/annotation/annotation/LICENSE.txt`, `androidx.appcompat:appcompat-resources:1.8.0/appcompat-resources-1.8.0.aar!/META-INF/androidx/appcompat/appcompat-resources/LICENSE.txt`, `androidx.appcompat:appcompat:1.8.0/appcompat-1.8.0.aar!/META-INF/androidx/appcompat/appcompat/LICENSE.txt`, `androidx.compose.runtime:runtime-annotation-android:1.9.0/runtime-annotation.aar!/META-INF/androidx/compose/runtime/runtime-annotation/LICENSE.txt`, `androidx.coordinatorlayout:coordinatorlayout:1.3.0/coordinatorlayout-1.3.0.aar!/META-INF/androidx/coordinatorlayout/coordinatorlayout/LICENSE.txt`, `androidx.core:core-ktx:1.19.0/core-ktx-1.19.0.aar!/META-INF/androidx/core/core-ktx/LICENSE.txt`, `androidx.core:core-splashscreen:1.2.0/core-splashscreen-1.2.0.aar!/META-INF/androidx/core/core-splashscreen/LICENSE.txt`, `androidx.core:core-viewtree:1.0.0/core-viewtree-1.0.0.aar!/META-INF/androidx/core/core-viewtree/LICENSE.txt`, `androidx.core:core:1.19.0/core-1.19.0.aar!/META-INF/androidx/core/core/LICENSE.txt`, `androidx.documentfile:documentfile:1.1.0/documentfile-1.1.0.aar!/META-INF/androidx/documentfile/documentfile/LICENSE.txt`, `androidx.navigationevent:navigationevent-android:1.0.0/navigationevent.aar!/META-INF/androidx/navigationevent/navigationevent/LICENSE.txt`, `androidx.profileinstaller:profileinstaller:1.4.0/profileinstaller-1.4.0.aar!/META-INF/androidx/profileinstaller/profileinstaller/LICENSE.txt`, `androidx.room:room-common-jvm:2.7.0/room-common-jvm-2.7.0.jar!/META-INF/androidx/room/room-common/LICENSE.txt`, `androidx.room:room-runtime-android:2.7.0/room-runtime-release.aar!/META-INF/androidx/room/room-runtime/LICENSE.txt`, `androidx.sqlite:sqlite-android:2.5.0/sqlite-release.aar!/META-INF/androidx/sqlite/sqlite/LICENSE.txt`, `androidx.sqlite:sqlite-framework-android:2.5.0/sqlite-framework-release.aar!/META-INF/androidx/sqlite/sqlite-framework/LICENSE.txt`, `androidx.webkit:webkit:1.16.0/webkit-1.16.0.aar!/META-INF/androidx/webkit/webkit/LICENSE.txt`, `androidx.work:work-runtime:2.12.0/work-runtime-2.12.0.aar!/META-INF/androidx/work/work-runtime/LICENSE.txt`
+Source files: `Android Release runtime (Apache-2.0)`, `androidx.activity:activity-ktx:1.13.0/activity-ktx-1.13.0.aar!/META-INF/androidx/activity/activity-ktx/LICENSE.txt`, `androidx.activity:activity:1.13.0/activity-1.13.0.aar!/META-INF/androidx/activity/activity/LICENSE.txt`, `androidx.annotation:annotation-jvm:1.10.0/annotation-jvm-1.10.0.jar!/META-INF/androidx/annotation/annotation/LICENSE.txt`, `androidx.appcompat:appcompat-resources:1.8.0/appcompat-resources-1.8.0.aar!/META-INF/androidx/appcompat/appcompat-resources/LICENSE.txt`, `androidx.appcompat:appcompat:1.8.0/appcompat-1.8.0.aar!/META-INF/androidx/appcompat/appcompat/LICENSE.txt`, `androidx.collection:collection-jvm:1.6.0/collection-jvm-1.6.0.jar!/META-INF/androidx/collection/collection/LICENSE.txt`, `androidx.compose.runtime:runtime-annotation-android:1.9.0/runtime-annotation.aar!/META-INF/androidx/compose/runtime/runtime-annotation/LICENSE.txt`, `androidx.coordinatorlayout:coordinatorlayout:1.3.0/coordinatorlayout-1.3.0.aar!/META-INF/androidx/coordinatorlayout/coordinatorlayout/LICENSE.txt`, `androidx.core:core-ktx:1.19.1/core-ktx-1.19.1.aar!/META-INF/androidx/core/core-ktx/LICENSE.txt`, `androidx.core:core-splashscreen:1.2.0/core-splashscreen-1.2.0.aar!/META-INF/androidx/core/core-splashscreen/LICENSE.txt`, `androidx.core:core-viewtree:1.0.0/core-viewtree-1.0.0.aar!/META-INF/androidx/core/core-viewtree/LICENSE.txt`, `androidx.core:core:1.19.1/core-1.19.1.aar!/META-INF/androidx/core/core/LICENSE.txt`, `androidx.documentfile:documentfile:1.1.0/documentfile-1.1.0.aar!/META-INF/androidx/documentfile/documentfile/LICENSE.txt`, `androidx.fragment:fragment:1.9.1/fragment-1.9.1.aar!/META-INF/androidx/fragment/fragment/LICENSE.txt`, `androidx.lifecycle:lifecycle-common-jvm:2.10.0/lifecycle-common-jvm-2.10.0.jar!/META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata-core-ktx:2.10.0/lifecycle-livedata-core-ktx-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata-core-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata-core:2.10.0/lifecycle-livedata-core-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata-core/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata:2.10.0/lifecycle-livedata-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata/LICENSE.txt`, `androidx.lifecycle:lifecycle-process:2.10.0/lifecycle-process-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-process/LICENSE.txt`, `androidx.lifecycle:lifecycle-runtime-android:2.10.0/lifecycle-runtime.aar!/META-INF/androidx/lifecycle/lifecycle-runtime/LICENSE.txt`, `androidx.lifecycle:lifecycle-runtime-ktx-android:2.10.0/lifecycle-runtime-ktx.aar!/META-INF/androidx/lifecycle/lifecycle-runtime-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-service:2.10.0/lifecycle-service-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-service/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-android:2.10.0/lifecycle-viewmodel.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0/lifecycle-viewmodel-ktx-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.10.0/lifecycle-viewmodel-savedstate.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel-savedstate/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel:2.10.0/lifecycle-viewmodel-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt`, `androidx.navigationevent:navigationevent-android:1.0.0/navigationevent.aar!/META-INF/androidx/navigationevent/navigationevent/LICENSE.txt`, `androidx.profileinstaller:profileinstaller:1.4.0/profileinstaller-1.4.0.aar!/META-INF/androidx/profileinstaller/profileinstaller/LICENSE.txt`, `androidx.room:room-common-jvm:2.7.0/room-common-jvm-2.7.0.jar!/META-INF/androidx/room/room-common/LICENSE.txt`, `androidx.room:room-runtime-android:2.7.0/room-runtime-release.aar!/META-INF/androidx/room/room-runtime/LICENSE.txt`, `androidx.savedstate:savedstate-android:1.4.0/savedstate.aar!/META-INF/androidx/savedstate/savedstate/LICENSE.txt`, `androidx.savedstate:savedstate-ktx:1.4.0/savedstate-ktx-1.4.0.aar!/META-INF/androidx/savedstate/savedstate-ktx/LICENSE.txt`, `androidx.sqlite:sqlite-android:2.5.0/sqlite-release.aar!/META-INF/androidx/sqlite/sqlite/LICENSE.txt`, `androidx.sqlite:sqlite-framework-android:2.5.0/sqlite-framework-release.aar!/META-INF/androidx/sqlite/sqlite-framework/LICENSE.txt`, `androidx.tracing:tracing-android:2.0.0/tracing.aar!/META-INF/androidx/tracing/tracing/LICENSE.txt`, `androidx.tracing:tracing-ktx:2.0.0/tracing-ktx-2.0.0.aar!/META-INF/androidx/tracing/tracing-ktx/LICENSE.txt`, `androidx.webkit:webkit:1.18.0/webkit-1.18.0.aar!/META-INF/androidx/webkit/webkit/LICENSE.txt`, `androidx.work:work-runtime:2.12.0/work-runtime-2.12.0.aar!/META-INF/androidx/work/work-runtime/LICENSE.txt`
 
 ````text
 
@@ -614,7 +628,7 @@ Source files: `Android Release runtime (Apache-2.0)`, `androidx.activity:activit
 
 ### MIT
 
-Source files: `csstype@3.2.3 (LICENSE)`
+Source files: `csstype@3.2.4 (LICENSE)`
 
 ````text
 Copyright (c) 2017-2018 Fredrik Nicol
@@ -2267,7 +2281,7 @@ limitations under the License.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE)`, `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/auto/sdk@v1.2.1 (go.opentelemetry.io/auto/sdk/LICENSE)`, `go.opentelemetry.io/auto/sdk@v1.2.1 (go.opentelemetry.io/auto/sdk/LICENSE; Windows desktop/installer)`
+Source files: `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE)`, `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/auto/sdk@v1.2.2 (go.opentelemetry.io/auto/sdk/LICENSE)`, `go.opentelemetry.io/auto/sdk@v1.2.2 (go.opentelemetry.io/auto/sdk/LICENSE; Windows desktop/installer)`
 
 ````text
                                  Apache License
@@ -2838,7 +2852,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/LICENSE)`, `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/LICENSE; Android gomobile AAR)`, `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI arm64)`, `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI)`, `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/LICENSE; Windows desktop/installer)`, `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop arm64)`, `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop)`
+Source files: `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Android gomobile AAR)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Windows desktop/installer)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop)`
 
 ````text
 MIT License
@@ -2866,7 +2880,7 @@ SOFTWARE.
 
 ### Go module supplemental license/notice
 
-Source files: `github.com/quic-go/quic-go@v0.65.0 (github.com/quic-go/quic-go/assets/LICENSE.md)`
+Source files: `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/assets/LICENSE.md)`
 
 ````text
 # quic-go Logo and Trademark Usage Policy
@@ -3044,7 +3058,7 @@ SOFTWARE.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/auto/sdk@v1.2.1/doc.go`
+Source files: `go.opentelemetry.io/auto/sdk@v1.2.2/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3064,7 +3078,7 @@ auto-instrument the SDK, the SDK will not generate any telemetry.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/attr.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/id.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/number.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/resource.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/scope.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/span.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/status.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/traces.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/value.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/limit.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/span.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/tracer.go`, `go.opentelemetry.io/auto/sdk@v1.2.1/tracer_provider.go`, `go.opentelemetry.io/otel/log@v1.47.0/logger.go`, `go.opentelemetry.io/otel/log@v1.47.0/provider.go`, `go.opentelemetry.io/otel/log@v1.47.0/record.go`, `go.opentelemetry.io/otel/metric@v1.47.0/asyncfloat64.go`, `go.opentelemetry.io/otel/metric@v1.47.0/asyncint64.go`, `go.opentelemetry.io/otel/metric@v1.47.0/config.go`, `go.opentelemetry.io/otel/metric@v1.47.0/instrument.go`, `go.opentelemetry.io/otel/metric@v1.47.0/meter.go`, `go.opentelemetry.io/otel/metric@v1.47.0/syncfloat64.go`, `go.opentelemetry.io/otel/metric@v1.47.0/syncint64.go`, `go.opentelemetry.io/otel/trace@v1.47.0/auto.go`, `go.opentelemetry.io/otel/trace@v1.47.0/config.go`, `go.opentelemetry.io/otel/trace@v1.47.0/context.go`, `go.opentelemetry.io/otel/trace@v1.47.0/hex.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/attr.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/id.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/number.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/resource.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/scope.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/span.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/status.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/traces.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/value.go`, `go.opentelemetry.io/otel/trace@v1.47.0/nonrecording.go`, `go.opentelemetry.io/otel/trace@v1.47.0/noop.go`, `go.opentelemetry.io/otel/trace@v1.47.0/provider.go`, `go.opentelemetry.io/otel/trace@v1.47.0/span.go`, `go.opentelemetry.io/otel/trace@v1.47.0/trace.go`, `go.opentelemetry.io/otel/trace@v1.47.0/tracer.go`, `go.opentelemetry.io/otel/trace@v1.47.0/tracestate.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/encoder.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/filter.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/hash.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/iterator.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/key.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/kv.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/rawhelpers.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/set.go`, `go.opentelemetry.io/otel@v1.47.0/attribute/value.go`, `go.opentelemetry.io/otel@v1.47.0/baggage/baggage.go`, `go.opentelemetry.io/otel@v1.47.0/baggage/context.go`, `go.opentelemetry.io/otel@v1.47.0/codes/codes.go`, `go.opentelemetry.io/otel@v1.47.0/error_handler.go`, `go.opentelemetry.io/otel@v1.47.0/handler.go`, `go.opentelemetry.io/otel@v1.47.0/internal/baggage/context.go`, `go.opentelemetry.io/otel@v1.47.0/internal/global/instruments.go`, `go.opentelemetry.io/otel@v1.47.0/internal/global/internal_logging.go`, `go.opentelemetry.io/otel@v1.47.0/internal/global/logger.go`, `go.opentelemetry.io/otel@v1.47.0/internal/global/meter.go`, `go.opentelemetry.io/otel@v1.47.0/internal/global/propagator.go`, `go.opentelemetry.io/otel@v1.47.0/internal/global/state.go`, `go.opentelemetry.io/otel@v1.47.0/internal/global/trace.go`, `go.opentelemetry.io/otel@v1.47.0/internal/internaltest/text_map_carrier.go`, `go.opentelemetry.io/otel@v1.47.0/internal/internaltest/text_map_propagator.go`, `go.opentelemetry.io/otel@v1.47.0/internal_logging.go`, `go.opentelemetry.io/otel@v1.47.0/log.go`, `go.opentelemetry.io/otel@v1.47.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/propagation.go`, `go.opentelemetry.io/otel@v1.47.0/propagation/baggage.go`, `go.opentelemetry.io/otel@v1.47.0/propagation/propagation.go`, `go.opentelemetry.io/otel@v1.47.0/propagation/trace_context.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/internal/v2/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/internal/v3/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/internal/v4/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.11.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.11.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.11.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.12.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.12.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.12.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.26.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.26.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.27.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.27.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.28.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.28.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.30.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.30.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.31.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.31.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.4.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.4.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.4.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.5.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.5.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.5.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.6.1/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.6.1/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.6.1/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.7.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.7.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.7.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.8.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.8.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.8.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.9.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.9.0/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.9.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/version.go`
+Source files: `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/attr.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/id.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/number.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/resource.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/scope.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/span.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/status.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/traces.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/value.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/limit.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/span.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/tracer.go`, `go.opentelemetry.io/auto/sdk@v1.2.2/tracer_provider.go`, `go.opentelemetry.io/otel/log@v1.48.0/logger.go`, `go.opentelemetry.io/otel/log@v1.48.0/provider.go`, `go.opentelemetry.io/otel/log@v1.48.0/record.go`, `go.opentelemetry.io/otel/metric@v1.48.0/asyncfloat64.go`, `go.opentelemetry.io/otel/metric@v1.48.0/asyncint64.go`, `go.opentelemetry.io/otel/metric@v1.48.0/config.go`, `go.opentelemetry.io/otel/metric@v1.48.0/instrument.go`, `go.opentelemetry.io/otel/metric@v1.48.0/meter.go`, `go.opentelemetry.io/otel/metric@v1.48.0/syncfloat64.go`, `go.opentelemetry.io/otel/metric@v1.48.0/syncint64.go`, `go.opentelemetry.io/otel/trace@v1.48.0/auto.go`, `go.opentelemetry.io/otel/trace@v1.48.0/config.go`, `go.opentelemetry.io/otel/trace@v1.48.0/context.go`, `go.opentelemetry.io/otel/trace@v1.48.0/hex.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/attr.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/id.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/number.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/resource.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/scope.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/span.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/status.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/traces.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/value.go`, `go.opentelemetry.io/otel/trace@v1.48.0/nonrecording.go`, `go.opentelemetry.io/otel/trace@v1.48.0/noop.go`, `go.opentelemetry.io/otel/trace@v1.48.0/provider.go`, `go.opentelemetry.io/otel/trace@v1.48.0/span.go`, `go.opentelemetry.io/otel/trace@v1.48.0/trace.go`, `go.opentelemetry.io/otel/trace@v1.48.0/tracer.go`, `go.opentelemetry.io/otel/trace@v1.48.0/tracestate.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/encoder.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/filter.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/hash.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/iterator.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/key.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/kv.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/rawhelpers.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/set.go`, `go.opentelemetry.io/otel@v1.48.0/attribute/value.go`, `go.opentelemetry.io/otel@v1.48.0/baggage/baggage.go`, `go.opentelemetry.io/otel@v1.48.0/baggage/context.go`, `go.opentelemetry.io/otel@v1.48.0/codes/codes.go`, `go.opentelemetry.io/otel@v1.48.0/error_handler.go`, `go.opentelemetry.io/otel@v1.48.0/handler.go`, `go.opentelemetry.io/otel@v1.48.0/internal/baggage/context.go`, `go.opentelemetry.io/otel@v1.48.0/internal/global/instruments.go`, `go.opentelemetry.io/otel@v1.48.0/internal/global/internal_logging.go`, `go.opentelemetry.io/otel@v1.48.0/internal/global/logger.go`, `go.opentelemetry.io/otel@v1.48.0/internal/global/meter.go`, `go.opentelemetry.io/otel@v1.48.0/internal/global/propagator.go`, `go.opentelemetry.io/otel@v1.48.0/internal/global/state.go`, `go.opentelemetry.io/otel@v1.48.0/internal/global/trace.go`, `go.opentelemetry.io/otel@v1.48.0/internal/internaltest/text_map_carrier.go`, `go.opentelemetry.io/otel@v1.48.0/internal/internaltest/text_map_propagator.go`, `go.opentelemetry.io/otel@v1.48.0/internal_logging.go`, `go.opentelemetry.io/otel@v1.48.0/log.go`, `go.opentelemetry.io/otel@v1.48.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/propagation.go`, `go.opentelemetry.io/otel@v1.48.0/propagation/baggage.go`, `go.opentelemetry.io/otel@v1.48.0/propagation/propagation.go`, `go.opentelemetry.io/otel@v1.48.0/propagation/trace_context.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/internal/v2/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/internal/v3/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/internal/v4/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.10.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.10.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.10.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.11.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.11.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.11.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.12.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.12.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.12.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.21.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.21.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.22.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.22.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.1/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.1/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.26.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.26.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.27.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.27.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.28.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.28.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.30.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.30.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.31.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.31.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.4.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.4.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.4.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.5.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.5.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.5.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.6.1/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.6.1/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.6.1/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.7.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.7.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.7.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.8.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.8.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.8.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.9.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.9.0/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.9.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/version.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3073,7 +3087,7 @@ Source files: `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/attr.go`, 
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/auto/sdk@v1.2.1/internal/telemetry/doc.go`, `go.opentelemetry.io/otel/trace@v1.47.0/internal/telemetry/doc.go`
+Source files: `go.opentelemetry.io/auto/sdk@v1.2.2/internal/telemetry/doc.go`, `go.opentelemetry.io/otel/trace@v1.48.0/internal/telemetry/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3087,7 +3101,7 @@ telemetry that is compatible with the OTLP JSON protobuf encoding.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `go.opentelemetry.io/otel/log@v1.47.0 (go.opentelemetry.io/otel/log/LICENSE)`, `go.opentelemetry.io/otel/log@v1.47.0 (go.opentelemetry.io/otel/log/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/otel/metric@v1.47.0 (go.opentelemetry.io/otel/metric/LICENSE)`, `go.opentelemetry.io/otel/metric@v1.47.0 (go.opentelemetry.io/otel/metric/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/otel/trace@v1.47.0 (go.opentelemetry.io/otel/trace/LICENSE)`, `go.opentelemetry.io/otel/trace@v1.47.0 (go.opentelemetry.io/otel/trace/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/otel@v1.47.0 (go.opentelemetry.io/otel/LICENSE)`, `go.opentelemetry.io/otel@v1.47.0 (go.opentelemetry.io/otel/LICENSE; Windows desktop/installer)`
+Source files: `go.opentelemetry.io/otel/log@v1.48.0 (go.opentelemetry.io/otel/log/LICENSE)`, `go.opentelemetry.io/otel/log@v1.48.0 (go.opentelemetry.io/otel/log/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/otel/metric@v1.48.0 (go.opentelemetry.io/otel/metric/LICENSE)`, `go.opentelemetry.io/otel/metric@v1.48.0 (go.opentelemetry.io/otel/metric/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/otel/trace@v1.48.0 (go.opentelemetry.io/otel/trace/LICENSE)`, `go.opentelemetry.io/otel/trace@v1.48.0 (go.opentelemetry.io/otel/trace/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/otel@v1.48.0 (go.opentelemetry.io/otel/LICENSE)`, `go.opentelemetry.io/otel@v1.48.0 (go.opentelemetry.io/otel/LICENSE; Windows desktop/installer)`
 
 ````text
                                  Apache License
@@ -3325,7 +3339,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/log@v1.47.0/doc.go`
+Source files: `go.opentelemetry.io/otel/log@v1.48.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3416,7 +3430,7 @@ implement all the API interfaces when a user updates their API.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/log@v1.47.0/embedded/embedded.go`
+Source files: `go.opentelemetry.io/otel/log@v1.48.0/embedded/embedded.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3432,27 +3446,12 @@ Source files: `go.opentelemetry.io/otel/log@v1.47.0/embedded/embedded.go`
 // bump of the API package).
 //
 // [OpenTelemetry Logs API]: https://pkg.go.dev/go.opentelemetry.io/otel/log
+// [OpenTelemetry Logs Bridge API]: https://opentelemetry.io/docs/specs/otel/logs/bridge-api/
 ````
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/log@v1.47.0/global/log.go`
-
-````text
-// Copyright The OpenTelemetry Authors
-// SPDX-License-Identifier: Apache-2.0
-
-/*
-Package global provides access to a global implementation of the OpenTelemetry
-Logs API.
-
-Deprecated: Use the equivalent APIs in [go.opentelemetry.io/otel].
-*/
-````
-
-### Go module inline license
-
-Source files: `go.opentelemetry.io/otel/log@v1.47.0/noop/noop.go`
+Source files: `go.opentelemetry.io/otel/log@v1.48.0/noop/noop.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3473,7 +3472,7 @@ Source files: `go.opentelemetry.io/otel/log@v1.47.0/noop/noop.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/log@v1.47.0/severity.go`
+Source files: `go.opentelemetry.io/otel/log@v1.48.0/severity.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3484,7 +3483,7 @@ Source files: `go.opentelemetry.io/otel/log@v1.47.0/severity.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/metric@v1.47.0/doc.go`
+Source files: `go.opentelemetry.io/otel/metric@v1.48.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3556,10 +3555,10 @@ instrument names are allowed.
 Instrument names should ...
 
   - Not be empty.
-  - Have an alphabetic character as their first letter.
-  - Have any letter after the first be an alphanumeric character, ‘_’, ‘.’,
-    ‘-’, or ‘/’.
-  - Have a maximum length of 255 letters.
+  - Have an ASCII letter as their first character.
+  - Have every character after the first be an ASCII letter, ASCII digit,
+    ‘_’, ‘.’, ‘-’, or ‘/’.
+  - Have a maximum length of 255 characters.
 
 To ensure compatibility with observability platforms, all instruments created
 need to conform to this syntax. Not all implementations of the API will validate
@@ -3694,7 +3693,7 @@ fully implement all the API interfaces when a user updates their API.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/metric@v1.47.0/embedded/embedded.go`
+Source files: `go.opentelemetry.io/otel/metric@v1.48.0/embedded/embedded.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3714,7 +3713,7 @@ Source files: `go.opentelemetry.io/otel/metric@v1.47.0/embedded/embedded.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/metric@v1.47.0/noop/noop.go`
+Source files: `go.opentelemetry.io/otel/metric@v1.48.0/noop/noop.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3733,7 +3732,7 @@ Source files: `go.opentelemetry.io/otel/metric@v1.47.0/noop/noop.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/trace@v1.47.0/doc.go`
+Source files: `go.opentelemetry.io/otel/trace@v1.48.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3858,7 +3857,7 @@ fully implement all the API interfaces when a user updates their API.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/trace@v1.47.0/embedded/embedded.go`
+Source files: `go.opentelemetry.io/otel/trace@v1.48.0/embedded/embedded.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3878,7 +3877,7 @@ Source files: `go.opentelemetry.io/otel/trace@v1.47.0/embedded/embedded.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel/trace@v1.47.0/noop/noop.go`
+Source files: `go.opentelemetry.io/otel/trace@v1.48.0/noop/noop.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3897,7 +3896,7 @@ Source files: `go.opentelemetry.io/otel/trace@v1.47.0/noop/noop.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/attribute/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/attribute/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3908,7 +3907,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/attribute/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/attribute/internal/attribute.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/attribute/internal/attribute.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3922,7 +3921,7 @@ logic of processing attributes.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/attribute/internal/xxhash/xxhash.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/attribute/internal/xxhash/xxhash.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3933,7 +3932,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/attribute/internal/xxhash/xxhash
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/baggage/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/baggage/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3948,7 +3947,7 @@ go.opentelemetry.io/otel/propagation package.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/codes/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/codes/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3964,7 +3963,7 @@ specification](https://github.com/open-telemetry/opentelemetry-specification/blo
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -3995,7 +3994,7 @@ go.opentelemetry.io/otel/baggage.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/internal/baggage/baggage.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/internal/baggage/baggage.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4014,7 +4013,7 @@ W3C baggage is handled.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/internal/errorhandler/errorhandler.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/internal/errorhandler/errorhandler.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4028,7 +4027,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/internal/errorhandler/errorhandl
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/internal/global/handler.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/internal/global/handler.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4039,7 +4038,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/internal/global/handler.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/internal/internaltest/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/internal/internaltest/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4050,7 +4049,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/internal/internaltest/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/propagation/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/propagation/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4069,7 +4068,7 @@ package is the W3C Trace Context encoding
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/propagation/internal/hextable/hextable.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/propagation/internal/hextable/hextable.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4081,7 +4080,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/propagation/internal/hextable/he
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/internal/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/internal/v2/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/internal/v3/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/internal/v4/http.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/internal/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/internal/v2/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/internal/v3/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/internal/v4/http.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4092,7 +4091,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/internal/http.go`, `go.o
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/internal/metricpool/pool.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/internal/metricpool/pool.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4104,7 +4103,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/internal/metricpool/pool
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.10.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4119,7 +4118,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.11.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.11.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.12.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.12.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/event.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.26.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.26.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.27.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.27.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.28.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.28.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.30.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.30.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.31.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.31.0/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.4.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.4.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.5.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.5.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.6.1/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.6.1/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.7.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.7.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.8.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.8.0/trace.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.9.0/resource.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.9.0/trace.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.10.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.10.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.11.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.11.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.12.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.12.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.21.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.21.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.21.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.21.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.22.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.22.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.22.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.22.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.1/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.1/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.1/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.1/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/event.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.26.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.26.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.27.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.27.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.28.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.28.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.30.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.30.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.31.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.31.0/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.4.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.4.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/attribute_group.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.5.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.5.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.6.1/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.6.1/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.7.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.7.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.8.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.8.0/trace.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.9.0/resource.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.9.0/trace.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4130,7 +4129,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.10.0/resource.go`, `g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.11.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.11.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4145,7 +4144,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.11.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.12.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.12.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4160,7 +4159,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.12.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4175,7 +4174,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/httpconv/http.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/httpconv/http.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/httpconv/http.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4187,7 +4186,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/httpconv/http.go
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/netconv/net.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.13.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/netconv/net.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/netconv/net.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4199,7 +4198,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.13.0/netconv/net.go`,
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.14.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4214,7 +4213,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.14.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.15.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4229,7 +4228,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.15.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.16.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4244,7 +4243,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.16.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.17.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4259,7 +4258,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.17.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.18.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4274,7 +4273,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.18.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.19.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4289,7 +4288,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.19.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.20.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4304,7 +4303,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.20.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.21.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4319,7 +4318,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.21.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.22.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4334,7 +4333,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.22.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4349,7 +4348,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.23.1/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4364,7 +4363,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.23.1/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.24.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4379,7 +4378,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.24.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.25.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4394,7 +4393,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.25.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.26.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.26.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4409,7 +4408,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.26.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.27.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.27.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4424,7 +4423,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.27.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.28.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.28.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4439,7 +4438,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.28.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.30.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.30.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4454,7 +4453,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.30.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.31.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.31.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4469,7 +4468,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.31.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/azureconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/azureconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/azureconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4483,7 +4482,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/azureconv/metric
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/cicdconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/cicdconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/cicdconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4497,7 +4496,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/cicdconv/metric.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/containerconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/containerconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/containerconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4511,7 +4510,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/containerconv/me
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/cpuconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/cpuconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/cpuconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/cpuconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/cpuconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/cpuconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4525,7 +4524,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/cpuconv/metric.g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/dbconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/dbconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/dbconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4539,7 +4538,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/dbconv/metric.go
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/dnsconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/dnsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/dnsconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4553,7 +4552,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/dnsconv/metric.g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4568,7 +4567,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/faasconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/faasconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/faasconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4582,7 +4581,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/faasconv/metric.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/genaiconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/genaiconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/genaiconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4596,7 +4595,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/genaiconv/metric
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/goconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/goconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/goconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4610,7 +4609,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/goconv/metric.go
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/httpconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/httpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/httpconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4624,7 +4623,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/httpconv/metric.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/hwconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/hwconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/hwconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4638,7 +4637,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/hwconv/metric.go
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/k8sconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/k8sconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/k8sconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4652,7 +4651,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/k8sconv/metric.g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/messagingconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/messagingconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/messagingconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4666,7 +4665,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/messagingconv/me
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/otelconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/otelconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/otelconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4680,7 +4679,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/otelconv/metric.
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/processconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/processconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/processconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4694,7 +4693,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/processconv/metr
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/rpcconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/rpcconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/rpcconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4708,7 +4707,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/rpcconv/metric.g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/signalrconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/signalrconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/signalrconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4722,7 +4721,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/signalrconv/metr
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/systemconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/systemconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/systemconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4736,7 +4735,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/systemconv/metri
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/vcsconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.32.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/vcsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/vcsconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4750,7 +4749,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.32.0/vcsconv/metric.g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.33.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4765,7 +4764,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.33.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.34.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4780,7 +4779,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.34.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.36.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4795,7 +4794,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.36.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.37.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4810,7 +4809,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.37.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4825,7 +4824,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/nfsconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/nfsconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/nfsconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4839,7 +4838,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/nfsconv/metric.g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/openshiftconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.38.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/openshiftconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/openshiftconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4853,7 +4852,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.38.0/openshiftconv/me
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4868,7 +4867,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/mcpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/mcpconv/metric.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/mcpconv/metric.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.39.0/mcpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/mcpconv/metric.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/mcpconv/metric.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4882,7 +4881,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.39.0/mcpconv/metric.g
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.4.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.4.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4897,7 +4896,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.4.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.40.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4912,7 +4911,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.40.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/doc.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4929,7 +4928,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/schema.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/error_type.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/exception.go`, `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/schema.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.41.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/schema.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/error_type.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/exception.go`, `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/schema.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4940,7 +4939,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.41.0/error_type.go`, 
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.42.0/doc.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4957,7 +4956,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.42.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.43.0/doc.go`
 
 ````text
 // Code generated from semantic convention specification. DO NOT EDIT.
@@ -4974,7 +4973,41 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.43.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.5.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.44.0/doc.go`
+
+````text
+// Code generated from semantic convention specification. DO NOT EDIT.
+
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
+// Package semconv implements OpenTelemetry semantic conventions.
+//
+// OpenTelemetry semantic conventions are agreed standardized naming
+// patterns for OpenTelemetry things. This package represents the v1.44.0
+// version of the OpenTelemetry semantic conventions.
+````
+
+### Go module inline license
+
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.45.0/doc.go`
+
+````text
+// Code generated from semantic convention specification. DO NOT EDIT.
+
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
+// Package semconv implements OpenTelemetry semantic conventions.
+//
+// OpenTelemetry semantic conventions are agreed standardized naming
+// patterns for OpenTelemetry things. This package represents the v1.45.0
+// version of the OpenTelemetry semantic conventions.
+````
+
+### Go module inline license
+
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.5.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -4989,7 +5022,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.5.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.6.1/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.6.1/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -5004,7 +5037,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.6.1/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.7.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.7.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -5019,7 +5052,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.7.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.8.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.8.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -5034,7 +5067,7 @@ Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.8.0/doc.go`
 
 ### Go module inline license
 
-Source files: `go.opentelemetry.io/otel@v1.47.0/semconv/v1.9.0/doc.go`
+Source files: `go.opentelemetry.io/otel@v1.48.0/semconv/v1.9.0/doc.go`
 
 ````text
 // Copyright The OpenTelemetry Authors
@@ -6019,7 +6052,7 @@ shall terminate as of the date such litigation is filed.
 
 ### BSD-3-Clause (Go Authors), Go module license, Go module supplemental license/notice, Go standard library vendored license
 
-Source files: `go1.27.4 Go standard library/runtime (GOROOT/LICENSE)`, `go1.27.4 src/vendor/golang.org/x/crypto/LICENSE`, `go1.27.4 src/vendor/golang.org/x/net/LICENSE`, `go1.27.4 src/vendor/golang.org/x/sys/LICENSE`, `go1.27.4 src/vendor/golang.org/x/text/LICENSE`, `golang.org/x/crypto@v0.59.0 (golang.org/x/crypto/LICENSE)`, `golang.org/x/crypto@v0.59.0 (golang.org/x/crypto/LICENSE; Android gomobile AAR)`, `golang.org/x/crypto@v0.59.0 (golang.org/x/crypto/LICENSE; Linux WebUI arm64)`, `golang.org/x/crypto@v0.59.0 (golang.org/x/crypto/LICENSE; Linux WebUI)`, `golang.org/x/crypto@v0.59.0 (golang.org/x/crypto/LICENSE; Windows desktop/installer)`, `golang.org/x/crypto@v0.59.0 (golang.org/x/crypto/LICENSE; macOS desktop arm64)`, `golang.org/x/crypto@v0.59.0 (golang.org/x/crypto/LICENSE; macOS desktop)`, `golang.org/x/mobile@v0.0.0-20261117202452-47699113848a (golang.org/x/mobile/LICENSE)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Android gomobile AAR)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Linux WebUI arm64)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Linux WebUI)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Windows desktop/installer)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; macOS desktop arm64)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; Linux WebUI)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; Windows desktop/installer)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; Android gomobile AAR)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; Linux WebUI arm64)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE; macOS desktop)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Android gomobile AAR)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Linux WebUI arm64)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Linux WebUI)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Windows desktop/installer)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; macOS desktop arm64)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; macOS desktop)`
+Source files: `go1.27.4 Go standard library/runtime (GOROOT/LICENSE)`, `go1.27.4 src/vendor/golang.org/x/crypto/LICENSE`, `go1.27.4 src/vendor/golang.org/x/net/LICENSE`, `go1.27.4 src/vendor/golang.org/x/sys/LICENSE`, `go1.27.4 src/vendor/golang.org/x/text/LICENSE`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Android gomobile AAR)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Linux WebUI arm64)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Linux WebUI)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Windows desktop/installer)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; macOS desktop arm64)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; macOS desktop)`, `golang.org/x/mobile@v0.0.0-20261202152028-1141fba19917 (golang.org/x/mobile/LICENSE)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Android gomobile AAR)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Linux WebUI arm64)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Linux WebUI)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Windows desktop/installer)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; macOS desktop arm64)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; Linux WebUI)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; Windows desktop/installer)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; Android gomobile AAR)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; Linux WebUI arm64)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE; macOS desktop)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Android gomobile AAR)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Linux WebUI arm64)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Linux WebUI)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Windows desktop/installer)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; macOS desktop arm64)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; macOS desktop)`
 
 ````text
 Copyright 2009 The Go Authors.
@@ -7556,7 +7589,7 @@ Source files: `go1.27.4 src/runtime/vlrt.go`
 
 ### Go module inline license
 
-Source files: `golang.org/x/mobile@v0.0.0-20261117202452-47699113848a/example/network/main.go`
+Source files: `golang.org/x/mobile@v0.0.0-20261202152028-1141fba19917/example/network/main.go`
 
 ````text
 // Copyright 2015 The Go Authors. All rights reserved.
@@ -7603,7 +7636,7 @@ Source files: `golang.org/x/mobile@v0.0.0-20261117202452-47699113848a/example/ne
 
 ### Go module inline license
 
-Source files: `golang.org/x/mobile@v0.0.0-20261117202452-47699113848a/gl/consts.go`
+Source files: `golang.org/x/mobile@v0.0.0-20261202152028-1141fba19917/gl/consts.go`
 
 ````text
 /*
@@ -7783,7 +7816,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ### MIT
 
-Source files: `postcss@8.5.32 (LICENSE)`
+Source files: `postcss@8.5.34 (LICENSE)`
 
 ````text
 The MIT License (MIT)
@@ -7810,7 +7843,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### BSD-3-Clause
 
-Source files: `source-map-js@1.2.2 (LICENSE)`
+Source files: `source-map-js@1.3.0 (LICENSE)`
 
 ````text
 

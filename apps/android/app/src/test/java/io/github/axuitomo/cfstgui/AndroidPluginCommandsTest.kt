@@ -74,7 +74,8 @@ class AndroidPluginCommandsTest {
 
     @Test
     fun normalizeJSONStripsBomAndEscapesControlCharactersWithoutLosingText() {
-        val normalized = AndroidPluginCommands.normalizeJSON("\uFEFF{\"message\":\"bad\u0000text\"}")
+        val normalized =
+            AndroidPluginCommands.normalizeJSON("\uFEFF{\"message\":\"bad\u0000text\"}")
 
         assertTrue(normalized.contains("\\u0000"))
         assertEquals("bad\u0000text", JSONObject(normalized).getString("message"))
@@ -90,7 +91,8 @@ class AndroidPluginCommandsTest {
 
     @Test
     fun normalizeJSONKeepsGoEscapedQuotesAndBackslashes() {
-        val goPayload = "{\"code\":\"JSON_ENCODE_FAILED\",\"message\":\"bad \\\"quote\\\" and \\\\ backslash\"}"
+        val goPayload =
+            "{\"code\":\"JSON_ENCODE_FAILED\",\"message\":\"bad \\\"quote\\\" and \\\\ backslash\"}"
 
         val normalized = AndroidPluginCommands.normalizeJSON(goPayload)
 
@@ -108,9 +110,10 @@ class AndroidPluginCommandsTest {
     @Test
     fun finalizeServiceResponseKeepsEscapedErrorMessage() {
         val context = RuntimeEnvironment.getApplication()
-        val response = "{\"ok\":false,\"code\":\"COMMAND_PAYLOAD_INVALID\"," +
-            "\"data\":{\"answer\":42},\"message\":\"invalid character '\\\\n' in string literal\"," +
-            "\"schema_version\":\"cfst-gui-command-v2\",\"task_id\":null,\"warnings\":[]}"
+        val response =
+            "{\"ok\":false,\"code\":\"COMMAND_PAYLOAD_INVALID\"," +
+                "\"data\":{\"answer\":42},\"message\":\"invalid character '\\\\n' in string literal\"," +
+                "\"schema_version\":\"cfst-gui-command-v2\",\"task_id\":null,\"warnings\":[]}"
 
         val command = JSONObject(AndroidPluginCommands.finalizeServiceResponse(context, response))
 

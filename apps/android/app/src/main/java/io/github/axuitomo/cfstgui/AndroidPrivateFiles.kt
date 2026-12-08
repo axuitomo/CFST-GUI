@@ -43,9 +43,7 @@ object AndroidPrivateFiles {
             if (input == null) {
                 throw IllegalStateException("无法读取选择的文件。")
             }
-            FileOutputStream(target).use { output ->
-                copy(input, output)
-            }
+            FileOutputStream(target).use { output -> copy(input, output) }
         }
         return target
     }

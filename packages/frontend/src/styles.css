@@ -1,6 +1,13 @@
 @import "tailwindcss";
-@config "../tailwind.config.cjs";
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --shadow-panel: 0 18px 48px rgba(15, 23, 42, 0.08);
+  --color-cf: oklab(0.7163455 0.1016349 0.1370831);
+  --color-primary: oklab(0.5105731 0.0278995 -0.2283554);
+  --color-primaryHover: oklab(0.4567751 0.0262356 -0.2129681);
+  --font-sans: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+}
 
 :root {
   color-scheme: light;

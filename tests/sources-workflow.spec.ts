@@ -133,15 +133,11 @@ test("retains empty-group edits when an older config save completes", async ({ p
   });
   let requested = false;
   await page.route(
-    "**/api/command/config.save",
+    "**/api/command/source_profiles.update_current",
     async (route) => {
-      const data = {
-        config_snapshot: route.request().postDataJSON().config_snapshot,
-        source_profiles: structuredClone(backend.profiles),
-      };
       requested = true;
       await heldSave;
-      await route.fulfill({ json: { ok: true, code: "TEST_OK", data } });
+      await route.fallback();
     },
     { times: 1 },
   );
@@ -152,7 +148,7 @@ test("retains empty-group edits when an older config save completes", async ({ p
     await page.getByRole("button", { name: "白名单", exact: true }).click();
     await expect.poll(() => requested).toBe(true);
     await page.getByRole("button", { name: "黑名单", exact: true }).click();
-    const completed = page.waitForResponse((response) => response.url().endsWith("/config.save"));
+    const completed = page.waitForResponse((response) => response.url().endsWith("/source_profiles.update_current"));
     releaseSave();
     await completed;
     await page.getByRole("button", { name: "添加输入源" }).first().click();
@@ -374,7 +370,7 @@ test("shows immediate pending feedback and fast save status transitions on sourc
   let releaseSave: () => void = () => {};
   let holdNextSave = false;
   let saveReached = false;
-  await page.route("**/api/command/config.save", async (route) => {
+  await page.route("**/api/command/source_profiles.update_current", async (route) => {
     if (holdNextSave) {
       holdNextSave = false;
       saveReached = true;
@@ -382,10 +378,7 @@ test("shows immediate pending feedback and fast save status transitions on sourc
         releaseSave = resolve;
       });
     }
-    const body = route.request().postDataJSON();
-    await route.fulfill({
-      json: { ok: true, code: "TEST_OK", data: { config_snapshot: body.config_snapshot } },
-    });
+    await route.fallback();
   });
 
   await page.goto("/");
@@ -398,7 +391,7 @@ test("shows immediate pending feedback and fast save status transitions on sourc
   await textarea.fill("1.0.0.1");
   // 防抖等待期内立即显示「待保存…」
   await expect(page.getByText("待保存…", { exact: true })).toBeVisible();
-  // <1s 后进入「保存中…」，等待 config.save 请求到达后放行
+  // <1s 后进入「保存中…」，等待 source_profiles.update_current 请求到达后放行
   await expect(page.getByText("保存中…", { exact: true })).toBeVisible({ timeout: 2000 });
   await expect.poll(() => saveReached).toBe(true);
   releaseSave();

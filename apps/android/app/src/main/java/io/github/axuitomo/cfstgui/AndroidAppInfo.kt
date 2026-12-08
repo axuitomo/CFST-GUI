@@ -31,7 +31,10 @@ object AndroidAppInfo {
     @SuppressLint("NewApi")
     private fun currentPackageInfo(context: Context): PackageInfo {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+            return context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(0),
+            )
         }
         @Suppress("DEPRECATION")
         return context.packageManager.getPackageInfo(context.packageName, 0)

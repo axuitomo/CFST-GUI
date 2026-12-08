@@ -2,14 +2,14 @@ package io.github.axuitomo.cfstgui
 
 import android.content.Context
 import android.content.ContextWrapper
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 
 class AndroidStorageStateTest {
     @Test
@@ -50,14 +50,15 @@ class AndroidStorageStateTest {
         val root = Files.createTempDirectory("cfst-storage-normalize").toFile()
         try {
             val context: Context = FilesDirContext(root)
-            val source = JSONObject()
-                .put("displayName", "Legacy")
-                .put("lastSyncAt", "2026-06-10T00:00:00Z")
-                .put("lastSyncError", "old error")
-                .put("permissionOk", false)
-                .put("portableMode", true)
-                .put("setupCompleted", false)
-                .put("storageUri", "content://legacy/tree")
+            val source =
+                JSONObject()
+                    .put("displayName", "Legacy")
+                    .put("lastSyncAt", "2026-06-10T00:00:00Z")
+                    .put("lastSyncError", "old error")
+                    .put("permissionOk", false)
+                    .put("portableMode", true)
+                    .put("setupCompleted", false)
+                    .put("storageUri", "content://legacy/tree")
 
             val bootstrap = AndroidStorageState.normalizeStorageBootstrap(context, source)
 
@@ -80,7 +81,10 @@ class AndroidStorageStateTest {
         val root = Files.createTempDirectory("cfst-storage-status").toFile()
         try {
             val context: Context = FilesDirContext(root)
-            AndroidStorageState.writeStorageBootstrap(context, AndroidStorageState.defaultStorageBootstrap(context))
+            AndroidStorageState.writeStorageBootstrap(
+                context,
+                AndroidStorageState.defaultStorageBootstrap(context),
+            )
 
             val status = AndroidStorageState.currentStorageStatus(context)
 
@@ -140,11 +144,17 @@ class AndroidStorageStateTest {
                     .put("legacy_storage_mirror_migration_attempted", true),
             )
 
-            AndroidStorageState.resolveRuntimeDirectory(context, AndroidStorageState.readStorageBootstrap(context))
+            AndroidStorageState.resolveRuntimeDirectory(
+                context,
+                AndroidStorageState.readStorageBootstrap(context),
+            )
 
             assertEquals("current-config", readText(File(externalDir, "mobile-config.json")))
             assertEquals("legacy-task", readText(File(externalDir, "tasks/task.json")))
-            assertTrue(AndroidStorageState.readStorageBootstrap(context).getBoolean("legacy_storage_mirror_migration_completed"))
+            assertTrue(
+                AndroidStorageState.readStorageBootstrap(context)
+                    .getBoolean("legacy_storage_mirror_migration_completed"),
+            )
         } finally {
             deleteRecursively(root)
         }
@@ -159,13 +169,22 @@ class AndroidStorageStateTest {
             val context: Context = StorageDirsContext(internalDir, externalDir)
             writeText(File(internalDir, "mobile-config.json"), "legacy-config")
 
-            AndroidStorageState.resolveRuntimeDirectory(context, AndroidStorageState.readStorageBootstrap(context))
+            AndroidStorageState.resolveRuntimeDirectory(
+                context,
+                AndroidStorageState.readStorageBootstrap(context),
+            )
             writeText(File(externalDir, "mobile-config.json"), "current-config")
 
-            AndroidStorageState.resolveRuntimeDirectory(context, AndroidStorageState.readStorageBootstrap(context))
+            AndroidStorageState.resolveRuntimeDirectory(
+                context,
+                AndroidStorageState.readStorageBootstrap(context),
+            )
 
             assertEquals("current-config", readText(File(externalDir, "mobile-config.json")))
-            assertTrue(AndroidStorageState.readStorageBootstrap(context).getBoolean("legacy_storage_mirror_migration_completed"))
+            assertTrue(
+                AndroidStorageState.readStorageBootstrap(context)
+                    .getBoolean("legacy_storage_mirror_migration_completed"),
+            )
         } finally {
             deleteRecursively(root)
         }

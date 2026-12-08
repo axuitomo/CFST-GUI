@@ -51,8 +51,9 @@ func (e *Engine) downloadBufferSize() int {
 }
 
 func buildEngineDownloadURLList(primaryURL string, rawURLs []string) ([]string, int) {
-	cleaned := make([]string, 0, len(rawURLs)+1)
-	seen := make(map[string]struct{}, len(rawURLs)+1)
+	capacity := max(len(rawURLs), 1)
+	cleaned := make([]string, 0, capacity)
+	seen := make(map[string]struct{}, capacity)
 	add := func(raw string) {
 		trimmed := strings.TrimSpace(raw)
 		if trimmed == "" {

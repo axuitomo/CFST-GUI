@@ -2,8 +2,8 @@ package io.github.axuitomo.cfstgui
 
 import android.content.Context
 import androidx.core.content.edit
-import org.json.JSONObject
 import java.util.Locale
+import org.json.JSONObject
 
 object AndroidUploadNotificationState {
     private const val PREFS_NAME = "cfst_android_upload_notification"
@@ -30,7 +30,10 @@ object AndroidUploadNotificationState {
 
     @JvmStatic
     fun notificationText(context: Context): String {
-        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_LAST_PAYLOAD, "")
+        val raw =
+            context
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_LAST_PAYLOAD, "")
         if (raw.isNullOrBlank()) {
             return "常驻通知栏运行中，定时任务和后台测速更稳定。"
         }
@@ -43,9 +46,7 @@ object AndroidUploadNotificationState {
 
     @JvmStatic
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
-            clear()
-        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { clear() }
     }
 
     private fun formatPayload(payload: JSONObject): String {

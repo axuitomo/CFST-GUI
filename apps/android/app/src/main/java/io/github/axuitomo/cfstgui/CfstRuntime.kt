@@ -2,13 +2,13 @@ package io.github.axuitomo.cfstgui
 
 import android.content.Context
 import android.util.Log
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import mobileapi.EventSink
 import mobileapi.Mobileapi
 import mobileapi.Service
 import org.json.JSONObject
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 object CfstRuntime {
     private const val TAG = "CfstRuntime"
@@ -23,20 +23,19 @@ object CfstRuntime {
         fun onProbeEvent(eventJSON: String)
     }
 
-    private val bridgeSink = EventSink { eventJSON ->
-        dispatchProbeEvent(eventJSON)
-    }
+    private val bridgeSink = EventSink { eventJSON -> dispatchProbeEvent(eventJSON) }
 
     @JvmStatic
-    fun service(): Service = synchronized(lock) {
-        var current = serviceInstance
-        if (current == null) {
-            current = Mobileapi.newService()
-            current.setEventSink(bridgeSink)
-            serviceInstance = current
+    fun service(): Service =
+        synchronized(lock) {
+            var current = serviceInstance
+            if (current == null) {
+                current = Mobileapi.newService()
+                current.setEventSink(bridgeSink)
+                serviceInstance = current
+            }
+            current
         }
-        current
-    }
 
     @JvmStatic
     fun ensureInitialized(context: Context, runtimeDir: String) {
@@ -47,14 +46,11 @@ object CfstRuntime {
         }
     }
 
-    @JvmStatic
-    fun executor(): ExecutorService = executor
+    @JvmStatic fun executor(): ExecutorService = executor
 
     @JvmStatic
     fun setPluginListener(listener: ProbeEventListener?) {
-        synchronized(lock) {
-            pluginListener = listener
-        }
+        synchronized(lock) { pluginListener = listener }
     }
 
     @JvmStatic
@@ -107,9 +103,7 @@ object CfstRuntime {
 
     private fun dispatchProbeEvent(eventJSON: String) {
         updateLastEventSeq(eventJSON)
-        val currentPluginListener = synchronized(lock) {
-            pluginListener
-        }
+        val currentPluginListener = synchronized(lock) { pluginListener }
         if (currentPluginListener != null) {
             try {
                 currentPluginListener.onProbeEvent(eventJSON)
@@ -140,10 +134,11 @@ object CfstRuntime {
         }
     }
 
-    private fun nextEventSeq(): Int = synchronized(lock) {
-        lastEventSeq += 1
-        lastEventSeq
-    }
+    private fun nextEventSeq(): Int =
+        synchronized(lock) {
+            lastEventSeq += 1
+            lastEventSeq
+        }
 }
 
 internal fun initializeRuntimeChecked(initialize: () -> String) {

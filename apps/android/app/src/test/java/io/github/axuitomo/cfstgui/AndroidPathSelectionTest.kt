@@ -25,16 +25,21 @@ class AndroidPathSelectionTest {
 
     @Test
     fun buildsExportDirectoryPickerWithInitialUri() {
-        val intent = AndroidPathSelection.pickerIntent(
-            "export_dir",
-            "",
-            "content://com.android.externalstorage.documents/tree/primary%3ADownload",
-        )
+        val intent =
+            AndroidPathSelection.pickerIntent(
+                "export_dir",
+                "",
+                "content://com.android.externalstorage.documents/tree/primary%3ADownload",
+            )
 
         assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, intent.action)
         assertEquals(
             Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADownload"),
-            IntentCompat.getParcelableExtra(intent, DocumentsContract.EXTRA_INITIAL_URI, Uri::class.java),
+            IntentCompat.getParcelableExtra(
+                intent,
+                DocumentsContract.EXTRA_INITIAL_URI,
+                Uri::class.java,
+            ),
         )
         assertTrue(
             hasFlags(

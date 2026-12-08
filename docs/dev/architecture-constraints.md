@@ -41,7 +41,7 @@
 - `packages/frontend/src/views` 只做页面级编排、状态连接和视图组织。
 - `packages/frontend/src/components` 放可复用 UI 组件；组件不要直接复制 bridge 调用和业务规则。
 - `packages/frontend/src/lib/bridge.ts` 是视图、组件与 composables 的唯一对外门面；`packages/frontend/src/lib/bridge/*` 放纯平台无关的命令信封、数据归一化与配置契约，`packages/frontend/src/lib/client/*` 放跨平台 RPC/事件/文件/能力客户端（`api/*`）；`packages/frontend/src/lib/{app,config,dns,probe,results,sources,startup}/*` 按业务域划分共享纯前端逻辑，禁止向上导入 `views` / `components` / `composables`。
-- `packages/frontend/src/lib/adapters/{desktop,webui,android}` 与 `registry.ts` 是平台运行时与平台通道代码的**唯一允许区**，各自实现统一 `PlatformAdapter` 接口：`@wailsio/runtime`、`window.wails`、`window['wails']`、`_wails`、`wailsjs/`、`@capacitor/`、`Capacitor` 等运行时引用，以及 `/api/...` 端点、`wails.localhost`、`protocol === "wails:"` 等通道引用，都不得出现在 `views`、`components`、`composables` 或适配器外的共享 `lib` 中；该规则由 `.githooks/pre-commit` 与 `scripts/checks/frontend-boundary.sh`（Windows 本地为同名 `.ps1`）强制。
+- `packages/frontend/src/lib/adapters/{desktop,webui,android}` 与 `registry.ts` 是平台运行时与平台通道代码的**唯一允许区**，各自实现统一 `PlatformAdapter` 接口：`@wailsio/runtime`、`window.wails`、`window['wails']`、`_wails`、`wailsjs/`、`@capacitor/`、`Capacitor` 等运行时引用，以及 `/api/...` 端点、`wails.localhost`、`protocol === "wails:"` 等通道引用，都不得出现在 `views`、`components`、`composables` 或适配器外的共享 `lib` 中；该规则由 `.githooks/pre-commit`、`lefthook.yml` 与 `scripts/checks/frontend-boundary.mjs`（Shell/PowerShell 入口为同名 `.sh` / `.ps1`）强制。
 - `packages/frontend/src/composables` 放跨页面复用的 Vue 状态逻辑；桌面窗口控制、运行时就绪钩子与拖放事件等平台能力统一通过 `lib/bridge.ts` 访问。
 
 ## 平台通道与控件收敛
@@ -68,7 +68,7 @@
 
 ### 强制入口
 
-- `.githooks/pre-commit` → `scripts/checks/frontend-boundary.sh`（Windows 为 `.ps1`）及 `scripts/checks/frontend-architecture.mjs`：平台运行时与通道引用只允许出现在 `packages/frontend/src/lib/adapters/`（及单元测试 mock），并强制 `views/components/composables -> lib/bridge.ts -> lib/client/* & lib/bridge/* -> lib/adapters/*` 以及 `lib/**` 不得反向依赖 `views/components/composables` 的无环单向分层。
+- `.githooks/pre-commit` / `lefthook.yml` → `scripts/checks/frontend-boundary.mjs`（`.sh` / `.ps1` 包装）及 `scripts/checks/frontend-architecture.mjs`：平台运行时与通道引用只允许出现在 `packages/frontend/src/lib/adapters/`（及单元测试 mock），并强制 `views/components/composables -> lib/bridge.ts -> lib/client/* & lib/bridge/* -> lib/adapters/*` 以及 `lib/**` 不得反向依赖 `views/components/composables` 的无环单向分层。
 - 前端单测 `packages/frontend/src/lib/bridgeChannel.test.ts`、`adapters/registry.test.ts`、`adapters/desktop/runtime.test.ts`：固定通道判定顺序、适配器分发与宿主地址识别。
 - `bash scripts/checks/check.sh` / `scripts/checks/check.ps1` 与 CI 会同时跑桌面/WebUI 适配器测试和上面的门禁。
 

@@ -1,6 +1,9 @@
 package io.github.axuitomo.cfstgui
 
 import android.net.Uri
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,9 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.io.File
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -21,28 +21,39 @@ class AndroidExportResponsesTest {
     fun writesConfigContentToSelectedDocument() {
         val context = RuntimeEnvironment.getApplication()
         val target = File(context.cacheDir, "config-export.json")
-        val response = "{\"ok\":true,\"data\":{\"content\":\"{\\\"enabled\\\":true}\",\"file_name\":\"config.json\"}}"
+        val response =
+            "{\"ok\":true,\"data\":{\"content\":\"{\\\"enabled\\\":true}\",\"file_name\":\"config.json\"}}"
 
-        val rewritten = AndroidExportResponses.writeConfigExportToURI(context, response, Uri.fromFile(target).toString())
+        val rewritten =
+            AndroidExportResponses.writeConfigExportToURI(
+                context,
+                response,
+                Uri.fromFile(target).toString(),
+            )
 
         val command = JSONObject(rewritten)
         val data = command.getJSONObject("data")
         assertEquals(Uri.fromFile(target).toString(), data.getString("target_uri"))
         assertEquals(Uri.fromFile(target).toString(), data.getString("path"))
         assertFalse(data.has("content"))
-        assertEquals("{\"enabled\":true}", String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8))
+        assertEquals(
+            "{\"enabled\":true}",
+            String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8),
+        )
     }
 
     @Test
     fun addsWarningWhenConfigArchiveContentIsEmpty() {
         val context = RuntimeEnvironment.getApplication()
-        val response = "{\"ok\":true,\"data\":{\"content_base64\":\"\",\"file_name\":\"config.zip\"}}"
+        val response =
+            "{\"ok\":true,\"data\":{\"content_base64\":\"\",\"file_name\":\"config.zip\"}}"
 
-        val rewritten = AndroidExportResponses.writeConfigArchiveToURI(
-            context,
-            response,
-            Uri.fromFile(File(context.cacheDir, "config.zip")).toString(),
-        )
+        val rewritten =
+            AndroidExportResponses.writeConfigArchiveToURI(
+                context,
+                response,
+                Uri.fromFile(File(context.cacheDir, "config.zip")).toString(),
+            )
 
         val command = JSONObject(rewritten)
         val data = command.getJSONObject("data")
@@ -76,7 +87,12 @@ class AndroidExportResponsesTest {
         val response =
             "{\"ok\":true,\"code\":\"DIAGNOSTIC_PACKAGE_EXPORT_OK\",\"message\":\"ok\",\"data\":{\"content_base64\":\"emlw\",\"file_name\":\"diagnostics.zip\"}}"
 
-        val rewritten = AndroidExportResponses.writeDiagnosticPackageExportToURI(context, response, Uri.fromFile(target).toString())
+        val rewritten =
+            AndroidExportResponses.writeDiagnosticPackageExportToURI(
+                context,
+                response,
+                Uri.fromFile(target).toString(),
+            )
 
         val command = JSONObject(rewritten)
         val data = command.getJSONObject("data")
@@ -91,13 +107,15 @@ class AndroidExportResponsesTest {
     @Test
     fun marksDebugLogExportFailedWhenContentIsEmpty() {
         val context = RuntimeEnvironment.getApplication()
-        val response = "{\"ok\":true,\"code\":\"DEBUG_LOG_EXPORT_OK\",\"message\":\"ok\",\"data\":{\"content_base64\":\"\",\"file_name\":\"cfip-log.txt\"}}"
+        val response =
+            "{\"ok\":true,\"code\":\"DEBUG_LOG_EXPORT_OK\",\"message\":\"ok\",\"data\":{\"content_base64\":\"\",\"file_name\":\"cfip-log.txt\"}}"
 
-        val rewritten = AndroidExportResponses.writeDebugLogExportToURI(
-            context,
-            response,
-            Uri.fromFile(File(context.cacheDir, "cfip-log.txt")).toString(),
-        )
+        val rewritten =
+            AndroidExportResponses.writeDebugLogExportToURI(
+                context,
+                response,
+                Uri.fromFile(File(context.cacheDir, "cfip-log.txt")).toString(),
+            )
 
         val command = JSONObject(rewritten)
         assertEquals("DEBUG_LOG_EXPORT_WRITE_FAILED", command.getString("code"))

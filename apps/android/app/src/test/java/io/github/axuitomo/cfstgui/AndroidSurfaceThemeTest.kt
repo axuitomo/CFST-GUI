@@ -43,9 +43,12 @@ class AndroidSurfaceThemeTest {
     @Test
     fun followSystemReadsNightModeFromConfiguration() {
         val baseContext = RuntimeEnvironment.getApplication()
-        val nightConfig = Configuration(baseContext.resources.configuration).apply {
-            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
-        }
+        val nightConfig =
+            Configuration(baseContext.resources.configuration).apply {
+                uiMode =
+                    (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                        Configuration.UI_MODE_NIGHT_YES
+            }
         val nightContext = baseContext.createConfigurationContext(nightConfig)
 
         AndroidSurfaceTheme.setSurfaceTheme(nightContext, dark = false, followSystem = true)

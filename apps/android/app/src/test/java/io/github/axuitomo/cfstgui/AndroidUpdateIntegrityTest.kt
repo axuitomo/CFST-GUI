@@ -1,10 +1,10 @@
 package io.github.axuitomo.cfstgui
 
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
-import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 
 class AndroidUpdateIntegrityTest {
     @Test
@@ -19,7 +19,10 @@ class AndroidUpdateIntegrityTest {
     @Test
     fun toleratesOverlongOrUnknownVersionSegments() {
         assertEquals(1, AndroidUpdateIntegrity.compareVersions("1.0.0.2147483648", "1.0.0"))
-        assertEquals(0, AndroidUpdateIntegrity.compareVersions("1.0.0.2147483648", "1.0.0.2147483648"))
+        assertEquals(
+            0,
+            AndroidUpdateIntegrity.compareVersions("1.0.0.2147483648", "1.0.0.2147483648"),
+        )
         assertEquals(-1, AndroidUpdateIntegrity.compareVersions("1.0.0", "1.0.0.2147483648"))
         assertEquals(0, AndroidUpdateIntegrity.compareVersions("99999999999999999999999", "0"))
         assertEquals(0, AndroidUpdateIntegrity.compareVersions("unknown", "unknown"))
@@ -27,7 +30,10 @@ class AndroidUpdateIntegrityTest {
 
     @Test
     fun formatsSignedBytesAsTwoDigitHex() {
-        assertEquals("00ff7f80", AndroidUpdateIntegrity.bytesToHex(byteArrayOf(0, (-1).toByte(), 127, (-128).toByte())))
+        assertEquals(
+            "00ff7f80",
+            AndroidUpdateIntegrity.bytesToHex(byteArrayOf(0, (-1).toByte(), 127, (-128).toByte())),
+        )
     }
 
     @Test

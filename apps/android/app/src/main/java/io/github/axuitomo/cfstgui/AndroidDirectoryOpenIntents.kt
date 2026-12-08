@@ -16,20 +16,24 @@ class AndroidDirectoryOpenIntents private constructor() {
         @JvmField val EXTRA_INTENT: String = Intent.EXTRA_INTENT
         @JvmField val MIME_TYPE_DIRECTORY: String = DocumentsContract.Document.MIME_TYPE_DIR
         @JvmField
-        val TREE_OPEN_FLAGS: Int = Intent.FLAG_ACTIVITY_NEW_TASK or
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+        val TREE_OPEN_FLAGS: Int =
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
         @JvmField
-        val DIRECTORY_VIEW_FLAGS: Int = Intent.FLAG_ACTIVITY_NEW_TASK or
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or
-            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+        val DIRECTORY_VIEW_FLAGS: Int =
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
 
         @JvmStatic
         fun openDirectoryIntents(treeUri: Uri): List<Intent> =
-            Collections.unmodifiableList(openDirectoryIntentSpecs(treeUri.toString()).map { it.toIntent() })
+            Collections.unmodifiableList(
+                openDirectoryIntentSpecs(treeUri.toString()).map { it.toIntent() },
+            )
 
         @JvmStatic
         fun openDirectoryIntentSpecs(treeUri: String?): List<IntentSpec> {
@@ -44,10 +48,26 @@ class AndroidDirectoryOpenIntents private constructor() {
         }
 
         private fun systemStorageManagerIntentSpec(treeUri: String?): IntentSpec =
-            IntentSpec(ACTION_OPEN_DOCUMENT_TREE, "", "", treeUri.orEmpty(), TREE_OPEN_FLAGS, "", null)
+            IntentSpec(
+                ACTION_OPEN_DOCUMENT_TREE,
+                "",
+                "",
+                treeUri.orEmpty(),
+                TREE_OPEN_FLAGS,
+                "",
+                null,
+            )
 
         private fun directoryViewIntentSpec(treeUri: String?): IntentSpec =
-            IntentSpec(ACTION_VIEW, directoryDocumentUriString(treeUri), MIME_TYPE_DIRECTORY, "", DIRECTORY_VIEW_FLAGS, "", null)
+            IntentSpec(
+                ACTION_VIEW,
+                directoryDocumentUriString(treeUri),
+                MIME_TYPE_DIRECTORY,
+                "",
+                DIRECTORY_VIEW_FLAGS,
+                "",
+                null,
+            )
 
         private fun directoryChooserIntentSpec(viewSpec: IntentSpec): IntentSpec =
             IntentSpec(ACTION_CHOOSER, "", "", "", DIRECTORY_VIEW_FLAGS, CHOOSER_TITLE, viewSpec)
@@ -80,7 +100,8 @@ class AndroidDirectoryOpenIntents private constructor() {
         }
     }
 
-    class IntentSpec internal constructor(
+    class IntentSpec
+    internal constructor(
         @JvmField val action: String,
         @JvmField val dataUri: String,
         @JvmField val mimeType: String,

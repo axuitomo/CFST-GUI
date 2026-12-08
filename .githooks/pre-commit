@@ -47,7 +47,7 @@ fi
 # --- Frontend platform-convergence boundary ------------------------------
 if git diff --cached --name-only --diff-filter=ACM -- 'packages/frontend/src/*' | grep -q .; then
   echo "[pre-commit] checking frontend platform-convergence boundary..."
-  bash "$root/scripts/checks/frontend-boundary.sh" || exit 1
+  node "$root/scripts/checks/frontend-boundary.mjs" || exit 1
 fi
 
 # --- Frontend full-tree Vapor invariant -----------------------------------

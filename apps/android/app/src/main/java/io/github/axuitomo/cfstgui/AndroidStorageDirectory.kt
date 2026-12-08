@@ -10,7 +10,10 @@ object AndroidStorageDirectory {
     }
 
     @JvmStatic
-    fun commandForDeprecatedChange(context: Context, runtimeInitializer: RuntimeInitializer): JSObject {
+    fun commandForDeprecatedChange(
+        context: Context,
+        runtimeInitializer: RuntimeInitializer,
+    ): JSObject {
         val next = AndroidStorageState.defaultStorageBootstrap(context)
         next.put("setup_completed", true)
         AndroidStorageState.writeStorageBootstrap(context, next)

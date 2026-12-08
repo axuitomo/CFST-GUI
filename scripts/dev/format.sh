@@ -28,4 +28,9 @@ cfst_prepare_frontend
 cfst_log "Formatting frontend files"
 (cd "$FRONTEND_DIR" && pnpm run format)
 
+if [[ -f "$ROOT_DIR/apps/android/app/libs/mobileapi.aar" && ( -n "${ANDROID_HOME:-}" || -n "${ANDROID_SDK_ROOT:-}" ) ]]; then
+  cfst_log "Formatting Android Kotlin files (ktfmt)"
+  (cd "$ROOT_DIR/apps/android" && bash ./gradlew ktfmtFormat --console=plain)
+fi
+
 cfst_log "Formatting completed"

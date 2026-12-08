@@ -13,12 +13,21 @@ import java.util.Locale
 object AndroidTargetOpener {
     @JvmStatic
     fun directoryChooserIntent(uri: Uri): Intent {
-        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
-        }
+        val viewIntent =
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+                )
+            }
         return Intent.createChooser(viewIntent, "选择工具打开目录").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+            )
         }
     }
 
@@ -31,7 +40,11 @@ object AndroidTargetOpener {
 
     @JvmStatic
     @JvmOverloads
-    fun openTargetPath(context: Context, targetPath: String?, starter: IntentStarter = ContextIntentStarter(context)) {
+    fun openTargetPath(
+        context: Context,
+        targetPath: String?,
+        starter: IntentStarter = ContextIntentStarter(context),
+    ) {
         val normalized = targetPath?.trim().orEmpty()
         if (normalized.isEmpty()) {
             throw IllegalArgumentException("缺少可打开的目标路径。")
@@ -46,12 +59,15 @@ object AndroidTargetOpener {
                 openContentUri(context, uri, starter)
                 return
             }
-            "http", "https" -> {
+            "http",
+            "https" -> {
                 startExternalIntent(starter, AndroidOpenIntents.linkIntent(uri), "没有可用的应用可以打开该链接。")
                 return
             }
             else -> {
-                val localPath = if (uri.scheme.equals("file", ignoreCase = true)) uri.path.orEmpty() else normalized
+                val localPath =
+                    if (uri.scheme.equals("file", ignoreCase = true)) uri.path.orEmpty()
+                    else normalized
                 openLocalDirectory(File(localPath))
                 return
             }
@@ -64,7 +80,9 @@ object AndroidTargetOpener {
             return false
         }
         for (permission in context.contentResolver.persistedUriPermissions) {
-            if (uri == permission.uri && permission.isReadPermission && permission.isWritePermission) {
+            if (
+                uri == permission.uri && permission.isReadPermission && permission.isWritePermission
+            ) {
                 return true
             }
         }
@@ -113,7 +131,9 @@ object AndroidTargetOpener {
         if (!mimeType.isNullOrBlank()) {
             return mimeType
         }
-        return AndroidOpenIntents.mimeTypeForName(AndroidPrivateFiles.queryDisplayName(context, uri))
+        return AndroidOpenIntents.mimeTypeForName(
+            AndroidPrivateFiles.queryDisplayName(context, uri),
+        )
     }
 
     private fun startExternalIntent(starter: IntentStarter, intent: Intent, errorMessage: String) {
