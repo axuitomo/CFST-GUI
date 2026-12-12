@@ -100,7 +100,6 @@ export interface ConfigSnapshot {
       wecom_secret: string;
       wecom_mobiles: string[];
       headers: Record<string, string>;
-      use_system_proxy: boolean;
     };
     email: { enabled: boolean; host: string; port: number; username: string; password: string; from: string; to: string[]; use_tls: boolean };
   };

@@ -57,6 +57,9 @@ type Config struct {
 	// OnProgress receives sampling progress after each completed probe.
 	OnProgress func(Progress)
 
+	// WaitPaused blocks while the caller requested a pause.
+	WaitPaused func()
+
 	// SplitInterval is how often to check for split opportunities (by samples).
 	SplitInterval int
 

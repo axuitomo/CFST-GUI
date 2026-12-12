@@ -80,12 +80,17 @@ func (e *Engine) Run(ctx context.Context, req Request) (Response, error) {
 	e.completed.Store(0)
 	e.seenIPs = sync.Map{}
 
-	// Note: e.cfg.Seed is reserved for future bandit seeding; not consumed today.
+	seed := e.cfg.Seed
+	if seed == 0 {
+		seed = time.Now().UnixNano()
+	}
 
 	// Initialize components
 	timeoutMS := req.TimeoutMS()
 	e.tree = bandit.NewArmTree(prefixes, e.cfg.ToTreeConfig())
-	e.headManager = bandit.NewHeadManager(e.cfg.ToHeadManagerConfig(timeoutMS))
+	headCfg := e.cfg.ToHeadManagerConfig(timeoutMS)
+	headCfg.BaseSeed = seed
+	e.headManager = bandit.NewHeadManager(headCfg)
 	e.topN = NewTopNCollector(e.cfg.TopN)
 
 	// Initialize channels
@@ -112,11 +117,23 @@ func (e *Engine) Run(ctx context.Context, req Request) (Response, error) {
 		e.processOneResult(d, timeoutMS)
 	}
 
-	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+	timedOut := errors.Is(err, context.DeadlineExceeded)
+	if err != nil && !errors.Is(err, context.Canceled) && !timedOut {
 		return Response{}, err
 	}
 
-	return Response{Top: e.topN.Snapshot()}, nil
+	return Response{
+		Top:       e.topN.Snapshot(),
+		Completed: int(e.completed.Load()),
+		Budget:    e.cfg.Budget,
+		TimedOut:  timedOut,
+	}, nil
+}
+
+func (e *Engine) waitIfPaused() {
+	if e != nil && e.cfg.WaitPaused != nil {
+		e.cfg.WaitPaused()
+	}
 }
 
 // schedule is the main event-driven scheduling loop.
@@ -134,6 +151,10 @@ func (e *Engine) schedule(ctx context.Context, timeoutMS float64) error {
 	}
 
 	for i := 0; i < initialBatch; i++ {
+		e.waitIfPaused()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		headID := i % e.cfg.Heads
 		if err := e.submitOneTask(ctx, headID); err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
@@ -178,6 +199,10 @@ func (e *Engine) schedule(ctx context.Context, timeoutMS float64) error {
 			// Submit replacement task if we haven't reached budget
 			submitted := e.submitted.Load()
 			if submitted < int64(e.cfg.Budget) {
+				e.waitIfPaused()
+				if err := ctx.Err(); err != nil {
+					return err
+				}
 				headID := int(submitted) % e.cfg.Heads
 				if err := e.submitOneTask(ctx, headID); err != nil {
 					// Non-fatal: surface in verbose mode and continue.
@@ -340,6 +365,7 @@ func (e *Engine) processOneResult(d probeDone, timeoutMS float64) {
 		TotalMS:       d.result.TotalMS,
 		ScoreMS:       score,
 		Trace:         d.result.Trace,
+		ProbeRounds:   d.result.Rounds,
 		PrefixSamples: stats.Samples,
 		PrefixOK:      stats.Successes,
 		PrefixFail:    stats.Failures,
@@ -361,9 +387,11 @@ func (e *Engine) worker(ctx context.Context, wg *sync.WaitGroup, probeCfg probe.
 	multiTimeout := probeCfg.Timeout * time.Duration(rounds)
 
 	for task := range e.tasks {
-		pctx, cancel := context.WithTimeout(ctx, multiTimeout)
-		result := prober.ProbeHTTPTraceMulti(pctx, task.ip)
-		cancel()
+		e.waitIfPaused()
+		if ctx.Err() != nil {
+			return
+		}
+		result := probeTaskSafe(ctx, prober, multiTimeout, task.ip)
 
 		select {
 		case e.done <- probeDone{task: task, result: result}:
@@ -371,6 +399,21 @@ func (e *Engine) worker(ctx context.Context, wg *sync.WaitGroup, probeCfg probe.
 			return
 		}
 	}
+}
+
+func probeTaskSafe(ctx context.Context, prober *probe.Prober, multiTimeout time.Duration, ip netip.Addr) (result probe.Result) {
+	pctx, cancel := context.WithTimeout(ctx, multiTimeout)
+	defer cancel()
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			result = probe.Result{
+				IP:    ip,
+				OK:    false,
+				Error: fmt.Sprintf("worker_panic: %v", recovered),
+			}
+		}
+	}()
+	return prober.ProbeHTTPTraceMulti(pctx, ip)
 }
 
 // trySplit attempts to split promising prefixes.

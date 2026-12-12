@@ -86,6 +86,7 @@ export function workflowLabel(value: string) {
     cancelled: "已终止",
     completed: "完成",
     dns: "推送 DNS 记录",
+    dns_read_failed: "DNS 读取失败",
     draft: "草稿配置",
     draft_preferred: "草稿优先",
     formal: "正式配置",

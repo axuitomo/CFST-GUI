@@ -1,7 +1,7 @@
 // 标量字段（枚举、时间、数值区间）的归一化工具。
 import { clampInteger, positiveInteger, toInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
 import type { ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
-import { DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_UTC_OFFSET_MINUTES, LEGACY_FILE_TEST_URLS } from "./defaults";
+import { DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_UTC_OFFSET_MINUTES, LEGACY_FILE_TEST_URLS } from "./defaults";
 
 export function downloadSpeedSampleIntervalMs(probe: Record<string, unknown>) {
   const msValue = probe.download_speed_sample_interval_ms ?? probe.downloadSpeedSampleIntervalMs;
@@ -114,7 +114,7 @@ export function normalizeFileTestURLList(primaryURL: string, rawURLs: unknown): 
     add(entry);
   }
   if (cleaned.length === 0) {
-    if (!primaryURL || primaryURL === DEFAULT_FILE_TEST_URL || primaryURL === DEFAULT_BACKUP_FILE_TEST_URL) {
+    if (!primaryURL || DEFAULT_FILE_TEST_URLS.includes(primaryURL as (typeof DEFAULT_FILE_TEST_URLS)[number])) {
       for (const entry of DEFAULT_FILE_TEST_URLS) {
         add(entry);
       }
@@ -122,8 +122,8 @@ export function normalizeFileTestURLList(primaryURL: string, rawURLs: unknown): 
       add(primaryURL);
     }
   }
-  if (primaryURL && !seen.has(primaryURL)) {
-    cleaned.unshift(primaryURL);
+  if (primaryURL) {
+    return [primaryURL, ...cleaned.filter((item) => item !== primaryURL)];
   }
   return cleaned;
 }

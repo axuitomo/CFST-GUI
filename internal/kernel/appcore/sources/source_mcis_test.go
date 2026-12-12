@@ -2,12 +2,17 @@ package sources
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
@@ -433,5 +438,49 @@ func TestRunMCISSearchCandidatesContextWithOptionsHandlesDictionaryAndEmptyInter
 	}
 	if !strings.Contains(strings.Join(warnings, "\n"), "交集为空") {
 		t.Fatalf("warnings = %#v, want empty intersection warning", warnings)
+	}
+}
+
+func TestBuildMCISEngineConfigExpandsMaxTreeNodesForLargeCIDRLists(t *testing.T) {
+	cfg := probecore.DefaultProbeConfig()
+	cidrs := make([]string, 0, 5000)
+	for i := 0; i < 5000; i++ {
+		cidrs = append(cidrs, fmt.Sprintf("10.%d.%d.%d/32", (i>>16)&0xff, (i>>8)&0xff, i&0xff))
+	}
+	mcisCfg := BuildMCISEngineConfigForCIDRs(cfg, 20, cidrs)
+	if mcisCfg.MaxTreeNodes < len(cidrs) {
+		t.Fatalf("MaxTreeNodes = %d, want >= %d", mcisCfg.MaxTreeNodes, len(cidrs))
+	}
+	if err := mcisCfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
+
+func TestRunMCISSearchCandidatesContextWithOptionsWarnsOnInternalTimeout(t *testing.T) {
+	t.Setenv("CFST_HTTP_PROTOCOL", "h1")
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(60 * time.Millisecond)
+		_, _ = io.WriteString(w, "colo=SJC\n")
+	}))
+	t.Cleanup(server.Close)
+
+	cfg := probecore.DefaultProbeConfig()
+	cfg.MCISBudget = 10
+	cfg.MCISConcurrency = 1
+	cfg.PingTimes = 1
+	cfg.VerifyTLSCertificate = false
+	cfg.Debug = true
+	cfg.DebugCaptureEnabled = true
+	cfg.DebugCaptureAddress = strings.TrimPrefix(server.URL, "https://")
+	cfg.TraceURL = "https://trace.example.com/cdn-cgi/trace"
+
+	_, warnings, err := RunMCISSearchCandidatesContextWithOptions(context.Background(), []string{"198.51.100.0/24"}, contracts.Source{Name: "cf"}, cfg, 10, MCISSearchOptions{
+		Timeout: 35 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error on internal timeout: %v", err)
+	}
+	if !strings.Contains(strings.Join(warnings, "\n"), "超时上限") {
+		t.Fatalf("warnings = %#v, want timeout warning", warnings)
 	}
 }

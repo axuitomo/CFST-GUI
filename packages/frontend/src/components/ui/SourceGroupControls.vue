@@ -31,20 +31,20 @@ function applyRegionPreset(codes: readonly string[]) {
 <template>
   <div class="grid gap-4 border-t border-slate-100 px-4 py-4 sm:px-5 md:grid-cols-2 md:gap-5">
     <div class="min-w-0 space-y-2">
-      <label class="block min-w-0">
-        <span class="ui-label">输入组 IP 模式</span>
-        <select :value="mode" class="ui-field h-11" @change="changeMode">
-          <option v-if="!mode" value="" disabled>旧组含不同模式，请选择统一模式</option>
-          <option value="traverse">逐个检查</option>
-          <option value="mcis">MICS 抽样</option>
-        </select>
-      </label>
+      <div class="flex items-center md:min-h-[34px]">
+        <label for="source-group-ip-mode" class="ui-label mb-0">输入组 IP 模式</label>
+      </div>
+      <select id="source-group-ip-mode" :value="mode" class="ui-field h-11" @change="changeMode">
+        <option v-if="!mode" value="" disabled>旧组含不同模式，请选择统一模式</option>
+        <option value="traverse">逐个检查</option>
+        <option value="mcis">MICS 抽样</option>
+      </select>
       <p v-if="!mode" class="text-xs text-amber-700" role="status">旧配置中的来源模式不同，暂按原设置运行。选择后将统一应用到本组所有来源。</p>
       <p v-else class="text-xs text-slate-500">{{ mode === "mcis" ? "本组所有来源先按 MICS 抽样筛选候选，再进行最终测速。" : "本组所有来源按顺序展开并整理候选 IP。" }} 新增来源自动沿用此模式。</p>
     </div>
 
     <div class="min-w-0 space-y-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 md:min-h-[34px]">
         <label for="source-group-colo-filter" class="ui-label mb-0">节点筛选（可选）</label>
         <div class="flex shrink-0 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5" role="group" aria-label="节点筛选模式">
           <button type="button" class="ui-button h-7 px-2.5 text-xs" :class="coloFilterMode === 'allow' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'" @click="changeColoMode('allow')">白名单</button>

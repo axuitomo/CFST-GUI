@@ -29,12 +29,21 @@ type TaskQueryRequest struct {
 // stage execution, export, and persistence are owned by Service.RunProbe.
 type ProbeRunner func(context.Context) (any, error)
 
+func (s *Service) acquireRuntimeProbeSlot(taskID string) (context.Context, bool, string) {
+	s.probeInitMu.Lock()
+	defer s.probeInitMu.Unlock()
+	if s.canaryProbeTaskID != "" {
+		return nil, false, s.canaryProbeTaskID
+	}
+	return s.runtime.Start(taskID)
+}
+
 func (s *Service) runProbeWithRunner(taskID string, runner ProbeRunner) (result any, err error) {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
 		return nil, NewProbeTaskError("PROBE_TASK_ID_REQUIRED", "task id is required")
 	}
-	ctx, ok, current := s.runtime.Start(taskID)
+	ctx, ok, current := s.acquireRuntimeProbeSlot(taskID)
 	if !ok {
 		return nil, NewProbeTaskError("PROBE_ALREADY_RUNNING", current)
 	}
@@ -58,7 +67,7 @@ func (s *Service) startProbeWithRunner(taskID string, runner ProbeRunner) Comman
 	if taskID == "" {
 		return NewCommandResult("PROBE_TASK_ID_REQUIRED", nil, "task id is required", false, nil, nil)
 	}
-	ctx, ok, current := s.runtime.Start(taskID)
+	ctx, ok, current := s.acquireRuntimeProbeSlot(taskID)
 	if !ok {
 		return NewCommandResult("PROBE_ALREADY_RUNNING", nil, "probe task already running", false, stringPtr(current), nil)
 	}

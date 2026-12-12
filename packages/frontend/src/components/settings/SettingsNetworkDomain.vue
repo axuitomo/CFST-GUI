@@ -80,40 +80,44 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? "配置�
           </div>
         </summary>
         <div v-if="sections.isMounted('dns')" class="space-y-4 border-t border-slate-100 p-3 sm:p-4 lg:p-4">
-          <div class="grid gap-4 md:grid-cols-2">
-            <div>
-              <span class="ui-label">DoH 地址</span>
-              <select :value="dohPresetId" class="ui-field mt-2" @change="selectDohPreset($event)">
+          <div>
+            <span class="ui-label">DoH 地址</span>
+            <div class="grid gap-3" :class="dohPresetId === 'custom' ? 'md:grid-cols-2' : ''">
+              <select :value="dohPresetId" class="ui-field" @change="selectDohPreset($event)">
                 <option v-for="preset in DOH_PRESETS" :key="preset.id" :value="preset.id">{{ preset.label }}</option>
                 <option value="custom">自定义…</option>
               </select>
-              <input v-if="dohPresetId === 'custom'" v-model="settings.probeDoHURL" placeholder="https://example.com/dns-query" type="url" class="ui-field mt-2 font-mono" />
-              <p class="mt-2 text-xs text-slate-500">解析输入源域名和来源 URL 主机名用；留空或不可用时自动回退系统 DNS。修改会随配置自动保存。</p>
+              <input v-if="dohPresetId === 'custom'" v-model="settings.probeDoHURL" placeholder="https://example.com/dns-query" type="url" class="ui-field font-mono" />
             </div>
-            <div class="space-y-3">
-              <label class="flex items-start gap-2 text-sm text-slate-700">
-                <input v-model="settings.probeECH" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
-                <span class="min-w-0">对来源 URL 请求启用 ECH（加密 Client Hello）</span>
-              </label>
-              <label class="block">
+            <p class="mt-2 text-xs text-slate-500">解析输入源域名和来源 URL 主机名用；留空或不可用时自动回退系统 DNS。修改会随配置自动保存。</p>
+          </div>
+
+          <div class="space-y-3 border-t border-slate-100 pt-4">
+            <label class="flex items-start gap-3 text-sm text-slate-700">
+              <input v-model="settings.probeECH" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+              <span class="min-w-0 font-medium">对来源 URL 请求启用 ECH（加密 Client Hello）</span>
+            </label>
+            <div class="grid gap-4 md:grid-cols-2">
+              <label class="block min-w-0">
                 <span class="ui-label">ECH 域名</span>
                 <input v-model="settings.probeECHDomain" placeholder="cloudflare-ech.com" type="text" class="ui-field font-mono" />
                 <span class="mt-2 block text-xs text-slate-500">自动获取 ECH 配置时查询该域名的 HTTPS RR；来源主机自己发布 ech 记录时优先用主机记录。默认 cloudflare-ech.com，也是 ECH 外层 SNI。</span>
               </label>
-              <label class="block">
+              <label class="block min-w-0">
                 <span class="ui-label">ECH 配置（可选）</span>
                 <input v-model="settings.probeECHConfig" placeholder="留空则按 ECH 域名自动获取" type="text" class="ui-field font-mono" />
                 <span class="mt-2 block text-xs text-slate-500">base64 ECHConfigList；手填后覆盖 DoH 自动获取，两者都没有时不启用 ECH。仅作用于来源 URL 请求。</span>
               </label>
             </div>
           </div>
-          <div class="flex flex-wrap items-start gap-3 border-t border-slate-100 pt-3">
-            <button type="button" class="ui-button ui-button-cf" :disabled="dohTesting" @click="$emit('test-doh')">
+
+          <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p v-if="dohTestResult" class="min-w-0 flex-1 text-xs" :class="dohTestResult.ok ? 'text-emerald-600' : 'text-rose-600'">{{ dohTestResult.message }}</p>
+            <p v-else class="min-w-0 flex-1 text-xs text-slate-500">测试会解析文件测速 URL 的主机，并按手填配置、来源主机、ECH 域名的顺序取 ECH 配置；端点故障不回退系统 DNS，因此能测出坏端点。</p>
+            <button type="button" class="ui-button ui-button-cf w-full shrink-0 sm:w-auto" :disabled="dohTesting" @click="$emit('test-doh')">
               <PhArrowsClockwise size="16" />
               {{ dohTesting ? "测试中" : "测试 DoH" }}
             </button>
-            <p v-if="dohTestResult" class="min-w-0 flex-1 text-xs" :class="dohTestResult.ok ? 'text-emerald-600' : 'text-rose-600'">{{ dohTestResult.message }}</p>
-            <p v-else class="min-w-0 flex-1 text-xs text-slate-500">测试会解析文件测速 URL 的主机，并按手填配置、来源主机、ECH 域名的顺序取 ECH 配置；端点故障不回退系统 DNS，因此能测出坏端点。</p>
           </div>
         </div>
       </details>

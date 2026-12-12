@@ -123,6 +123,9 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 
 	for index, item := range candidates {
 		e.checkPause("stage2_trace", item.IP.String())
+		if e.isCanceled("stage2_trace", item.IP.String()) {
+			break
+		}
 		wg.Add(1)
 		control <- struct{}{}
 		go func(index int, item utils.CloudflareIPData) {
@@ -248,8 +251,8 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 					fallbackCount.Add(1)
 				}
 			}
-			// 被屏蔽的 1034 是明确跳过，不计入连续失败冷却；放行的按普通失败计账。
-			if !probe.edgeIgnored() {
+			// 被屏蔽的 1034、任务取消中断不计入连续失败冷却；其余失败按常规计账。
+			if !probe.edgeIgnored() && probe.reason != traceFailureInterrupted && !e.isCanceled("stage2_trace", item.IP.String()) && e.context().Err() == nil {
 				e.noteStageProbeOutcome("stage2_trace", item.IP.String(), classifyProbeOutcome(ok, time.Since(probeStartedAt), e.config.HeadTimeout))
 			}
 

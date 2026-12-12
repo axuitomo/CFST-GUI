@@ -123,4 +123,17 @@ describe("normalizeConfigSnapshot defaults and min_download_mb_s compat", () => 
     });
     expect(coexisting.probe.thresholds.min_download_mb_s).toBe(0);
   });
+
+  it("defaults download_urls to 3 built-in URLs and promotes probe.url to index 0", () => {
+    const defaults = normalizeConfigSnapshot({});
+    expect(defaults.probe.download_urls).toEqual(["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m", "https://st.net64.loc.cc/512m"]);
+
+    const promoted = normalizeConfigSnapshot({
+      probe: {
+        url: "https://st.net24.de5.net/512m",
+        download_urls: ["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m", "https://st.net64.loc.cc/512m"],
+      },
+    });
+    expect(promoted.probe.download_urls).toEqual(["https://st.net24.de5.net/512m", "https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net64.loc.cc/512m"]);
+  });
 });

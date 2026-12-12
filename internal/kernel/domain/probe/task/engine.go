@@ -249,7 +249,13 @@ func (e *Engine) checkPause(stage, ip string) {
 }
 
 func (e *Engine) isCanceled(stage, ip string) bool {
-	return e != nil && e.hooks.ProbeCancel != nil && e.hooks.ProbeCancel(stage, ip)
+	if e == nil {
+		return false
+	}
+	if e.hooks.ProbeCancel != nil && e.hooks.ProbeCancel(stage, ip) {
+		return true
+	}
+	return e.context().Err() != nil
 }
 
 func (e *Engine) context() context.Context {

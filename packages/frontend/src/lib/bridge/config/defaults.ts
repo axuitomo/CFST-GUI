@@ -5,7 +5,8 @@ export const MAX_LOSS_RATE = 1;
 export const DEFAULT_HTTPING_STATUS_CODE = 200;
 export const DEFAULT_FILE_TEST_URL = "https://speed.cloudflare.com/__down?bytes=99999999";
 export const DEFAULT_BACKUP_FILE_TEST_URL = "https://st.net24.de5.net/512m";
-export const DEFAULT_FILE_TEST_URLS = [DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL] as const;
+export const DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL = "https://st.net64.loc.cc/512m";
+export const DEFAULT_FILE_TEST_URLS = [DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL] as const;
 // 历史版本内置的默认测速地址：命中时按未配置处理，跟随当前默认值。
 export const LEGACY_FILE_TEST_URLS = new Set(["https://speedtest.xyz9923.dpdns.org/500m", "https://speed.cloudflare.com/__down?bytes=25000000"]);
 export const DEFAULT_DOH_URL = "https://dns.alidns.com/dns-query";

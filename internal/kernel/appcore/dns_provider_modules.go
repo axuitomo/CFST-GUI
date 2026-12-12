@@ -94,39 +94,77 @@ func dnsProviderKinds() []string {
 	return kinds
 }
 
-type zoneCanaryClient[Z any] struct {
-	primaryName string
-	resolveZone func(ctx context.Context, recordName string) (Z, error)
-	listAll     func(ctx context.Context, zone Z) ([]dnspush.Record, error)
-	deleteRec   func(ctx context.Context, zone Z, record dnspush.Record) error
-	zoneReady   bool
+type zoneCanaryCacheEntry[Z any] struct {
 	zone        Z
 	recordsRead bool
 	records     []dnspush.Record
+}
+
+type zoneCanaryClient[Z any] struct {
+	primaryName string
+	resolveZone func(ctx context.Context, recordName string) (Z, error)
+	zoneName    func(zone Z) string
+	listAll     func(ctx context.Context, zone Z) ([]dnspush.Record, error)
+	deleteRec   func(ctx context.Context, zone Z, record dnspush.Record) error
+	targetZone  map[string]string
+	zones       map[string]*zoneCanaryCacheEntry[Z]
 }
 
 func (c *zoneCanaryClient[Z]) PrimaryRecordName(_ context.Context) (string, error) {
 	return normalizeDNSRecordName(c.primaryName), nil
 }
 
-func (c *zoneCanaryClient[Z]) ensureLoaded(ctx context.Context, recordName string) error {
-	if !c.zoneReady {
-		zone, err := c.resolveZone(ctx, recordName)
-		if err != nil {
-			return err
-		}
-		c.zone = zone
-		c.zoneReady = true
+func (c *zoneCanaryClient[Z]) ensureZone(ctx context.Context, recordName string) (string, *zoneCanaryCacheEntry[Z], error) {
+	target := normalizeDNSRecordName(recordName)
+	if c.zones == nil {
+		c.zones = map[string]*zoneCanaryCacheEntry[Z]{}
 	}
-	if !c.recordsRead {
-		records, err := c.listAll(ctx, c.zone)
-		if err != nil {
-			return err
-		}
-		c.records = records
-		c.recordsRead = true
+	if c.targetZone == nil {
+		c.targetZone = map[string]string{}
 	}
-	return nil
+	if target != "" {
+		if zKey, ok := c.targetZone[target]; ok {
+			if entry, exists := c.zones[zKey]; exists {
+				return zKey, entry, nil
+			}
+		}
+	}
+	zone, err := c.resolveZone(ctx, target)
+	if err != nil {
+		return "", nil, err
+	}
+	zKey := ""
+	if c.zoneName != nil {
+		zKey = normalizeDNSRecordName(c.zoneName(zone))
+	}
+	if zKey == "" {
+		zKey = target
+	}
+	entry, exists := c.zones[zKey]
+	if !exists {
+		entry = &zoneCanaryCacheEntry[Z]{zone: zone}
+		c.zones[zKey] = entry
+	}
+	if target != "" {
+		c.targetZone[target] = zKey
+	}
+	return zKey, entry, nil
+}
+
+func (c *zoneCanaryClient[Z]) ensureLoaded(ctx context.Context, recordName string) (*zoneCanaryCacheEntry[Z], error) {
+	_, entry, err := c.ensureZone(ctx, recordName)
+	if err != nil {
+		return nil, err
+	}
+	if !entry.recordsRead {
+		records, err := c.listAll(ctx, entry.zone)
+		if err != nil {
+			return nil, err
+		}
+		entry.records = records
+		entry.recordsRead = true
+	}
+	return entry, nil
 }
 
 func (c *zoneCanaryClient[Z]) ListTargetRecords(ctx context.Context, recordName string) ([]dnspush.Record, error) {
@@ -134,11 +172,12 @@ func (c *zoneCanaryClient[Z]) ListTargetRecords(ctx context.Context, recordName 
 	if target == "" {
 		return nil, nil
 	}
-	if err := c.ensureLoaded(ctx, target); err != nil {
+	entry, err := c.ensureLoaded(ctx, target)
+	if err != nil {
 		return nil, err
 	}
 	matched := make([]dnspush.Record, 0)
-	for _, rec := range c.records {
+	for _, rec := range entry.records {
 		if normalizeDNSRecordName(rec.Name) == target {
 			matched = append(matched, rec)
 		}
@@ -147,25 +186,21 @@ func (c *zoneCanaryClient[Z]) ListTargetRecords(ctx context.Context, recordName 
 }
 
 func (c *zoneCanaryClient[Z]) DeleteRecord(ctx context.Context, record dnspush.Record) error {
-	if !c.zoneReady {
-		zone, err := c.resolveZone(ctx, record.Name)
-		if err != nil {
-			return err
-		}
-		c.zone = zone
-		c.zoneReady = true
-	}
-	if err := c.deleteRec(ctx, c.zone, record); err != nil {
+	_, entry, err := c.ensureZone(ctx, record.Name)
+	if err != nil {
 		return err
 	}
-	if c.recordsRead && strings.TrimSpace(record.ID) != "" {
-		filtered := c.records[:0]
-		for _, item := range c.records {
+	if err := c.deleteRec(ctx, entry.zone, record); err != nil {
+		return err
+	}
+	if entry.recordsRead && strings.TrimSpace(record.ID) != "" {
+		filtered := entry.records[:0]
+		for _, item := range entry.records {
 			if item.ID != record.ID {
 				filtered = append(filtered, item)
 			}
 		}
-		c.records = filtered
+		entry.records = filtered
 	}
 	return nil
 }

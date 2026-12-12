@@ -798,6 +798,30 @@ func TestTelegramNotificationAlwaysFollowsSystemProxy(t *testing.T) {
 	}
 }
 
+func TestWebhookNotificationAlwaysDirectWithoutSystemProxy(t *testing.T) {
+	proxyCalled := false
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		proxyCalled = true
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer proxy.Close()
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+	t.Setenv("HTTP_PROXY", proxy.URL)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	_ = notify.SendWebhookUploadNotification(ctx, map[string]any{
+		"notifications": map[string]any{"webhook": map[string]any{
+			"enabled":          true,
+			"urls":             []string{"https://example.invalid/hook"},
+			"use_system_proxy": true,
+		}},
+	}, notify.UploadNotification{}, nil)
+	if proxyCalled {
+		t.Fatal("webhook notification unexpectedly used system proxy")
+	}
+}
+
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 
 func (fn roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) { return fn(req) }

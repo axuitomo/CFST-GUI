@@ -48,7 +48,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
   const primaryCloudflareSnapshot = input.primaryCloudflareSnapshot;
   const normalizedProbeURL = input.settings.probeURL.trim();
   const listURLs = input.settings.probeDownloadURLs.map((entry) => entry.trim()).filter(Boolean);
-  const finalDownloadURLs = Array.from(new Set(normalizedProbeURL && !listURLs.includes(normalizedProbeURL) ? [normalizedProbeURL, ...listURLs] : listURLs));
+  const finalDownloadURLs = Array.from(new Set(normalizedProbeURL ? [normalizedProbeURL, ...listURLs] : listURLs));
   if (finalDownloadURLs.length === 0) {
     finalDownloadURLs.push(...DEFAULT_FILE_TEST_URLS);
   }
@@ -241,7 +241,6 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
           .split(/[\n\r,;]+/)
           .map((value) => value.trim())
           .filter(Boolean),
-        use_system_proxy: input.settings.webhookUseSystemProxy,
         headers: parseWebhookHeaders(input.settings.webhookHeadersJSON),
         wecom_corp_id: input.settings.webhookWeComCorpID.trim(),
         wecom_agent_id: input.settings.webhookWeComAgentID.trim(),

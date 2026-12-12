@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { reactive, ref } from "vue";
 import { normalizeConfigSnapshot } from "../bridge";
 import { applyConfigSnapshotFrom, type ConfigSnapshotApplyDeps } from "./snapshotApply";
-import { createDefaultSettingsForm, DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_FILE_TEST_URL, DEFAULT_PROBE_USER_AGENT } from "./settingsForm";
+import { createDefaultSettingsForm, DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_FILE_TEST_URL, DEFAULT_PROBE_USER_AGENT, DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL } from "./settingsForm";
 import type { SourceDraft } from "../sources/types";
 import type { SourceGroupIPMode } from "../sources/groups";
 
@@ -31,7 +31,7 @@ describe("hydration defaults", () => {
     const { deps, settings } = makeDeps();
     applyConfigSnapshotFrom(normalizeConfigSnapshot({}), deps);
     expect(settings.probeURL).toBe(DEFAULT_FILE_TEST_URL);
-    expect(settings.probeDownloadURLs).toEqual([DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL]);
+    expect(settings.probeDownloadURLs).toEqual([DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL]);
     expect(settings.probeDownloadURLRotationOn429).toBe(true);
     expect(settings.probeUserAgent).toBe(DEFAULT_PROBE_USER_AGENT);
     expect(settings.themeMode).toBe("auto_time");
@@ -135,6 +135,31 @@ describe("hydration defaults", () => {
 
     expect(settings.schedulerDailyTimes).toBe("09:00\n18:");
     expect(settings.canaryLevel2DailyTimes).toBe("06:00\n12:");
+  });
+
+  it("hydrates all-zero canary schedule as disabled instead of rebounding to interval", () => {
+    const { deps, settings } = makeDeps();
+    expect(settings.schedulerTriggerMode).toBe("interval");
+
+    applyConfigSnapshotFrom(
+      normalizeConfigSnapshot({
+        canary_ops: {
+          enabled: true,
+          level1_interval_minutes: 0,
+          level2_interval_minutes: 0,
+          level2_daily_times: [],
+          level3_interval_minutes: 0,
+          level3_daily_times: [],
+        },
+        scheduler: { enabled: true, interval_minutes: 0, daily_times: [] },
+      }),
+      deps,
+    );
+
+    expect(settings.canaryLevel1TriggerMode).toBe("disabled");
+    expect(settings.canaryLevel2TriggerMode).toBe("disabled");
+    expect(settings.schedulerTriggerMode).toBe("disabled");
+    expect(settings.schedulerIntervalMinutes).toBe(0);
   });
 });
 

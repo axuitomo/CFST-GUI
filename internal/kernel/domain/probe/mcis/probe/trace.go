@@ -36,6 +36,7 @@ type Result struct {
 	OK        bool              `json:"ok"`
 	Status    int               `json:"status"`
 	Error     string            `json:"error,omitempty"`
+	Rounds    int               `json:"rounds,omitempty"`
 	ConnectMS int64             `json:"connect_ms"`
 	TLSMS     int64             `json:"tls_ms"`
 	TTFBMS    int64             `json:"ttfb_ms"`
@@ -105,8 +106,9 @@ func (p *Prober) Close() {
 func (p *Prober) probeOnce(ctx context.Context, ip netip.Addr) Result {
 	start := time.Now()
 	res := Result{
-		IP:   ip,
-		When: start,
+		IP:     ip,
+		Rounds: 1,
+		When:   start,
 	}
 
 	targetHost := ip.String()
@@ -229,11 +231,15 @@ func (p *Prober) ProbeHTTPTraceMulti(ctx context.Context, ip netip.Addr) Result 
 	// Skip the first N rounds (which include handshake overhead) and calculate average
 	if len(results) <= skipFirst {
 		// If we skipped all rounds, return the last one
-		return results[len(results)-1]
+		last := results[len(results)-1]
+		last.Rounds = len(results)
+		return last
 	}
 
 	validResults := results[skipFirst:]
-	return calculateAverage(validResults, ip)
+	avg := calculateAverage(validResults, ip)
+	avg.Rounds = len(results)
+	return avg
 }
 
 // calculateAverage computes the average of multiple probe results.

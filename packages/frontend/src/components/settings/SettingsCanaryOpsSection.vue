@@ -29,6 +29,16 @@ const schedulerAvailable = computed(() => {
 const enabledDnsProviders = computed(() => props.settings.dnsProviders.filter((entry) => entry.enabled));
 const selectedEnabledProviders = computed(() => enabledDnsProviders.value.filter((entry) => isProviderSelected(entry.id)));
 
+const hasConfiguredSchedule = computed(() => {
+  const s = props.settings;
+  if (s.canaryLevel1TriggerMode === "interval" && s.canaryLevel1IntervalMinutes > 0) return true;
+  if (s.canaryLevel2TriggerMode === "interval" && s.canaryLevel2IntervalMinutes > 0) return true;
+  if (s.canaryLevel2TriggerMode === "daily" && s.canaryLevel2DailyTimes.trim() !== "") return true;
+  if (s.schedulerTriggerMode === "interval" && s.schedulerIntervalMinutes > 0) return true;
+  if (s.schedulerTriggerMode === "daily" && s.schedulerDailyTimes.trim() !== "") return true;
+  return false;
+});
+
 const canarySummaryLabel = computed(() => {
   if (!schedulerAvailable.value) return "移动端隐藏";
   if (!props.settings.schedulerEnabled) return "未启用";
@@ -36,7 +46,7 @@ const canarySummaryLabel = computed(() => {
     const levelLabel = props.schedulerStatus.next_run_level ? workflowLabel(props.schedulerStatus.next_run_level) : "已计划";
     return `${levelLabel} · 已计划`;
   }
-  return "已启用 · 待保存";
+  return hasConfiguredSchedule.value ? "已启用 · 待保存" : "已启用 · 无可用规则";
 });
 
 const level1TriggerModeModel = computed({
@@ -285,21 +295,21 @@ function toggleProviderSelection(providerId: string) {
             <textarea v-model="settings.schedulerDailyTimes" class="ui-field min-h-20 font-mono" placeholder="09:00&#10;21:30" spellcheck="false" @blur="$emit('scheduler-daily-times-blur')"></textarea>
             <p class="mt-1 text-xs text-slate-500">支持多个 HH:mm 或 HH:mm:ss 时间点，每行、逗号或顿号分隔。</p>
           </label>
-          <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-            <input v-model="settings.schedulerAutoDnsPush" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
-            <span class="min-w-0">
-              <span class="block text-sm font-medium text-slate-700">测速成功后自动推送 DNS 记录</span>
-              <span class="text-xs text-slate-500">写入「域名解析平台配置」中全部已启用平台。</span>
-            </span>
-          </label>
-          <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-            <input v-model="settings.schedulerAutoGithubExport" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
-            <span class="min-w-0">
-              <span class="block text-sm font-medium text-slate-700">DNS 推送后自动导出 GitHub</span>
-              <span class="text-xs text-slate-500">失败仅记录状态，不影响已完成的 DNS 推送结果。</span>
-            </span>
-          </label>
         </template>
+        <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <input v-model="settings.schedulerAutoDnsPush" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+          <span class="min-w-0">
+            <span class="block text-sm font-medium text-slate-700">测速成功后自动推送 DNS 记录</span>
+            <span class="text-xs text-slate-500">写入「域名解析平台配置」中全部已启用平台。</span>
+          </span>
+        </label>
+        <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <input v-model="settings.schedulerAutoGithubExport" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+          <span class="min-w-0">
+            <span class="block text-sm font-medium text-slate-700">DNS 推送后自动导出 GitHub</span>
+            <span class="text-xs text-slate-500">失败仅记录状态，不影响已完成的 DNS 推送结果。</span>
+          </span>
+        </label>
         <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 md:col-span-2">
           <input v-model="settings.canaryDisableLevel3DuringPeakHours" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
           <span class="min-w-0">

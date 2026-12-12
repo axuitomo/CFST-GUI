@@ -60,7 +60,6 @@ export interface SettingsForm {
   telegramUploadRecipientMode: TelegramRecipientMode;
   webhookEnabled: boolean;
   webhookURLs: string;
-  webhookUseSystemProxy: boolean;
   webhookDingTalkURL: string;
   webhookDingTalkSecret: string;
   webhookWeComURLs: string;
@@ -200,7 +199,8 @@ export interface SettingsForm {
 export const DEFAULT_PROBE_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:152.0) Gecko/20100101 Firefox/152.0";
 export const DEFAULT_FILE_TEST_URL = "https://speed.cloudflare.com/__down?bytes=99999999";
 export const DEFAULT_BACKUP_FILE_TEST_URL = "https://st.net24.de5.net/512m";
-export const DEFAULT_FILE_TEST_URLS = [DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL] as const;
+export const DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL = "https://st.net64.loc.cc/512m";
+export const DEFAULT_FILE_TEST_URLS = [DEFAULT_FILE_TEST_URL, DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL] as const;
 export const DEFAULT_DOH_URL = "https://dns.alidns.com/dns-query";
 export const DEFAULT_ECH_DOMAIN = "cloudflare-ech.com";
 export const DEFAULT_DEBUG_LOG_FORMAT = "{ts} [{level}] {event} task={task_id} stage={stage} {message}";
@@ -257,7 +257,6 @@ export function createDefaultSettingsForm(): SettingsForm {
     telegramUploadRecipientMode: "chat",
     webhookEnabled: false,
     webhookURLs: "",
-    webhookUseSystemProxy: false,
     webhookDingTalkURL: "",
     webhookDingTalkSecret: "",
     webhookWeComURLs: "",

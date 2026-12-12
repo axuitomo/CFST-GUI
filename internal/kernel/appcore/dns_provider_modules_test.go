@@ -1,7 +1,11 @@
 package appcore
 
 import (
+	"context"
 	"testing"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/notify"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 )
 
 // The module table is the only place a DNS platform is described. These tests
@@ -119,6 +123,18 @@ func TestDNSProviderConfigProblemPerPlatform(t *testing.T) {
 		{"cloudflare token", DNSProviderConfig{Provider: DNSProviderCloudflare}, "缺少完整 Cloudflare API Token"},
 		{"cloudflare zone", DNSProviderConfig{Provider: DNSProviderCloudflare, APIToken: "tok"}, "缺少 Cloudflare Zone ID"},
 		{"cloudflare name", DNSProviderConfig{Provider: DNSProviderCloudflare, APIToken: "tok", ZoneID: "z"}, "缺少 Cloudflare DNS 记录名称"},
+		{"cloudflare disabled routing only", DNSProviderConfig{
+			Provider: DNSProviderCloudflare,
+			APIToken: "tok",
+			ZoneID:   "z",
+			Routing:  notify.UploadCloudflareRoutingConfig{Enabled: true, Rules: []notify.UploadCloudflareRoutingRule{{Enabled: false, RecordName: "jp.example"}}},
+		}, "缺少 Cloudflare DNS 记录名称"},
+		{"cloudflare enabled routing only", DNSProviderConfig{
+			Provider: DNSProviderCloudflare,
+			APIToken: "tok",
+			ZoneID:   "z",
+			Routing:  notify.UploadCloudflareRoutingConfig{Enabled: true, Rules: []notify.UploadCloudflareRoutingRule{{Enabled: true, RecordName: "jp.example"}}},
+		}, ""},
 		{"cloudflare ok", DNSProviderConfig{Provider: DNSProviderCloudflare, APIToken: "tok", ZoneID: "z", RecordName: "a.example"}, ""},
 		{"dnshe key", DNSProviderConfig{Provider: DNSProviderDNSHE}, "缺少完整 DNSHE API Key"},
 		{"dnshe secret", DNSProviderConfig{Provider: DNSProviderDNSHE, APIKey: "k"}, "缺少完整 DNSHE API Secret"},
@@ -165,5 +181,61 @@ func TestDNSProviderModulesWireSelfTestAdapter(t *testing.T) {
 		if module.selfTest(&Service{}, DNSProviderConfig{Provider: kind}, "selftest.example.com", nil) == nil {
 			t.Fatalf("%s: selfTest returned no adapter", kind)
 		}
+	}
+}
+
+func TestZoneCanaryClientMultiZoneCachingAndDeletion(t *testing.T) {
+	resolveCalls := map[string]int{}
+	listCalls := map[string]int{}
+	var deleted []string
+
+	client := &zoneCanaryClient[string]{
+		primaryName: "a.zone1.com",
+		resolveZone: func(_ context.Context, recordName string) (string, error) {
+			resolveCalls[recordName]++
+			if recordName == "b.zone2.com" {
+				return "zone2.com", nil
+			}
+			return "zone1.com", nil
+		},
+		zoneName: func(zone string) string { return zone },
+		listAll: func(_ context.Context, zone string) ([]dnspush.Record, error) {
+			listCalls[zone]++
+			if zone == "zone2.com" {
+				return []dnspush.Record{{ID: "z2-1", Name: "b.zone2.com", Type: "A", Content: "2.2.2.2"}}, nil
+			}
+			return []dnspush.Record{{ID: "z1-1", Name: "a.zone1.com", Type: "A", Content: "1.1.1.1"}}, nil
+		},
+		deleteRec: func(_ context.Context, zone string, record dnspush.Record) error {
+			deleted = append(deleted, zone+":"+record.ID)
+			return nil
+		},
+	}
+
+	recs1, err := client.ListTargetRecords(context.Background(), "a.zone1.com")
+	if err != nil || len(recs1) != 1 || recs1[0].ID != "z1-1" {
+		t.Fatalf("zone1 records = %#v, err = %v", recs1, err)
+	}
+	recs2, err := client.ListTargetRecords(context.Background(), "b.zone2.com")
+	if err != nil || len(recs2) != 1 || recs2[0].ID != "z2-1" {
+		t.Fatalf("zone2 records = %#v, err = %v", recs2, err)
+	}
+	// 再次查询同一域名应命中缓存。
+	if _, err := client.ListTargetRecords(context.Background(), "b.zone2.com"); err != nil {
+		t.Fatal(err)
+	}
+	if listCalls["zone1.com"] != 1 || listCalls["zone2.com"] != 1 || resolveCalls["b.zone2.com"] != 1 {
+		t.Fatalf("unexpected api call counts: list=%#v resolve=%#v", listCalls, resolveCalls)
+	}
+
+	if err := client.DeleteRecord(context.Background(), recs2[0]); err != nil {
+		t.Fatal(err)
+	}
+	if len(deleted) != 1 || deleted[0] != "zone2.com:z2-1" {
+		t.Fatalf("deleted = %#v, want [zone2.com:z2-1]", deleted)
+	}
+	recs2After, err := client.ListTargetRecords(context.Background(), "b.zone2.com")
+	if err != nil || len(recs2After) != 0 {
+		t.Fatalf("expected deleted record removed from cache, got %#v err=%v", recs2After, err)
 	}
 }

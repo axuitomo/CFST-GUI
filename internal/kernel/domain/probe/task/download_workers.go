@@ -140,6 +140,20 @@ func (e *Engine) runDownloadRangeWorkers(ctx context.Context, client *http.Clien
 		wg.Add(1)
 		go func(segmentID int, start, end int64) {
 			defer wg.Done()
+			ipText := ""
+			if ip != nil {
+				ipText = ip.String()
+			}
+			setWorkerLabels("stage3_get", ipText)
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					e.recordWorkerPanic("stage3_get", ipText, "download_worker_panic", recovered)
+					measurement.markIntegrityFailure("download_worker_panic")
+					if measurement.giveUp != nil {
+						measurement.giveUp()
+					}
+				}
+			}()
 			e.downloadRangeWorker(ctx, client, profile, targetURL, ip, measurement, segmentID+1, start, end, probe.totalSize, bufferSize, onTransferStart)
 		}(workerID, rangeStart, rangeEnd)
 	}

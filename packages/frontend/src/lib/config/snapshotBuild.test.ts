@@ -50,7 +50,7 @@ describe("buildConfigSnapshot defaults", () => {
     expect(snap.probe.skip_first_latency_sample).toBe(true);
     expect(snap.probe.test_all).toBe(false);
     expect(snap.probe.download_url_rotation_on_429).toBe(true);
-    expect(snap.probe.download_urls).toEqual(["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m"]);
+    expect(snap.probe.download_urls).toEqual(["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m", "https://st.net64.loc.cc/512m"]);
     expect(snap.cloudflare.enabled).toBe(false);
     expect(snap.cloudflare.ttl).toBe(300);
     expect(snap.cloudflare.proxied).toBe(false);
@@ -78,6 +78,14 @@ describe("buildConfigSnapshot defaults", () => {
     );
     expect(snap.source_ip_mode).toBe("ipv4");
     expect(snap.sources).toEqual([{ id: "s1", status_text: "就绪" }]);
+  });
+
+  it("promotes probeURL to index 0 of probe.download_urls", () => {
+    const settings = createDefaultSettingsForm();
+    settings.probeURL = "https://st.net64.loc.cc/512m";
+    settings.probeDownloadURLs = ["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m", "https://st.net64.loc.cc/512m"];
+    const snap = buildConfigSnapshot(makeInput({ settings }));
+    expect(snap.probe.download_urls).toEqual(["https://st.net64.loc.cc/512m", "https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m"]);
   });
 
   it("splits webhook urls / wecom urls / mobiles / email to on separators", () => {

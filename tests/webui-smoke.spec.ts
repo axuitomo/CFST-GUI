@@ -420,38 +420,40 @@ test("reorders download speedtest URLs via vertical drag and drop", async ({ pag
   await page.getByRole("button", { name: "添加地址" }).click();
 
   const handles = page.getByRole("button", { name: "上下拖动排序（可用方向键上下调整）" });
-  await expect(handles).toHaveCount(3);
+  await expect(handles).toHaveCount(4);
   const urlTexts = page.locator("ul li p.font-mono");
   await expect(urlTexts).toHaveText([
     "https://speed.cloudflare.com/__down?bytes=99999999",
     "https://st.net24.de5.net/512m",
+    "https://st.net64.loc.cc/512m",
     "https://third.example.com/512m",
   ]);
 
   const firstHandleBox = await handles.nth(0).boundingBox();
-  const thirdHandleBox = await handles.nth(2).boundingBox();
+  const fourthHandleBox = await handles.nth(3).boundingBox();
   expect(firstHandleBox).not.toBeNull();
-  expect(thirdHandleBox).not.toBeNull();
+  expect(fourthHandleBox).not.toBeNull();
 
   await page.mouse.move(firstHandleBox!.x + firstHandleBox!.width / 2, firstHandleBox!.y + firstHandleBox!.height / 2);
   await page.mouse.down();
-  await page.mouse.move(thirdHandleBox!.x + thirdHandleBox!.width / 2, thirdHandleBox!.y + thirdHandleBox!.height + 8, { steps: 10 });
+  await page.mouse.move(fourthHandleBox!.x + fourthHandleBox!.width / 2, fourthHandleBox!.y + fourthHandleBox!.height + 8, { steps: 10 });
   await page.mouse.up();
 
   await expect(urlTexts).toHaveText([
     "https://st.net24.de5.net/512m",
+    "https://st.net64.loc.cc/512m",
     "https://third.example.com/512m",
     "https://speed.cloudflare.com/__down?bytes=99999999",
   ]);
   await expect(page.getByLabel("当前测速地址（主用 URL）")).toHaveValue("https://st.net24.de5.net/512m");
 
-  // 把 #3 拖回 #1，主用地址同步切换为新的 #1
+  // 把 #4 拖回 #1，主用地址同步切换为新的 #1
   const updatedFirstBox = await handles.nth(0).boundingBox();
-  const updatedThirdBox = await handles.nth(2).boundingBox();
+  const updatedFourthBox = await handles.nth(3).boundingBox();
   expect(updatedFirstBox).not.toBeNull();
-  expect(updatedThirdBox).not.toBeNull();
+  expect(updatedFourthBox).not.toBeNull();
 
-  await page.mouse.move(updatedThirdBox!.x + updatedThirdBox!.width / 2, updatedThirdBox!.y + updatedThirdBox!.height / 2);
+  await page.mouse.move(updatedFourthBox!.x + updatedFourthBox!.width / 2, updatedFourthBox!.y + updatedFourthBox!.height / 2);
   await page.mouse.down();
   await page.mouse.move(updatedFirstBox!.x + updatedFirstBox!.width / 2, Math.max(0, updatedFirstBox!.y - 8), { steps: 10 });
   await page.mouse.up();
@@ -459,7 +461,18 @@ test("reorders download speedtest URLs via vertical drag and drop", async ({ pag
   await expect(urlTexts).toHaveText([
     "https://speed.cloudflare.com/__down?bytes=99999999",
     "https://st.net24.de5.net/512m",
+    "https://st.net64.loc.cc/512m",
     "https://third.example.com/512m",
   ]);
   await expect(page.getByLabel("当前测速地址（主用 URL）")).toHaveValue("https://speed.cloudflare.com/__down?bytes=99999999");
+
+  // 点击「设为当前」后，选中地址应同时置顶到 #1 并更新主用 URL
+  await page.locator("ul li").nth(2).getByRole("button", { name: "设为当前" }).click();
+  await expect(urlTexts).toHaveText([
+    "https://st.net64.loc.cc/512m",
+    "https://speed.cloudflare.com/__down?bytes=99999999",
+    "https://st.net24.de5.net/512m",
+    "https://third.example.com/512m",
+  ]);
+  await expect(page.getByLabel("当前测速地址（主用 URL）")).toHaveValue("https://st.net64.loc.cc/512m");
 });

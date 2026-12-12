@@ -236,12 +236,14 @@ func TestRunTCPWithMCISReusesMetricsWithoutTCPProbe(t *testing.T) {
 	service := &Service{}
 	config := task.DefaultConfig()
 	config.IPText = ""
+	config.InputMaxLossRate = utils.DefaultMaxLossRate
 	engine := task.NewEngine(config, task.Hooks{})
 	candidates := map[string]probecore.MCISCandidate{
 		"2001:db8::1": {
 			IP: "2001:db8::1", Prefix: "2001:db8::/64", Colo: "HKG",
 			ConnectMS: 10, TLSMS: 20, TTFBMS: 30, TotalMS: 40,
-			PrefixSamples: 8, PrefixOK: 8, PrefixFail: 0,
+			ProbeRounds:   5,
+			PrefixSamples: 10, PrefixOK: 4, PrefixFail: 6,
 		},
 	}
 
@@ -250,14 +252,34 @@ func TestRunTCPWithMCISReusesMetricsWithoutTCPProbe(t *testing.T) {
 		t.Fatalf("runTCPWithMCIS() error = %v", err)
 	}
 	if len(result) != 1 {
-		t.Fatalf("result count = %d, want 1 reused candidate", len(result))
+		t.Fatalf("result count = %d, want 1 reused candidate (noisy prefix must not fail loss filter)", len(result))
 	}
 	item := result[0]
-	if item.Delay != 40*time.Millisecond || item.Colo != "HKG" || item.Sended != 8 || item.Received != 8 {
+	if item.Delay != 40*time.Millisecond || item.Colo != "HKG" || item.Sended != 5 || item.Received != 5 {
 		t.Fatalf("reused measurement = %#v", item)
 	}
-	if item.MCISConnectMS != 10 || item.MCISTLSMS != 20 || item.MCISTTFBMS != 30 || item.MCISTotalMS != 40 || item.MCISPrefix != "2001:db8::/64" {
+	if item.MCISConnectMS != 10 || item.MCISTLSMS != 20 || item.MCISTTFBMS != 30 || item.MCISTotalMS != 40 || item.MCISPrefix != "2001:db8::/64" || item.MCISPrefixSamples != 10 || item.MCISPrefixOK != 4 || item.MCISPrefixFail != 6 {
 		t.Fatalf("MICS metrics = %#v", item)
+	}
+}
+
+func TestRunTCPWithMCISSortsBeforeDelayFiltering(t *testing.T) {
+	service := &Service{}
+	config := task.DefaultConfig()
+	config.IPText = ""
+	config.InputMaxDelay = 100 * time.Millisecond
+	engine := task.NewEngine(config, task.Hooks{})
+	candidates := map[string]probecore.MCISCandidate{
+		"198.51.100.1": {IP: "198.51.100.1", Prefix: "198.51.100.0/24", TotalMS: 180, ProbeRounds: 4},
+		"198.51.101.1": {IP: "198.51.101.1", Prefix: "198.51.101.0/24", TotalMS: 45, ProbeRounds: 4},
+	}
+
+	result, err := service.runTCPWithMCIS(engine, candidates, []string{"198.51.100.1", "198.51.101.1"}, true)
+	if err != nil {
+		t.Fatalf("runTCPWithMCIS() error = %v", err)
+	}
+	if len(result) != 1 || result[0].IP.String() != "198.51.101.1" {
+		t.Fatalf("filtered result = %#v, want 198.51.101.1 preserved after sorting", result)
 	}
 }
 

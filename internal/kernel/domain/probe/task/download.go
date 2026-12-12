@@ -280,8 +280,8 @@ func (e *Engine) runDownloadHandlerWithRetry(ip *net.IPAddr) downloadResult {
 	ipText := ip.String()
 	for attempt := 1; attempt <= e.retryAttemptLimit(); attempt++ {
 		triedURLs := make(map[string]struct{}, max(1, len(e.downloadURLs)))
+		targetURL := e.CurrentDownloadURL()
 		for {
-			targetURL := e.CurrentDownloadURL()
 			triedURLs[targetURL] = struct{}{}
 			e.checkPause(stage, ipText)
 			if e.isCanceled(stage, ipText) {
@@ -315,6 +315,7 @@ func (e *Engine) runDownloadHandlerWithRetry(ip *net.IPAddr) downloadResult {
 					if switchedFrom != "" {
 						e.notifyDownloadURLRotated(ipText, switchedFrom, nextURL)
 					}
+					targetURL = nextURL
 					continue
 				}
 			}

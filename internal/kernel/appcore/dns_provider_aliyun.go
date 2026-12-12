@@ -36,10 +36,14 @@ var aliyunDNSProviderModule = dnsProviderModule{
 		return &zoneCanaryClient[alidnscore.Zone]{
 			primaryName: provider.RecordName,
 			resolveZone: func(ctx context.Context, recordName string) (alidnscore.Zone, error) {
-				if lookupFallback != "" {
-					return client.ResolveZone(ctx, lookupFallback)
+				target := normalizeDNSRecordName(recordName)
+				if target == "" {
+					target = lookupFallback
 				}
-				return client.ResolveZone(ctx, recordName)
+				return client.ResolveZone(ctx, target)
+			},
+			zoneName: func(zone alidnscore.Zone) string {
+				return normalizeDNSRecordName(zone.Name)
 			},
 			listAll:   client.ListRecords,
 			deleteRec: client.DeleteRecord,

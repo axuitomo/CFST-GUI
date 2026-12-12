@@ -45,6 +45,8 @@ func RunMCISSearchCandidatesContext(ctx context.Context, tokens []string, source
 type MCISSearchOptions struct {
 	ColoDictionaryPaths colodict.Paths
 	OnProgress          func(mcisengine.Progress)
+	WaitPaused          func()
+	Timeout             time.Duration
 }
 
 func RunMCISSearchCandidatesContextWithProgress(ctx context.Context, tokens []string, source contracts.Source, cfg probecore.ProbeConfig, limit int, onProgress func(mcisengine.Progress)) ([]probecore.MCISCandidate, []string, error) {
@@ -70,13 +72,19 @@ func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []str
 		return nil, []string{fmt.Sprintf("输入源 %s 的 MICS抽样 COLO 筛选条件交集为空，未抽取候选。", SourceName(source))}, nil
 	}
 	mcisCfg.OnProgress = options.OnProgress
+	mcisCfg.WaitPaused = options.WaitPaused
 	probeCfg, warnings := BuildMCISProbeConfig(cfg)
 	engine := mcisengine.New(mcisCfg, probeCfg)
 
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	parentCtx := ctx
+	timeout := options.Timeout
+	if timeout <= 0 {
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(parentCtx, timeout)
 	defer cancel()
 
 	response, err := engine.Run(ctx, mcisengine.Request{
@@ -85,6 +93,12 @@ func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []str
 	})
 	if err != nil {
 		return nil, warnings, err
+	}
+	if parentErr := parentCtx.Err(); parentErr != nil {
+		return nil, warnings, parentErr
+	}
+	if response.TimedOut {
+		warnings = append(warnings, fmt.Sprintf("输入源 %s 的 MICS抽样达到超时上限，已提前结束并保留已完成结果（%d/%d）。", SourceName(source), response.Completed, response.Budget))
 	}
 
 	candidates := make([]probecore.MCISCandidate, 0, minInt(limit, len(response.Top)))
@@ -96,7 +110,7 @@ func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []str
 		candidates = append(candidates, probecore.MCISCandidate{
 			IP: item.IP.String(), Prefix: item.Prefix.String(), Colo: colo,
 			ConnectMS: item.ConnectMS, TLSMS: item.TLSMS, TTFBMS: item.TTFBMS, TotalMS: item.TotalMS,
-			PrefixSamples: item.PrefixSamples, PrefixOK: item.PrefixOK, PrefixFail: item.PrefixFail,
+			ProbeRounds: item.ProbeRounds, PrefixSamples: item.PrefixSamples, PrefixOK: item.PrefixOK, PrefixFail: item.PrefixFail,
 		})
 		if len(candidates) >= limit {
 			break
@@ -141,6 +155,9 @@ func buildMCISEngineConfigBase(cfg probecore.ProbeConfig, limit int, cidrs []str
 	}
 	mcisCfg.Heads = clampInt(maxInt(limit/256, 4), 4, 8)
 	mcisCfg.Beam = clampInt(maxInt(limit/64, 24), 24, 48)
+	if len(cidrs) >= mcisCfg.MaxTreeNodes {
+		mcisCfg.MaxTreeNodes = len(cidrs) + 1024
+	}
 	mcisCfg.Verbose = false
 	return mcisCfg
 }

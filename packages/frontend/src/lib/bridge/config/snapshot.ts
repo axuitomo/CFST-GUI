@@ -196,7 +196,6 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
           wecom_secret: toStringValue(webhook.wecom_secret),
           wecom_mobiles: Array.isArray(webhook.wecom_mobiles) ? toStringArray(webhook.wecom_mobiles, { trim: true }).filter(Boolean) : [],
           headers,
-          use_system_proxy: toBoolean(webhook.use_system_proxy ?? webhook.useSystemProxy, false),
         };
       })(),
       email: (() => {

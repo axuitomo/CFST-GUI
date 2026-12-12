@@ -246,3 +246,71 @@ func TestEngineRunReportsProgress(t *testing.T) {
 		t.Fatalf("final progress metadata = %#v", last)
 	}
 }
+
+func TestEngineRunSupportsPauseAndTimeoutMetadata(t *testing.T) {
+	t.Setenv("CFST_HTTP_PROTOCOL", "h1")
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(30 * time.Millisecond)
+		_, _ = io.WriteString(w, "colo=SJC\n")
+	}))
+	t.Cleanup(server.Close)
+
+	var pauseCalls atomic.Int32
+	cfg := DefaultConfig()
+	cfg.Budget = 2
+	cfg.TopN = 2
+	cfg.Concurrency = 1
+	cfg.Heads = 1
+	cfg.Beam = 1
+	cfg.WaitPaused = func() {
+		pauseCalls.Add(1)
+	}
+	probeCfg := probe.Config{
+		Timeout: 2 * time.Second, SNI: "trace.example.com", HostHeader: "trace.example.com",
+		DialAddress: strings.TrimPrefix(server.URL, "https://"), InsecureSkipVerify: true, Rounds: 3, SkipFirst: 1,
+	}
+
+	res, err := New(cfg, probeCfg).Run(context.Background(), Request{CIDRs: []string{"198.51.100.0/24"}, Probe: probeCfg})
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if pauseCalls.Load() == 0 {
+		t.Fatal("expected WaitPaused hook to be invoked")
+	}
+	if res.TimedOut || res.Completed != 2 || res.Budget != 2 {
+		t.Fatalf("Response metadata = %+v, want TimedOut=false Completed=2 Budget=2", res)
+	}
+	if len(res.Top) == 0 || res.Top[0].ProbeRounds != 3 {
+		t.Fatalf("Top[0] = %+v, want ProbeRounds=3", res.Top)
+	}
+
+	timeoutCfg := DefaultConfig()
+	timeoutCfg.Budget = 10
+	timeoutCfg.TopN = 2
+	timeoutCfg.Concurrency = 1
+	timeoutCfg.Heads = 1
+	timeoutCfg.Beam = 1
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	timedOutRes, err := New(timeoutCfg, probeCfg).Run(ctx, Request{CIDRs: []string{"198.51.100.0/24"}, Probe: probeCfg})
+	if err != nil {
+		t.Fatalf("timed out Run() error = %v", err)
+	}
+	if !timedOutRes.TimedOut || timedOutRes.Budget != 10 {
+		t.Fatalf("timedOutRes = %+v, want TimedOut=true Budget=10", timedOutRes)
+	}
+}
+
+func TestProbeTaskSafeRecoversPanicWithoutHangingEngine(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	// Nil prober forces a panic inside ProbeHTTPTraceMulti; probeTaskSafe must recover and return a failed result.
+	res := probeTaskSafe(ctx, nil, 100*time.Millisecond, netip.MustParseAddr("198.51.100.1"))
+	if res.OK {
+		t.Fatalf("probeTaskSafe OK = true, want false after panic")
+	}
+	if !strings.Contains(res.Error, "worker_panic:") {
+		t.Fatalf("probeTaskSafe Error = %q, want worker_panic prefix", res.Error)
+	}
+}

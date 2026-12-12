@@ -65,28 +65,17 @@ func buildEngineDownloadURLList(primaryURL string, rawURLs []string) ([]string, 
 		seen[trimmed] = struct{}{}
 		cleaned = append(cleaned, trimmed)
 	}
-	for _, entry := range rawURLs {
-		add(entry)
-	}
 	primary := strings.TrimSpace(primaryURL)
 	if primary != "" {
-		if _, exists := seen[primary]; !exists {
-			cleaned = append([]string{primary}, cleaned...)
-		}
+		add(primary)
+	}
+	for _, entry := range rawURLs {
+		add(entry)
 	}
 	if len(cleaned) == 0 {
 		cleaned = []string{defaultURL}
 	}
-	activeIndex := 0
-	if primary != "" {
-		for idx, item := range cleaned {
-			if item == primary {
-				activeIndex = idx
-				break
-			}
-		}
-	}
-	return cleaned, activeIndex
+	return cleaned, 0
 }
 
 func (e *Engine) CurrentDownloadURL() string {

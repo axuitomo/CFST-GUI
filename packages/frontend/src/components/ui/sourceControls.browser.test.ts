@@ -141,6 +141,29 @@ test("SourceGroupControls wires share and import actions cleanly", async () => {
   expect(onShare).toHaveBeenCalledTimes(1);
 });
 
+test("SourceGroupControls aligns IP mode select and colo filter input horizontally on desktop", async () => {
+  await page.viewport(1024, 768);
+  host.style.width = "840px";
+  const props = reactive({ mode: "traverse" as const, canCopy: true, coloFilter: "", coloFilterMode: "allow" as const });
+  const app = createVaporApp(SourceGroupControls, { $: [() => props] });
+  app.mount(host);
+  unmount = () => {
+    host.style.width = "";
+    app.unmount();
+  };
+
+  await nextTick();
+  const selectEl = host.querySelector<HTMLSelectElement>("#source-group-ip-mode")!;
+  const inputEl = host.querySelector<HTMLInputElement>("#source-group-colo-filter")!;
+  expect(selectEl).not.toBeNull();
+  expect(inputEl).not.toBeNull();
+
+  const selectRect = selectEl.getBoundingClientRect();
+  const inputRect = inputEl.getBoundingClientRect();
+  expect(Math.abs(selectRect.top - inputRect.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(selectRect.height - inputRect.height)).toBeLessThanOrEqual(1);
+});
+
 test("ResultToolbar defaults includePort to checked and emits toggle updates", async () => {
   const onTogglePort = vi.fn();
   const app = createVaporApp(ResultToolbar, {

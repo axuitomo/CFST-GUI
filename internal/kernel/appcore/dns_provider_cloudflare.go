@@ -101,7 +101,7 @@ func cloudflareConfigProblem(provider DNSProviderConfig) string {
 	if provider.ZoneID == "" {
 		return "缺少 Cloudflare Zone ID"
 	}
-	if provider.RecordName == "" && !provider.Routing.Enabled {
+	if provider.RecordName == "" && !hasUsableRoutingTarget(provider.Routing) {
 		return "缺少 Cloudflare DNS 记录名称"
 	}
 	return ""

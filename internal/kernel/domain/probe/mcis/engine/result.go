@@ -49,6 +49,7 @@ type TopResult struct {
 	DownloadMbps  float64 `json:"download_mbps"`
 	DownloadError string  `json:"download_error,omitempty"`
 
+	ProbeRounds   int `json:"probe_rounds,omitempty"`
 	PrefixSamples int `json:"prefix_samples"`
 	PrefixOK      int `json:"prefix_ok"`
 	PrefixFail    int `json:"prefix_fail"`
@@ -56,7 +57,10 @@ type TopResult struct {
 
 // Response holds the complete search response.
 type Response struct {
-	Top []TopResult `json:"top"`
+	Top       []TopResult `json:"top"`
+	Completed int         `json:"completed"`
+	Budget    int         `json:"budget"`
+	TimedOut  bool        `json:"timed_out,omitempty"`
 }
 
 // topNHeap is a max-heap of TopResult ordered by ScoreMS.

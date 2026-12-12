@@ -133,6 +133,9 @@ func TestProbeHTTPTraceMultiUsesLastSuccessfulTrace(t *testing.T) {
 	if result.Trace["colo"] != "HKG" {
 		t.Fatalf("trace colo = %q, want HKG from last successful round", result.Trace["colo"])
 	}
+	if result.Rounds != len(colos) {
+		t.Fatalf("rounds = %d, want %d", result.Rounds, len(colos))
+	}
 }
 
 func TestProbeHTTPTraceMultiClosesIdleConnectionsPerIP(t *testing.T) {

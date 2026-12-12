@@ -24,7 +24,6 @@ type WebhookNotificationConfig struct {
 	DingTalkURL    string            `json:"dingtalk_url"`
 	DingTalkSecret string            `json:"dingtalk_secret"`
 	WeComURLs      []string          `json:"wecom_urls"`
-	UseSystemProxy bool              `json:"use_system_proxy"`
 	Headers        map[string]string `json:"headers"`
 	WeComCorpID    string            `json:"wecom_corp_id"`
 	WeComAgentID   string            `json:"wecom_agent_id"`
@@ -46,14 +45,13 @@ func WebhookNotificationConfigFromSnapshot(snapshot map[string]any) WebhookNotif
 		WeComAgentID:   strings.TrimSpace(stringValue(webhook["wecom_agent_id"], "")),
 		WeComSecret:    strings.TrimSpace(stringValue(webhook["wecom_secret"], "")),
 		WeComMobiles:   uniqueNonEmptyStrings(stringSlice(webhook["wecom_mobiles"])),
-		UseSystemProxy: boolValue(firstNonNil(webhook["use_system_proxy"], webhook["useSystemProxy"]), false),
 	}
 }
 
-// NotificationHTTPClient 让通知渠道按各自开关决定是否跟随系统代理。关闭时
-// 必须直连：http.DefaultClient 只读 HTTP_PROXY 等环境变量，会悄悄套上代理。
-// 打开时显式配置的 HTTPS_PROXY 优先于系统代理，服务器上没有系统代理设置也能
-// 只靠环境变量走代理。
+// NotificationHTTPClient 让通知渠道按策略决定是否跟随系统代理（Telegram 固定跟随，
+// Webhook 固定直连）。直连时必须显式禁用代理：http.DefaultClient 只读 HTTP_PROXY 等
+// 环境变量，会悄悄套上代理。跟随系统代理时显式配置的 HTTPS_PROXY 优先于系统代理，
+// 服务器上没有系统代理设置也能只靠环境变量走代理。
 func NotificationHTTPClient(client *http.Client, useSystemProxy bool) *http.Client {
 	if client != nil && client != http.DefaultClient {
 		return client
@@ -97,7 +95,7 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 	}
 	ctx, cancel := contextWithTelegramNotificationTimeout(ctx)
 	defer cancel()
-	client = notificationHTTPClient(client, cfg.UseSystemProxy)
+	client = notificationHTTPClient(client, false)
 	if cfg.WeComCorpID != "" && cfg.WeComAgentID != "" && cfg.WeComSecret != "" && len(cfg.WeComMobiles) > 0 {
 		if err := sendWeComMobileMessage(ctx, cfg, text, client); err != nil {
 			return err

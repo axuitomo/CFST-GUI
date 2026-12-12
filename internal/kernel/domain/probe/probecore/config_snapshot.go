@@ -276,7 +276,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 				"dingtalk_url": "", "dingtalk_secret": "",
 				"wecom_urls": []string{}, "wecom_corp_id": "", "wecom_agent_id": "",
 				"wecom_secret": "", "wecom_mobiles": []string{},
-				"headers": map[string]any{}, "use_system_proxy": false,
+				"headers": map[string]any{},
 			},
 			"email": map[string]any{
 				"enabled": false, "host": "", "port": 587,

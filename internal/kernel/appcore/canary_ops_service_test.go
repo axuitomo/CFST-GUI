@@ -3,6 +3,7 @@ package appcore
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/notify"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/scheduler"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/cloudflarecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
@@ -518,5 +521,308 @@ func TestCanaryPeakHoursDisableLevel3ReplenishmentAndScheduledMode(t *testing.T)
 	afterStatus := l3After.Data.(SchedulerStatus)
 	if level3Calls != 1 || afterStatus.LastDNSStatus != "half_success" {
 		t.Fatalf("expected level3 to execute at 01:00 with half_success, calls=%d status=%#v", level3Calls, afterStatus)
+	}
+}
+
+func TestCanaryInspectionConcurrencyLockWithPausedAndManualProbe(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, []cloudflarecore.Record{
+		{ID: "r1", Name: "edge.example.com", Type: "A", Content: "1.1.1.1", TTL: 300},
+		{ID: "r2", Name: "edge.example.com", Type: "A", Content: "1.1.1.2", TTL: 300},
+	})
+
+	inLevel1 := make(chan struct{})
+	releaseLevel1 := make(chan struct{})
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Storage:              StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel1Trace: func(context.Context, map[string]any, []string) (map[string]bool, error) {
+				close(inLevel1)
+				<-releaseLevel1
+				return map[string]bool{}, nil
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	mapValue(snapshot["canary_ops"])["skip_if_active"] = false
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	// 场景 1：1 级巡检持锁期间，StartProbe 立即拒绝并返回 PROBE_ALREADY_RUNNING，runtimeCleanupBusy 为 true。
+	done := make(chan CommandResult, 1)
+	go func() {
+		done <- service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel1, TaskID: "canary-lock-test"})
+	}()
+	select {
+	case <-inLevel1:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for level1 trace hook")
+	}
+	if !service.hasActiveProbeRuntime() || !service.runtimeCleanupBusy() {
+		close(releaseLevel1)
+		t.Fatal("expected hasActiveProbeRuntime and runtimeCleanupBusy to be true during canary inspection")
+	}
+	manualRes := service.StartProbe(contracts.ProbePayload{})
+	if manualRes.OK || manualRes.Code != "PROBE_ALREADY_RUNNING" {
+		close(releaseLevel1)
+		t.Fatalf("expected PROBE_ALREADY_RUNNING while canary inspection holds lock, got %#v", manualRes)
+	}
+	close(releaseLevel1)
+	if res := <-done; !res.OK {
+		t.Fatalf("level1 run failed: %#v", res)
+	}
+
+	// 场景 2：手动任务暂停且持有 probeMu 时，即便 skip_if_active=false，1 级也应立即跳过而非死锁等待。
+	if _, ok, _ := service.runtime.Start("manual-paused"); !ok {
+		t.Fatal("failed to start manual runtime task")
+	}
+	defer service.runtime.Clear("manual-paused")
+	if tr := service.runtime.Pause("manual-paused"); tr.Unavailable || tr.Terminal {
+		t.Fatalf("failed to pause manual runtime task: %#v", tr)
+	}
+	service.probeMu.Lock()
+	defer service.probeMu.Unlock()
+
+	start := time.Now()
+	skipRes := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel1, TaskID: "canary-paused-skip"})
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("canary level1 blocked too long (%v) on paused manual probe", time.Since(start))
+	}
+	if !skipRes.OK || skipRes.Code != "SCHEDULER_RUN_SKIPPED" {
+		t.Fatalf("expected SCHEDULER_RUN_SKIPPED when manual probe is paused, got %#v", skipRes)
+	}
+}
+
+func TestCanaryLevel2TimeoutAndDeleteIndependentContext(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, []cloudflarecore.Record{
+		{ID: "r1", Name: "edge.example.com", Type: "A", Content: "1.1.1.1", TTL: 300},
+		{ID: "r2", Name: "edge.example.com", Type: "A", Content: "1.1.1.2", TTL: 300},
+	})
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Storage:              StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel2Probe: func(probeCtx context.Context, _ map[string]any, _ []string, _ float64) (map[string]bool, map[string]bool, error) {
+				deadline, ok := probeCtx.Deadline()
+				if !ok || time.Until(deadline) < 2*time.Minute+30*time.Second {
+					return nil, nil, errors.New("unexpected short level2 deadline")
+				}
+				return map[string]bool{"1.1.1.1": true}, map[string]bool{}, nil
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	mapValue(snapshot["canary_ops"])["min_keep_ips"] = 1
+	mapValue(mapValue(snapshot["probe"])["concurrency"])["stage3"] = 1
+	mapValue(snapshot["probe"])["download_time_seconds"] = 20
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := service.canaryLevel2Timeout(snapshot, 1); got != 3*time.Minute {
+		t.Fatalf("canaryLevel2Timeout(1) = %v, want 3m", got)
+	}
+	if got := service.canaryLevel2Timeout(snapshot, 20); got <= 3*time.Minute {
+		t.Fatalf("canaryLevel2Timeout(20) = %v, want > 3m", got)
+	}
+	if got := service.canaryLevel2Timeout(snapshot, 500); got != 15*time.Minute {
+		t.Fatalf("canaryLevel2Timeout(500) = %v, want 15m", got)
+	}
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel2})
+	if !res.OK {
+		t.Fatalf("level2 failed: %#v", res)
+	}
+	if len(fakeCF.deleted) != 1 || fakeCF.deleted[0] != "r2" {
+		t.Fatalf("expected r2 deleted, got %v", fakeCF.deleted)
+	}
+}
+
+func TestCanaryIncompleteDoesNotOverwriteLowerTierLastRunAt(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	initialL1 := time.Date(2026, 12, 6, 18, 0, 0, 0, loc)
+	initialL2 := time.Date(2026, 12, 6, 18, 10, 0, 0, loc)
+	now := time.Date(2026, 12, 6, 20, 0, 0, 0, loc)
+	fakeCF := newFakeCloudflareZoneServer(t, []cloudflarecore.Record{
+		{ID: "r1", Name: "edge.example.com", Type: "A", Content: "1.1.1.1", TTL: 300},
+	})
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel2Probe: func(context.Context, map[string]any, []string, float64) (map[string]bool, map[string]bool, error) {
+				return nil, nil, errors.New("synthetic level2 failure")
+			},
+		},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return nil, errors.New("synthetic level3 failure")
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	mapValue(snapshot["canary_ops"])["disable_level3_during_peak_hours"] = true
+	mapValue(snapshot["canary_ops"])["level3_interval_minutes"] = 30
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SaveSchedulerStatus(SchedulerStatus{
+		Enabled:         true,
+		Level1LastRunAt: initialL1.Format(time.RFC3339),
+		Level2LastRunAt: initialL2.Format(time.RFC3339),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3 级高峰期跳过：不得覆盖 1·2 级 LastRunAt。
+	l3Skip := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	st := l3Skip.Data.(SchedulerStatus)
+	if st.Level1LastRunAt != initialL1.Format(time.RFC3339) || st.Level2LastRunAt != initialL2.Format(time.RFC3339) {
+		t.Fatalf("peak skip overwrote lower-tier LastRunAt: %#v", st)
+	}
+
+	// 3 级探测失败：不得覆盖 1·2 级 LastRunAt。
+	now = time.Date(2026, 12, 7, 2, 0, 0, 0, loc)
+	l3Fail := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	st = l3Fail.Data.(SchedulerStatus)
+	if st.Level1LastRunAt != initialL1.Format(time.RFC3339) || st.Level2LastRunAt != initialL2.Format(time.RFC3339) {
+		t.Fatalf("level3 failure overwrote lower-tier LastRunAt: %#v", st)
+	}
+
+	// 2 级测速失败：不得覆盖 1 级 LastRunAt，仅刷新 2 级自身。
+	now = now.Add(5 * time.Minute)
+	l2Fail := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel2})
+	st = l2Fail.Data.(SchedulerStatus)
+	if st.Level1LastRunAt != initialL1.Format(time.RFC3339) || st.Level2LastRunAt != now.Format(time.RFC3339) {
+		t.Fatalf("level2 failure touched wrong LastRunAt: %#v", st)
+	}
+}
+
+func TestCanaryLevel3NoUsableIPsReasonMatrix(t *testing.T) {
+	selWithRows := notify.UploadSelectionResult{
+		FilteredRows: []probecore.ProbeRow{{}},
+		GitHubRows:   []probecore.ProbeRow{{}},
+	}
+	// 有 DNS 目标且被跳过，即使 GitHub 成功也必须强制冷却告警。
+	reason := canaryLevel3NoUsableIPsReason(3, selWithRows, SchedulerStatus{
+		LastDNSStatus:    "skipped",
+		LastGitHubStatus: "completed",
+		DNSProviders:     []contracts.UploadProviderResult{{ID: "cf-1"}},
+	}, true, true, true, 30)
+	if reason == "" || !strings.Contains(reason, "按平台过滤后无可用 IP") {
+		t.Fatalf("expected cooldown reason when DNS skipped despite GitHub completed, got %q", reason)
+	}
+	// 有 DNS 目标且推送失败，即使 GitHub 成功也必须强制冷却告警。
+	reason = canaryLevel3NoUsableIPsReason(3, selWithRows, SchedulerStatus{
+		LastDNSStatus:    "failed",
+		LastGitHubStatus: "completed",
+		DNSProviders:     []contracts.UploadProviderResult{{ID: "cf-1"}},
+	}, true, true, true, 30)
+	if reason == "" || !strings.Contains(reason, "DNS 推送失败") {
+		t.Fatalf("expected cooldown reason when DNS failed, got %q", reason)
+	}
+	// 无 DNS 目标且 auto_github_export=true 但 GitHub 未配置（githubEnabled=false），不应误判为无可用 IP。
+	reason = canaryLevel3NoUsableIPsReason(3, notify.UploadSelectionResult{
+		FilteredRows: []probecore.ProbeRow{{}},
+	}, SchedulerStatus{
+		LastDNSStatus:    "skipped",
+		LastGitHubStatus: "skipped",
+	}, false, true, false, 30)
+	if reason != "" {
+		t.Fatalf("unexpected cooldown reason when GitHub provider is disabled: %q", reason)
+	}
+}
+
+func TestCanaryInspectionDNSReadFailureReported(t *testing.T) {
+	failingCF := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"success":false,"errors":[{"message":"boom"}]}`))
+	}))
+	defer failingCF.Close()
+
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: failingCF.URL,
+		Storage:              StorageLayout{Root: t.TempDir()},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel1})
+	if res.OK || res.Code != "SCHEDULER_RUN_FAILED" {
+		t.Fatalf("expected SCHEDULER_RUN_FAILED when all DNS reads fail, got %#v", res)
+	}
+	st := res.Data.(SchedulerStatus)
+	if st.LastProbeStatus != "failed" || st.WorkflowStage != "dns_read_failed" || !strings.Contains(st.LastMessage, "读取记录失败") {
+		t.Fatalf("unexpected status on DNS read failure: %#v", st)
+	}
+}
+
+func TestCanaryCommitStatusMergesConcurrentConfigSaveAndChecksPostRunStage(t *testing.T) {
+	if !scheduler.SchedulerStageActive("post_run_source_profiles") {
+		t.Fatal("expected post_run_source_profiles to be active stage")
+	}
+
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	fakeCF := newFakeCloudflareZoneServer(t, nil)
+	inRun := make(chan struct{})
+	releaseRun := make(chan struct{})
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				close(inRun)
+				<-releaseRun
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				input[0].Colo = "NRT"
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["canary_ops"])["level3_interval_minutes"] = 30
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan CommandResult, 1)
+	go func() {
+		done <- service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	}()
+	select {
+	case <-inRun:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for level3 run")
+	}
+
+	// 运行期间用户保存配置关闭金丝雀运维并刷新状态：运行结束后不能被旧 snapshot 重新启用。
+	updatedSnapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(updatedSnapshot["canary_ops"])["enabled"] = false
+	if _, err := service.SaveConfig(updatedSnapshot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.RefreshSchedulerStatus(updatedSnapshot); err != nil {
+		t.Fatal(err)
+	}
+	close(releaseRun)
+
+	res := <-done
+	st := res.Data.(SchedulerStatus)
+	if st.Enabled || st.NextRunAt != "" {
+		t.Fatalf("stale run re-enabled disabled scheduler: %#v", st)
 	}
 }

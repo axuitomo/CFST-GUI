@@ -279,6 +279,17 @@ func (m *downloadMeasurement) startSampler() {
 
 	go func() {
 		defer m.samplerWg.Done()
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				ipText := ""
+				if m.ip != nil {
+					ipText = m.ip.String()
+				}
+				if engine := m.probeEngine(); engine != nil {
+					engine.recordWorkerPanic("stage3_get", ipText, "download_sampler_panic", recovered)
+				}
+			}
+		}()
 		// 按滑动窗口节奏刷新：比窗口更密的采样只是重复同一个窗口值，读数更快反而更难看清。
 		ticker := time.NewTicker(m.rateWindow())
 		defer ticker.Stop()

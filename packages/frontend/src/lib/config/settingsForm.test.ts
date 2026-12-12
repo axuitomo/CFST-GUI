@@ -115,6 +115,7 @@ describe("createDefaultSettingsForm", () => {
         "probeDownloadURLs": [
           "https://speed.cloudflare.com/__down?bytes=99999999",
           "https://st.net24.de5.net/512m",
+          "https://st.net64.loc.cc/512m",
         ],
         "probeDownloadWarmupSeconds": 1,
         "probeECH": true,
@@ -184,7 +185,6 @@ describe("createDefaultSettingsForm", () => {
         "webhookEnabled": false,
         "webhookHeadersJSON": "{}",
         "webhookURLs": "",
-        "webhookUseSystemProxy": false,
         "webhookWeComAgentID": "",
         "webhookWeComCorpID": "",
         "webhookWeComMobiles": "",

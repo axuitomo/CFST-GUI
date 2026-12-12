@@ -122,6 +122,9 @@ func (s *Service) processProbeSourceWithOptions(ctx context.Context, cfg probeco
 						OnProgress: func(progress mcisengine.Progress) {
 							s.emitMCISProgress(taskID, source, progress)
 						},
+						WaitPaused: func() {
+							s.waitProbePaused(taskID, "stage0_mcis", "")
+						},
 					})
 				},
 			})

@@ -19,8 +19,12 @@ func TestNormalizeProbeConfigReturnsDefaultForEmptyConfig(t *testing.T) {
 	if normalized.URL != DefaultFileTestURL {
 		t.Fatalf("URL = %q, want %q", normalized.URL, DefaultFileTestURL)
 	}
-	if !slices.Equal(normalized.DownloadURLs, DefaultFileTestURLs()) {
-		t.Fatalf("DownloadURLs = %#v, want %#v", normalized.DownloadURLs, DefaultFileTestURLs())
+	wantDefaults := []string{DefaultFileTestURL, DefaultBackupFileTestURL, DefaultSecondaryBackupFileTestURL}
+	if !slices.Equal(DefaultFileTestURLs(), wantDefaults) {
+		t.Fatalf("DefaultFileTestURLs() = %#v, want %#v", DefaultFileTestURLs(), wantDefaults)
+	}
+	if !slices.Equal(normalized.DownloadURLs, wantDefaults) {
+		t.Fatalf("DownloadURLs = %#v, want %#v", normalized.DownloadURLs, wantDefaults)
 	}
 	if !normalized.DownloadURLRotationOn429 {
 		t.Fatal("DownloadURLRotationOn429 = false, want true by default")
@@ -431,8 +435,8 @@ func TestNormalizeProbeConfigDownloadURLsAndRotation(t *testing.T) {
 
 	normalized, warnings := NormalizeProbeConfig(cfg, ProbeConfigNormalizeOptions{})
 	wantURLs := []string{
-		"https://speed.cloudflare.com/__down?bytes=99999999",
 		"https://st.net24.de5.net/512m",
+		"https://speed.cloudflare.com/__down?bytes=99999999",
 		"https://extra.example.com/100m",
 	}
 	if !slices.Equal(normalized.DownloadURLs, wantURLs) {

@@ -41,7 +41,6 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.telegramUploadRecipientMode = normalized.notifications.telegram.upload_recipient_mode || normalized.notifications.telegram.recipient_mode;
   settings.webhookEnabled = Boolean(normalized.notifications.webhook.enabled);
   settings.webhookURLs = normalized.notifications.webhook.urls.join("\n");
-  settings.webhookUseSystemProxy = Boolean(normalized.notifications.webhook.use_system_proxy);
   settings.webhookDingTalkURL = normalized.notifications.webhook.dingtalk_url;
   settings.webhookDingTalkSecret = normalized.notifications.webhook.dingtalk_secret;
   settings.webhookWeComURLs = normalized.notifications.webhook.wecom_urls.join("\n");

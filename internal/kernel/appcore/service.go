@@ -69,6 +69,8 @@ type Service struct {
 	options           ServiceOptions
 	runtime           *taskstate.ProbeRuntime
 	taskStore         *taskstate.TaskStore
+	probeInitMu       sync.Mutex
+	canaryProbeTaskID string
 	probeMu           sync.Mutex
 	configMu          sync.Mutex
 	eventSeq          map[string]int

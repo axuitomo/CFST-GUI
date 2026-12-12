@@ -83,8 +83,7 @@ func (s *Service) runLightRuntimeCleanup() {
 }
 
 func (s *Service) runtimeCleanupBusy() bool {
-	state := s.runtime.State()
-	if strings.TrimSpace(state.CurrentTaskID) != "" || strings.TrimSpace(state.PausedTaskID) != "" {
+	if s.hasActiveProbeRuntime() {
 		return true
 	}
 	s.mu.RLock()

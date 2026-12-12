@@ -14,7 +14,7 @@ func TestNotificationConfigRoundTrip(t *testing.T) {
 			"dingtalk_url": "https://example.invalid/dingtalk", "dingtalk_secret": "test-secret",
 			"wecom_urls": []string{"https://example.invalid/wecom"}, "wecom_corp_id": "test-corp",
 			"wecom_agent_id": "42", "wecom_secret": "test-wecom-secret", "wecom_mobiles": []string{"13800000000"},
-			"headers": map[string]any{"Authorization": "test-auth", "X-Custom": "test-value"}, "use_system_proxy": true,
+			"headers": map[string]any{"Authorization": "test-auth", "X-Custom": "test-value"},
 		},
 		"email": map[string]any{
 			"enabled": true, "host": "smtp.example.invalid", "port": 465,
@@ -72,8 +72,11 @@ func TestNotificationConfigAliasesAndDynamicHeaders(t *testing.T) {
 	notifications := testConfigMap(t, snapshot["notifications"])
 	webhook := testConfigMap(t, notifications["webhook"])
 	telegram := testConfigMap(t, notifications["telegram"])
-	if _, exists := telegram["use_system_proxy"]; exists || webhook["dingtalk_url"] != "https://example.invalid/dingtalk" || webhook["dingtalk_secret"] != "test-secret" || webhook["use_system_proxy"] != true || telegram["api_base_url"] != "https://alias.example.invalid" {
-		t.Fatalf("notification aliases lost: %#v", notifications)
+	if _, exists := telegram["use_system_proxy"]; exists || telegram["api_base_url"] != "https://alias.example.invalid" {
+		t.Fatalf("telegram aliases lost or use_system_proxy kept: %#v", telegram)
+	}
+	if _, exists := webhook["use_system_proxy"]; exists || webhook["dingtalk_url"] != "https://example.invalid/dingtalk" || webhook["dingtalk_secret"] != "test-secret" {
+		t.Fatalf("webhook aliases lost or use_system_proxy kept: %#v", webhook)
 	}
 	if !reflect.DeepEqual(webhook["urls"], []string{"https://example.invalid/one", "https://example.invalid/two"}) {
 		t.Fatalf("webhook urls = %#v", webhook["urls"])

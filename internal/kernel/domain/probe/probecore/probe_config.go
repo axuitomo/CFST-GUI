@@ -16,8 +16,9 @@ import (
 const (
 	// DefaultFileTestURL 是 Cloudflare 官方测速端点，bytes 取端点允许的最大值 99999999：
 	// 该端点对 bytes>=100000000 的请求直接返回 403，减一后单次请求足够覆盖整个下载测速窗口。
-	DefaultFileTestURL              = "https://speed.cloudflare.com/__down?bytes=99999999"
-	DefaultBackupFileTestURL        = "https://st.net24.de5.net/512m"
+	DefaultFileTestURL                = "https://speed.cloudflare.com/__down?bytes=99999999"
+	DefaultBackupFileTestURL          = "https://st.net24.de5.net/512m"
+	DefaultSecondaryBackupFileTestURL = "https://st.net64.loc.cc/512m"
 	SourceColoFilterPhasePrecheck   = "precheck"
 	DefaultMaxProbeTCPRoutines      = 1000
 	DefaultMaxProbeStage3Routines   = task.MaxDownloadRoutines
@@ -602,11 +603,20 @@ func IsTraceProbeURL(rawURL string) bool {
 }
 
 func DefaultFileTestURLs() []string {
-	return []string{DefaultFileTestURL, DefaultBackupFileTestURL}
+	return []string{DefaultFileTestURL, DefaultBackupFileTestURL, DefaultSecondaryBackupFileTestURL}
+}
+
+func isDefaultFileTestURL(rawURL string) bool {
+	for _, entry := range DefaultFileTestURLs() {
+		if rawURL == entry {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizeFileTestURLList(primaryURL string, rawURLs []string) ([]string, []string) {
-	capacity := max(len(rawURLs), 2)
+	capacity := max(len(rawURLs), 3)
 	cleaned := make([]string, 0, capacity)
 	invalid := make([]string, 0)
 	seen := make(map[string]struct{}, capacity)
@@ -634,7 +644,7 @@ func normalizeFileTestURLList(primaryURL string, rawURLs []string) ([]string, []
 		addValid(entry, true)
 	}
 	if len(cleaned) == 0 {
-		if primaryURL == "" || primaryURL == DefaultFileTestURL || primaryURL == DefaultBackupFileTestURL {
+		if primaryURL == "" || isDefaultFileTestURL(primaryURL) {
 			for _, entry := range DefaultFileTestURLs() {
 				addValid(entry, false)
 			}
@@ -643,9 +653,14 @@ func normalizeFileTestURLList(primaryURL string, rawURLs []string) ([]string, []
 		}
 	}
 	if primaryURL != "" && IsValidProbeURL(primaryURL) {
-		if _, exists := seen[primaryURL]; !exists {
-			cleaned = append([]string{primaryURL}, cleaned...)
+		reordered := make([]string, 0, len(cleaned)+1)
+		reordered = append(reordered, primaryURL)
+		for _, entry := range cleaned {
+			if entry != primaryURL {
+				reordered = append(reordered, entry)
+			}
 		}
+		cleaned = reordered
 	}
 	return cleaned, invalid
 }

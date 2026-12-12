@@ -18,7 +18,7 @@ const (
 
 func SchedulerStageActive(stage string) bool {
 	switch strings.TrimSpace(stage) {
-	case "canary_level1", "canary_level2", "probe", "dns", "github":
+	case "canary_level1", "canary_level2", "probe", "post_run_source_profiles", "dns", "github":
 		return true
 	default:
 		return false

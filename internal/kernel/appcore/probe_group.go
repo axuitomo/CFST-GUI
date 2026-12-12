@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -311,10 +312,11 @@ func (s *Service) runTCPWithMCIS(engine *task.Engine, candidates map[string]prob
 		if !ok {
 			continue
 		}
-		sent, received := candidate.PrefixSamples, candidate.PrefixOK
+		sent := candidate.ProbeRounds
 		if sent <= 0 {
-			sent, received = 1, 1
+			sent = 1
 		}
+		received := sent
 		result = append(result, utils.CloudflareIPData{
 			PingData:   &utils.PingData{IP: &net.IPAddr{IP: net.ParseIP(candidate.IP)}, Sended: sent, Received: received, Delay: time.Duration(candidate.TotalMS) * time.Millisecond, Colo: candidate.Colo},
 			MCISPrefix: candidate.Prefix, MCISConnectMS: candidate.ConnectMS, MCISTLSMS: candidate.TLSMS,
@@ -322,6 +324,15 @@ func (s *Service) runTCPWithMCIS(engine *task.Engine, candidates map[string]prob
 			MCISPrefixOK: candidate.PrefixOK, MCISPrefixFail: candidate.PrefixFail,
 		})
 	}
+	slices.SortStableFunc(result, func(left, right utils.CloudflareIPData) int {
+		if left.Delay < right.Delay {
+			return -1
+		}
+		if left.Delay > right.Delay {
+			return 1
+		}
+		return 0
+	})
 	return engine.FilterPingResults(result), nil
 }
 

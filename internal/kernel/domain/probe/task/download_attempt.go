@@ -357,7 +357,7 @@ func (e *Engine) downloadHandlerAttemptForURLOnce(ip *net.IPAddr, attempt int, t
 		return res, nil
 	}
 	if reason := measurement.integrityFailureReason(); reason != "" {
-		res := invalidDownloadResult(reason, true)
+		res := invalidDownloadResult(reason, reason != "download_worker_panic")
 		res.url = targetURL
 		return res, nil
 	}

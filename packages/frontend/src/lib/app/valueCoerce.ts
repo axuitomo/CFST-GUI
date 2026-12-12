@@ -89,10 +89,8 @@ export function schedulerTriggerModeFromSnapshot(scheduler: ConfigSnapshot["sche
   if (fallback === "daily") {
     return "daily";
   }
-  if (hasLowerTierSchedule) {
-    return "disabled";
-  }
-  return fallback;
+  void hasLowerTierSchedule;
+  return "disabled";
 }
 
 export function schedulerDailyTimesFromText(value: string) {

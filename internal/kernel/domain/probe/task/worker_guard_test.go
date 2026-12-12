@@ -1,6 +1,7 @@
 package task
 
 import (
+	"context"
 	"net"
 	"sync"
 	"testing"
@@ -151,5 +152,119 @@ func TestTraceWorkerPanicIsolatesIP(t *testing.T) {
 	}
 	if got := engine.WorkerPanicCount(); got != 1 {
 		t.Fatalf("WorkerPanicCount = %d, want 1", got)
+	}
+}
+
+func TestDownloadRangeWorkerAndSamplerPanicRecovery(t *testing.T) {
+	ip := &net.IPAddr{IP: net.ParseIP("127.0.0.1")}
+	targetURL := "https://speed.cloudflare.com/__down?bytes=99999999"
+	config := downloadTestConfig(targetURL, 443)
+	config.DownloadGetConcurrency = 2
+	config.DownloadWarmupDuration = 0
+	config.DownloadSampleInterval = 10 * time.Millisecond
+	config.Timeout = 200 * time.Millisecond
+
+	// Verify startSampler catches a panic inside the child sampler goroutine without crashing.
+	sampled := make(chan struct{}, 1)
+	reasons := newReasonCounter()
+	engine := NewEngine(config, Hooks{
+		DebugEvent: reasons.hook,
+		DownloadSpeedSample: func(sample DownloadSpeedSample) {
+			select {
+			case sampled <- struct{}{}:
+			default:
+			}
+			panic("sampler hook boom")
+		},
+	})
+	samplerMeasurement := engine.newDownloadMeasurementForURL(ip, 1, targetURL)
+	samplerMeasurement.markTransferStarted(nil)
+	select {
+	case <-sampled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("sampler did not fire before timeout")
+	}
+	samplerMeasurement.stopSampler()
+	if got := reasons.count("download_sampler_panic"); got != 1 {
+		t.Fatalf("download_sampler_panic = %d, want 1 (reasons=%v)", got, reasons.reasons)
+	}
+	if got := engine.WorkerPanicCount(); got != 1 {
+		t.Fatalf("WorkerPanicCount = %d, want 1", got)
+	}
+
+	// Verify runDownloadRangeWorkers catches a panic inside a child range worker goroutine without crashing.
+	reasons2 := newReasonCounter()
+	engine2 := NewEngine(config, Hooks{DebugEvent: reasons2.hook})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	measurement := engine2.newDownloadMeasurementForURL(ip, 1, targetURL)
+	measurement.giveUp = cancel
+	// Passing nil client triggers panic inside downloadRangeWorker when calling client.Do(req).
+	engine2.runDownloadRangeWorkers(ctx, nil, engine2.downloadRequestProfileForURL(targetURL), targetURL, ip, measurement, downloadRangeProbe{supported: true, totalSize: 4096}, func() {})
+	if got := reasons2.count("download_worker_panic"); got == 0 {
+		t.Fatalf("download_worker_panic = 0, want >= 1 (reasons=%v)", reasons2.reasons)
+	}
+	if got := measurement.integrityFailureReason(); got != "download_worker_panic" {
+		t.Fatalf("integrityFailureReason = %q, want download_worker_panic", got)
+	}
+}
+
+func TestCanceledProbesDoNotTriggerCooldown(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	cooldowns := 0
+	config := DefaultConfig()
+	config.CooldownFailures = 1
+	config.CooldownDuration = 500 * time.Millisecond
+	config.TCPConnectTimeout = time.Second
+	config.HeadTimeout = time.Second
+	config.IPText = "127.0.0.1"
+	config.PingTimes = 2
+
+	engine := NewEngine(config, Hooks{
+		ProbeContext: func() context.Context { return ctx },
+		ProbeCancel:  func(stage, ip string) bool { return true },
+		DebugEvent: func(event string, _ map[string]any) {
+			if event == "stage.cooldown" {
+				cooldowns++
+			}
+		},
+	})
+
+	// Stage 1: canceled TCP probe must not trigger cooldown.
+	ping, err := engine.NewPing()
+	if err != nil {
+		t.Fatalf("NewPing: %v", err)
+	}
+	results := make(utils.PingDelaySet, 1)
+	passed := make([]bool, 1)
+	ping.tcpingHandler(0, &net.IPAddr{IP: net.ParseIP("127.0.0.1")}, results, passed)
+	if cooldowns != 0 {
+		t.Fatalf("stage1 canceled probe triggered %d cooldowns, want 0", cooldowns)
+	}
+
+	// Stage 2: interrupted/canceled Trace probe (via ProbeContext without ProbeCancel) must exit without spinning or triggering cooldown.
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	traceCalls := 0
+	engine2 := NewEngine(config, Hooks{
+		ProbeContext: func() context.Context { return ctx2 },
+		DebugEvent: func(event string, _ map[string]any) {
+			if event == "stage.cooldown" {
+				cooldowns++
+			}
+		},
+	})
+	engine2.traceProbe = func(_ *Engine, _ *netIPAddr) traceProbeResult {
+		traceCalls++
+		cancel2()
+		return traceProbeResult{reason: traceFailureInterrupted}
+	}
+	engine2.TestTraceAvailability(makeProbeSetWithIPs("127.0.0.1"))
+	if traceCalls != 1 {
+		t.Fatalf("stage2 canceled probe ran %d times, want 1", traceCalls)
+	}
+	if cooldowns != 0 {
+		t.Fatalf("stage2 canceled probe triggered %d cooldowns, want 0", cooldowns)
 	}
 }

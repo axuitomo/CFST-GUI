@@ -33,6 +33,7 @@ type MCISCandidate struct {
 	TLSMS         int64
 	TTFBMS        int64
 	TotalMS       int64
+	ProbeRounds   int
 	PrefixSamples int
 	PrefixOK      int
 	PrefixFail    int

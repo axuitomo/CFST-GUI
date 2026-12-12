@@ -225,8 +225,11 @@ func (p *Ping) tcpingHandler(index int, ip *net.IPAddr, results utils.PingDelayS
 		p.passed.Add(1)
 	}
 	engine := p.probeEngine()
-	// 吃满建连超时的失败是候选本身不通（CFST 的常态），只有毫秒级就返回的失败才算链路异常。
-	engine.noteStageProbeOutcome("stage1_tcp", ip.String(), classifyProbeOutcome(recv != 0, time.Since(probeStartedAt), engine.config.TCPConnectTimeout))
+	// 任务被取消导致的快速返回不是链路异常，不计入冷却计数。
+	if !engine.isCanceled("stage1_tcp", ip.String()) && engine.context().Err() == nil {
+		// 吃满建连超时的失败是候选本身不通（CFST 的常态），只有毫秒级就返回的失败才算链路异常。
+		engine.noteStageProbeOutcome("stage1_tcp", ip.String(), classifyProbeOutcome(recv != 0, time.Since(probeStartedAt), engine.config.TCPConnectTimeout))
+	}
 	processed := int(p.done.Add(1))
 	nowAble := int(p.passed.Load())
 	p.bar.Grow(1, strconv.Itoa(nowAble))

@@ -129,7 +129,6 @@ var configSnapshotFieldAliases = map[string][]string{
 	"dingtalk_url":                      {"dingtalkUrl"},
 	"dingtalk_secret":                   {"dingtalkSecret"},
 	"urls":                              {"url"},
-	"use_system_proxy":                  {"useSystemProxy"},
 	"use_tls":                           {"useTLS"},
 	"user_agent":                        {"userAgent"},
 	"utc_offset_minutes":                {"utcOffsetMinutes"},
