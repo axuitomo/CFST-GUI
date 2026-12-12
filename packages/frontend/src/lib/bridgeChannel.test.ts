@@ -68,13 +68,15 @@ describe("resolveBridgeMode", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("Capacitor 原生壳直接 native，不等待也不探测", async () => {
-    harness.platform = "android";
-    const bridge = await loadBridge();
+  it("Capacitor 原生壳（Android / iOS）直接 native，不等待也不探测", async () => {
+    for (const platform of ["android", "ios"]) {
+      harness.platform = platform;
+      const bridge = await loadBridge();
 
-    await expect(bridge.resolveBridgeMode(50)).resolves.toBe("native");
-    expect(harness.waitCalls).toBe(0);
-    expect(fetch).not.toHaveBeenCalled();
+      await expect(bridge.resolveBridgeMode(50)).resolves.toBe("native");
+      expect(harness.waitCalls).toBe(0);
+      expect(fetch).not.toHaveBeenCalled();
+    }
   });
 
   it("Wails 桌面宿主页面只等运行时注入，不探测 WebUI 服务", async () => {

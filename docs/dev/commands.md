@@ -105,9 +105,11 @@ bash scripts/build/build-release.sh windows
 bash scripts/build/build-release.sh linux
 bash scripts/build/build-release.sh linux-amd64
 bash scripts/build/build-release.sh linux-arm64
+bash scripts/build/build-release.sh macos
 bash scripts/build/build-release.sh darwin-amd64
 bash scripts/build/build-release.sh darwin-arm64
 bash scripts/build/build-release.sh android
+bash scripts/build/build-release.sh ios
 bash scripts/build/build-release.sh manifest
 ```
 

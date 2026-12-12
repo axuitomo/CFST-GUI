@@ -97,8 +97,11 @@ check_contains() {
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" "VERSION=\"\${CFST_VERSION:-$version}\"" "build-release default version"
 check_contains "$ROOT_DIR/.github/workflows/release.yml" "default: \"$version\"" "release workflow input default"
 check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-windows-amd64.exe" "release workflow Windows asset"
-check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-android-arm64-v8a-release.apk" "release workflow Android asset"
 check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-windows-amd64-portable.exe" "release workflow Windows portable asset"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-darwin-amd64.app.zip" "release workflow macOS amd64 asset"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-darwin-arm64.app.zip" "release workflow macOS arm64 asset"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-android-arm64-v8a-release.apk" "release workflow Android asset"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-ios-arm64.ipa" "release workflow iOS asset"
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" "-o \"\$WINDOWS_RELEASE_ASSET\" ./apps/installer" "build-release compiles the Go installer"
 # shellcheck disable=SC2016
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'WINDOWS_INSTALLER_PAYLOAD="$WINDOWS_INSTALLER_PKG/payload/cfst-gui.exe"' "installer embeds the app binary as payload"
@@ -134,9 +137,15 @@ check_contains "$ROOT_DIR/scripts/build/build-release.sh" "/tr http://timestamp.
 # shellcheck disable=SC2016
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'require_file "$windows" "Windows asset missing"' "manifest requires Windows asset"
 # shellcheck disable=SC2016
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'require_file "$darwin_amd64" "macOS amd64 asset missing"' "manifest requires macOS amd64 asset"
+# shellcheck disable=SC2016
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'require_file "$darwin_arm64" "macOS arm64 asset missing"' "manifest requires macOS arm64 asset"
+# shellcheck disable=SC2016
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'require_file "$android_arm64" "Android arm64 asset missing"' "manifest requires Android asset"
 # shellcheck disable=SC2016
-check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'RELEASE_TARGETS="${CFST_RELEASE_TARGETS:-windows,linux,android}"' "default multi-platform release targets"
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'require_file "$ios_arm64" "iOS arm64 asset missing"' "manifest requires iOS asset"
+# shellcheck disable=SC2016
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" 'RELEASE_TARGETS="${CFST_RELEASE_TARGETS:-windows,linux,macos,android,ios}"' "default multi-platform release targets"
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" "require_release_targets" "multi-platform artifact gate"
 check_contains "$ROOT_DIR/.github/workflows/release.yml" "- test" "release workflow test preview trigger"
 check_contains "$ROOT_DIR/.github/workflows/release.yml" "prerelease:" "release workflow marks preview releases"
@@ -156,17 +165,14 @@ else
 fi
 check_contains "$ROOT_DIR/.github/workflows/container.yml" "docker version" "Container workflow verifies Docker version"
 check_contains "$ROOT_DIR/.github/workflows/container.yml" "docker buildx version" "Container workflow verifies Docker Buildx version"
-if grep -Fq -- "target: darwin-" "$ROOT_DIR/.github/workflows/release.yml" ||
-  grep -Fq -- "cfst-gui-darwin" "$ROOT_DIR/.github/workflows/release.yml"; then
-  fail "GitHub Release must not publish macOS assets"
-else
-  ok "GitHub Release excludes macOS and iOS assets"
-fi
-if grep -Fq -- '"goos":"darwin"' "$ROOT_DIR/scripts/build/build-release.sh"; then
-  fail "update manifest must not publish macOS assets"
-else
-  ok "update manifest excludes macOS and iOS assets"
-fi
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "target: darwin-amd64" "release workflow includes macOS amd64 matrix target"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "target: darwin-arm64" "release workflow includes macOS arm64 matrix target"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "name: iOS" "release workflow includes iOS job"
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" '\"goos\":\"darwin\"' "update manifest includes macOS assets"
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" '\"goos\":\"ios\"' "update manifest includes iOS asset"
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" "CODE_SIGNING_ALLOWED=NO" "iOS build packages an unsigned IPA"
+check_contains "$ROOT_DIR/scripts/build/templates/darwin/Info.plist" "CFBundleIdentifier" "macOS Info.plist template exists"
+check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "CfstPlugin" "iOS Capacitor plugin exists"
 
 if grep -Fq -- "github.com/jchv/go-winloader" "$ROOT_DIR/go.mod"; then
   fail "Windows desktop build must not depend on go-winloader"

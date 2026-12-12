@@ -65,6 +65,11 @@ wails_windows_*.syso
 /apps/android/app/libs/mobileapi*.aar
 /apps/android/app/libs/mobileapi*.jar
 
+# iOS generated artifacts
+/apps/ios/App/Frameworks/Mobileapi.xcframework/
+/apps/ios/App/CapApp-SPM/symlinks/
+/apps/ios/App/App/public/
+
 # Tests, browser automation, and coverage
 /test-results/
 /playwright-report/

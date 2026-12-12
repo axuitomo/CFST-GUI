@@ -196,11 +196,11 @@ Linux bundle 内新增 `run-local.sh`，默认会设置：
 | `ANDROID_SDK_ROOT` | 自动推导 | Android 构建脚本 | Android SDK 目录，优先级与 `ANDROID_HOME` 互相兼容。 |
 | `ANDROID_NDK_HOME` | `<sdk>/ndk/30.0.16248370` | Android 构建脚本 | Android NDK 目录。 |
 | `CFST_ANDROID_TOOLCHAIN_DIR` | `$XDG_CACHE_HOME/cfst-gui/android-toolchain` | `scripts/build/build-android-mobile.sh` | Debug 构建时自动推导 SDK/NDK 的工具链根目录。 |
-| `CFST_REQUIRE_MACOS_SIGNING` | `0` | `scripts/build/build-release.sh` | 设为 `1` 时强制 macOS 签名、公证和 stapling；仅本地手动 macOS 构建需要，GitHub Release 不构建 macOS。 |
-| `CFST_MACOS_SIGNING_IDENTITY` | 空 | 本地 macOS 构建 | Developer ID Application 身份；设置后即启用签名和公证。 |
-| `CFST_APPLE_ID` | 空 | 本地 macOS 构建 | Apple 公证账号。 |
-| `CFST_APPLE_APP_PASSWORD` | 空 | 本地 macOS 构建 | Apple ID app-specific password。 |
-| `CFST_APPLE_TEAM_ID` | 空 | 本地 macOS 构建 | Apple Developer Team ID。 |
+| `CFST_REQUIRE_MACOS_SIGNING` | `0` | `scripts/build/build-release.sh` | 设为 `1` 时强制 macOS 签名、公证和 stapling；未设置时使用 ad-hoc 签名。 |
+| `CFST_MACOS_SIGNING_IDENTITY` | 空 | 本地或 CI macOS 构建 | Developer ID Application 身份；设置后即启用签名和公证。 |
+| `CFST_APPLE_ID` | 空 | 本地或 CI macOS 构建 | Apple 公证账号。 |
+| `CFST_APPLE_APP_PASSWORD` | 空 | 本地或 CI macOS 构建 | Apple ID app-specific password。 |
+| `CFST_APPLE_TEAM_ID` | 空 | 本地或 CI macOS 构建 | Apple Developer Team ID。 |
 
 更新联网策略：桌面端与 Android 端检查 GitHub Releases 及读取 `cfst-gui-update-manifest.json`（含其重定向）时仅直连 GitHub 官方 HTTPS 地址，不走第三方镜像、不读取环境代理；下载更新包时会直连并发尝试 GitHub 加速候选链（`ghproxy.vip`、`gh.3w.pm`、`gh.ddlc.top` 和原始 GitHub Release 下载地址），并强制校验官方提供的 64 位 SHA256 摘要（缺失或校验失败均拒绝自动安装）。
 
@@ -208,7 +208,7 @@ Linux bundle 内新增 `run-local.sh`，默认会设置：
 
 ## macOS 签名与公证
 
-仅当你在本地 macOS 主机上手动构建并分发 `darwin-amd64` / `darwin-arm64` 产物时，才需要导入 Developer ID Application 证书并提供上表中的签名身份和 Apple 公证凭据。脚本会依次执行 hardened runtime 签名、`codesign --verify`、`xcrun notarytool submit --wait`、`xcrun stapler staple` 和 `stapler validate`；完成后才生成最终 ZIP，因此解压后的 `.app` 可由 Gatekeeper 离线验证公证票据。GitHub Release 不构建或发布 macOS 资产。
+当配置了 Developer ID Application 证书与上述签名/公证环境变量（本地或 GitHub Actions Secrets）时，脚本会依次执行 hardened runtime 签名、`codesign --verify`、`xcrun notarytool submit --wait`、`xcrun stapler staple` 和 `stapler validate`；完成后才生成最终 ZIP，因此解压后的 `.app` 可由 Gatekeeper 离线验证公证票据。未配置上述签名凭据时，CI 与本地构建会使用 ad-hoc 签名并打包 `cfst-gui-darwin-{amd64,arm64}.app.zip`。
 
 ## Android 签名
 
@@ -247,7 +247,7 @@ bash scripts/build/build-release.sh android
 
 工作流会把 `CFST_ANDROID_KEYSTORE_BASE64` 解码到 runner 临时目录，再通过 `CFST_ANDROID_KEYSTORE` 传给 Gradle。
 
-GitHub Release 不再构建或发布 macOS 资产（`release.yml` 桌面矩阵只包含 Windows 与 Linux WebUI），因此无需为 CI 配置 macOS 签名 Secret。需要单独分发 macOS 构建时，可在对应 macOS 主机上用 `bash scripts/build/build-release.sh darwin-amd64` / `darwin-arm64` 手动构建，此时才需要 `CFST_MACOS_SIGNING_IDENTITY`、`CFST_APPLE_ID`、`CFST_APPLE_APP_PASSWORD`、`CFST_APPLE_TEAM_ID`。
+macOS 与 iOS 均在 `.github/workflows/release.yml` 的 `macos-15` runner 上构建：iOS 固定输出未签名 `cfst-gui-ios-arm64.ipa`（不需要 iOS 签名证书 Secret）；macOS 在未配置签名 Secret 时自动使用 ad-hoc 签名，如需开启正式 Developer ID 签名与公证，可按需配置 `CFST_MACOS_CERTIFICATE_BASE64`、`CFST_MACOS_CERTIFICATE_PASSWORD`、`CFST_MACOS_SIGNING_IDENTITY`、`CFST_APPLE_ID`、`CFST_APPLE_APP_PASSWORD`、`CFST_APPLE_TEAM_ID`。
 
 ## GHCR 镜像发布
 

@@ -7,6 +7,9 @@ const config: CapacitorConfig = {
   android: {
     path: "../../apps/android",
   },
+  ios: {
+    path: "../../apps/ios",
+  },
   plugins: {
     Keyboard: {
       resize: "none",

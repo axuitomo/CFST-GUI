@@ -6,7 +6,7 @@
 
 | 组件 | 当前基线（最低版本） |
 | --- | --- |
-| Go | `1.27.4`（`go.mod` 声明的语言与工具链基线） |
+| Go | `1.27.5`（`go.mod` 声明的语言与工具链基线） |
 | 本地 Shell | Windows PowerShell 7 或更高版本；脚本兼容 PowerShell 5.1 的场景除外 |
 | Wails | `v3.2.0-nightly.20261205`（`wails3` CLI 与 Go 模块版本必须匹配） |
 | Node.js / pnpm | Node.js `26.12.1`、pnpm `12.16.1` |
@@ -113,7 +113,17 @@ Windows 验收默认允许自签名与私有 PKI 证书：`scripts/checks/window
 
 安装目录必须是非根目录的绝对路径；首次安装拒绝覆盖无关的非空目录。程序和卸载器先完整写入临时文件再替换，安装失败或提交前取消会恢复原文件。卸载只允许从注册安装位置的 `uninstall.exe` 启动，只删除应用自有文件，保留目录中的用户文件；程序仍被占用时保留系统卸载入口供重试。开始菜单与可选桌面快捷方式统一使用 Windows 公共已知文件夹。
 
-需要单独分发 macOS 构建时，可使用 Developer ID Application 身份启用 hardened runtime 签名，再通过 Apple `notarytool` 公证并把票据 stapling 到 `.app`。`CFST_REQUIRE_MACOS_SIGNING=1` 时，`scripts/build/build-release.sh` 会要求 `CFST_MACOS_SIGNING_IDENTITY`、`CFST_APPLE_ID`、`CFST_APPLE_APP_PASSWORD` 和 `CFST_APPLE_TEAM_ID` 全部存在；签名、公证、stapling 或最终 `codesign --verify` 任一步失败都会终止构建。GitHub Release 不发布 macOS 或 iOS 资产。
+需要签名并公证 macOS 构建时，可配置 Developer ID Application 身份启用 hardened runtime 签名，再通过 Apple `notarytool` 公证并把票据 stapling 到 `.app`。`CFST_REQUIRE_MACOS_SIGNING=1` 或设置 `CFST_MACOS_SIGNING_IDENTITY` 时，`scripts/build/build-release.sh` 会要求 `CFST_MACOS_SIGNING_IDENTITY`、`CFST_APPLE_ID`、`CFST_APPLE_APP_PASSWORD` 和 `CFST_APPLE_TEAM_ID` 全部存在；签名、公证、stapling 或最终 `codesign --verify` 任一步失败都会终止构建。未配置上述签名 Secret 时，`build-release.sh` 与 GitHub Actions Release 会退回 ad-hoc 签名并打包 `cfst-gui-darwin-{amd64,arm64}.app.zip`。
+
+## iOS 构建（未签名 IPA）
+
+`apps/ios` 是基于 Capacitor 9 + Swift 插件（`CfstPlugin.swift`）+ `Mobileapi.xcframework` 的原生 iOS 工程。在 macOS 主机/runner 上可执行：
+
+```bash
+bash scripts/build/build-release.sh ios
+```
+
+脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.0` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive` 并打包未签名的 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`（供自签名 / Sideloadly / AltStore / TrollStore 等方式安装）。
 
 ## Linux WebUI
 
@@ -351,9 +361,9 @@ bash scripts/checks/android-doctor.sh --device-smoke `
 
 根目录 `LICENSE` 只放 [GNU GPL v3 原文](https://www.gnu.org/licenses/gpl-3.0.txt) 的逐字副本（35,149 字节，LF 行尾），不写项目名、版权行、SPDX 标识或注释，不追加版权附加文字与第三方声明，也不合并其它协议。GitHub 等平台的许可证识别按整段文本比对，以上任何附加内容都会让结果变成“无法识别”。项目版权与 SPDX 标识放在 `README.md` 和源码文件头，第三方归属与许可原文放在 `THIRD-PARTY-NOTICES.md`。`pnpm check:license` 以整文件哈希守住这条约束，quality 工作流会执行。
 
-普通 `pnpm build`、直接 Vite 生产构建及发布脚本都会将根法律文件放入 `packages/frontend/dist/`，经 Go embed 进入桌面与 WebUI 二进制，经 Capacitor sync 进入 APK 的 `assets/public/`。安装版另将两份文件写入安装目录，macOS 包放在 `Contents/Resources/`，便携版同时提供 Release 法律附件。
+普通 `pnpm build`、直接 Vite 生产构建及发布脚本都会将根法律文件放入 `packages/frontend/dist/`，经 Go embed 进入桌面与 WebUI 二进制，经 Capacitor sync 进入 Android APK 的 `assets/public/` 与 iOS IPA 的 `Payload/App.app/public/`。安装版另将两份文件写入安装目录，macOS 包放在 `Contents/Resources/`，便携版同时提供 Release 法律附件。
 
-第三方清单收集前端生产 npm 包的所有已安装版本及包内法律文件、随产物分发的 Tailwind CSS、Capacitor Android、按发行目标解析的 Go 依赖、Go 标准库及其 vendor 许可、源码注释中的独立授权，以及 Android Release Maven 依赖和 AAR/JAR（含嵌套 JAR）的法律文本。修改依赖或工具链后，在仓库根目录执行：
+第三方清单收集前端生产 npm 包的所有已安装版本及包内法律文件、随产物分发的 Tailwind CSS、Capacitor Android 与 iOS 运行时、按发行目标解析的 Go 依赖、Go 标准库及其 vendor 许可、源码注释中的独立授权，以及 Android Release Maven 依赖和 AAR/JAR（含嵌套 JAR）的法律文本。修改依赖或工具链后，在仓库根目录执行：
 
 ```powershell
 Push-Location apps/android
@@ -370,9 +380,9 @@ node --test scripts/build/inline-license-notices.test.mjs scripts/build/legal-as
 
 ## GitHub Release
 
-`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.2.8-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows、Android 安装包、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux、Docker、macOS 或 iOS。
+`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.2.8-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows（安装器与便携版）、macOS（`cfst-gui-darwin-{amd64,arm64}.app.zip`）、Android Release APK、iOS 未签名 IPA（`cfst-gui-ios-arm64.ipa`）、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux tar.gz 或 Docker 镜像（Linux WebUI 通过 GHCR 发布）。
 
-发布前的质量门禁与 `Quality` 工作流共用 `.github/actions/quality-gate`（同一套工具链版本、同一套检查范围，都基于 `scripts/checks/ci-local.sh`），所以 tag 推送不会重新引入「只在发布时才跑」的检查；要调整门禁只改这个 composite action。`desktop` 与 `android` 任务都 `needs: quality`，门禁红即整次发布中止。
+发布前的质量门禁与 `Quality` 工作流共用 `.github/actions/quality-gate`（同一套工具链版本、同一套检查范围，都基于 `scripts/checks/ci-local.sh`），所以 tag 推送不会重新引入「只在发布时才跑」的检查；要调整门禁只改这个 composite action。`desktop`、`android` 与 `ios` 任务都 `needs: quality`，门禁红即整次发布中止。
 
 手动触发时设置布尔输入 `verify_only=true`，会复用正式签名 Secrets 构建 Windows 与 Android，上传验收产物，但跳过 GitHub Release 和 GHCR 发布。例如在包含待验收修改的分支上执行：
 

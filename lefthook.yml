@@ -4,6 +4,29 @@
 pre-commit:
   parallel: true
   commands:
+    go-fmt:
+      glob: "*.go"
+      run: gofmt -w {staged_files}
+      stage_fixed: true
+
+    frontend-fmt:
+      glob: "packages/frontend/**/*.{ts,vue,css,json}"
+      exclude:
+        - "packages/frontend/dist/**"
+        - "packages/frontend/node_modules/**"
+        - "packages/frontend/wailsjs/**"
+      run: node packages/frontend/node_modules/oxfmt/bin/oxfmt --config packages/frontend/.oxfmtrc.json --no-error-on-unmatched-pattern --write {staged_files}
+      stage_fixed: true
+
+    markdown-fmt:
+      glob: "*.md"
+      exclude:
+        - "THIRD-PARTY-NOTICES.md"
+        - "packages/frontend/dist/**"
+        - "packages/frontend/node_modules/**"
+      run: pnpm exec rumdl fmt {staged_files}
+      stage_fixed: true
+
     go-shared-core-boundary:
       glob: "*.go"
       run: >

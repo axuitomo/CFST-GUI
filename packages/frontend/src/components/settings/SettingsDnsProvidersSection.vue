@@ -257,6 +257,12 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                 <span class="ui-label">{{ dnsProviderCredentialLabels(entry.provider).secretLabel }}</span>
                 <input v-model="entry.apiSecret" :placeholder="entry.maskedSecret || dnsProviderCredentialLabels(entry.provider).secretHint" :type="dnsProviderSecretsVisible(entry.id) ? 'text' : 'password'" class="ui-field font-mono" autocomplete="off" />
               </label>
+              <div class="flex justify-end md:col-span-2">
+                <button type="button" class="ui-button ui-button-ghost px-4" @click="toggleDnsProviderSecrets(entry.id)">
+                  <component :is="dnsProviderSecretsVisible(entry.id) ? PhEyeSlash : PhEye" :size="18" />
+                  {{ dnsProviderSecretsVisible(entry.id) ? "隐藏凭据" : "显示凭据" }}
+                </button>
+              </div>
               <label v-if="dnsProviderSpec(entry.provider).supportsSubdomain" class="md:col-span-2">
                 <span class="ui-label">子域名（可选）</span>
                 <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
@@ -278,55 +284,51 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                 <p v-if="dnsSubdomainOptions(entry.id).length > 0" class="mt-2 text-xs text-slate-500">已读取 {{ dnsSubdomainOptions(entry.id).length }} 个子域名，可在输入框中输入标签或从下拉提示中选择。</p>
                 <p v-if="props.dnsSubdomainErrors[entry.id]" class="mt-2 text-xs text-rose-600">{{ props.dnsSubdomainErrors[entry.id] }}</p>
               </label>
-              <div class="flex items-end">
-                <button type="button" class="ui-button ui-button-ghost px-4" @click="toggleDnsProviderSecrets(entry.id)">
-                  <component :is="dnsProviderSecretsVisible(entry.id) ? PhEyeSlash : PhEye" :size="18" />
-                  {{ dnsProviderSecretsVisible(entry.id) ? "隐藏凭据" : "显示凭据" }}
-                </button>
-              </div>
             </template>
 
             <template v-else>
-              <label class="md:col-span-2">
-                <span class="ui-label">API Token</span>
+              <div class="md:col-span-2">
+                <label :for="`dns-provider-token-${entry.id}`" class="ui-label">API Token</label>
                 <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
-                  <input v-model="entry.apiToken" :placeholder="entry.maskedToken || '重新输入完整 Token 以保存'" :type="dnsProviderSecretsVisible(entry.id) ? 'text' : 'password'" class="ui-field font-mono" autocomplete="off" />
+                  <input :id="`dns-provider-token-${entry.id}`" v-model="entry.apiToken" :placeholder="entry.maskedToken || '重新输入完整 Token 以保存'" :type="dnsProviderSecretsVisible(entry.id) ? 'text' : 'password'" class="ui-field font-mono" autocomplete="off" />
                   <button type="button" class="ui-button ui-button-ghost px-4" @click="toggleDnsProviderSecrets(entry.id)">
                     <component :is="dnsProviderSecretsVisible(entry.id) ? PhEyeSlash : PhEye" :size="18" />
                     {{ dnsProviderSecretsVisible(entry.id) ? "隐藏 Token" : "显示 Token" }}
                   </button>
                 </div>
-              </label>
-              <label>
+              </div>
+              <label class="md:col-span-2">
                 <span class="ui-label">Zone ID</span>
                 <input v-model="entry.zoneId" type="text" class="ui-field font-mono" />
               </label>
-              <div class="flex items-center rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-sm text-slate-500">IPv4 写入 A，IPv6 写入 AAAA；上传固定使用灰色解析。</div>
             </template>
 
-            <label>
-              <span class="ui-label">记录类型</span>
-              <select v-model="entry.recordType" class="ui-field">
-                <option v-if="dnsProviderSpec(entry.provider).supportsRecordTypeAll" value="ALL">ALL / A + AAAA</option>
-                <option value="A">A / IPv4</option>
-                <option value="AAAA">AAAA / IPv6</option>
-              </select>
-            </label>
-            <label v-if="dnsProviderSpec(entry.provider).tokenOnly">
-              <span class="ui-label">TTL</span>
-              <select v-model.number="entry.ttl" class="ui-field">
-                <option v-for="option in TTL_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
-              </select>
-            </label>
-            <label v-else>
-              <span class="ui-label">TTL（秒）</span>
-              <input v-model.number="entry.ttl" min="60" type="number" class="ui-field" />
-            </label>
-            <label>
-              <span class="ui-label">Top N</span>
-              <input v-model.number="entry.topN" min="0" type="number" class="ui-field" />
-              <p class="mt-2 text-xs text-slate-500">0 表示不限数量；仅推送阶段测试通过的结果。</p>
-            </label>
+            <div class="grid gap-3 md:col-span-2 md:grid-cols-3">
+              <label>
+                <span class="ui-label">记录类型</span>
+                <select v-model="entry.recordType" class="ui-field">
+                  <option v-if="dnsProviderSpec(entry.provider).supportsRecordTypeAll" value="ALL">ALL / A + AAAA</option>
+                  <option value="A">A / IPv4</option>
+                  <option value="AAAA">AAAA / IPv6</option>
+                </select>
+                <p v-if="dnsProviderSpec(entry.provider).tokenOnly" class="mt-2 text-xs text-slate-500">IPv4 写入 A，IPv6 写入 AAAA；上传固定使用灰色解析。</p>
+              </label>
+              <label v-if="dnsProviderSpec(entry.provider).tokenOnly">
+                <span class="ui-label">TTL</span>
+                <select v-model.number="entry.ttl" class="ui-field">
+                  <option v-for="option in TTL_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+              </label>
+              <label v-else>
+                <span class="ui-label">TTL（秒）</span>
+                <input v-model.number="entry.ttl" min="60" type="number" class="ui-field" />
+              </label>
+              <label>
+                <span class="ui-label">Top N</span>
+                <input v-model.number="entry.topN" min="0" type="number" class="ui-field" />
+                <p class="mt-2 text-xs text-slate-500">0 表示不限数量；仅推送阶段测试通过的结果。</p>
+              </label>
+            </div>
             <label class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 md:col-span-2">
               <input v-model="entry.allowCNAME" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
               <span class="min-w-0">

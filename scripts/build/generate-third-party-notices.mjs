@@ -187,6 +187,7 @@ function collectGoLicenseFiles(tool, tempRoot, modules) {
     { id: "macos", label: "macOS desktop", env: { GOOS: "darwin", GOARCH: "amd64", GOFLAGS: "-tags=tray" }, packages: ["./apps/desktop"] },
     { id: "macos-arm64", label: "macOS desktop arm64", env: { GOOS: "darwin", GOARCH: "arm64", GOFLAGS: "-tags=tray" }, packages: ["./apps/desktop"] },
     { id: "android", label: "Android gomobile AAR", env: { GOOS: "android", GOARCH: "arm64", GOFLAGS: "" }, packages: ["./apps/android/bridge/mobileapi"] },
+    { id: "ios", label: "iOS gomobile XCFramework", env: { GOOS: "ios", GOARCH: "arm64", GOFLAGS: "" }, packages: ["./apps/android/bridge/mobileapi"] },
   ];
   for (const target of targets) {
     const savePath = path.join(tempRoot, target.id);
@@ -206,7 +207,7 @@ function renderNotice() {
   const lines = [
     "# Third-Party Notices",
     "",
-    "CFST-GUI is licensed under GPL-3.0-only. This notice covers frontend production npm packages, bundled Tailwind CSS, Capacitor Android, resolved Go package graphs for release targets, Android releaseRuntimeClasspath, and the Go standard library/runtime bundled in Go executables. OS-provided libraries are excluded.",
+    "CFST-GUI is licensed under GPL-3.0-only. This notice covers frontend production npm packages, bundled Tailwind CSS, Capacitor Android and iOS runtimes, resolved Go package graphs for release targets, Android releaseRuntimeClasspath, and the Go standard library/runtime bundled in Go executables. OS-provided libraries are excluded.",
     "",
     "Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/build/android-license-report.init.gradle --no-configuration-cache :app:generateLicenseReport`, then `node scripts/build/check-android-license-report.mjs --update`; regenerate the combined notice with `node scripts/build/generate-third-party-notices.mjs --write`. Android release/debug builds rerun the Gradle report and check the snapshot.",
     "",
@@ -224,7 +225,7 @@ function renderNotice() {
     lines.push(`| ${clean(entry.name)} | ${clean(entry.version)} | ${clean(entry.license)} | ${clean(entry.author)} |`);
   }
   lines.push("", "## Go Toolchain Runtime", "", `${goToolchainVersion} standard library/runtime code is bundled in the Go executables; its BSD license, patent notice, and vendored-source licenses are reproduced in the license-text section below.`);
-  lines.push("", "## Go Dependencies by Release Target", "", "Go module license files were collected with google/go-licenses for Windows desktop/installer, Linux WebUI, macOS desktop, and the Android gomobile AAR, including both amd64 and arm64 Linux/macOS targets. The generated gomobile binding runtime is attributed from the pinned golang.org/x/mobile module. Supplemental legal files and inline grants from the standard library and selected module source trees are preserved as well; these can include files not linked on every target.", "", "| Module | Version | Targets | License files |", "| --- | --- | --- | --- |");
+  lines.push("", "## Go Dependencies by Release Target", "", "Go module license files were collected with google/go-licenses for Windows desktop/installer, Linux WebUI, macOS desktop, the Android gomobile AAR, and the iOS gomobile XCFramework, including both amd64 and arm64 Linux/macOS targets. The generated gomobile binding runtime is attributed from the pinned golang.org/x/mobile module. Supplemental legal files and inline grants from the standard library and selected module source trees are preserved as well; these can include files not linked on every target.", "", "| Module | Version | Targets | License files |", "| --- | --- | --- | --- |");
   const moduleEntries = [...goModules.entries()].sort(([a], [b]) => compare(a, b));
   for (const [modulePath, entry] of moduleEntries) {
     lines.push(`| ${clean(modulePath)} | ${clean(entry.version)} | ${clean([...entry.targets].sort(compare).join(", "))} | ${clean([...entry.files].sort(compare).join(", "))} |`);
@@ -247,7 +248,7 @@ try {
   for (const [license, entries] of Object.entries(pnpmReport)) {
     for (const entry of entries) addPackageFiles({ ...entry, license }, "Frontend runtime");
   }
-  for (const [name, scope] of [["@capacitor/android", "Android runtime"], ["tailwindcss", "Bundled CSS"]]) {
+  for (const [name, scope] of [["@capacitor/android", "Android runtime"], ["@capacitor/ios", "iOS runtime"], ["tailwindcss", "Bundled CSS"]]) {
     const packageDir = path.join(frontend, "node_modules", name);
     const manifest = JSON.parse(readFileSync(path.join(packageDir, "package.json"), "utf8"));
     addPackageFiles({ name: manifest.name, license: manifest.license, packageDir }, scope);
@@ -267,7 +268,7 @@ try {
   const mobileRuntime = modules.find((module) => module.path === "golang.org/x/mobile");
   if (!mobileRuntime) throw new Error("Pinned golang.org/x/mobile binding runtime is missing");
   run("go", ["mod", "download", `${mobileRuntime.path}@${mobileRuntime.version}`], root, goEnv);
-  goModules.set(mobileRuntime.path, { version: mobileRuntime.version, targets: new Set(["Android gomobile binding runtime"]), files: new Set() });
+  goModules.set(mobileRuntime.path, { version: mobileRuntime.version, targets: new Set(["Android gomobile binding runtime", "iOS gomobile binding runtime"]), files: new Set() });
   for (const module of moduleTableData(goEnv).filter((item) => goModules.has(item.path))) {
     if (!module.directory) throw new Error(`No source directory for ${module.path}@${module.version}`);
     for (const file of walkLegalFiles(module.directory)) {

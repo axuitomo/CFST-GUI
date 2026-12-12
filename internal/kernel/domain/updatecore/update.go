@@ -168,6 +168,8 @@ func DefaultReleaseAssetName(goos, goarch string) string {
 		return fmt.Sprintf("cfst-gui-linux-%s.tar.gz", goarch)
 	case "darwin":
 		return fmt.Sprintf("cfst-gui-darwin-%s.app.zip", goarch)
+	case "ios":
+		return fmt.Sprintf("cfst-gui-ios-%s.ipa", goarch)
 	case "android":
 		switch strings.ToLower(strings.TrimSpace(goarch)) {
 		case "arm64", "arm64-v8a":
@@ -194,6 +196,8 @@ func DefaultInstallMode(goos string) string {
 		return "replace_binary"
 	case "darwin":
 		return "replace_app"
+	case "ios":
+		return "ios_ipa"
 	case "android":
 		return "android_apk"
 	default:

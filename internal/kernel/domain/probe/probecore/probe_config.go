@@ -19,14 +19,14 @@ const (
 	DefaultFileTestURL                = "https://speed.cloudflare.com/__down?bytes=99999999"
 	DefaultBackupFileTestURL          = "https://st.net24.de5.net/512m"
 	DefaultSecondaryBackupFileTestURL = "https://st.net64.loc.cc/512m"
-	SourceColoFilterPhasePrecheck   = "precheck"
-	DefaultMaxProbeTCPRoutines      = 1000
-	DefaultMaxProbeStage3Routines   = task.MaxDownloadRoutines
-	defaultProbeStage3Concurrency   = 1
-	defaultProbeEventThrottleMS     = 100
-	defaultProbeDownloadIntervalMS  = 1000
-	defaultProbeDownloadTimeSeconds = 4
-	defaultProbeDownloadWarmupSec   = 1
+	SourceColoFilterPhasePrecheck     = "precheck"
+	DefaultMaxProbeTCPRoutines        = 1000
+	DefaultMaxProbeStage3Routines     = task.MaxDownloadRoutines
+	defaultProbeStage3Concurrency     = 1
+	defaultProbeEventThrottleMS       = 100
+	defaultProbeDownloadIntervalMS    = 1000
+	defaultProbeDownloadTimeSeconds   = 4
+	defaultProbeDownloadWarmupSec     = 1
 	// DefaultDoHURL 是留空时的 DoH 端点；来源解析默认走 DoH，失败仍回退系统 DNS。
 	DefaultDoHURL = "https://dns.alidns.com/dns-query"
 	// DefaultECHDomain 是从 DoH 的 HTTPS RR 取 ECHConfigList 的域名，也是 ECH 外层 SNI。
@@ -653,7 +653,7 @@ func normalizeFileTestURLList(primaryURL string, rawURLs []string) ([]string, []
 		}
 	}
 	if primaryURL != "" && IsValidProbeURL(primaryURL) {
-		reordered := make([]string, 0, len(cleaned)+1)
+		reordered := make([]string, 0, len(cleaned))
 		reordered = append(reordered, primaryURL)
 		for _, entry := range cleaned {
 			if entry != primaryURL {

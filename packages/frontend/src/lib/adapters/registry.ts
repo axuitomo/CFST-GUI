@@ -1,5 +1,5 @@
 import { androidAdapter } from "./android/adapter";
-import { isAndroidNativePlatform } from "./android/plugin";
+import { isNativePlatform } from "./android/plugin";
 import { desktopAdapter } from "./desktop/adapter";
 import { isWailsDesktopHost, isWailsRuntimeAvailable, waitForWailsRuntime } from "./desktop/runtime";
 import type { BridgeMode, PlatformAdapter } from "./types";
@@ -24,7 +24,7 @@ const adapters: Record<BridgeMode, PlatformAdapter> = {
 // Wails 运行时已注入、或页面由 Wails 资源服务托管）一律以宿主为准；宿主还没就绪时，
 // 才用 resolveBridgeMode 事先定下来的兜底结论。
 export function currentBridgeMode(): BridgeMode {
-  if (isAndroidNativePlatform()) {
+  if (isNativePlatform()) {
     return "native";
   }
   if (isWailsRuntimeAvailable() || isWailsDesktopHost()) {
@@ -44,7 +44,7 @@ export function getDesktopWindowControls() {
 export { setWebUITokenPromptHandler };
 
 export function onBridgeRuntimeReady(handler: () => void): () => void {
-  if (isAndroidNativePlatform()) {
+  if (isNativePlatform()) {
     return () => {};
   }
   return adapters.wails.desktop?.onRuntimeReady(handler) ?? (() => {});
@@ -79,7 +79,7 @@ export function onPlatformSessionRefresh(handler: (() => Promise<void>) | null) 
 // （wails v3 internal/runtime/runtime.go 的 runtimeConfigReady），页面刚起来时
 // isWailsRuntimeAvailable() 必然是 false。
 export async function resolveBridgeMode(waitMs = WAILS_RUNTIME_WAIT_MS): Promise<BridgeMode> {
-  if (isAndroidNativePlatform()) {
+  if (isNativePlatform()) {
     return "native";
   }
   if (isWailsRuntimeAvailable()) {

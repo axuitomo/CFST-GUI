@@ -8,9 +8,9 @@
 
 [简体中文](README.md) | **English**
 
-**CFST-GUI** is a cross-platform **Cloudflare / CDN IP speed test tool** (CloudflareSpeedTest GUI) built on **Wails + Vue 3 + Capacitor** for **Windows Desktop GUI, Linux WebUI (HTTP service), and Android**. It combines a four-stage probe pipeline (IP Pool → TCP Latency → Trace / COLO Probe → File Speed Test) with **MICS sampling**, visual input source management, DoH/ECH resolution, CSV/GitHub result export, WebDAV backup sync, multi-tier canary ops, DNS record reading/self-check, and automated DNS pushing for Cloudflare, Alibaba Cloud DNS, DNSPod, and DNSHE.
+**CFST-GUI** is a cross-platform **Cloudflare / CDN IP speed test tool** (CloudflareSpeedTest GUI) built on **Wails + Vue 3 + Capacitor** for **Windows / macOS Desktop GUI, Linux WebUI (HTTP service), and Android / iOS**. It combines a four-stage probe pipeline (IP Pool → TCP Latency → Trace / COLO Probe → File Speed Test) with **MICS sampling**, visual input source management, DoH/ECH resolution, CSV/GitHub result export, WebDAV backup sync, multi-tier canary ops, DNS record reading/self-check, and automated DNS pushing for Cloudflare, Alibaba Cloud DNS, DNSPod, and DNSHE.
 
-One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/kernel/domain/...`, `internal/kernel/infra/...`) serve all three platforms via unified adapters.
+One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/kernel/domain/...`, `internal/kernel/infra/...`) serve desktop, WebUI, Android, and iOS via unified adapters.
 
 <img width="2560" height="1599" alt="CFST-GUI main window" src="https://github.com/user-attachments/assets/64bfa564-391a-47de-aca8-62d3afa57e3e" />
 
@@ -24,10 +24,11 @@ New to CFST-GUI? Follow these guides first to configure sources and find fast Cl
 
 ## Current State
 
-- Desktop: Wails v3.2.0-nightly.20261205 + Go 1.27.4, native desktop GUI by default
+- Desktop: Wails v3.2.0-nightly.20261205 + Go 1.27.5, native desktop GUI by default
 - Frontend: Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript (`vue-tsc` plus standalone `tsc`) + Phosphor Icons
 - Android: Capacitor 9.1.1 WebView + Kotlin Plugin (foreground service, WorkManager, SAF, permissions, update install) + gomobile AAR; release baseline JDK 25, AGP 9.5.3, Gradle 9.9.3, SDK/target 37, Build Tools 37.0.0, NDK 30.0.16248370
-- Release artifacts cover Windows and Android only, all written to `build/artifacts/release/`; GitHub Releases publish no Linux, Docker, macOS, or iOS assets
+- iOS: Capacitor 9.2.0 WKWebView + Swift Plugin (`apps/ios`, `CfstPlugin.swift`) + `Mobileapi.xcframework` (`gomobile bind -target=ios`), packaged by CI as unsigned `cfst-gui-ios-arm64.ipa`
+- GitHub Releases publish Windows, macOS (`darwin-amd64` / `darwin-arm64`), Android, and unsigned iOS (`.ipa`) assets alongside `cfst-gui-update-manifest.json`, written under `build/artifacts/release/`; Linux / Docker images publish to GHCR
 
 ## Features
 
@@ -72,7 +73,7 @@ Complete usage, deployment, and interface documentation lives in [`docs/`](docs/
 
 ### Requirements
 
-Go 1.27.4, Node.js 26.12.1 + pnpm 12.16.1, and the Wails v3 CLI. The daily primary environment is PowerShell 7; cross-platform `.sh` scripts run through the `bash.exe` shipped with Git for Windows, so WSL is not required. Linux and macOS targets still need the matching platform toolchain.
+Go 1.27.5, Node.js 26.12.1 + pnpm 12.16.1, and the Wails v3 CLI. The daily primary environment is PowerShell 7; cross-platform `.sh` scripts run through the `bash.exe` shipped with Git for Windows, so WSL is not required. Linux and macOS targets still need the matching platform toolchain.
 
 ```powershell
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
@@ -103,9 +104,9 @@ bash scripts/build/build-release.sh                     # all by default
 bash scripts/build/build-release.sh windows             # or build a single target
 ```
 
-Available targets: `windows`, `linux`, `linux-amd64`, `linux-arm64`, `darwin-amd64`, `darwin-arm64`, `android`, `manifest`. The default `all` requires Windows amd64, Linux amd64/arm64, and Android arm64 and fails if any artifact is missing; a comma-separated `CFST_RELEASE_TARGETS` (for example `windows,android`) narrows the local build set. macOS builds only on a matching host and never enters a GitHub Release.
+Available targets: `windows`, `linux`, `linux-amd64`, `linux-arm64`, `macos`, `darwin-amd64`, `darwin-arm64`, `android`, `ios`, `manifest`. The default `all` requires Windows amd64, Linux amd64/arm64, macOS amd64/arm64, Android arm64, and iOS arm64 and fails if any artifact is missing; a comma-separated `CFST_RELEASE_TARGETS` (for example `windows,android`) narrows the local build set. macOS and iOS targets require a macOS host/runner.
 
-Release artifacts (`build/artifacts/release/`): the Windows installer `cfst-gui-windows-amd64.exe` (Simplified Chinese UI, checks the WebView2 Runtime before installing, and shows GPL-3.0 plus third-party notices at the bottom) and the portable build `-portable.exe`; the Linux WebUI bundle `cfst-gui-linux-{amd64,arm64}.tar.gz`; the Android build `cfst-gui-android-arm64-v8a-release.apk`; and `cfst-gui-update-manifest.json`. The GitHub Actions pipeline lives in `.github/workflows/release.yml`, triggered by `v*` tags, pushes to the `test` branch, or manually, and publishes only Windows, Android, and the manifest. Signing certificates, Windows SDK SignTool, Docker/GHCR, and other release details are in [deployment and build](docs/guide/deployment.md).
+Release artifacts (`build/artifacts/release/`): the Windows installer `cfst-gui-windows-amd64.exe` (Simplified Chinese UI, checks the WebView2 Runtime before installing, and shows GPL-3.0 plus third-party notices at the bottom) and the portable build `-portable.exe`; macOS app bundles `cfst-gui-darwin-{amd64,arm64}.app.zip`; the Linux WebUI bundle `cfst-gui-linux-{amd64,arm64}.tar.gz`; the Android build `cfst-gui-android-arm64-v8a-release.apk`; the unsigned iOS package `cfst-gui-ios-arm64.ipa`; and `cfst-gui-update-manifest.json`. The GitHub Actions pipeline lives in `.github/workflows/release.yml`, triggered by `v*` tags, pushes to the `test` branch, or manually, and publishes Windows, macOS, Android, iOS, and the manifest. Signing certificates, Windows SDK SignTool, Docker/GHCR, and other release details are in [deployment and build](docs/guide/deployment.md).
 
 ## Repository Layout
 
@@ -114,6 +115,7 @@ apps/
 ├── desktop/       Desktop main entrypoint (wires buildassets + frontendassets into internal/adapters/desktop)
 ├── webui/         WebUI server entrypoint (wires frontendassets into internal/adapters/webui)
 ├── android/       Android native project (Kotlin/Gradle + bridge/{mobileapi,sqlitegate,tools.go})
+├── ios/           iOS native project (Capacitor 9 Swift/Xcode + CfstPlugin.swift)
 ├── installer/     Windows installer source (install actions, safety checks, custom UI)
 └── probe-worker/  Cloudflare Worker probe helper service
 packages/

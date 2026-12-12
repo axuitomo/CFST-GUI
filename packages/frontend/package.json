@@ -28,6 +28,7 @@
   "devDependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/cli": "^9.1.1",
+    "@capacitor/ios": "^9.2.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-vue": "6.1.1",
     "@vitest/browser-playwright": "5.1.2",

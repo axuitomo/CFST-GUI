@@ -1,6 +1,6 @@
 module github.com/axuitomo/CFST-GUI
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/cheggaaa/pb/v3 v3.3.0
@@ -10,8 +10,8 @@ require (
 	github.com/quic-go/quic-go v0.66.0
 	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
 	golang.org/x/mobile v0.0.0-20261202152028-1141fba19917
-	golang.org/x/net v0.63.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/net v0.65.0
+	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
 )
 
@@ -48,11 +48,11 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
-	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 	modernc.org/libc v1.83.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect

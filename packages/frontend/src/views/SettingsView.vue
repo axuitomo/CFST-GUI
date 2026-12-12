@@ -80,7 +80,7 @@ defineEmits<{
 
 const settingsRootRef = ref<HTMLElement | null>(null);
 const { clearHelp, closeLatestSection, isMounted, isOpen, pinnedHelpSection, syncOpen, toggleHelp } = useSettingsSections({
-  isSectionVisible: (section) => !(section === "viewport" && props.appInfo.platform === "android"),
+  isSectionVisible: (section) => !(section === "viewport" && (props.appInfo.platform === "android" || props.appInfo.platform === "ios")),
 });
 const sections = computed<SettingsSectionController>(() => ({
   isMounted,

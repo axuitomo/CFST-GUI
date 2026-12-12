@@ -67,6 +67,9 @@ importers:
       '@capacitor/cli':
         specifier: ^9.1.1
         version: 9.1.1(supports-color@10.2.2)
+      '@capacitor/ios':
+        specifier: ^9.2.0
+        version: 9.2.0(@capacitor/core@9.1.0)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
@@ -138,6 +141,11 @@ packages:
 
   '@capacitor/core@9.1.0':
     resolution: {integrity: sha512-vX7+XBqmgvg3y2ouMonbKV22lix8+L0kVMKzKL/Hb/UZ+iM9Nsku3UuTc/acin2G2StFMD9Q38qWkFhCfn67cw==}
+
+  '@capacitor/ios@9.2.0':
+    resolution: {integrity: sha512-sX3RhBCYgggdPcHUkj/hmR23u47spBHZBOCUWDVKtJiFtLMvFye4aOBqx9rraeRcobfzn35Sr98QobsHA1aHqw==}
+    peerDependencies:
+      '@capacitor/core': ^9.2.0
 
   '@ionic/cli-framework-output@2.2.8':
     resolution: {integrity: sha512-TshtaFQsovB4NWRBydbNFawql6yul7d5bMiW1WYYf17hd99V6xdDdk3vtF51bw6sLkxON3bDQpWsnUc9/hVo3g==}
@@ -1846,6 +1854,10 @@ snapshots:
   '@capacitor/core@9.1.0':
     dependencies:
       tslib: 2.8.1
+
+  '@capacitor/ios@9.2.0(@capacitor/core@9.1.0)':
+    dependencies:
+      '@capacitor/core': 9.1.0
 
   '@ionic/cli-framework-output@2.2.8(supports-color@10.2.2)':
     dependencies:

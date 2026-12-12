@@ -147,8 +147,8 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function selectTitle(selectElement: HTMLSelectElement) {
-    const labelElement = selectElement.closest("label");
-    const labelText = labelElement?.querySelector(".ui-label")?.textContent || "";
+    const labelElement = selectElement.closest("label") ?? selectElement.labels?.[0] ?? null;
+    const labelText = labelElement?.querySelector(".ui-label")?.textContent || (labelElement && !labelElement.contains(selectElement) ? labelElement.textContent : "") || "";
     return labelText.trim() || selectElement.getAttribute("aria-label") || selectElement.name || "选择";
   }
 

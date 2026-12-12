@@ -3,13 +3,13 @@ import { normalizeNativePayload, normalizeProbeEvent } from "../../bridge/normal
 import type { PathSelectionPayload } from "../../bridge/types";
 import { toObjectRecord, toStringValue } from "../../bridge/values";
 import type { PlatformAdapter, PlatformMethodName, ProbeEventSubscriptionOptions } from "../types";
-import { cfstNative, isAndroidNativePlatform, type CapacitorCfstPlugin } from "./plugin";
+import { cfstNative, isNativePlatform, type CapacitorCfstPlugin } from "./plugin";
 
 const BRIDGE_TRACE_ENABLED = true;
 let nativeInitPromise: Promise<void> | null = null;
 
 function bridgeTrace(event: string) {
-  if (!BRIDGE_TRACE_ENABLED || !isAndroidNativePlatform()) {
+  if (!BRIDGE_TRACE_ENABLED || !isNativePlatform()) {
     return;
   }
   const entry: Record<string, unknown> = { source: "frontend", event };
@@ -19,7 +19,7 @@ function bridgeTrace(event: string) {
 }
 
 export async function ensureNativeBridge() {
-  if (!isAndroidNativePlatform()) {
+  if (!isNativePlatform()) {
     return;
   }
   if (!nativeInitPromise) {
@@ -152,7 +152,7 @@ export const androidAdapter: PlatformAdapter = {
   },
 
   subscribeSystemTheme(handler: (dark: boolean) => void) {
-    if (!isAndroidNativePlatform()) {
+    if (!isNativePlatform()) {
       return () => {};
     }
     let disposed = false;

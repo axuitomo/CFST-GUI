@@ -23,6 +23,9 @@ const probeConcurrencyHint = computed(() => {
   if (platform === "android") {
     return "Android 推荐 32-128；Wi-Fi 可从 64 开始，蜂窝网络或省电模式建议 16-64。并发过高会增加 NAT、TIME_WAIT 和连接超时。";
   }
+  if (platform === "ios") {
+    return "iOS 推荐 32-96；Wi-Fi 可从 64 开始，蜂窝网络或低电量模式建议 16-48。并发过高会触发系统连接限制或超时。";
+  }
   if (platform.startsWith("windows/")) {
     return "Windows 推荐 128-384；杀毒软件、VPN 或家庭路由器负载较高时建议从 128 开始。";
   }
@@ -32,7 +35,7 @@ const probeConcurrencyHint = computed(() => {
   if (platform.startsWith("linux/")) {
     return "Linux 推荐 128-768；桌面或软路由建议从 200 开始，服务器需同时观察 fd、conntrack 和 SoftIRQ。";
   }
-  return "跨平台建议：Windows 128-384，Linux 128-768，macOS 96-256，Android 32-128。优先从较低值开始。";
+  return "跨平台建议：Windows 128-384，Linux 128-768，macOS 96-256，Android 32-128，iOS 32-96。优先从较低值开始。";
 });
 
 // 丢包率在配置里是 0~1 小数，界面按整数百分比展示，转换只发生在这一层。

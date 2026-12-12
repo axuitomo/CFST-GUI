@@ -88,6 +88,12 @@ func TestDefaultReleaseAssetNameAndroidArm64(t *testing.T) {
 	if got := DefaultReleaseAssetName("android", "arm64"); got != "cfst-gui-android-arm64-v8a-release.apk" {
 		t.Fatalf("DefaultReleaseAssetName(android, arm64) = %q", got)
 	}
+	if got := DefaultReleaseAssetName("ios", "arm64"); got != "cfst-gui-ios-arm64.ipa" {
+		t.Fatalf("DefaultReleaseAssetName(ios, arm64) = %q", got)
+	}
+	if got := DefaultInstallMode("ios"); got != "ios_ipa" {
+		t.Fatalf("DefaultInstallMode(ios) = %q", got)
+	}
 }
 
 func TestIsOfficialMetadataURL(t *testing.T) {

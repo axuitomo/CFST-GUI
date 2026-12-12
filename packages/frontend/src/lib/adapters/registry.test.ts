@@ -67,6 +67,13 @@ describe("platform adapter registry", () => {
     const reg2 = await loadRegistry();
     expect(reg2.currentBridgeMode()).toBe("wails");
     expect(reg2.getDesktopWindowControls()?.isAvailable()).toBe(true);
+
+    harness.desktopHost = false;
+    harness.ready = false;
+    harness.platform = "ios";
+    const reg3 = await loadRegistry();
+    expect(reg3.currentBridgeMode()).toBe("native");
+    expect(reg3.getDesktopWindowControls()).toBeUndefined();
   });
 
   it("subscribes dropped sources only on desktop hosts and wires runtime ready events", async () => {

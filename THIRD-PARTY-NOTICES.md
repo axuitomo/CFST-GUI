@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-CFST-GUI is licensed under GPL-3.0-only. This notice covers frontend production npm packages, bundled Tailwind CSS, Capacitor Android, resolved Go package graphs for release targets, Android releaseRuntimeClasspath, and the Go standard library/runtime bundled in Go executables. OS-provided libraries are excluded.
+CFST-GUI is licensed under GPL-3.0-only. This notice covers frontend production npm packages, bundled Tailwind CSS, Capacitor Android and iOS runtimes, resolved Go package graphs for release targets, Android releaseRuntimeClasspath, and the Go standard library/runtime bundled in Go executables. OS-provided libraries are excluded.
 
 Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/build/android-license-report.init.gradle --no-configuration-cache :app:generateLicenseReport`, then `node scripts/build/check-android-license-report.mjs --update`; regenerate the combined notice with `node scripts/build/generate-third-party-notices.mjs --write`. Android release/debug builds rerun the Gradle report and check the snapshot.
 
@@ -48,6 +48,7 @@ Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/bu
 | source-map-js | 1.3.0 | BSD-3-Clause | Frontend runtime | Valentin 7rulnik Semirulnik <v7rulnik@gmail.com> |
 | tslib | 2.8.1 | 0BSD | Frontend runtime | Microsoft Corp. |
 | vue | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
+| @capacitor/ios | 9.2.0 | MIT | iOS runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
 
 ## Android Release Runtime (Maven)
 
@@ -139,20 +140,20 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 
 ## Go Toolchain Runtime
 
-go1.27.4 standard library/runtime code is bundled in the Go executables; its BSD license, patent notice, and vendored-source licenses are reproduced in the license-text section below.
+go1.27.5 standard library/runtime code is bundled in the Go executables; its BSD license, patent notice, and vendored-source licenses are reproduced in the license-text section below.
 
 ## Go Dependencies by Release Target
 
-Go module license files were collected with google/go-licenses for Windows desktop/installer, Linux WebUI, macOS desktop, and the Android gomobile AAR, including both amd64 and arm64 Linux/macOS targets. The generated gomobile binding runtime is attributed from the pinned golang.org/x/mobile module. Supplemental legal files and inline grants from the standard library and selected module source trees are preserved as well; these can include files not linked on every target.
+Go module license files were collected with google/go-licenses for Windows desktop/installer, Linux WebUI, macOS desktop, the Android gomobile AAR, and the iOS gomobile XCFramework, including both amd64 and arm64 Linux/macOS targets. The generated gomobile binding runtime is attributed from the pinned golang.org/x/mobile module. Supplemental legal files and inline grants from the standard library and selected module source trees are preserved as well; these can include files not linked on every target.
 
 | Module | Version | Targets | License files |
 | --- | --- | --- | --- |
 | git.sr.ht/~jackmordaunt/go-toast/v2 | v2.0.3 | Windows desktop/installer | git.sr.ht/~jackmordaunt/go-toast/v2/LICENSE |
-| github.com/VividCortex/ewma | v1.2.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/VividCortex/ewma/LICENSE |
+| github.com/VividCortex/ewma | v1.2.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/VividCortex/ewma/LICENSE |
 | github.com/cespare/xxhash/v2 | v2.3.0 | Windows desktop/installer | github.com/cespare/xxhash/v2/LICENSE.txt |
-| github.com/cheggaaa/pb/v3 | v3.3.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/cheggaaa/pb/v3/LICENSE |
-| github.com/clipperhouse/uax29/v2 | v2.7.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/clipperhouse/uax29/v2/LICENSE, github.com/clipperhouse/uax29/v2/graphemes/LICENSE |
-| github.com/fatih/color | v1.19.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/fatih/color/LICENSE.md |
+| github.com/cheggaaa/pb/v3 | v3.3.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/cheggaaa/pb/v3/LICENSE |
+| github.com/clipperhouse/uax29/v2 | v2.7.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/clipperhouse/uax29/v2/LICENSE, github.com/clipperhouse/uax29/v2/graphemes/LICENSE |
+| github.com/fatih/color | v1.19.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/fatih/color/LICENSE.md |
 | github.com/getlantern/context | v0.0.0-20220418194847-3d5e7a086201 | Windows desktop/installer | github.com/getlantern/context/LICENSE |
 | github.com/getlantern/errors | v1.0.4 | Windows desktop/installer | github.com/getlantern/errors/LICENSE |
 | github.com/getlantern/golog | v0.0.0-20230503153817-8e72de7e0a65 | Windows desktop/installer | github.com/getlantern/golog/LICENSE |
@@ -164,12 +165,12 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | github.com/go-logr/stdr | v1.2.2 | Windows desktop/installer | github.com/go-logr/stdr/LICENSE |
 | github.com/go-ole/go-ole | v1.3.0 | Windows desktop/installer | github.com/go-ole/go-ole/LICENSE |
 | github.com/go-stack/stack | v1.8.1 | Windows desktop/installer | github.com/go-stack/stack/LICENSE.md |
-| github.com/mattn/go-colorable | v0.1.16 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/mattn/go-colorable/LICENSE |
-| github.com/mattn/go-isatty | v0.0.24 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/mattn/go-isatty/LICENSE |
-| github.com/mattn/go-runewidth | v0.0.31 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/mattn/go-runewidth/LICENSE |
+| github.com/mattn/go-colorable | v0.1.16 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/mattn/go-colorable/LICENSE |
+| github.com/mattn/go-isatty | v0.0.24 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/mattn/go-isatty/LICENSE |
+| github.com/mattn/go-runewidth | v0.0.31 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/mattn/go-runewidth/LICENSE |
 | github.com/oxtoacart/bpool | v0.0.0-20190530202638-03653db5a59c | Windows desktop/installer | github.com/oxtoacart/bpool/LICENSE |
-| github.com/quic-go/qpack | v0.6.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/quic-go/qpack/LICENSE.md |
-| github.com/quic-go/quic-go | v0.66.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
+| github.com/quic-go/qpack | v0.6.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/quic-go/qpack/LICENSE.md |
+| github.com/quic-go/quic-go | v0.66.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
 | github.com/wailsapp/wails/v3 | v3.2.0-nightly.20261205 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/wailsapp/wails/v3/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE, github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE, github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE |
 | go.opentelemetry.io/auto/sdk | v1.2.2 | Windows desktop/installer | go.opentelemetry.io/auto/sdk/LICENSE |
 | go.opentelemetry.io/otel | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/LICENSE |
@@ -178,12 +179,12 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | go.opentelemetry.io/otel/trace | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/trace/LICENSE |
 | go.uber.org/multierr | v1.11.0 | Windows desktop/installer | go.uber.org/multierr/LICENSE.txt |
 | go.uber.org/zap | v1.28.0 | Windows desktop/installer | go.uber.org/zap/LICENSE |
-| golang.org/x/crypto | v0.60.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/crypto/LICENSE |
-| golang.org/x/mobile | v0.0.0-20261202152028-1141fba19917 | Android gomobile binding runtime | golang.org/x/mobile/LICENSE |
-| golang.org/x/net | v0.63.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/net/LICENSE |
-| golang.org/x/sys | v0.50.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/sys/LICENSE, golang.org/x/sys/unix/LICENSE |
-| golang.org/x/term | v0.48.0 | macOS desktop, macOS desktop arm64 | golang.org/x/term/LICENSE |
-| golang.org/x/text | v0.44.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/text/LICENSE |
+| golang.org/x/crypto | v0.61.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | golang.org/x/crypto/LICENSE |
+| golang.org/x/mobile | v0.0.0-20261202152028-1141fba19917 | Android gomobile binding runtime, iOS gomobile binding runtime | golang.org/x/mobile/LICENSE |
+| golang.org/x/net | v0.65.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | golang.org/x/net/LICENSE |
+| golang.org/x/sys | v0.51.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | golang.org/x/sys/LICENSE, golang.org/x/sys/unix/LICENSE |
+| golang.org/x/term | v0.49.0 | macOS desktop, macOS desktop arm64 | golang.org/x/term/LICENSE |
+| golang.org/x/text | v0.45.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | golang.org/x/text/LICENSE |
 
 ## Upstream Source Acknowledgment
 
@@ -250,7 +251,7 @@ THE SOFTWARE.
 
 ### MIT
 
-Source files: `@capacitor/android@9.1.1 (LICENSE)`, `@capacitor/core@9.1.0 (LICENSE)`
+Source files: `@capacitor/android@9.1.1 (LICENSE)`, `@capacitor/core@9.1.0 (LICENSE)`, `@capacitor/ios@9.2.0 (LICENSE)`
 
 ````text
 MIT License
@@ -782,7 +783,7 @@ For more information, please refer to <https://unlicense.org/>
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Android gomobile AAR)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Linux WebUI arm64)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Linux WebUI)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Windows desktop/installer)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; macOS desktop arm64)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; macOS desktop)`
+Source files: `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Android gomobile AAR)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Linux WebUI arm64)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Linux WebUI)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Windows desktop/installer)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; iOS gomobile XCFramework)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; macOS desktop arm64)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; macOS desktop)`
 
 ````text
 The MIT License
@@ -839,7 +840,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Android gomobile AAR)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Linux WebUI arm64)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Linux WebUI)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Windows desktop/installer)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; macOS desktop arm64)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; macOS desktop)`
+Source files: `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Android gomobile AAR)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Linux WebUI arm64)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Linux WebUI)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Windows desktop/installer)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; iOS gomobile XCFramework)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; macOS desktop arm64)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; macOS desktop)`
 
 ````text
 Copyright (c) 2012-2024, Sergey Cherepanov
@@ -858,7 +859,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/LICENSE)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Android gomobile AAR)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Linux WebUI arm64)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Linux WebUI)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Windows desktop/installer)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; macOS desktop arm64)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; macOS desktop)`
+Source files: `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/LICENSE)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Android gomobile AAR)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Linux WebUI arm64)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Linux WebUI)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Windows desktop/installer)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; iOS gomobile XCFramework)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; macOS desktop arm64)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; macOS desktop)`
 
 ````text
 MIT License
@@ -886,7 +887,7 @@ SOFTWARE.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Android gomobile AAR)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Linux WebUI arm64)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Linux WebUI)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Windows desktop/installer)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; macOS desktop arm64)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; macOS desktop)`
+Source files: `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Android gomobile AAR)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Linux WebUI arm64)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Linux WebUI)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Windows desktop/installer)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; iOS gomobile XCFramework)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; macOS desktop arm64)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; macOS desktop)`
 
 ````text
 The MIT License (MIT)
@@ -2585,7 +2586,7 @@ SOFTWARE.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Linux WebUI)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; macOS desktop)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Linux WebUI)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; macOS desktop)`
+Source files: `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Linux WebUI)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; iOS gomobile XCFramework)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; macOS desktop)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Linux WebUI)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; iOS gomobile XCFramework)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; macOS desktop)`
 
 ````text
 The MIT License (MIT)
@@ -2613,7 +2614,7 @@ SOFTWARE.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Linux WebUI)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; macOS desktop)`
+Source files: `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Linux WebUI)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; iOS gomobile XCFramework)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; macOS desktop)`
 
 ````text
 Copyright (c) Yasuhiro MATSUMOTO <mattn.jp@gmail.com>
@@ -2838,7 +2839,7 @@ Source files: `github.com/oxtoacart/bpool@v0.0.0-20190530202638-03653db5a59c (gi
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Android gomobile AAR)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Linux WebUI arm64)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Linux WebUI)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Windows desktop/installer)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; macOS desktop arm64)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; macOS desktop)`
+Source files: `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Android gomobile AAR)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Linux WebUI arm64)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Linux WebUI)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; Windows desktop/installer)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; iOS gomobile XCFramework)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; macOS desktop arm64)`, `github.com/quic-go/qpack@v0.6.0 (github.com/quic-go/qpack/LICENSE.md; macOS desktop)`
 
 ````text
 Copyright 2019 Marten Seemann
@@ -2852,7 +2853,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Android gomobile AAR)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Windows desktop/installer)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop)`
+Source files: `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Android gomobile AAR)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Windows desktop/installer)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; iOS gomobile XCFramework)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop)`
 
 ````text
 MIT License
@@ -6023,7 +6024,7 @@ Source files: `go.uber.org/zap@v1.28.0/zaptest/observer/observer.go`
 
 ### Go toolchain patent notice
 
-Source files: `go1.27.4 GOROOT/PATENTS`
+Source files: `go1.27.5 GOROOT/PATENTS`
 
 ````text
 Additional IP Rights Grant (Patents)
@@ -6052,7 +6053,7 @@ shall terminate as of the date such litigation is filed.
 
 ### BSD-3-Clause (Go Authors), Go module license, Go module supplemental license/notice, Go standard library vendored license
 
-Source files: `go1.27.4 Go standard library/runtime (GOROOT/LICENSE)`, `go1.27.4 src/vendor/golang.org/x/crypto/LICENSE`, `go1.27.4 src/vendor/golang.org/x/net/LICENSE`, `go1.27.4 src/vendor/golang.org/x/sys/LICENSE`, `go1.27.4 src/vendor/golang.org/x/text/LICENSE`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Android gomobile AAR)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Linux WebUI arm64)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Linux WebUI)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; Windows desktop/installer)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; macOS desktop arm64)`, `golang.org/x/crypto@v0.60.0 (golang.org/x/crypto/LICENSE; macOS desktop)`, `golang.org/x/mobile@v0.0.0-20261202152028-1141fba19917 (golang.org/x/mobile/LICENSE)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Android gomobile AAR)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Linux WebUI arm64)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Linux WebUI)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; Windows desktop/installer)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; macOS desktop arm64)`, `golang.org/x/net@v0.63.0 (golang.org/x/net/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; Linux WebUI)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; Windows desktop/installer)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; Android gomobile AAR)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; Linux WebUI arm64)`, `golang.org/x/sys@v0.50.0 (golang.org/x/sys/unix/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.48.0 (golang.org/x/term/LICENSE; macOS desktop)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Android gomobile AAR)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Linux WebUI arm64)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Linux WebUI)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; Windows desktop/installer)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; macOS desktop arm64)`, `golang.org/x/text@v0.44.0 (golang.org/x/text/LICENSE; macOS desktop)`
+Source files: `go1.27.5 Go standard library/runtime (GOROOT/LICENSE)`, `go1.27.5 src/vendor/golang.org/x/crypto/LICENSE`, `go1.27.5 src/vendor/golang.org/x/net/LICENSE`, `go1.27.5 src/vendor/golang.org/x/sys/LICENSE`, `go1.27.5 src/vendor/golang.org/x/text/LICENSE`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Android gomobile AAR)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Linux WebUI arm64)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Linux WebUI)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Windows desktop/installer)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; macOS desktop arm64)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; macOS desktop)`, `golang.org/x/mobile@v0.0.0-20261202152028-1141fba19917 (golang.org/x/mobile/LICENSE)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Android gomobile AAR)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Linux WebUI arm64)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Linux WebUI)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Windows desktop/installer)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; macOS desktop arm64)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; Linux WebUI)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; Windows desktop/installer)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; Android gomobile AAR)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; Linux WebUI arm64)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE; macOS desktop)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Android gomobile AAR)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Linux WebUI arm64)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Linux WebUI)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Windows desktop/installer)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; macOS desktop arm64)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; macOS desktop)`
 
 ````text
 Copyright 2009 The Go Authors.
@@ -6086,7 +6087,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/crypto/internal/fips140/edwards25519/scalar.go`
+Source files: `go1.27.5 src/crypto/internal/fips140/edwards25519/scalar.go`
 
 ````text
 // The field implementation in scalar_fiat.go is generated by the fiat-crypto
@@ -6122,7 +6123,7 @@ Source files: `go1.27.4 src/crypto/internal/fips140/edwards25519/scalar.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/crypto/internal/fips140/nistec/p256_ordinv.go`
+Source files: `go1.27.5 src/crypto/internal/fips140/nistec/p256_ordinv.go`
 
 ````text
 // The code below was generated by Fiat Cryptography v0.1.6-63-g92ee794c2, and
@@ -6167,7 +6168,7 @@ Source files: `go1.27.4 src/crypto/internal/fips140/nistec/p256_ordinv.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/debug/elf/elf.go`
+Source files: `go1.27.5 src/debug/elf/elf.go`
 
 ````text
 /*
@@ -6217,7 +6218,7 @@ Source files: `go1.27.4 src/debug/elf/elf.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/acosh.go`
+Source files: `go1.27.5 src/math/acosh.go`
 
 ````text
 // The original C code, the long comment, and the constants
@@ -6260,7 +6261,7 @@ Source files: `go1.27.4 src/math/acosh.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/asinh.go`
+Source files: `go1.27.5 src/math/asinh.go`
 
 ````text
 // The original C code, the long comment, and the constants
@@ -6300,7 +6301,7 @@ Source files: `go1.27.4 src/math/asinh.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/atanh.go`
+Source files: `go1.27.5 src/math/atanh.go`
 
 ````text
 // The original C code, the long comment, and the constants
@@ -6348,7 +6349,7 @@ Source files: `go1.27.4 src/math/atanh.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/cbrt.go`
+Source files: `go1.27.5 src/math/cbrt.go`
 
 ````text
 // The go code is a modified version of the original C code from
@@ -6374,7 +6375,7 @@ Source files: `go1.27.4 src/math/cbrt.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/erf.go`
+Source files: `go1.27.5 src/math/erf.go`
 
 ````text
 /*
@@ -6492,7 +6493,7 @@ Source files: `go1.27.4 src/math/erf.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/exp.go`
+Source files: `go1.27.5 src/math/exp.go`
 
 ````text
 // The original C code, the long comment, and the constants
@@ -6574,7 +6575,7 @@ Source files: `go1.27.4 src/math/exp.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/expm1.go`
+Source files: `go1.27.5 src/math/expm1.go`
 
 ````text
 // The original C code, the long comment, and the constants
@@ -6700,7 +6701,7 @@ Source files: `go1.27.4 src/math/expm1.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/j0.go`
+Source files: `go1.27.5 src/math/j0.go`
 
 ````text
 /*
@@ -6777,7 +6778,7 @@ Source files: `go1.27.4 src/math/j0.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/j1.go`
+Source files: `go1.27.5 src/math/j1.go`
 
 ````text
 /*
@@ -6852,7 +6853,7 @@ Source files: `go1.27.4 src/math/j1.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/jn.go`
+Source files: `go1.27.5 src/math/jn.go`
 
 ````text
 /*
@@ -6906,7 +6907,7 @@ Source files: `go1.27.4 src/math/jn.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/lgamma.go`
+Source files: `go1.27.5 src/math/lgamma.go`
 
 ````text
 /*
@@ -6996,7 +6997,7 @@ Source files: `go1.27.4 src/math/lgamma.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/log.go`
+Source files: `go1.27.5 src/math/log.go`
 
 ````text
 /*
@@ -7077,7 +7078,7 @@ Source files: `go1.27.4 src/math/log.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/log1p.go`
+Source files: `go1.27.5 src/math/log1p.go`
 
 ````text
 // The original C code, the long comment, and the constants
@@ -7173,7 +7174,7 @@ Source files: `go1.27.4 src/math/log1p.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/remainder.go`
+Source files: `go1.27.5 src/math/remainder.go`
 
 ````text
 // The original C code and the comment below are from
@@ -7211,7 +7212,7 @@ Source files: `go1.27.4 src/math/remainder.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/math/sqrt.go`
+Source files: `go1.27.5 src/math/sqrt.go`
 
 ````text
 // The original C code and the long comment below are
@@ -7304,7 +7305,7 @@ Source files: `go1.27.4 src/math/sqrt.go`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/memclr_arm.s`
+Source files: `go1.27.5 src/runtime/memclr_arm.s`
 
 ````text
 // Inferno's libkern/memset-arm.s
@@ -7335,7 +7336,7 @@ Source files: `go1.27.4 src/runtime/memclr_arm.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/memmove_386.s`
+Source files: `go1.27.5 src/runtime/memmove_386.s`
 
 ````text
 // Inferno's libkern/memmove-386.s
@@ -7368,7 +7369,7 @@ Source files: `go1.27.4 src/runtime/memmove_386.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/memmove_amd64.s`
+Source files: `go1.27.5 src/runtime/memmove_amd64.s`
 
 ````text
 // Derived from Inferno's libkern/memmove-386.s (adapted for amd64)
@@ -7401,7 +7402,7 @@ Source files: `go1.27.4 src/runtime/memmove_amd64.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/memmove_arm.s`
+Source files: `go1.27.5 src/runtime/memmove_arm.s`
 
 ````text
 // Inferno's libkern/memmove-arm.s
@@ -7432,7 +7433,7 @@ Source files: `go1.27.4 src/runtime/memmove_arm.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/memmove_plan9_386.s`
+Source files: `go1.27.5 src/runtime/memmove_plan9_386.s`
 
 ````text
 // Inferno's libkern/memmove-386.s
@@ -7463,7 +7464,7 @@ Source files: `go1.27.4 src/runtime/memmove_plan9_386.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/memmove_plan9_amd64.s`
+Source files: `go1.27.5 src/runtime/memmove_plan9_amd64.s`
 
 ````text
 // Derived from Inferno's libkern/memmove-386.s (adapted for amd64)
@@ -7494,7 +7495,7 @@ Source files: `go1.27.4 src/runtime/memmove_plan9_amd64.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/vlop_386.s`
+Source files: `go1.27.5 src/runtime/vlop_386.s`
 
 ````text
 // Inferno's libkern/vlop-386.s
@@ -7525,7 +7526,7 @@ Source files: `go1.27.4 src/runtime/vlop_386.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/vlop_arm.s`
+Source files: `go1.27.5 src/runtime/vlop_arm.s`
 
 ````text
 // Inferno's libkern/vlop-arm.s
@@ -7556,7 +7557,7 @@ Source files: `go1.27.4 src/runtime/vlop_arm.s`
 
 ### Go standard library inline license
 
-Source files: `go1.27.4 src/runtime/vlrt.go`
+Source files: `go1.27.5 src/runtime/vlrt.go`
 
 ````text
 // Inferno's libkern/vlrt-arm.c

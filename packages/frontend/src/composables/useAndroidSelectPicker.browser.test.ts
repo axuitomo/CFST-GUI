@@ -214,6 +214,32 @@ test("无 label 时标题回退 aria-label", () => {
   expect(picker.androidSelectPicker.title).toBe("推送平台");
 });
 
+test("外置 label[for] 关联 select 时正确解析标题（Android 与桌面端一致）", () => {
+  const picker = useAndroidSelectPicker({ isAndroidApp: () => false });
+  picker.installDesktopSelectTracking();
+  cleanup = () => {
+    picker.uninstallDesktopSelectTracking();
+    host.replaceChildren();
+  };
+
+  const label = document.createElement("label");
+  label.htmlFor = "source-group-ip-mode-test";
+  label.className = "ui-label mb-0";
+  label.textContent = "输入组 IP 模式";
+
+  const select = document.createElement("select");
+  select.id = "source-group-ip-mode-test";
+  const option = document.createElement("option");
+  option.value = "traverse";
+  option.textContent = "逐个检查";
+  select.append(option);
+
+  host.append(label, select);
+  select.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(picker.desktopSelectPicker.open).toBe(true);
+  expect(picker.desktopSelectPicker.title).toBe("输入组 IP 模式");
+});
+
 test("uninstall 清理 dataset 与监听，面板不再响应", () => {
   const picker = setup();
   const select = makeSelect([{ label: "全部", value: "all" }], "all");

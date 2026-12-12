@@ -31,6 +31,7 @@ onBeforeUnmount(() => {
 const probeMinSpeedMbps = computed(() => Math.round(props.settings.minDownloadMBs * 8));
 
 const isAndroidApp = computed(() => props.appInfo.platform === "android");
+const isIOSApp = computed(() => props.appInfo.platform === "ios");
 const isLinuxArmHost = computed(() => {
   const platform = props.appInfo.platform.trim().toLowerCase();
   return platform.startsWith("linux/") && (platform.includes("arm64") || platform.endsWith("/arm") || platform.includes("/arm/"));
@@ -39,6 +40,9 @@ const isLinuxArmHost = computed(() => {
 const downloadProtocolHint = computed(() => {
   if (isAndroidApp.value) {
     return "Android 上 Auto 会回退到 TCP（HTTP/1.1 或 HTTP/2），避免蜂窝网或禁 UDP 网络上的 H3 超时。仍可手动选择 H3。";
+  }
+  if (isIOSApp.value) {
+    return "iOS 上如遇蜂窝网络或受限 UDP 环境导致 H3 超时，可手动切换为 H2 或 H1.1。";
   }
   if (isLinuxArmHost.value) {
     return "当前 Linux ARM 主机上 Auto 会回退到 TCP，降低 H3/UDP 异常；Windows、macOS 和 Linux amd64 仍会先尝试 H3。";

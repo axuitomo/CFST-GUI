@@ -15,8 +15,8 @@
 | WebUI 文件访问 | 只能访问 `/data`、`storageRoot()` 和 `CFST_WEBUI_ALLOWED_ROOTS` 指定的受限根目录 |
 | Android 导出 | Android 文件选择、导入和结果保存依赖系统 SAF；在线更新需要新旧 APK 使用同一签名 |
 | Wails 生成代码 | `packages/frontend/bindings` 可能需要通过 `wails3 generate bindings -d packages/frontend/bindings ./apps/desktop` 生成 |
-| 发行版平台 | 发布 Windows amd64 EXE、Linux amd64/arm64 WebUI tar.gz、Android arm64-v8a Release APK，不发布 macOS 或 iOS 资产 |
-| Go 工具链 | `go.mod` 固定 `go 1.27.4`，本地与 CI/CD 均要求 Go 1.27.4 |
+| 发行版平台 | GitHub Release 发布 Windows amd64 EXE（安装器与便携版）、macOS amd64/arm64 `.app.zip`、Android arm64-v8a Release APK 与未签名 iOS arm64 `.ipa`；Linux amd64/arm64 WebUI 通过 GHCR 镜像发布 |
+| Go 工具链 | `go.mod` 固定 `go 1.27.5`，本地与 CI/CD 均要求 Go 1.27.5 |
 | 速度单位 | 后端 `downloadSpeedMb` 按 MB/s 计算；前端文案展示为 MB/s，旧字段名 `download_mbps` 仅作兼容保留 |
 | 追踪延迟 | 阶段 2 GET `/cdn-cgi/trace` 的耗时会进入 `traceDelayMs`，当前结果页展示，CSV 保持旧列格式 |
 | 403 / 1034 拒绝 | 403 / 1034 一律直接淘汰，不重试、不计冷却，也不会产生结果行：阶段 3 没有 `validMeasurement` 就走 `speedSet` 的丢弃分支，因此不占 `download_success_limit` 配额、不写进 CSV、不参与 `print_num` 截断。两种情况都不进结果，`stage.reject` 事件带 `reason=edge_ip_restricted` / `forbidden`、`note` 与恒为 true 的 `ignored` 字段，并按 250 ms 合并窗口批量下发不受 debug 开关约束的 `probe.edge_rejected` 界面事件（`internal/kernel/appcore/taskstate/probe_edge_rejections.go` 的 `EdgeRejectionBatchWindow`，明细在 `items` 里）。阶段 2 追踪读到 403 正文里的 1034 标记就提前淘汰，不必等到文件测速；文件测速用 GET 读正文的前 8 KB，按 1034 标记（`error code: 1034`、`Edge IP Restricted`、`errorCode: 1034`，大小写不敏感）区分 1034 与普通 403——纯文本短句与品牌错误页两种形态都要认出来 |
@@ -54,5 +54,5 @@
 | 追踪探测 | `internal/kernel/domain/probe/task/head.go`、`internal/kernel/domain/probe/task/colo.go` |
 | 下载测速 | `internal/kernel/domain/probe/task/download.go` |
 | CSV 和结果输出 | `internal/kernel/infra/utils/csv.go` |
-| Android bridge | `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/CfstPlugin.kt`、`apps/android/bridge/mobileapi/` |
+| Android / iOS bridge | `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/CfstPlugin.kt`、`apps/ios/App/App/CfstPlugin.swift`、`apps/android/bridge/mobileapi/` |
 | 在线更新 | `internal/adapters/host/update.go`、`.github/workflows/release.yml`、`scripts/build/build-release.sh` |

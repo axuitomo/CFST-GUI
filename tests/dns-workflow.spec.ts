@@ -161,8 +161,13 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
   await expect(canarySection.getByLabel("2 级最低下载速度（MB/s）")).toBeVisible();
   await expect(canarySection.getByText("0 表示不限制最低速度。")).toBeVisible();
 
+  await canarySection.getByLabel("3 级触发方式").selectOption("interval");
+  await expect(canarySection.getByLabel("3 级执行间隔（分钟）")).toHaveValue("60");
   await canarySection.getByLabel("3 级触发方式").selectOption("disabled");
-  await expect(canarySection.getByText("测速成功后自动推送 DNS 记录")).toHaveCount(0);
+  await expect(canarySection.getByLabel("3 级执行间隔（分钟）")).toHaveCount(0);
+  await expect(canarySection.getByLabel("3 级每日固定时间")).toHaveCount(0);
+  await expect(canarySection.getByText("测速成功后自动推送 DNS 记录")).toBeVisible();
+  await expect(canarySection.getByText("DNS 推送后自动导出 GitHub")).toBeVisible();
   const peakCheckbox = canarySection.getByRole("checkbox", { name: /高峰期关闭 3 级补货及 3 级模式/ });
   await expect(peakCheckbox).toBeVisible();
   await expect(peakCheckbox).not.toBeChecked();

@@ -434,7 +434,7 @@ function normalizedPositivePort(value: number | null | undefined) {
         </div>
 
         <ul class="space-y-2.5">
-          <li v-for="entry in activityFeed" :key="`${entry.ts}-${entry.title}`" class="dashboard-activity-item rounded-xl p-3">
+          <li v-for="(entry, index) in activityFeed" :key="`${index}-${entry.ts}-${entry.title}`" class="dashboard-activity-item rounded-xl p-3">
             <div class="flex items-start justify-between gap-2">
               <p class="overflow-safe font-semibold text-slate-800">{{ entry.title }}</p>
               <span v-if="entry.count > 1" class="ui-pill ui-pill-subtle shrink-0">×{{ entry.count }}</span>

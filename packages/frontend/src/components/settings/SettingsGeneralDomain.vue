@@ -34,7 +34,7 @@ defineEmits<{
   (event: "refresh-colo-dictionary"): void;
 }>();
 
-const isAndroidApp = computed(() => props.appInfo.platform === "android");
+const isMobileNativeApp = computed(() => props.appInfo.platform === "android" || props.appInfo.platform === "ios");
 const updatePlatformUnsupported = computed(() => props.updateState.updateAvailable && !props.updateState.platformSupported);
 const updateRequiresManualInstall = computed(() => props.updateState.installMode === "docker_compose" || props.updateState.nextAction === "manual");
 const updateRequiresWebUIDeployGuide = computed(() => props.updateState.installMode === "docker_compose");
@@ -205,7 +205,7 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details v-if="!isAndroidApp" :open="sections.isOpen('viewport')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
+      <details v-if="!isMobileNativeApp" :open="sections.isOpen('viewport')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <div class="min-w-0">
             <h3 class="flex items-center text-sm font-semibold text-slate-800 sm:text-lg">

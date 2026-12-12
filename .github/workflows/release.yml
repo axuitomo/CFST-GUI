@@ -95,6 +95,14 @@ jobs:
             asset: |
               build/artifacts/release/desktop/cfst-gui-windows-amd64.exe
               build/artifacts/release/desktop/cfst-gui-windows-amd64-portable.exe
+          - target: darwin-amd64
+            os: macos-15
+            arch: x86_64
+            asset: build/artifacts/release/desktop/cfst-gui-darwin-amd64.app.zip
+          - target: darwin-arm64
+            os: macos-15
+            arch: arm64
+            asset: build/artifacts/release/desktop/cfst-gui-darwin-arm64.app.zip
     runs-on: ${{ matrix.os }}
     environment: production
     steps:
@@ -106,7 +114,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -183,11 +191,93 @@ jobs:
           )
           Write-Host "Prepared Windows signing certificate: $mode"
 
+      - name: Prepare macOS signing keychain
+        if: startsWith(matrix.target, 'darwin-')
+        shell: bash
+        env:
+          CFST_MACOS_CERTIFICATE_BASE64: ${{ secrets.CFST_MACOS_CERTIFICATE_BASE64 }}
+          CFST_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.CFST_MACOS_CERTIFICATE_PASSWORD }}
+          CFST_MACOS_SIGNING_IDENTITY: ${{ secrets.CFST_MACOS_SIGNING_IDENTITY }}
+          CFST_APPLE_ID: ${{ secrets.CFST_APPLE_ID }}
+          CFST_APPLE_APP_PASSWORD: ${{ secrets.CFST_APPLE_APP_PASSWORD }}
+          CFST_APPLE_TEAM_ID: ${{ secrets.CFST_APPLE_TEAM_ID }}
+        run: |
+          if [[ -n "$CFST_MACOS_CERTIFICATE_BASE64" && -n "$CFST_MACOS_SIGNING_IDENTITY" ]]; then
+            KEYCHAIN_DIR="$RUNNER_TEMP/cfst-macos"
+            KEYCHAIN_PATH="$KEYCHAIN_DIR/signing.keychain-db"
+            CERT_PATH="$KEYCHAIN_DIR/certificate.p12"
+            KEYCHAIN_PASS="$(openssl rand -hex 24)"
+            mkdir -p "$KEYCHAIN_DIR"
+            echo "$CFST_MACOS_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$CERT_PATH" -P "$CFST_MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH" -T /usr/bin/codesign -T /usr/bin/security
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+            rm -f "$CERT_PATH"
+            {
+              echo "CFST_MACOS_KEYCHAIN_PATH=$KEYCHAIN_PATH"
+              echo "CFST_MACOS_SIGNING_IDENTITY=$CFST_MACOS_SIGNING_IDENTITY"
+              echo "CFST_APPLE_ID=$CFST_APPLE_ID"
+              echo "CFST_APPLE_APP_PASSWORD=$CFST_APPLE_APP_PASSWORD"
+              echo "CFST_APPLE_TEAM_ID=$CFST_APPLE_TEAM_ID"
+            } >> "$GITHUB_ENV"
+            echo "Prepared macOS signing keychain: Developer ID"
+          else
+            echo "Prepared macOS signing mode: ad-hoc"
+          fi
+
       - name: Build desktop asset
         shell: bash
         env:
           CFST_VERSION: ${{ needs.metadata.outputs.version }}
-        run: bash scripts/build/build-release.sh "${{ matrix.target }}"
+          MATRIX_TARGET: ${{ matrix.target }}
+        run: bash scripts/build/build-release.sh "$MATRIX_TARGET"
+
+      - name: Verify macOS asset
+        if: startsWith(matrix.target, 'darwin-')
+        shell: bash
+        env:
+          ASSET_PATH: ${{ matrix.asset }}
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          EXPECTED_VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          test -f "$ASSET_PATH"
+          SHORT_VERSION="${EXPECTED_VERSION%%-*}"
+          VERIFY_DIR="$RUNNER_TEMP/verify-macos"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          ditto -x -k "$ASSET_PATH" "$VERIFY_DIR"
+          APP_DIR="$VERIFY_DIR/CFST-GUI.app"
+          test -d "$APP_DIR"
+          test -x "$APP_DIR/Contents/MacOS/cfst-gui"
+          test -f "$APP_DIR/Contents/Resources/LICENSE"
+          test -f "$APP_DIR/Contents/Resources/THIRD-PARTY-NOTICES.md"
+          test -f "$APP_DIR/Contents/Resources/icons.icns"
+          FILE_INFO="$(file "$APP_DIR/Contents/MacOS/cfst-gui")"
+          echo "$FILE_INFO"
+          grep -Fq "$EXPECTED_ARCH" <<<"$FILE_INFO"
+          ACTUAL_SHORT_VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$APP_DIR/Contents/Info.plist")"
+          if [[ "$ACTUAL_SHORT_VERSION" != "$SHORT_VERSION" ]]; then
+            echo "macOS CFBundleShortVersionString mismatch: expected $SHORT_VERSION, got $ACTUAL_SHORT_VERSION" >&2
+            exit 1
+          fi
+          ACTUAL_BUNDLE_VERSION="$(plutil -extract CFBundleVersion raw -o - "$APP_DIR/Contents/Info.plist")"
+          if [[ "$ACTUAL_BUNDLE_VERSION" != "$EXPECTED_VERSION" ]]; then
+            echo "macOS CFBundleVersion mismatch: expected $EXPECTED_VERSION, got $ACTUAL_BUNDLE_VERSION" >&2
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$APP_DIR"
+          echo "Verified macOS asset: $ASSET_PATH ($EXPECTED_ARCH, v$EXPECTED_VERSION)"
+
+      - name: Clean up macOS signing keychain
+        if: always() && startsWith(matrix.target, 'darwin-')
+        shell: bash
+        run: |
+          if [[ -n "${CFST_MACOS_KEYCHAIN_PATH:-}" && -f "$CFST_MACOS_KEYCHAIN_PATH" ]]; then
+            security delete-keychain "$CFST_MACOS_KEYCHAIN_PATH" || true
+          fi
 
       - name: Verify Windows asset version
         if: matrix.target == 'windows'
@@ -252,7 +342,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -356,6 +446,85 @@ jobs:
           "$AAPT" dump badging build/artifacts/release/android/cfst-gui-android-arm64-v8a-debug.apk | grep -F "application-debuggable"
           echo "Verified Android release and debug assets for v$EXPECTED_VERSION"
 
+  ios:
+    name: iOS
+    needs:
+      - metadata
+      - quality
+    runs-on: macos-15
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+          run_install: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26.12.1"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
+          gomobile init
+
+      - name: Build iOS unsigned IPA
+        env:
+          CFST_VERSION: ${{ needs.metadata.outputs.version }}
+        run: bash scripts/build/build-release.sh ios
+
+      - name: Verify iOS unsigned IPA
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          IPA="build/artifacts/release/ios/cfst-gui-ios-arm64.ipa"
+          test -f "$IPA"
+          SHORT_VERSION="${EXPECTED_VERSION%%-*}"
+          VERIFY_DIR="$RUNNER_TEMP/verify-ios"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          unzip -q "$IPA" -d "$VERIFY_DIR"
+          APP_DIR="$VERIFY_DIR/Payload/App.app"
+          test -d "$APP_DIR"
+          test -x "$APP_DIR/App"
+          test -f "$APP_DIR/Info.plist"
+          test -f "$APP_DIR/public/LICENSE"
+          test -f "$APP_DIR/public/THIRD-PARTY-NOTICES.md"
+          FILE_INFO="$(file "$APP_DIR/App")"
+          echo "$FILE_INFO"
+          grep -Fq "arm64" <<<"$FILE_INFO"
+          ACTUAL_VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$APP_DIR/Info.plist")"
+          if [[ "$ACTUAL_VERSION" != "$SHORT_VERSION" ]]; then
+            echo "iOS CFBundleShortVersionString mismatch: expected $SHORT_VERSION, got $ACTUAL_VERSION" >&2
+            exit 1
+          fi
+          echo "Verified iOS unsigned IPA: $IPA (arm64, v$SHORT_VERSION)"
+
+      - name: Upload iOS asset
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-ios
+          path: build/artifacts/release/ios/cfst-gui-ios-arm64.ipa
+          if-no-files-found: error
+
   publish:
     name: Publish Release
     if: ${{ !inputs.verify_only }}
@@ -363,6 +532,7 @@ jobs:
       - metadata
       - desktop
       - android
+      - ios
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -379,22 +549,28 @@ jobs:
           merge-multiple: true
           path: build/artifacts/release/downloaded
 
-      - name: Verify Windows and Android artifacts
+      - name: Verify release artifacts
         shell: bash
         env:
           RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
         run: |
           test -f build/artifacts/release/downloaded/cfst-gui-windows-amd64.exe
           test -f build/artifacts/release/downloaded/cfst-gui-windows-amd64-portable.exe
+          test -f build/artifacts/release/downloaded/cfst-gui-darwin-amd64.app.zip
+          test -f build/artifacts/release/downloaded/cfst-gui-darwin-arm64.app.zip
           test -f build/artifacts/release/downloaded/cfst-gui-android-arm64-v8a-release.apk
-          echo "Verified Windows and Android artifacts for v$RELEASE_VERSION"
+          test -f build/artifacts/release/downloaded/cfst-gui-ios-arm64.ipa
+          echo "Verified release artifacts for v$RELEASE_VERSION"
 
       - name: Arrange assets
         run: |
-          mkdir -p build/artifacts/release/desktop build/artifacts/release/android
+          mkdir -p build/artifacts/release/desktop build/artifacts/release/android build/artifacts/release/ios
           mv build/artifacts/release/downloaded/cfst-gui-windows-amd64.exe build/artifacts/release/desktop/
           mv build/artifacts/release/downloaded/cfst-gui-windows-amd64-portable.exe build/artifacts/release/desktop/
+          mv build/artifacts/release/downloaded/cfst-gui-darwin-amd64.app.zip build/artifacts/release/desktop/
+          mv build/artifacts/release/downloaded/cfst-gui-darwin-arm64.app.zip build/artifacts/release/desktop/
           mv build/artifacts/release/downloaded/cfst-gui-android-arm64-v8a-release.apk build/artifacts/release/android/
+          mv build/artifacts/release/downloaded/cfst-gui-ios-arm64.ipa build/artifacts/release/ios/
 
       - name: Generate update manifest
         env:
@@ -434,7 +610,10 @@ jobs:
           files: |
             build/artifacts/release/desktop/cfst-gui-windows-amd64.exe
             build/artifacts/release/desktop/cfst-gui-windows-amd64-portable.exe
+            build/artifacts/release/desktop/cfst-gui-darwin-amd64.app.zip
+            build/artifacts/release/desktop/cfst-gui-darwin-arm64.app.zip
             build/artifacts/release/android/cfst-gui-android-arm64-v8a-release.apk
+            build/artifacts/release/ios/cfst-gui-ios-arm64.ipa
             build/artifacts/release/cfst-gui-update-manifest.json
             build/artifacts/release/LICENSE
             build/artifacts/release/THIRD-PARTY-NOTICES.md

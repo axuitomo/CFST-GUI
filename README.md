@@ -8,9 +8,9 @@
 
 **简体中文** | [English](README.en.md)
 
-**CFST-GUI** 是一款跨平台 **Cloudflare / CDN 优选 IP 测速工具**（CloudflareSpeedTest GUI），基于 **Wails + Vue 3 + Capacitor** 构建，覆盖 **Windows 桌面 GUI、Linux WebUI（HTTP 服务）与 Android 应用**。内置四阶段漏斗测速（IP 池 → TCP 延迟 → Trace / COLO 追踪 → 文件测速）与 **MICS 抽样**，提供可视化输入源管理、DoH/ECH 解析、结果导出、WebDAV 同步、三级金丝雀运维、DNS 记录读取自检以及 Cloudflare / 阿里云 DNS / DNSPod / DNSHE 自动推送能力。
+**CFST-GUI** 是一款跨平台 **Cloudflare / CDN 优选 IP 测速工具**（CloudflareSpeedTest GUI），基于 **Wails + Vue 3 + Capacitor** 构建，覆盖 **Windows / macOS 桌面 GUI、Linux WebUI（HTTP 服务）与 Android / iOS 移动应用**。内置四阶段漏斗测速（IP 池 → TCP 延迟 → Trace / COLO 追踪 → 文件测速）与 **MICS 抽样**，提供可视化输入源管理、DoH/ECH 解析、结果导出、WebDAV 同步、三级金丝雀运维、DNS 记录读取自检以及 Cloudflare / 阿里云 DNS / DNSPod / DNSHE 自动推送能力。
 
-同一套 Vue 前端与 Go 共享内核（`internal/kernel/appcore`、`internal/kernel/domain/...`、`internal/kernel/infra/...`）通过三端适配器统一驱动桌面端、WebUI 与 Android。
+同一套 Vue 前端与 Go 共享内核（`internal/kernel/appcore`、`internal/kernel/domain/...`、`internal/kernel/infra/...`）通过多端适配器统一驱动桌面端、WebUI 与 Android / iOS。
 
 <img width="640" height="360" alt="桌面" src="https://github.com/user-attachments/assets/07745332-578d-4df6-b72c-dfe715d0f5dc" />
 <img width="360" height="640" alt="photo_2026-11-28_15-20-18" src="https://github.com/user-attachments/assets/a9823272-4d80-46b3-bdad-55f93da1025f" />
@@ -25,10 +25,11 @@
 
 ## 当前状态
 
-- 桌面端 Wails v3.2.0-nightly.20261205 + Go 1.27.4，默认原生桌面 GUI
+- 桌面端 Wails v3.2.0-nightly.20261205 + Go 1.27.5，默认原生桌面 GUI
 - 前端 Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript（`vue-tsc` + 独立 `tsc`）+ Phosphor Icons
 - Android Capacitor 9.1.1 WebView + Kotlin Plugin（前台服务、WorkManager、SAF、权限、安装更新）+ gomobile AAR；发布基线 JDK 25、AGP 9.5.3、Gradle 9.9.3、SDK/target 37、Build Tools 37.0.0、NDK 30.0.16248370
-- 发行产物只覆盖 Windows 和 Android，统一输出到 `build/artifacts/release/`；GitHub Release 不发布 Linux、Docker、macOS 或 iOS 资产
+- iOS Capacitor 9.2.0 WKWebView + Swift Plugin（`apps/ios`、`CfstPlugin.swift`）+ `Mobileapi.xcframework`（gomobile bind `-target=ios`），CI 输出未签名 `cfst-gui-ios-arm64.ipa`
+- GitHub Release 发布 Windows、macOS（`darwin-amd64` / `darwin-arm64`）、Android 和 iOS（未签名 `.ipa`）资产及 `cfst-gui-update-manifest.json`，统一输出到 `build/artifacts/release/`；Linux / Docker 镜像通过 GHCR 发布
 
 ## 功能概览
 
@@ -73,7 +74,7 @@
 
 ### 环境要求
 
-Go 1.27.4、Node.js 26.12.1 + pnpm 12.16.1、Wails v3 CLI。日常主环境是 PowerShell 7；跨平台 `.sh` 脚本通过 Git for Windows 提供的 `bash.exe` 调用，不需要 WSL。Linux 和 macOS 目标仍需对应平台工具链。
+Go 1.27.5、Node.js 26.12.1 + pnpm 12.16.1、Wails v3 CLI。日常主环境是 PowerShell 7；跨平台 `.sh` 脚本通过 Git for Windows 提供的 `bash.exe` 调用，不需要 WSL。Linux 和 macOS 目标仍需对应平台工具链。
 
 ```powershell
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
@@ -104,9 +105,9 @@ bash scripts/build/build-release.sh                     # 默认 all
 bash scripts/build/build-release.sh windows             # 或按目标单独构建
 ```
 
-可用 target：`windows`、`linux`、`linux-amd64`、`linux-arm64`、`darwin-amd64`、`darwin-arm64`、`android`、`manifest`。默认 `all` 强制完成 Windows amd64、Linux amd64/arm64 和 Android arm64，缺任一产物即失败；用逗号分隔的 `CFST_RELEASE_TARGETS`（如 `windows,android`）可收缩本地构建集合。macOS 仅在对应主机构建，不进 GitHub Release。
+可用 target：`windows`、`linux`、`linux-amd64`、`linux-arm64`、`macos`、`darwin-amd64`、`darwin-arm64`、`android`、`ios`、`manifest`。默认 `all` 强制完成 Windows amd64、Linux amd64/arm64、macOS amd64/arm64、Android arm64 和 iOS arm64，缺任一产物即失败；用逗号分隔的 `CFST_RELEASE_TARGETS`（如 `windows,android`）可收缩本地构建集合。macOS 与 iOS 目标需在 macOS 主机/runner 上构建。
 
-发行产物（`build/artifacts/release/`）：Windows 安装器 `cfst-gui-windows-amd64.exe`（界面简体中文，安装前检查 WebView2 Runtime，底部可查看 GPL-3.0 与第三方声明）与便携版 `-portable.exe`；Linux WebUI bundle `cfst-gui-linux-{amd64,arm64}.tar.gz`；Android `cfst-gui-android-arm64-v8a-release.apk`；`cfst-gui-update-manifest.json`。GitHub Actions 流水线位于 `.github/workflows/release.yml`，由 `v*` tag、推送 `test` 分支或手动触发，只发布 Windows、Android 和 manifest。签名证书、Windows SDK SignTool、Docker/GHCR 及其他发行细节见[部署与构建](docs/guide/deployment.md)。
+发行产物（`build/artifacts/release/`）：Windows 安装器 `cfst-gui-windows-amd64.exe`（界面简体中文，安装前检查 WebView2 Runtime，底部可查看 GPL-3.0 与第三方声明）与便携版 `-portable.exe`；macOS 应用包 `cfst-gui-darwin-{amd64,arm64}.app.zip`；Linux WebUI bundle `cfst-gui-linux-{amd64,arm64}.tar.gz`；Android `cfst-gui-android-arm64-v8a-release.apk`；iOS 未签名安装包 `cfst-gui-ios-arm64.ipa`；`cfst-gui-update-manifest.json`。GitHub Actions 流水线位于 `.github/workflows/release.yml`，由 `v*` tag、推送 `test` 分支或手动触发，发布 Windows、macOS、Android、iOS 和 manifest。签名证书、Windows SDK SignTool、Docker/GHCR 及其他发行细节见[部署与构建](docs/guide/deployment.md)。
 
 ## 仓库结构
 
@@ -115,6 +116,7 @@ apps/
 ├── desktop/       桌面主入口（绑定 buildassets + frontendassets 后进入 internal/adapters/desktop）
 ├── webui/         WebUI 服务入口（绑定 frontendassets 后进入 internal/adapters/webui）
 ├── android/       Android 原生工程（Kotlin/Gradle + bridge/{mobileapi,sqlitegate,tools.go}）
+├── ios/           iOS 原生工程（Capacitor 9 Swift/Xcode + CfstPlugin.swift）
 ├── installer/     Windows 安装器源码（安装动作、安全校验与自绘 UI）
 └── probe-worker/  Cloudflare Worker 探测辅助服务
 packages/

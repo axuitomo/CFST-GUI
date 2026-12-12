@@ -7,9 +7,12 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 FRONTEND_DIR="$ROOT_DIR/packages/frontend"
 ANDROID_DIR="$ROOT_DIR/apps/android"
+IOS_DIR="$ROOT_DIR/apps/ios"
 RELEASE_DIR="$ROOT_DIR/build/artifacts/release"
 DESKTOP_DIR="$RELEASE_DIR/desktop"
 ANDROID_RELEASE_DIR="$RELEASE_DIR/android"
+IOS_RELEASE_DIR="$RELEASE_DIR/ios"
+IOS_RELEASE_ASSET="$IOS_RELEASE_DIR/cfst-gui-ios-arm64.ipa"
 WINDOWS_RELEASE_ASSET="$DESKTOP_DIR/cfst-gui-windows-amd64.exe"
 WINDOWS_PORTABLE_ASSET="$DESKTOP_DIR/cfst-gui-windows-amd64-portable.exe"
 # 桌面版：windowsgui 子系统，双击不附带控制台窗口。
@@ -31,7 +34,7 @@ LD_FLAGS="-s -w -X github.com/axuitomo/CFST-GUI/internal/adapters/host.version=$
 # -H windowsgui 把桌面版切成 GUI 子系统，避免双击时额外弹出控制台窗口。
 LD_FLAGS_WINDOWS_GUI="$LD_FLAGS -H windowsgui"
 TARGET="${1:-all}"
-RELEASE_TARGETS="${CFST_RELEASE_TARGETS:-windows,linux,android}"
+RELEASE_TARGETS="${CFST_RELEASE_TARGETS:-windows,linux,macos,android,ios}"
 CACHE_HOME="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}"
 DEFAULT_ANDROID_SDK_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$CACHE_HOME/cfst-gui/android-toolchain/android-sdk}}"
 DEFAULT_ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$DEFAULT_ANDROID_SDK_HOME/ndk/30.0.16248370}"
@@ -567,15 +570,153 @@ build_linux() {
 build_macos() {
   cd "$ROOT_DIR"
   local arch="$1"
-  GOARCH="$arch" wails3 build -tags tray
+  case "$arch" in
+    amd64|arm64)
+      ;;
+    *)
+      echo "unsupported macOS arch: $arch" >&2
+      exit 2
+      ;;
+  esac
+  require_tool "codesign" "Install Xcode or the Xcode command line tools on a macOS host."
+  require_tool "ditto" "macOS packaging requires the system ditto tool."
+  require_file "$ROOT_DIR/build/darwin/icons.icns" "macOS app icon missing"
+  require_file "$ROOT_DIR/scripts/build/templates/darwin/Info.plist" "macOS Info.plist template missing"
+
   local app="$ROOT_DIR/build/bin/CFST-GUI.app"
+  local archive="$DESKTOP_DIR/cfst-gui-darwin-$arch.app.zip"
+  local short_version="${VERSION%%-*}"
+  local version_escaped short_version_escaped
+  version_escaped="$(printf '%s' "$VERSION" | sed 's/[&|\\]/\\&/g')"
+  short_version_escaped="$(printf '%s' "$short_version" | sed 's/[&|\\]/\\&/g')"
+
+  rm -rf "$app" "$archive"
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$DESKTOP_DIR"
+
+  CGO_ENABLED=1 \
+  GOOS=darwin \
+  GOARCH="$arch" \
+  CGO_CFLAGS="-mmacosx-version-min=12.0" \
+  CGO_LDFLAGS="-mmacosx-version-min=12.0" \
+  MACOSX_DEPLOYMENT_TARGET=12.0 \
+  go build -trimpath -tags production,tray -ldflags "$LD_FLAGS" -o "$app/Contents/MacOS/cfst-gui" ./apps/desktop
+
   require_file "$app/Contents/MacOS/cfst-gui" "macOS build output not found"
-  mkdir -p "$app/Contents/Resources"
+
+  sed \
+    -e "s|@VERSION@|$version_escaped|g" \
+    -e "s|@SHORT_VERSION@|$short_version_escaped|g" \
+    "$ROOT_DIR/scripts/build/templates/darwin/Info.plist" > "$app/Contents/Info.plist"
+  cp "$ROOT_DIR/build/darwin/icons.icns" "$app/Contents/Resources/icons.icns"
   cp "$ROOT_DIR/LICENSE" "$app/Contents/Resources/LICENSE"
   cp "$ROOT_DIR/THIRD-PARTY-NOTICES.md" "$app/Contents/Resources/THIRD-PARTY-NOTICES.md"
-  sign_and_notarize_macos "$app"
-  (cd "$ROOT_DIR/build/bin" && zip -qry "$DESKTOP_DIR/cfst-gui-darwin-$arch.app.zip" "CFST-GUI.app")
+
+  xattr -cr "$app" 2>/dev/null || true
+  if [[ "${CFST_REQUIRE_MACOS_SIGNING:-0}" == "1" || -n "${CFST_MACOS_SIGNING_IDENTITY:-}" ]]; then
+    sign_and_notarize_macos "$app"
+  else
+    codesign --force --deep --sign - "$app"
+    codesign --verify --deep --strict --verbose=2 "$app"
+  fi
+
+  ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
+  require_file "$archive" "macOS release archive not found"
   rm -rf "$app"
+}
+
+ios_build_number() {
+  if [[ -n "${CFST_IOS_BUILD_NUMBER:-}" && "${CFST_IOS_BUILD_NUMBER}" =~ ^[0-9]+$ ]]; then
+    printf '%s' "$CFST_IOS_BUILD_NUMBER"
+    return
+  fi
+  if [[ -n "${GITHUB_RUN_NUMBER:-}" && "${GITHUB_RUN_NUMBER}" =~ ^[0-9]+$ ]]; then
+    printf '%s' "$GITHUB_RUN_NUMBER"
+    return
+  fi
+  local numeric_version="${VERSION%%-*}"
+  local major minor patch
+  major="${numeric_version%%.*}"
+  minor="${numeric_version#*.}"; minor="${minor%%.*}"
+  case "$numeric_version" in
+    *.*.*) patch="${numeric_version#*.*.}"; patch="${patch%%.*}" ;;
+    *) patch="0" ;;
+  esac
+  printf '%d' $((10#${major:-0} * 10000 + 10#${minor:-0} * 100 + 10#${patch:-0}))
+}
+
+build_ios() {
+  require_tool "xcodebuild" "Install Xcode on a macOS host to build the iOS archive."
+  require_tool "ditto" "macOS packaging requires the system ditto tool."
+  require_tool "zip" "zip is required to package the unsigned iOS IPA."
+  require_tool "unzip" "unzip is required to verify the packaged iOS IPA."
+  if [[ ! -x "$GOMOBILE_BIN" ]]; then
+    echo "gomobile not found at $GOMOBILE_BIN; run: go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917" >&2
+    exit 1
+  fi
+
+  clean_gomobile_temp
+  cd "$FRONTEND_DIR"
+  pnpm exec cap sync ios
+  require_file "$IOS_DIR/App/App/public/LICENSE" "iOS web bundle is missing LICENSE"
+  require_file "$IOS_DIR/App/App/public/THIRD-PARTY-NOTICES.md" "iOS web bundle is missing THIRD-PARTY-NOTICES.md"
+
+  mkdir -p "$IOS_DIR/App/Frameworks" "$IOS_RELEASE_DIR"
+  rm -rf "$IOS_DIR/App/Frameworks/Mobileapi.xcframework"
+  local -a bind_command=(env CGO_ENABLED=1 "$GOMOBILE_BIN" bind -target=ios -iosversion 16.0 -o "$IOS_DIR/App/Frameworks/Mobileapi.xcframework" github.com/axuitomo/CFST-GUI/apps/android/bridge/mobileapi)
+  if command -v timeout >/dev/null 2>&1; then
+    timeout --signal=TERM "${GOMOBILE_TIMEOUT_SECONDS}s" "${bind_command[@]}"
+  else
+    "${bind_command[@]}"
+  fi
+  clean_gomobile_temp
+  require_file "$IOS_DIR/App/Frameworks/Mobileapi.xcframework/Info.plist" "iOS Mobileapi.xcframework was not generated"
+
+  local short_version="${VERSION%%-*}"
+  local build_number
+  build_number="$(ios_build_number)"
+  local archive_path="$ROOT_DIR/build/artifacts/ios/CFST-GUI.xcarchive"
+  local payload_dir="$ROOT_DIR/build/artifacts/ios/payload-stage"
+  rm -rf "$archive_path" "$payload_dir" "$IOS_RELEASE_ASSET"
+  mkdir -p "$(dirname "$archive_path")" "$payload_dir/Payload"
+
+  xcodebuild \
+    -project "$IOS_DIR/App/App.xcodeproj" \
+    -scheme App \
+    -configuration Release \
+    -sdk iphoneos \
+    -destination 'generic/platform=iOS' \
+    -archivePath "$archive_path" \
+    MARKETING_VERSION="$short_version" \
+    CURRENT_PROJECT_VERSION="$build_number" \
+    CODE_SIGN_STYLE=Manual \
+    CODE_SIGNING_REQUIRED=NO \
+    CODE_SIGNING_ALLOWED=NO \
+    CODE_SIGN_IDENTITY="" \
+    DEVELOPMENT_TEAM="" \
+    archive
+
+  local archived_app="$archive_path/Products/Applications/App.app"
+  if [[ ! -d "$archived_app" ]]; then
+    echo "iOS archived app bundle not found: $archived_app" >&2
+    exit 1
+  fi
+  ditto "$archived_app" "$payload_dir/Payload/App.app"
+  (cd "$payload_dir" && zip -qry "$IOS_RELEASE_ASSET" "Payload")
+  require_file "$IOS_RELEASE_ASSET" "iOS IPA output not found"
+
+  local ipa_files
+  ipa_files="$(unzip -Z1 "$IOS_RELEASE_ASSET")"
+  for required_entry in \
+    "Payload/App.app/Info.plist" \
+    "Payload/App.app/App" \
+    "Payload/App.app/public/LICENSE" \
+    "Payload/App.app/public/THIRD-PARTY-NOTICES.md"; do
+    grep -Fxq "$required_entry" <<<"$ipa_files" || {
+      echo "iOS IPA is missing $required_entry: $IOS_RELEASE_ASSET" >&2
+      exit 1
+    }
+  done
+  rm -rf "$payload_dir"
 }
 build_android() {
   require_android_signing
@@ -646,16 +787,24 @@ write_manifest() {
   local windows="$WINDOWS_RELEASE_ASSET"
   local linux_amd64="$DESKTOP_DIR/cfst-gui-linux-amd64.tar.gz"
   local linux_arm64="$DESKTOP_DIR/cfst-gui-linux-arm64.tar.gz"
+  local darwin_amd64="$DESKTOP_DIR/cfst-gui-darwin-amd64.app.zip"
+  local darwin_arm64="$DESKTOP_DIR/cfst-gui-darwin-arm64.app.zip"
   local android_arm64="$ANDROID_RELEASE_DIR/cfst-gui-android-arm64-v8a-release.apk"
+  local ios_arm64="$IOS_RELEASE_ASSET"
   local -a assets=()
   local asset
 
   require_file "$windows" "Windows asset missing"
+  require_file "$darwin_amd64" "macOS amd64 asset missing"
+  require_file "$darwin_arm64" "macOS arm64 asset missing"
   require_file "$android_arm64" "Android arm64 asset missing"
+  require_file "$ios_arm64" "iOS arm64 asset missing"
   # 只登记桌面安装器：updatecore.MatchManifestAsset 按 goos/goarch 取第一个匹配项，
   # 不区分 install_mode。若把 CLI 产物也写进清单，桌面端在线更新可能选中 CLI 二进制。
   # cfst-gui-windows-amd64-cli.exe 仅作为本地构建产物，不发布到 GitHub Release，也不参与自动更新。
   assets+=("    {\"goos\":\"windows\",\"goarch\":\"amd64\",\"platform\":\"windows/amd64\",\"name\":\"cfst-gui-windows-amd64.exe\",\"download_url\":\"$(release_asset_download_url "cfst-gui-windows-amd64.exe")\",\"sha256\":\"$(hash_file "$windows")\",\"install_mode\":\"windows_exe\"}")
+  assets+=("    {\"goos\":\"darwin\",\"goarch\":\"amd64\",\"platform\":\"darwin/amd64\",\"name\":\"cfst-gui-darwin-amd64.app.zip\",\"download_url\":\"$(release_asset_download_url "cfst-gui-darwin-amd64.app.zip")\",\"sha256\":\"$(hash_file "$darwin_amd64")\",\"install_mode\":\"replace_app\"}")
+  assets+=("    {\"goos\":\"darwin\",\"goarch\":\"arm64\",\"platform\":\"darwin/arm64\",\"name\":\"cfst-gui-darwin-arm64.app.zip\",\"download_url\":\"$(release_asset_download_url "cfst-gui-darwin-arm64.app.zip")\",\"sha256\":\"$(hash_file "$darwin_arm64")\",\"install_mode\":\"replace_app\"}")
   if [[ -f "$linux_amd64" ]]; then
     assets+=("    {\"goos\":\"linux\",\"goarch\":\"amd64\",\"platform\":\"linux/amd64\",\"name\":\"cfst-gui-linux-amd64.tar.gz\",\"download_url\":\"$(release_asset_download_url "cfst-gui-linux-amd64.tar.gz")\",\"sha256\":\"$(hash_file "$linux_amd64")\",\"install_mode\":\"docker_compose\"}")
   fi
@@ -663,6 +812,7 @@ write_manifest() {
     assets+=("    {\"goos\":\"linux\",\"goarch\":\"arm64\",\"platform\":\"linux/arm64\",\"name\":\"cfst-gui-linux-arm64.tar.gz\",\"download_url\":\"$(release_asset_download_url "cfst-gui-linux-arm64.tar.gz")\",\"sha256\":\"$(hash_file "$linux_arm64")\",\"install_mode\":\"docker_compose\"}")
   fi
   assets+=("    {\"goos\":\"android\",\"goarch\":\"arm64\",\"platform\":\"android\",\"abi\":\"arm64-v8a\",\"name\":\"cfst-gui-android-arm64-v8a-release.apk\",\"download_url\":\"$(release_asset_download_url "cfst-gui-android-arm64-v8a-release.apk")\",\"sha256\":\"$(hash_file "$android_arm64")\",\"install_mode\":\"android_apk\"}")
+  assets+=("    {\"goos\":\"ios\",\"goarch\":\"arm64\",\"platform\":\"ios\",\"name\":\"cfst-gui-ios-arm64.ipa\",\"download_url\":\"$(release_asset_download_url "cfst-gui-ios-arm64.ipa")\",\"sha256\":\"$(hash_file "$ios_arm64")\",\"install_mode\":\"ios_ipa\"}")
   {
     printf '{\n  \"docker_image\": \"ghcr.io/axuitomo/cfst-gui:%s\",\n  \"version\": \"%s\",\n  \"assets\": [\n' "$VERSION" "$VERSION"
     for ((i = 0; i < ${#assets[@]}; i++)); do
@@ -684,6 +834,7 @@ build_release_targets() {
       windows) build_windows ;;
       linux) build_linux ;;
       android) build_android ;;
+      ios) build_ios ;;
       macos) build_macos amd64; build_macos arm64 ;;
       '') ;;
       *) echo "unsupported CFST_RELEASE_TARGETS entry: $target" >&2; exit 2 ;;
@@ -700,16 +851,17 @@ require_release_targets() {
       windows) require_file "$WINDOWS_RELEASE_ASSET" "Windows release asset missing" ;;
       linux) require_file "$DESKTOP_DIR/cfst-gui-linux-amd64.tar.gz" "Linux amd64 release asset missing"; require_file "$DESKTOP_DIR/cfst-gui-linux-arm64.tar.gz" "Linux arm64 release asset missing" ;;
       android) require_file "$ANDROID_RELEASE_DIR/cfst-gui-android-arm64-v8a-release.apk" "Android arm64 release asset missing" ;;
+      ios) require_file "$IOS_RELEASE_ASSET" "iOS arm64 release asset missing" ;;
       macos) require_file "$DESKTOP_DIR/cfst-gui-darwin-amd64.app.zip" "macOS amd64 release asset missing"; require_file "$DESKTOP_DIR/cfst-gui-darwin-arm64.app.zip" "macOS arm64 release asset missing" ;;
     esac
   done
 }
-mkdir -p "$DESKTOP_DIR" "$ANDROID_RELEASE_DIR"
+mkdir -p "$DESKTOP_DIR" "$ANDROID_RELEASE_DIR" "$IOS_RELEASE_DIR"
 
 case "$TARGET" in
   all)
     rm -rf "$RELEASE_DIR" "$ROOT_DIR/Releases"
-    mkdir -p "$DESKTOP_DIR" "$ANDROID_RELEASE_DIR"
+    mkdir -p "$DESKTOP_DIR" "$ANDROID_RELEASE_DIR" "$IOS_RELEASE_DIR"
     build_release_targets
     require_release_targets
     write_manifest
@@ -738,15 +890,24 @@ case "$TARGET" in
     build_frontend
     build_macos arm64
     ;;
+  macos)
+    build_frontend
+    build_macos amd64
+    build_macos arm64
+    ;;
   android)
     build_frontend
     build_android
+    ;;
+  ios)
+    build_frontend
+    build_ios
     ;;
   manifest)
     write_manifest
     ;;
   *)
-    echo "usage: $0 [all|windows|linux|linux-amd64|linux-arm64|darwin-amd64|darwin-arm64|android|manifest]" >&2
+    echo "usage: $0 [all|windows|linux|linux-amd64|linux-arm64|macos|darwin-amd64|darwin-arm64|android|ios|manifest]" >&2
     exit 2
     ;;
 esac
