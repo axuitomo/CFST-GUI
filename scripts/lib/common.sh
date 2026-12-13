@@ -100,18 +100,26 @@ cfst_run_gradlew_with_retry() {
   local attempt=1
   local exit_code=0
   local log_file
+  local -a extra_args=()
 
   while true; do
     log_file="$(mktemp "${tmp_root}/cfst-gradle.XXXXXX")"
     set +e
-    bash ./gradlew "$@" 2>&1 | tee "$log_file"
+    bash ./gradlew "${extra_args[@]}" "$@" 2>&1 | tee "$log_file"
     exit_code=${PIPESTATUS[0]}
     set -e
     if ((exit_code == 0)); then
       rm -f "$log_file"
       return 0
     fi
-    if ((attempt >= max_attempts)) || ! grep -qE '429|Too Many Requests|Could not (GET|HEAD)|Connection reset|Read timed out|Connect timed out|UnknownHostException' "$log_file"; then
+    local transient=0
+    if grep -qE '429|Too Many Requests|Could not (GET|HEAD)|Connection reset|Read timed out|Connect timed out|UnknownHostException' "$log_file"; then
+      transient=1
+    elif grep -qF 'Could not find ' "$log_file" && grep -qE 'https?://(repo\.maven\.apache\.org|plugins\.gradle\.org|maven-central\.storage-download\.googleapis\.com|dl\.google\.com)/' "$log_file"; then
+      transient=1
+      extra_args=(--refresh-dependencies)
+    fi
+    if ((attempt >= max_attempts)) || ((transient == 0)); then
       rm -f "$log_file"
       return "$exit_code"
     fi

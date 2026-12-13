@@ -2,19 +2,31 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-const rootDir = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-);
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const agpVersion = process.env.CFST_ANDROID_GRADLE_PLUGIN_VERSION || "9.5.3";
+const gcsMavenMirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/";
 const files = [
   "apps/android/app/capacitor.build.gradle",
   "apps/android/capacitor-cordova-android-plugins/build.gradle",
   "packages/frontend/node_modules/@capacitor/android/capacitor/build.gradle",
 ];
 
-function patchGradle(source) {
+function injectGcsMavenMirror(source, eol) {
+  return source.replace(/^([ \t]*)mavenCentral\(\)\s*$/gm, (match, indent, offset, full) => {
+    const prefix = full.slice(Math.max(0, offset - 200), offset);
+    if (prefix.includes(gcsMavenMirrorUrl)) {
+      return match;
+    }
+    return [
+      `${indent}maven {`,
+      `${indent}    url = uri("${gcsMavenMirrorUrl}")`,
+      `${indent}}`,
+      `${indent}mavenCentral()`,
+    ].join(eol);
+  });
+}
+
+export function patchGradle(source) {
   const eol = source.includes("\r\n") ? "\r\n" : "\n";
   let patched = source
     .replace(
@@ -26,10 +38,7 @@ function patchGradle(source) {
       /System\.getenv\("CAP_PUBLISH"\)\s*=\s*"true"/g,
       'System.getenv("CAP_PUBLISH") == "true"',
     )
-    .replace(
-      /\r?\n\s*flatDir\s*\{\s*\r?\n\s*dirs [^\r\n]+\r?\n\s*\}\s*\r?\n/g,
-      eol,
-    );
+    .replace(/\r?\n\s*flatDir\s*\{\s*\r?\n\s*dirs [^\r\n]+\r?\n\s*\}\s*\r?\n/g, eol);
 
   const assignments = [
     [/^(\s*)url\s+"([^"]+)"\s*$/gm, '$1url = uri("$2")'],
@@ -44,33 +53,32 @@ function patchGradle(source) {
     [/^(\s*)warningsAsErrors\s+(?!=)([^\r\n]+)$/gm, "$1warningsAsErrors = $2"],
     [/^(\s*)baseline\s+file\(/gm, "$1baseline = file("],
     [/^(\s*)lintConfig\s+file\(/gm, "$1lintConfig = file("],
-    [
-      /^(\s*)sourceCompatibility\s+(?!=)([^\r\n]+)$/gm,
-      "$1sourceCompatibility = $2",
-    ],
-    [
-      /^(\s*)targetCompatibility\s+(?!=)([^\r\n]+)$/gm,
-      "$1targetCompatibility = $2",
-    ],
+    [/^(\s*)sourceCompatibility\s+(?!=)([^\r\n]+)$/gm, "$1sourceCompatibility = $2"],
+    [/^(\s*)targetCompatibility\s+(?!=)([^\r\n]+)$/gm, "$1targetCompatibility = $2"],
     [/^(\s*)lintOptions\s*\{/gm, "$1lint {"],
   ];
   for (const [pattern, replacement] of assignments) {
     patched = patched.replace(pattern, replacement);
   }
-  return patched;
+  return injectGcsMavenMirror(patched, eol);
 }
 
-for (const relativeFile of files) {
-  const file = path.join(rootDir, relativeFile);
-  let source;
-  try {
-    source = await readFile(file, "utf8");
-  } catch (error) {
-    if (error?.code === "ENOENT") continue;
-    throw error;
-  }
-  const patched = patchGradle(source);
-  if (patched !== source) {
-    await writeFile(file, patched, "utf8");
+const isEntrypoint =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isEntrypoint) {
+  for (const relativeFile of files) {
+    const file = path.join(rootDir, relativeFile);
+    let source;
+    try {
+      source = await readFile(file, "utf8");
+    } catch (error) {
+      if (error?.code === "ENOENT") continue;
+      throw error;
+    }
+    const patched = patchGradle(source);
+    if (patched !== source) {
+      await writeFile(file, patched, "utf8");
+    }
   }
 }
