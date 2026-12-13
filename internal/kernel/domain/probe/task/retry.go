@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -24,11 +26,11 @@ func (e *Engine) sleepBeforeRetry(stage, ip string, attempt int) {
 	if e.config.RetryBackoff <= 0 {
 		return
 	}
-	e.sleepBeforeRetryDelay(stage, ip, attempt, e.config.RetryBackoff, "retry_backoff", "单 IP 探测失败，按重试策略等待后重试。")
+	e.sleepBeforeRetryDelay(stage, ip, attempt, e.config.RetryBackoff, "retry_backoff", i18n.Text("单 IP 探测失败，按重试策略等待后重试。", "Single-IP probe failed; waiting per retry policy before retrying."))
 }
 
 func (e *Engine) sleepBeforeRateLimitRetry(stage, ip string, attempt int, retryAfter time.Duration) {
-	e.sleepBeforeRetryDelay(stage, ip, attempt, e.rateLimitRetryDelay(retryAfter), "rate_limited", "服务端返回 429，按限流退避等待后重试。")
+	e.sleepBeforeRetryDelay(stage, ip, attempt, e.rateLimitRetryDelay(retryAfter), "rate_limited", i18n.Text("服务端返回 429，按限流退避等待后重试。", "Server returned 429; waiting per rate-limit backoff before retrying."))
 }
 
 func (e *Engine) sleepBeforeRetryDelay(stage, ip string, attempt int, delay time.Duration, reason, message string) {
@@ -145,7 +147,7 @@ func (e *Engine) noteStageProbeOutcome(stage, ip string, outcome probeOutcome) {
 			"duration_ms":          e.config.CooldownDuration.Milliseconds(),
 		},
 		"ip":      ip,
-		"message": "连续失败达到阈值，当前探测阶段短暂冷却。",
+		"message": i18n.Text("连续失败达到阈值，当前探测阶段短暂冷却。", "Consecutive failures reached threshold; probe stage cooling down briefly."),
 		"reason":  "consecutive_failures",
 		"stage":   stage,
 	})

@@ -6,6 +6,7 @@ export type {
   AndroidNotificationPermissionStatus,
   AndroidRuntimeStatus,
   AppInfo,
+  AppLanguage,
   CloudflareRoutingRuleSnapshot,
   ColoDictionaryStatus,
   ColoFilterMode,
@@ -41,6 +42,7 @@ export type {
   ProbeStrategy,
   ProbeThresholds,
   ProbeTimeouts,
+  ResolvedLocale,
   ResultHistoryMergeResult,
   ResultHistoryPage,
   ResultHistoryRecord,
@@ -73,7 +75,7 @@ export type {
 } from "./bridge/types";
 
 export { normalizeCommandResult, SCHEMA_VERSION } from "./bridge/command";
-export { isMaskedTokenValue, normalizeColoFilterMode, normalizeConfigSnapshot, normalizeSourceColoFilterPhase, normalizeSourceProfileStore, normalizeTraceColoMode } from "./bridge/config";
+export { isMaskedTokenValue, normalizeColoFilterMode, normalizeConfigSnapshot, normalizeLanguageMode, normalizeSourceColoFilterPhase, normalizeSourceProfileStore, normalizeTraceColoMode } from "./bridge/config";
 export { deriveTaskStateFromProbeEvent, normalizeDnsRecord, normalizeDnsRecords, normalizeProbeEvent, summarizeTraceDiagnostics } from "./bridge/normalize";
 export { currentBridgeMode, getDesktopWindowControls, getPlatformSystemDarkMode, onBridgeRuntimeReady, resolveBridgeMode, setWebUITokenPromptHandler, subscribeDroppedSources, subscribePlatformSystemTheme } from "./client/runtime";
 export type { WindowControls } from "./client/runtime";

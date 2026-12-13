@@ -17,6 +17,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var APIBaseURL = "https://api.cloudflare.com/client/v4"
@@ -151,18 +152,18 @@ func parseConfigFromPayload(payload map[string]any, requireRecordName bool) (Con
 		cfg.TTL = configvalue.Int(rawTTL, 0)
 		if !IsAllowedTTL(cfg.TTL) {
 			cfg.TTL = DefaultTTL
-			warnings = append(warnings, "Cloudflare TTL 仅支持 60、300、600 秒，已改为 300 秒。")
+			warnings = append(warnings, i18n.Text("Cloudflare TTL 仅支持 60、300、600 秒，已改为 300 秒。", "Cloudflare TTL only supports 60, 300, or 600 seconds; reset to 300 seconds."))
 		}
 	}
 
 	if cfg.APIToken == "" || IsMaskedSecret(cfg.APIToken) {
-		return cfg, warnings, errors.New("缺少完整 Cloudflare API Token")
+		return cfg, warnings, errors.New(i18n.Text("缺少完整 Cloudflare API Token", "Missing full Cloudflare API Token"))
 	}
 	if cfg.ZoneID == "" {
-		return cfg, warnings, errors.New("缺少 Cloudflare Zone ID")
+		return cfg, warnings, errors.New(i18n.Text("缺少 Cloudflare Zone ID", "Missing Cloudflare Zone ID"))
 	}
 	if requireRecordName && cfg.RecordName == "" {
-		return cfg, warnings, errors.New("缺少 Cloudflare DNS 记录名称")
+		return cfg, warnings, errors.New(i18n.Text("缺少 Cloudflare DNS 记录名称", "Missing Cloudflare DNS record name"))
 	}
 	return cfg, warnings, nil
 }
@@ -329,7 +330,7 @@ func PushRecords(ctx context.Context, client *Client, cfg Config, ipsRaw string)
 
 	recordsAfter, err := client.ListRecords(ctx, cfg)
 	if err != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("推送完成但刷新 DNS 记录失败：%v", err))
+		result.Warnings = append(result.Warnings, i18n.Textf("推送完成但刷新 DNS 记录失败：%v", "Push completed, but refreshing DNS records failed: %v", err))
 		result.RecordsAfter = []Record{}
 	} else {
 		result.RecordsAfter = recordsAfter
@@ -478,7 +479,7 @@ func (c *Client) do(ctx context.Context, method, endpoint string, body any, targ
 		return err
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return fmt.Errorf("Cloudflare API 返回状态 %s：%s", res.Status, strings.TrimSpace(string(raw)))
+		return errors.New(i18n.Textf("Cloudflare API 返回状态 %s：%s", "Cloudflare API returned status %s: %s", res.Status, strings.TrimSpace(string(raw))))
 	}
 	if len(raw) == 0 {
 		return nil
@@ -506,7 +507,7 @@ func responseError(response any) error {
 		return nil
 	}
 	if len(apiErrors) == 0 {
-		return errors.New("Cloudflare API 返回失败")
+		return errors.New(i18n.Text("Cloudflare API 返回失败", "Cloudflare API returned an error"))
 	}
 	parts := make([]string, 0, len(apiErrors))
 	for _, item := range apiErrors {
@@ -515,7 +516,7 @@ func responseError(response any) error {
 		}
 	}
 	if len(parts) == 0 {
-		return errors.New("Cloudflare API 返回失败")
+		return errors.New(i18n.Text("Cloudflare API 返回失败", "Cloudflare API returned an error"))
 	}
 	return errors.New(strings.Join(parts, "；"))
 }

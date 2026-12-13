@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var configSnapshotFieldAliases = map[string][]string{
@@ -14,6 +15,7 @@ var configSnapshotFieldAliases = map[string][]string{
 	"auto_check_updates":                {"autoCheckUpdates"},
 	"auto_detect_source_name":           {"autoDetectSourceName"},
 	"hide_dns_view":                     {"hideDnsView"},
+	"language":                          {"languageMode", "uiLanguage"},
 	"settings_mode":                     {"settingsMode"},
 	"skipped_update_version":            {"skippedUpdateVersion"},
 	"auto_dns_push":                     {"autoDnsPush"},
@@ -146,6 +148,7 @@ func SanitizeConfigSnapshot(input map[string]any, options ConfigSnapshotOptions)
 	applyConfigCanaryOpsCompat(snapshot, source, options)
 	applyConfigTelegramCompat(snapshot, source)
 	applyConfigMaintenanceCompat(snapshot)
+	applyConfigUICompat(snapshot)
 	// 追踪有效状态码固定 200：旧配置里的 0/204 读入即归一化并写回，避免升级后仍按旧值筛选。
 	configSnapshotMap(snapshot["probe"])["trace_status_code"] = task.DefaultTraceStatusCode
 	if !hasConfigSnapshotField(source, "sources") {
@@ -153,7 +156,7 @@ func SanitizeConfigSnapshot(input map[string]any, options ConfigSnapshotOptions)
 			sourceItem := defaultConfigSourceConfig(0, options)
 			sourceItem["kind"] = "inline"
 			sourceItem["content"] = sourceText
-			sourceItem["name"] = "旧版输入源"
+			sourceItem["name"] = i18n.Text("旧版输入源", "Legacy Source")
 			snapshot["sources"] = []map[string]any{sourceItem}
 		}
 	}
@@ -408,6 +411,12 @@ func applyConfigMaintenanceCompat(snapshot map[string]any) {
 	snapshot["maintenance"] = maintenance
 }
 
+func applyConfigUICompat(snapshot map[string]any) {
+	ui := configSnapshotMap(snapshot["ui"])
+	ui["language"] = i18n.NormalizeLanguageMode(configSnapshotStringValue(ui["language"], DefaultLanguageMode))
+	snapshot["ui"] = ui
+}
+
 func applyConfigTelegramCompat(snapshot map[string]any, snapshotSource map[string]any) {
 	notifications := configSnapshotMap(snapshot["notifications"])
 	telegram := configSnapshotMap(notifications["telegram"])
@@ -459,7 +468,7 @@ func defaultConfigSourceConfig(index int, options ConfigSnapshotOptions) map[str
 		"kind":               "url",
 		"last_fetched_at":    "",
 		"last_fetched_count": 0,
-		"name":               fmt.Sprintf("输入源 %d", index+1),
+		"name":               i18n.Textf("输入源 %d", "Source %d", index+1),
 		"path":               "",
 		"status_text":        "",
 		"url":                "",

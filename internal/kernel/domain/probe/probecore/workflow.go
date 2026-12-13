@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -200,7 +201,7 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 						if exportErr == nil {
 							outputFile = exported.OutputFile
 						} else {
-							warnings = append(warnings, "提前导出结果失败："+exportErr.Error())
+							warnings = append(warnings, i18n.Textf("提前导出结果失败：%v", "Failed to export early results: %v", exportErr))
 						}
 					}
 					return WorkflowRunResult{

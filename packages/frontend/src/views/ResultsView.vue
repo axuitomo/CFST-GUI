@@ -4,10 +4,11 @@ import { PhArrowsClockwise, PhCloud, PhCopy, PhFileCsv, PhGlobeHemisphereWest, P
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, TaskSnapshot } from "../lib/bridge";
 import { formatColoCountry, readColoCountryFormat, saveColoCountryFormat, type ColoCountryFormat } from "../lib/results/coloCountry";
 import ResultToolbar from "../components/ResultToolbar.vue";
-import { formatResultCopyTarget, readResultCopySettings } from "../lib/results/copy";
+import { formatResultCopyTarget, normalizeCopyFormatOptions, readResultCopySettings, type ResultCopyFormatOptions } from "../lib/results/copy";
 import { type ResultCountryOption, type ResultDisplayRow, type ResultTimeRange } from "../lib/results/history";
 import { computeTableWindow } from "../lib/results/tableViewport";
 import { taskActionLabels, taskSessionLabel, taskStageLabel, taskStatusLabel } from "../lib/app/labels";
+import { L } from "../lib/i18n";
 import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
 
 interface SummaryStats {
@@ -103,22 +104,22 @@ const cloudflarePanelOpen = ref(false);
 const resultActionDisabled = computed(() => props.loading || props.csvExporting || props.githubExporting || props.cloudflarePushing || props.hasActiveTask || props.resultRows.length === 0);
 const selectedPushTarget = computed(() => props.dnsPushTargets.find((item) => item.id === props.cloudflarePushSettings.providerId) ?? props.dnsPushTargets[0]);
 const cloudflarePushDisabled = computed(() => resultActionDisabled.value || (!props.cloudflareRoutingActive && !props.cloudflarePushSettings.recordName.trim() && !selectedPushTarget.value?.recordTarget));
-const selectedPushTargetLabel = computed(() => selectedPushTarget.value?.label || "DNS 平台");
+const selectedPushTargetLabel = computed(() => selectedPushTarget.value?.label || L("DNS 平台", "DNS Provider"));
 const cloudflarePushPreviewCount = computed(() => {
   const topN = Math.max(0, Number(props.cloudflarePushSettings.topN) || 0);
   return topN > 0 ? Math.min(topN, props.resultRows.length) : props.resultRows.length;
 });
-const countryFormatOptions: Array<{ label: string; value: ColoCountryFormat }> = [
-  { label: "国家名称", value: "name" },
-  { label: "地区代码", value: "code" },
-];
+const countryFormatOptions = computed<Array<{ label: string; value: ColoCountryFormat }>>(() => [
+  { label: L("国家名称", "Country Name"), value: "name" },
+  { label: L("地区代码", "Region Code"), value: "code" },
+]);
 // 国家列的显示口径是纯展示偏好，跟着浏览器配置走，不进后端配置。
 const countryFormat = ref<ColoCountryFormat>(readColoCountryFormat());
 watch(countryFormat, (value) => saveColoCountryFormat(value));
-const copyIncludePort = ref(readResultCopySettings().includePort);
+const copyFormat = ref<ResultCopyFormatOptions>(normalizeCopyFormatOptions(readResultCopySettings()));
 
-const countryFormatLabel = computed(() => optionLabel(countryFormatOptions, countryFormat.value));
-const countryFormatHint = computed(() => `切换国家/地区显示格式（当前：${countryFormatLabel.value}）`);
+const countryFormatLabel = computed(() => optionLabel(countryFormatOptions.value, countryFormat.value));
+const countryFormatHint = computed(() => L("切换国家/地区显示格式（当前：{format}）", "Switch country/region display format (current: {format})", { format: countryFormatLabel.value }));
 function cycleCountryFormat() {
   countryFormat.value = countryFormat.value === "name" ? "code" : "name";
 }
@@ -130,7 +131,7 @@ function formatMeasuredAt(timestamp?: number) {
 function resultRowNote(row: ResultDisplayRow) {
   const parts = [formatMeasuredAt(row.measured_at)];
   if ((row.batch_count ?? 1) > 1) {
-    parts.push(`所选周期测速 ${row.batch_count} 次`);
+    parts.push(L("所选周期测速 {count} 次", "{count} tests in period", { count: row.batch_count ?? 1 }));
   }
   return parts.join(" · ");
 }
@@ -187,19 +188,19 @@ function resultStageStatusLabel(stageStatus: string) {
   }
 
   if (status === "pending") {
-    return "待处理";
+    return L("待处理", "Pending");
   }
 
   if (status === "completed") {
-    return "已完成";
+    return L("已完成", "Completed");
   }
 
   if (status.endsWith("_passed")) {
-    return `${taskStageLabel(status.replace(/_passed$/, ""))}通过`;
+    return L("{stage}通过", "{stage} passed", { stage: taskStageLabel(status.replace(/_passed$/, "")) });
   }
 
   if (status.endsWith("_failed")) {
-    return `${taskStageLabel(status.replace(/_failed$/, ""))}失败`;
+    return L("{stage}失败", "{stage} failed", { stage: taskStageLabel(status.replace(/_failed$/, "")) });
   }
 
   return taskStageLabel(status);
@@ -251,13 +252,13 @@ function taskCurrentPortLabel(snapshot: TaskSnapshot | null) {
   }
   const groupedPorts = taskGroupedPorts(snapshot);
   if (groupedPorts.length > 1) {
-    return `按端口分组 ${groupedPorts.join(" / ")}`;
+    return L("按端口分组 {ports}", "Grouped by port {ports}", { ports: groupedPorts.join(" / ") });
   }
   if (groupedPorts.length === 1) {
     return String(groupedPorts[0]);
   }
   if (policy === "source_override_global" && taskContextPorts(snapshot).length > 0) {
-    return `源端口 ${taskContextPorts(snapshot).join(" / ")}`;
+    return L("源端口 {ports}", "Source port {ports}", { ports: taskContextPorts(snapshot).join(" / ") });
   }
   const globalPort = taskContextNumber(snapshot, "global_tcp_port");
   return globalPort ? String(globalPort) : "-";
@@ -494,15 +495,15 @@ watch(
   <section v-if="platform === 'desktop'" class="space-y-5">
     <div class="grid grid-cols-3 gap-4">
       <article class="ui-card p-4">
-        <p class="text-sm font-medium text-slate-500">当前结果</p>
+        <p class="text-sm font-medium text-slate-500">{{ L("当前结果", "Current Results") }}</p>
         <strong class="mt-2 block text-xl font-bold text-slate-800">{{ resultRows.length }}</strong>
       </article>
       <article class="ui-card p-4">
-        <p class="text-sm font-medium text-slate-500">有效结果</p>
+        <p class="text-sm font-medium text-slate-500">{{ L("有效结果", "Passed") }}</p>
         <strong class="mt-2 block text-xl font-bold text-emerald-600">{{ summary.passed || summary.exported }}</strong>
       </article>
       <article class="ui-card p-4">
-        <p class="text-sm font-medium text-slate-500">失败结果</p>
+        <p class="text-sm font-medium text-slate-500">{{ L("失败结果", "Failed") }}</p>
         <strong class="mt-2 block text-xl font-bold text-rose-500">{{ summary.failed }}</strong>
       </article>
     </div>
@@ -511,16 +512,16 @@ watch(
       <div class="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
         <h3 class="flex items-center text-base font-semibold text-slate-800">
           <PhTable class="mr-2 text-primary" size="20" />
-          当前测速结果
+          {{ L("当前测速结果", "Current Probe Results") }}
         </h3>
         <p class="mt-1 text-sm text-slate-500">
-          {{ resultTimeRange === "current" ? "新任务或单条重测会清空这里，仅展示当前任务结果。" : "当前展示本地保存的历史测速记录，最长保留 30 天。" }}
+          {{ resultTimeRange === "current" ? L("新任务或单条重测会清空这里，仅展示当前任务结果。", "Cleared by a new task or single-IP rerun; shows only the current task results.") : L("当前展示本地保存的历史测速记录，最长保留 30 天。", "Showing locally saved historical probe records (retained up to 30 days).") }}
         </p>
       </div>
 
       <div class="border-b border-slate-200 px-5 py-2.5">
         <ResultToolbar
-          :copy-include-port="copyIncludePort"
+          :copy-format="copyFormat"
           :csv-exporting="csvExporting"
           :export-disabled="resultActionDisabled"
           :merge-duplicate-ips="mergeDuplicateIps"
@@ -536,7 +537,7 @@ watch(
           :results-loading="resultsLoading"
           @export-csv="$emit('export-current-results-csv')"
           @refresh="$emit('refresh-results')"
-          @update-copy-include-port="copyIncludePort = $event"
+          @update-copy-format="copyFormat = $event"
           @update-country-filter="$emit('update-country-filter', $event)"
           @update-ip-filter="$emit('update-ip-filter', $event)"
           @update-merge-duplicates="$emit('update-merge-duplicates', $event)"
@@ -548,22 +549,26 @@ watch(
 
       <div v-if="cloudflarePanelOpen" class="cf-push-panel grid gap-4 border-b px-5 py-4 md:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] md:items-end">
         <div v-if="cloudflareRoutingActive" class="cf-push-routing md:col-span-3 rounded-lg border px-4 py-3 text-sm">
-          <span class="cf-push-title block font-semibold">目标记录与分流推送</span>
-          <span class="cf-push-copy mt-1 block text-xs">会先推送设置页主记录，再按 {{ cloudflareRoutingRuleCount }} 条启用分流规则继续推送；阶段测试结果、平台 Top N 和规则 Top N 控制最终数量。</span>
+          <span class="cf-push-title block font-semibold">{{ L("目标记录与分流推送", "Target Record & Routing Push") }}</span>
+          <span class="cf-push-copy mt-1 block text-xs">{{
+            L("会先推送设置页主记录，再按 {count} 条启用分流规则继续推送；阶段测试结果、平台 Top N 和规则 Top N 控制最终数量。", "Pushes the primary record from Settings first, then continues with {count} enabled routing rules; stage results, provider Top N, and rule Top N determine the final count.", {
+              count: cloudflareRoutingRuleCount,
+            })
+          }}</span>
         </div>
         <label v-if="dnsPushTargets.length > 1" class="md:col-span-4">
-          <span class="ui-label">推送平台</span>
+          <span class="ui-label">{{ L("推送平台", "Push Provider") }}</span>
           <select :value="cloudflarePushSettings.providerId" class="ui-field" @change="updateCloudflarePushProvider">
             <option v-for="target in dnsPushTargets" :key="target.id" :value="target.id">{{ target.label }}</option>
           </select>
         </label>
         <template v-if="!cloudflareRoutingActive">
           <label>
-            <span class="ui-label">记录名称</span>
+            <span class="ui-label">{{ L("记录名称", "Record Name") }}</span>
             <input :value="cloudflarePushSettings.recordName" type="text" class="ui-field font-mono" placeholder="edge.example.com" @input="updateCloudflareRecordName" />
           </label>
           <label>
-            <span class="ui-label">记录类型</span>
+            <span class="ui-label">{{ L("记录类型", "Record Type") }}</span>
             <select :value="cloudflarePushSettings.recordType" class="ui-field" @change="updateCloudflareRecordType">
               <option value="ALL">ALL / A + AAAA</option>
               <option value="A">A / IPv4</option>
@@ -572,34 +577,38 @@ watch(
           </label>
         </template>
         <label>
-          <span class="ui-label">推送上限</span>
+          <span class="ui-label">{{ L("推送上限", "Push Limit") }}</span>
           <input :value="cloudflarePushSettings.topN" min="0" type="number" class="ui-field" @input="updateCloudflareTopN" />
         </label>
         <button type="button" class="ui-button ui-button-primary whitespace-nowrap" :disabled="cloudflarePushDisabled" @click="$emit('push-cloudflare')">
           <PhCloud size="16" weight="fill" />
-          {{ cloudflarePushing ? "推送中" : cloudflareRoutingActive ? "推送目标" : `推送 ${selectedPushTargetLabel}` }}
+          {{ cloudflarePushing ? L("推送中", "Pushing") : cloudflareRoutingActive ? L("推送目标", "Push Targets") : L("推送 {target}", "Push {target}", { target: selectedPushTargetLabel }) }}
         </button>
         <p class="cf-push-copy md:col-span-4 text-xs">
-          <template v-if="cloudflareRoutingActive">凭据、TTL 和目标记录名沿用设置页；主目标推送后，当前可见列表会继续交给分流规则筛选。</template>
-          <template v-else>凭据和 TTL 沿用设置页；本面板只覆盖本次推送目标和数量。0 表示当前可见列表不限数量；本次预计推送 {{ cloudflarePushPreviewCount }} 条。</template>
+          <template v-if="cloudflareRoutingActive">{{ L("凭据、TTL 和目标记录名沿用设置页；主目标推送后，当前可见列表会继续交给分流规则筛选。", "Credentials, TTL, and target record name follow Settings; after pushing the primary target, the visible list is filtered by routing rules.") }}</template>
+          <template v-else>{{
+            L("凭据和 TTL 沿用设置页；本面板只覆盖本次推送目标和数量。0 表示当前可见列表不限数量；本次预计推送 {count} 条。", "Credentials and TTL follow Settings; this panel overrides only this push's target and count. 0 means unlimited for the visible list; estimated {count} records.", {
+              count: cloudflarePushPreviewCount,
+            })
+          }}</template>
         </p>
       </div>
 
       <div class="border-b border-slate-200 px-5 py-2.5 text-xs text-slate-500">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span class="overflow-safe">状态：{{ taskStatusLabel(taskSnapshot?.status) }}</span>
-          <span class="overflow-safe">阶段：{{ taskStageLabel(taskSnapshot?.current_stage || task.stage) }}</span>
-          <span class="overflow-safe">更新：{{ taskSnapshot?.updated_at ? formatTimestampLabel(taskSnapshot.updated_at) : "-" }}</span>
+          <span class="overflow-safe">{{ L("状态：{status}", "Status: {status}", { status: taskStatusLabel(taskSnapshot?.status) }) }}</span>
+          <span class="overflow-safe">{{ L("阶段：{stage}", "Stage: {stage}", { stage: taskStageLabel(taskSnapshot?.current_stage || task.stage) }) }}</span>
+          <span class="overflow-safe">{{ L("更新：{ts}", "Updated: {ts}", { ts: taskSnapshot?.updated_at ? formatTimestampLabel(taskSnapshot.updated_at) : "-" }) }}</span>
         </div>
         <details class="mt-1.5">
-          <summary class="cursor-pointer font-medium text-slate-600">任务详情</summary>
+          <summary class="cursor-pointer font-medium text-slate-600">{{ L("任务详情", "Task Details") }}</summary>
           <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-            <span class="overflow-safe">任务：{{ task.taskId || "等待中" }}</span>
-            <span class="overflow-safe">会话：{{ taskSessionLabel(taskSnapshot?.session_state || "persisted_only") }}</span>
-            <span class="overflow-safe">全局端口：{{ taskContextNumber(taskSnapshot, "global_tcp_port") || "-" }}</span>
-            <span class="overflow-safe">输入源端口：{{ taskContextPorts(taskSnapshot).join(" / ") || "未指定" }}</span>
-            <span class="overflow-safe">实际测速端口：{{ taskCurrentPortLabel(taskSnapshot) }}</span>
-            <span class="overflow-safe">原始状态：{{ taskSnapshot?.status || "-" }}</span>
+            <span class="overflow-safe">{{ L("任务：{id}", "Task: {id}", { id: task.taskId || L("等待中", "Pending") }) }}</span>
+            <span class="overflow-safe">{{ L("会话：{session}", "Session: {session}", { session: taskSessionLabel(taskSnapshot?.session_state || "persisted_only") }) }}</span>
+            <span class="overflow-safe">{{ L("全局端口：{port}", "Global port: {port}", { port: taskContextNumber(taskSnapshot, "global_tcp_port") || "-" }) }}</span>
+            <span class="overflow-safe">{{ L("输入源端口：{ports}", "Source ports: {ports}", { ports: taskContextPorts(taskSnapshot).join(" / ") || L("未指定", "Not specified") }) }}</span>
+            <span class="overflow-safe">{{ L("实际测速端口：{port}", "Active test port: {port}", { port: taskCurrentPortLabel(taskSnapshot) }) }}</span>
+            <span class="overflow-safe">{{ L("原始状态：{raw}", "Raw status: {raw}", { raw: taskSnapshot?.status || "-" }) }}</span>
           </div>
         </details>
       </div>
@@ -608,25 +617,25 @@ watch(
         <table class="desktop-data-table desktop-results-table text-sm">
           <thead class="sticky top-0 z-10 text-left text-slate-500">
             <tr>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">IP 地址</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">输入源端口</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">实际测速端口</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">阶段状态</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("IP 地址", "IP Address") }}</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("输入源端口", "Source Port") }}</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("实际测速端口", "Test Port") }}</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("阶段状态", "Stage Status") }}</th>
               <!-- 列头里嵌了显示格式切换按钮:aria-label 让列头的可访问名只保留「国家/地区」,
                    否则按钮文案会被并进列头名称,读屏时整行表头都读成「国家/地区 切换国家/地区显示格式」。 -->
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold" aria-label="国家/地区">
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold" :aria-label="L('国家/地区', 'Country/Region')">
                 <span class="inline-flex items-center gap-1">
-                  国家/地区
+                  {{ L("国家/地区", "Country/Region") }}
                   <button type="button" class="rounded text-slate-400 transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
                     <PhGlobeHemisphereWest size="15" />
                   </button>
                 </span>
               </th>
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">TCP</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">追踪</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">平均速率</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">最高速率</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">操作</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("追踪", "Trace") }}</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("平均速率", "Avg Speed") }}</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("最高速率", "Max Speed") }}</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("操作", "Actions") }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -654,13 +663,13 @@ watch(
               <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.max_download_mbps) }}</td>
               <td class="px-4 py-3">
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
-                  <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5 text-xs" @click="$emit('copy-address', formatResultCopyTarget(row, copyIncludePort))">
+                  <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5 text-xs" @click="$emit('copy-address', formatResultCopyTarget(row, copyFormat))">
                     <PhCopy size="14" />
-                    复制
+                    {{ L("复制", "Copy") }}
                   </button>
                   <button type="button" class="ui-button ui-button-secondary px-2.5 py-1.5 text-xs" :disabled="loading || !canRerunTask" @click="$emit('rerun-address', row.address)">
                     <PhRocketLaunch size="14" />
-                    重测
+                    {{ L("重测", "Rerun") }}
                   </button>
                 </div>
               </td>
@@ -670,9 +679,9 @@ watch(
             </tr>
             <tr v-if="resultRows.length === 0">
               <td colspan="11" class="px-4 py-8 text-center text-sm text-slate-400">
-                <p>还没有测速结果。</p>
-                <p class="mt-1">先添加输入源，再回到任务看板点击“{{ startActionLabel }}”。</p>
-                <button type="button" class="ui-button ui-button-primary mt-3 px-4 py-2" @click="emit('go-sources')">去添加输入源</button>
+                <p>{{ L("还没有测速结果。", "No probe results yet.") }}</p>
+                <p class="mt-1">{{ L("先添加输入源，再回到任务看板点击“{action}”。", 'Add an input source first, then return to Dashboard and click "{action}".', { action: startActionLabel }) }}</p>
+                <button type="button" class="ui-button ui-button-primary mt-3 px-4 py-2" @click="emit('go-sources')">{{ L("去添加输入源", "Add Input Source") }}</button>
               </td>
             </tr>
           </tbody>
@@ -682,7 +691,7 @@ watch(
       <div v-if="(resultsTotalCount || 0) > resultRows.length" class="border-t border-slate-200 px-5 py-2.5">
         <button type="button" class="ui-button ui-button-ghost w-full px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
           <PhArrowsClockwise :size="14" />
-          {{ resultsLoading ? "加载中" : `继续加载 (${resultRows.length}/${resultsTotalCount})` }}
+          {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: resultRows.length, total: resultsTotalCount || 0 }) }}
         </button>
       </div>
     </article>
@@ -692,7 +701,7 @@ watch(
     <article class="ui-card p-4">
       <div class="flex min-w-0 items-center">
         <PhFileCsv class="mr-2 text-primary" size="18" />
-        <h3 class="text-sm font-semibold text-slate-800">当前测速结果</h3>
+        <h3 class="text-sm font-semibold text-slate-800">{{ L("当前测速结果", "Current Probe Results") }}</h3>
         <button type="button" class="ml-1 rounded text-slate-400 transition-colors hover:text-primary" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
           <PhGlobeHemisphereWest size="16" />
         </button>
@@ -700,23 +709,23 @@ watch(
 
       <div v-if="cloudflarePanelOpen" class="cf-push-panel mt-4 grid gap-3 rounded-xl border p-3">
         <div v-if="cloudflareRoutingActive" class="cf-push-routing rounded-lg border px-3 py-2 text-sm">
-          <span class="cf-push-title block font-semibold">目标记录与分流推送</span>
-          <span class="cf-push-copy mt-1 block text-xs">先推送设置页主记录，再按 {{ cloudflareRoutingRuleCount }} 条启用分流规则继续推送。</span>
+          <span class="cf-push-title block font-semibold">{{ L("目标记录与分流推送", "Target Record & Routing Push") }}</span>
+          <span class="cf-push-copy mt-1 block text-xs">{{ L("先推送设置页主记录，再按 {count} 条启用分流规则继续推送。", "Pushes the primary record from Settings first, then continues with {count} enabled routing rules.", { count: cloudflareRoutingRuleCount }) }}</span>
         </div>
         <label v-if="dnsPushTargets.length > 1">
-          <span class="ui-label">推送平台</span>
+          <span class="ui-label">{{ L("推送平台", "Push Provider") }}</span>
           <select :value="cloudflarePushSettings.providerId" class="ui-field" @change="updateCloudflarePushProvider">
             <option v-for="target in dnsPushTargets" :key="target.id" :value="target.id">{{ target.label }}</option>
           </select>
         </label>
         <template v-if="!cloudflareRoutingActive">
           <label>
-            <span class="ui-label">记录名称</span>
+            <span class="ui-label">{{ L("记录名称", "Record Name") }}</span>
             <input :value="cloudflarePushSettings.recordName" type="text" class="ui-field font-mono" placeholder="edge.example.com" @input="updateCloudflareRecordName" />
           </label>
           <div class="grid grid-cols-2 gap-3">
             <label>
-              <span class="ui-label">记录类型</span>
+              <span class="ui-label">{{ L("记录类型", "Record Type") }}</span>
               <select :value="cloudflarePushSettings.recordType" class="ui-field" @change="updateCloudflareRecordType">
                 <option value="ALL">ALL</option>
                 <option value="A">A</option>
@@ -726,30 +735,30 @@ watch(
           </div>
         </template>
         <label>
-          <span class="ui-label">推送上限</span>
+          <span class="ui-label">{{ L("推送上限", "Push Limit") }}</span>
           <input :value="cloudflarePushSettings.topN" min="0" type="number" class="ui-field" @input="updateCloudflareTopN" />
         </label>
         <button type="button" class="ui-button ui-button-primary w-full px-3 py-2 text-xs" :disabled="cloudflarePushDisabled" @click="$emit('push-cloudflare')">
           <PhCloud size="14" weight="fill" />
-          {{ cloudflarePushing ? "推送中" : cloudflareRoutingActive ? "推送目标" : `推送 ${selectedPushTargetLabel}` }}
+          {{ cloudflarePushing ? L("推送中", "Pushing") : cloudflareRoutingActive ? L("推送目标", "Push Targets") : L("推送 {target}", "Push {target}", { target: selectedPushTargetLabel }) }}
         </button>
         <p class="cf-push-copy text-xs">
-          <template v-if="cloudflareRoutingActive">凭据、TTL 和目标记录名沿用设置页；主目标推送后继续筛选分流规则。</template>
-          <template v-else>凭据和 TTL 沿用设置页；仅覆盖本次目标和数量。0 表示不限数量；预计推送 {{ cloudflarePushPreviewCount }} 条。</template>
+          <template v-if="cloudflareRoutingActive">{{ L("凭据、TTL 和目标记录名沿用设置页；主目标推送后继续筛选分流规则。", "Credentials, TTL, and target record name follow Settings; routing rules are filtered after pushing the primary target.") }}</template>
+          <template v-else>{{ L("凭据和 TTL 沿用设置页；仅覆盖本次目标和数量。0 表示不限数量；预计推送 {count} 条。", "Credentials and TTL follow Settings; overrides only this push's target and count. 0 means unlimited; estimated {count} records.", { count: cloudflarePushPreviewCount }) }}</template>
         </p>
       </div>
 
       <div class="mt-4 grid grid-cols-3 gap-3 text-center">
         <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p class="text-xs text-slate-500">结果</p>
+          <p class="text-xs text-slate-500">{{ L("结果", "Results") }}</p>
           <strong class="mt-1 block text-xl text-slate-800">{{ resultRows.length }}</strong>
         </div>
         <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p class="text-xs text-slate-500">通过</p>
+          <p class="text-xs text-slate-500">{{ L("通过", "Passed") }}</p>
           <strong class="mt-1 block text-xl text-emerald-600">{{ summary.passed }}</strong>
         </div>
         <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p class="text-xs text-slate-500">失败</p>
+          <p class="text-xs text-slate-500">{{ L("失败", "Failed") }}</p>
           <strong class="mt-1 block text-xl text-rose-500">{{ summary.failed }}</strong>
         </div>
       </div>
@@ -757,7 +766,7 @@ watch(
 
     <article class="ui-card p-2">
       <ResultToolbar
-        :copy-include-port="copyIncludePort"
+        :copy-format="copyFormat"
         :csv-exporting="csvExporting"
         :export-disabled="resultActionDisabled"
         :merge-duplicate-ips="mergeDuplicateIps"
@@ -773,7 +782,7 @@ watch(
         :results-loading="resultsLoading"
         @export-csv="$emit('export-current-results-csv')"
         @refresh="$emit('refresh-results')"
-        @update-copy-include-port="copyIncludePort = $event"
+        @update-copy-format="copyFormat = $event"
         @update-country-filter="$emit('update-country-filter', $event)"
         @update-ip-filter="$emit('update-ip-filter', $event)"
         @update-merge-duplicates="$emit('update-merge-duplicates', $event)"
@@ -784,11 +793,11 @@ watch(
     </article>
 
     <div v-if="resultRows.length === 0" class="ui-card p-8 text-center text-sm text-slate-400">
-      <template v-if="showRecoveringState">正在恢复测速结果，请稍候…</template>
+      <template v-if="showRecoveringState">{{ L("正在恢复测速结果，请稍候…", "Restoring probe results, please wait…") }}</template>
       <template v-else>
-        <p>还没有测速结果。</p>
-        <p class="mt-1">先添加输入源，再回到任务看板点击“{{ startActionLabel }}”。</p>
-        <button type="button" class="ui-button ui-button-primary mt-3" @click="emit('go-sources')">去添加输入源</button>
+        <p>{{ L("还没有测速结果。", "No probe results yet.") }}</p>
+        <p class="mt-1">{{ L("先添加输入源，再回到任务看板点击“{action}”。", 'Add an input source first, then return to Dashboard and tap "{action}".', { action: startActionLabel }) }}</p>
+        <button type="button" class="ui-button ui-button-primary mt-3" @click="emit('go-sources')">{{ L("去添加输入源", "Add Input Source") }}</button>
       </template>
     </div>
 
@@ -806,13 +815,13 @@ watch(
                     </span>
                     <span v-if="item.row.colo" class="ui-pill ui-pill-subtle">{{ item.row.colo }} · {{ formatColoCountry(item.row.colo, countryFormat) }}</span>
                     <span v-if="item.row.note" class="ui-pill ui-pill-subtle">{{ item.row.note }}</span>
-                    <span class="ui-pill ui-pill-subtle">源端口 {{ formatPort(item.row.source_port) }}</span>
-                    <span class="ui-pill ui-pill-subtle">测速端口 {{ formatPort(item.row.test_port) }}</span>
+                    <span class="ui-pill ui-pill-subtle">{{ L("源端口 {port}", "Source {port}", { port: formatPort(item.row.source_port) }) }}</span>
+                    <span class="ui-pill ui-pill-subtle">{{ L("测速端口 {port}", "Test {port}", { port: formatPort(item.row.test_port) }) }}</span>
                   </div>
                 </div>
-                <button type="button" class="ui-button ui-button-ghost shrink-0 px-3 py-2 text-xs" @click="$emit('copy-address', formatResultCopyTarget(item.row, copyIncludePort))">
+                <button type="button" class="ui-button ui-button-ghost shrink-0 px-3 py-2 text-xs" @click="$emit('copy-address', formatResultCopyTarget(item.row, copyFormat))">
                   <PhCopy size="14" />
-                  复制
+                  {{ L("复制", "Copy") }}
                 </button>
               </div>
 
@@ -822,22 +831,22 @@ watch(
                   <strong class="mt-1 block text-sm text-slate-800">{{ formatMetric(item.row.tcp_latency_ms) }}</strong>
                 </div>
                 <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p>追踪</p>
+                  <p>{{ L("追踪", "Trace") }}</p>
                   <strong class="mt-1 block text-sm text-slate-800">{{ formatMetric(item.row.trace_latency_ms) }}</strong>
                 </div>
                 <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p>平均速率</p>
+                  <p>{{ L("平均速率", "Avg Speed") }}</p>
                   <strong class="mt-1 block text-sm text-slate-800">{{ formatSpeed(item.row.download_mbps) }}</strong>
                 </div>
                 <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p>最高速率</p>
+                  <p>{{ L("最高速率", "Max Speed") }}</p>
                   <strong class="mt-1 block text-sm text-slate-800">{{ formatSpeed(item.row.max_download_mbps) }}</strong>
                 </div>
               </div>
 
               <button type="button" class="ui-button ui-button-secondary mt-4 h-11 w-full" :disabled="loading || !canRerunTask" @click="$emit('rerun-address', item.row.address)">
                 <PhRocketLaunch size="16" />
-                单条重测
+                {{ L("单条重测", "Rerun Single IP") }}
               </button>
             </article>
           </div>
@@ -846,7 +855,7 @@ watch(
 
       <button v-if="(resultsTotalCount || 0) > resultRows.length" type="button" class="ui-button ui-button-ghost w-full px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
         <PhArrowsClockwise size="14" />
-        {{ resultsLoading ? "加载中" : `继续加载 (${resultRows.length}/${resultsTotalCount})` }}
+        {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: resultRows.length, total: resultsTotalCount || 0 }) }}
       </button>
     </div>
   </section>

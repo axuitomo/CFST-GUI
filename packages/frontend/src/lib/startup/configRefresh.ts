@@ -2,6 +2,7 @@
 import type { Ref } from "vue";
 import { loadConfig, normalizeConfigSnapshot, type StorageStatus, type TaskTone } from "../bridge";
 import { asRecord, asString } from "../app/valueCoerce";
+import { L } from "../i18n";
 
 export interface ConfigRefreshDeps {
   loading: Ref<boolean>;
@@ -60,13 +61,13 @@ export async function refreshConfig(deps: ConfigRefreshDeps) {
     configPath.value = asString(data.configPath || data.config_path || configPath.value);
 
     if (!result.ok) {
-      const failureMessage = result.message || "读取配置失败。";
+      const failureMessage = result.message || L("读取配置失败。", "Failed to load configuration.");
       setStatus({
         detail: statusDetailWithStorage(failureMessage, storageStatus.value),
-        title: storageStatus.value?.permission_ok === false ? "权限失效" : "读取失败",
+        title: storageStatus.value?.permission_ok === false ? L("权限失效", "Permission Lost") : L("读取失败", "Load Failed"),
         tone: "failed",
       });
-      pushActivity("读取配置失败", failureMessage);
+      pushActivity(L("读取配置失败", "Failed to load configuration"), failureMessage);
       showToast(failureMessage, "error");
       return;
     }
@@ -82,16 +83,16 @@ export async function refreshConfig(deps: ConfigRefreshDeps) {
     await refreshDroppedSources();
     startupTimedOut.value = false;
     configPath.value = asString(data.configPath || data.config_path || configPath.value);
-    const successMessage = result.message || "配置已加载。";
+    const successMessage = result.message || L("配置已加载。", "Configuration loaded.");
     const syncWarning = storageStatus.value?.last_sync_error?.trim() || "";
-    const successDetail = syncWarning ? statusDetailWithStorage(`${successMessage} 但存储状态异常：${syncWarning}`, storageStatus.value) : statusDetailWithStorage(successMessage, storageStatus.value);
+    const successDetail = syncWarning ? statusDetailWithStorage(L(`${successMessage} 但存储状态异常：${syncWarning}`, `${successMessage} Storage warning: ${syncWarning}`), storageStatus.value) : statusDetailWithStorage(successMessage, storageStatus.value);
     setStatus({
       detail: successDetail,
-      title: syncWarning ? "存储状态异常" : "配置已加载",
+      title: syncWarning ? L("存储状态异常", "Storage Warning") : L("配置已加载", "Configuration Loaded"),
       tone: syncWarning ? "warning" : "idle",
     });
-    pushActivity(syncWarning ? "配置已加载（存储状态异常）" : "配置已加载", syncWarning || successMessage || "已读取当前配置快照。");
-    showToast(syncWarning ? `配置已加载，但存储状态异常：${syncWarning}` : successMessage || "配置已加载", syncWarning ? "info" : "success");
+    pushActivity(syncWarning ? L("配置已加载（存储状态异常）", "Configuration loaded (storage warning)") : L("配置已加载", "Configuration loaded"), syncWarning || successMessage || L("已读取当前配置快照。", "Loaded current configuration snapshot."));
+    showToast(syncWarning ? L(`配置已加载，但存储状态异常：${syncWarning}`, `Configuration loaded with storage warning: ${syncWarning}`) : successMessage || L("配置已加载", "Configuration loaded"), syncWarning ? "info" : "success");
   } finally {
     loading.value = false;
   }

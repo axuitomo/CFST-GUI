@@ -12,14 +12,19 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/jsoncompat"
 )
 
 func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 	switch command {
 	case "config.load":
-		if _, err := decodeCommandPayload[struct{}](payloadJSON); err != nil {
+		payload, err := decodeCommandObject(payloadJSON)
+		if err != nil {
 			return NewCommandResult("COMMAND_PAYLOAD_INVALID", nil, err.Error(), false, nil, nil)
+		}
+		if sysLocale := strings.TrimSpace(stringValue(firstNonNil(payload["system_locale"], payload["systemLocale"]), "")); sysLocale != "" {
+			i18n.SetSystemLocaleOverride(sysLocale)
 		}
 		loaded, err := s.LoadConfig()
 		if err != nil {
@@ -29,9 +34,10 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 			}
 			return NewCommandResult("CONFIG_READ_FAILED", nil, err.Error(), false, nil, nil)
 		}
+		i18n.ApplySnapshotLanguage(loaded.Snapshot)
 		warnings := make([]string, 0)
 		if loaded.CompatInfo.IgnoredTrailingContent {
-			warnings = append(warnings, "检测到配置文件尾部存在残留内容，已自动忽略。建议重新保存配置。")
+			warnings = append(warnings, i18n.Text("检测到配置文件尾部存在残留内容，已自动忽略。建议重新保存配置。", "Trailing content was found in the config file and ignored. Please re-save your configuration."))
 		}
 		warnings = append(warnings, s.configSnapshotWarnings(loaded.Snapshot)...)
 		profiles := s.LoadSourceProfiles()
@@ -51,9 +57,9 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 			"source_profiles": profiles.Data,
 			"storage":         s.archiveStorageState(),
 		}
-		code, message := "CONFIG_READ_OK", "配置已加载。"
+		code, message := "CONFIG_READ_OK", i18n.Text("配置已加载。", "Configuration loaded.")
 		if !loaded.Existed {
-			code, message = "CONFIG_READY", "配置文件尚未创建，已加载默认配置。"
+			code, message = "CONFIG_READY", i18n.Text("配置文件尚未创建，已加载默认配置。", "Config file not found; default configuration loaded.")
 		}
 		return NewCommandResult(code, data, message, true, nil, warnings)
 	case "config.save":
@@ -61,16 +67,20 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		if err != nil {
 			return NewCommandResult("CONFIG_INVALID", nil, err.Error(), false, nil, nil)
 		}
+		if sysLocale := strings.TrimSpace(stringValue(firstNonNil(payload["system_locale"], payload["systemLocale"]), "")); sysLocale != "" {
+			i18n.SetSystemLocaleOverride(sysLocale)
+		}
 		snapshot := mapValue(firstNonNil(payload["config_snapshot"], payload["configSnapshot"]))
 		if len(snapshot) == 0 {
-			return NewCommandResult("CONFIG_INVALID", nil, "缺少 config_snapshot。", false, nil, nil)
+			return NewCommandResult("CONFIG_INVALID", nil, i18n.Text("缺少 config_snapshot。", "Missing config_snapshot."), false, nil, nil)
 		}
 		snapshot, err = s.SaveConfig(snapshot)
 		if err != nil {
 			return NewCommandResult("CONFIG_WRITE_FAILED", nil, err.Error(), false, nil, nil)
 		}
+		i18n.ApplySnapshotLanguage(snapshot)
 		if err := s.DiscardDraft(); err != nil {
-			return NewCommandResult("CONFIG_WRITE_FAILED", nil, fmt.Sprintf("配置已保存，但清理草稿失败：%v", err), false, nil, nil)
+			return NewCommandResult("CONFIG_WRITE_FAILED", nil, i18n.Textf("配置已保存，但清理草稿失败：%v", "Configuration saved, but failed to discard draft: %v", err), false, nil, nil)
 		}
 		profiles := s.readSourceProfiles()
 		warnings := s.configSnapshotWarnings(snapshot)
@@ -79,7 +89,7 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		}
 		schedulerStatus, schedulerErr := s.RefreshSchedulerStatus(snapshot)
 		if schedulerErr != nil {
-			warnings = append(warnings, fmt.Sprintf("刷新定时任务状态失败：%v", schedulerErr))
+			warnings = append(warnings, i18n.Textf("刷新定时任务状态失败：%v", "Failed to refresh scheduler status: %v", schedulerErr))
 		}
 		s.mu.RLock()
 		savedHook := s.options.ConfigSavedHook
@@ -94,7 +104,7 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 			"scheduler_status": schedulerStatus,
 			"source_profiles":  profiles.Data,
 			"storage":          s.archiveStorageState(),
-		}, "配置已保存。", true, nil, warnings)
+		}, i18n.Text("配置已保存。", "Configuration saved."), true, nil, warnings)
 	default:
 		return NewCommandResult("COMMAND_UNKNOWN", nil, fmt.Sprintf("unknown command: %s", strings.TrimSpace(command)), false, nil, nil)
 	}

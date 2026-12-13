@@ -1,18 +1,28 @@
 import type { TaskTone } from "../bridge/types";
+import { L } from "../i18n";
 
 export type TaskActionKind = "cancel" | "pause" | "rerun" | "resume" | "start";
 
 /**
  * 动作词只在这里出现一次。
  * verb 用于句子和移动端按钮（"正在终止任务"、"终止"），button 用于桌面按钮（"终止任务"）。
- * 之前三个视图各写各的，同一次操作因此有了"启动 / 开始 / 启动任务"三种说法。
  */
 export const taskActionLabels: Record<TaskActionKind, { button: string; verb: string }> = {
-  start: { button: "启动任务", verb: "启动" },
-  pause: { button: "暂停任务", verb: "暂停" },
-  cancel: { button: "终止任务", verb: "终止" },
-  resume: { button: "继续任务", verb: "继续" },
-  rerun: { button: "重测", verb: "重测" },
+  get start() {
+    return { button: L("启动任务", "Start Task"), verb: L("启动", "Start") };
+  },
+  get pause() {
+    return { button: L("暂停任务", "Pause Task"), verb: L("暂停", "Pause") };
+  },
+  get cancel() {
+    return { button: L("终止任务", "Stop Task"), verb: L("终止", "Stop") };
+  },
+  get resume() {
+    return { button: L("继续任务", "Resume Task"), verb: L("继续", "Resume") };
+  },
+  get rerun() {
+    return { button: L("重测", "Rerun"), verb: L("重测", "Rerun") };
+  },
 };
 
 export function taskActionLabel(kind: TaskActionKind) {
@@ -24,16 +34,36 @@ export function taskActionLabel(kind: TaskActionKind) {
  * "部分完成"和"已完成"两种结论。
  */
 export const taskToneLabels: Record<TaskTone, string> = {
-  cancelled: "已终止",
-  completed: "已完成",
-  cooling: "冷却中",
-  failed: "失败",
-  idle: "就绪",
-  no_results: "无结果",
-  partial: "部分完成",
-  preparing: "准备中",
-  running: "运行中",
-  warning: "警告",
+  get cancelled() {
+    return L("已终止", "Stopped");
+  },
+  get completed() {
+    return L("已完成", "Completed");
+  },
+  get cooling() {
+    return L("冷却中", "Cooling down");
+  },
+  get failed() {
+    return L("失败", "Failed");
+  },
+  get idle() {
+    return L("就绪", "Ready");
+  },
+  get no_results() {
+    return L("无结果", "No results");
+  },
+  get partial() {
+    return L("部分完成", "Partial");
+  },
+  get preparing() {
+    return L("准备中", "Preparing");
+  },
+  get running() {
+    return L("运行中", "Running");
+  },
+  get warning() {
+    return L("警告", "Warning");
+  },
 };
 
 export function taskToneLabel(tone: TaskTone) {
@@ -67,68 +97,65 @@ export function taskStatusLabel(status: string | null | undefined) {
   return tone ? taskToneLabels[tone] : raw;
 }
 
-const stageLabels: Record<string, string> = {
-  completed: "已完成",
-  failed: "失败",
-  pending: "待处理",
-  stage0_mcis: "MICS 抽样",
-  stage0_pool: "IP 池",
-  stage1_tcp: "TCP 延迟",
-  stage2_head: "追踪探测",
-  stage2_trace: "追踪探测",
-  stage3_get: "文件测速",
-};
-
 export function taskStageLabel(stage: string | null | undefined) {
   const raw = (stage || "").trim();
   if (!raw) {
     return "-";
   }
-  return stageLabels[raw] || raw;
+  const labels: Record<string, string> = {
+    completed: L("已完成", "Completed"),
+    failed: L("失败", "Failed"),
+    pending: L("待处理", "Pending"),
+    stage0_mcis: L("MICS 抽样", "MCIS Sampling"),
+    stage0_pool: L("IP 池", "IP Pool"),
+    stage1_tcp: L("TCP 延迟", "TCP Latency"),
+    stage2_head: L("追踪探测", "Trace Probe"),
+    stage2_trace: L("追踪探测", "Trace Probe"),
+    stage3_get: L("文件测速", "Download Speed"),
+  };
+  return labels[raw] || raw;
 }
-
-const sessionLabels: Record<string, string> = {
-  active_runtime: "运行中",
-  paused_runtime: "已暂停",
-  persisted_only: "仅恢复快照",
-};
 
 export function taskSessionLabel(session: string | null | undefined) {
   const raw = (session || "").trim();
   if (!raw) {
     return "-";
   }
-  return sessionLabels[raw] || raw;
+  const labels: Record<string, string> = {
+    active_runtime: L("运行中", "Running"),
+    paused_runtime: L("已暂停", "Paused"),
+    persisted_only: L("仅恢复快照", "Snapshot Only"),
+  };
+  return labels[raw] || raw;
 }
 
-const coolingReasonLabels: Record<string, string> = {
-  "cancel requested": "取消请求",
-  cancel_requested: "取消请求",
-  "pause requested": "暂停请求",
-  pause_requested: "暂停请求",
-};
-
-export function coolingReasonLabel(reason: string | null | undefined, fallback = "冷却中") {
+export function coolingReasonLabel(reason: string | null | undefined, fallback = L("冷却中", "Cooling down")) {
   const trimmed = (reason || "").trim();
   if (!trimmed) {
     return fallback;
   }
-  return coolingReasonLabels[trimmed.toLowerCase()] || trimmed;
+  const labels: Record<string, string> = {
+    "cancel requested": L("取消请求", "Stop requested"),
+    cancel_requested: L("取消请求", "Stop requested"),
+    "pause requested": L("暂停请求", "Pause requested"),
+    pause_requested: L("暂停请求", "Pause requested"),
+  };
+  return labels[trimmed.toLowerCase()] || trimmed;
 }
 
 // 探测过程轨迹的 stage 标题：与 taskStageLabel 是两套展示口径（措辞不同），各自独立。
 export function stageTitle(stage: string) {
   const labels: Record<string, string> = {
-    stage0_pool: "IP池",
-    stage0_mcis: "MICS 抽样",
-    stage1_tcp: "第一阶段",
-    stage2_head: "第二阶段",
-    stage2_trace: "第二阶段",
-    stage3_get: "第三阶段",
-    post_probe_push: "自动推送",
+    stage0_pool: L("IP池", "IP Pool"),
+    stage0_mcis: L("MICS 抽样", "MCIS Sampling"),
+    stage1_tcp: L("第一阶段", "Stage 1"),
+    stage2_head: L("第二阶段", "Stage 2"),
+    stage2_trace: L("第二阶段", "Stage 2"),
+    stage3_get: L("第三阶段", "Stage 3"),
+    post_probe_push: L("自动推送", "Auto Push"),
   };
 
-  return labels[stage] || stage || "探测";
+  return labels[stage] || stage || L("探测", "Probe");
 }
 
 function summaryCount(source: Record<string, unknown>, key: string) {
@@ -139,14 +166,14 @@ function summaryCount(source: Record<string, unknown>, key: string) {
 function summaryDurationLabel(durationMS: number) {
   const seconds = Math.max(0, Math.round(durationMS / 1000));
   if (seconds < 60) {
-    return `${seconds} 秒`;
+    return L(`${seconds} 秒`, `${seconds}s`);
   }
   const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes} 分 ${seconds % 60} 秒` : `${Math.floor(minutes / 60)} 时 ${minutes % 60} 分`;
+  return minutes < 60 ? L(`${minutes} 分 ${seconds % 60} 秒`, `${minutes}m ${seconds % 60}s`) : L(`${Math.floor(minutes / 60)} 时 ${minutes % 60} 分`, `${Math.floor(minutes / 60)}h ${minutes % 60}m`);
 }
 
 /**
- * 阶段汇总文案：后端把淘汰原因翻译成中文（reasons[].label）后下发，
+ * 阶段汇总文案：后端把淘汰原因翻译后下发（reasons[].label），
  * 这里只负责排版，保证进程面板与状态行说的是同一句话。
  */
 export function stageSummaryDetail(payload: Record<string, unknown>) {
@@ -167,18 +194,20 @@ export function stageSummaryDetail(payload: Record<string, unknown>) {
     })
     .filter(Boolean);
   // 一行放不下所有原因:只列前四项,其余用「等 N 项」表示还有内容。
-  const reasonText = reasonEntries.slice(0, 4).join("、") + (reasonEntries.length > 4 ? ` 等 ${reasonEntries.length} 项` : "");
+  const sep = L("、", ", ");
+  const moreSuffix = reasonEntries.length > 4 ? L(` 等 ${reasonEntries.length} 项`, ` +${reasonEntries.length - 4} more`) : "";
+  const reasonText = reasonEntries.slice(0, 4).join(sep) + moreSuffix;
   const durationMS = Number(payload.duration_ms ?? payload.durationMS);
 
-  let line = `输入 ${input || "-"} → 通过 ${passed} / 淘汰 ${failed}`;
+  let line = L(`输入 ${input || "-"} → 通过 ${passed} / 淘汰 ${failed}`, `In ${input || "-"} → Pass ${passed} / Drop ${failed}`);
   if (skipped > 0) {
-    line += ` / 未测 ${skipped}`;
+    line += L(` / 未测 ${skipped}`, ` / Skipped ${skipped}`);
   }
   if (reasonText) {
-    line += `（${reasonText}）`;
+    line += L(`（${reasonText}）`, ` (${reasonText})`);
   }
   if (Number.isFinite(durationMS) && durationMS > 0) {
-    line += `，耗时 ${summaryDurationLabel(durationMS)}`;
+    line += L(`，耗时 ${summaryDurationLabel(durationMS)}`, `, took ${summaryDurationLabel(durationMS)}`);
   }
   return line;
 }

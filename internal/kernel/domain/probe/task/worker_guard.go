@@ -2,8 +2,9 @@ package task
 
 import (
 	"context"
-	"fmt"
 	"runtime/pprof"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // recoverWorkerPanic 兜住单个探测 worker goroutine 的 panic。
@@ -26,7 +27,7 @@ func (e *Engine) recordWorkerPanic(stage, ip, reason string, recovered any) {
 	e.debugEvent("probe.failed", map[string]any{
 		"ip":      ip,
 		"level":   "error",
-		"message": fmt.Sprintf("%s worker 异常退出：%v", stage, recovered),
+		"message": i18n.Textf("%s worker 异常退出：%v", "%s worker exited unexpectedly: %v", stage, recovered),
 		"reason":  reason,
 		"stage":   stage,
 	})

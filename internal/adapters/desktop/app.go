@@ -15,6 +15,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type App struct {
@@ -24,12 +25,16 @@ type App struct {
 	trayStopOnce  sync.Once
 	trayMu        sync.Mutex
 	trayAvailable bool
+	trayMenus     any
 	quitting      bool
 }
 
 func NewApp() *App {
 	app := &App{}
 	app.host = host.NewHost(host.Options{
+		OnConfigSaved: func(map[string]any) {
+			app.refreshTrayLanguage()
+		},
 		OnEmitEvent:       app.emitProbeEvent,
 		OnQuitAfterUpdate: app.scheduleQuitAfterUpdate,
 		StartupSources:    host.TakeStartupDroppedSources(),
@@ -77,18 +82,18 @@ func (a *App) scheduleQuitAfterUpdate() {
 
 func (a *App) ShowMainWindow() appcore.CommandResult {
 	if a.ctx == nil {
-		return appcore.NewCommandResult("WINDOW_UNAVAILABLE", nil, "主窗口尚未初始化。", false, nil, nil)
+		return appcore.NewCommandResult("WINDOW_UNAVAILABLE", nil, i18n.Text("主窗口尚未初始化。", "Main window is not initialized yet."), false, nil, nil)
 	}
 	wailsruntime.WindowShow(a.ctx)
-	return appcore.NewCommandResult("WINDOW_SHOWN", nil, "主界面已打开。", true, nil, nil)
+	return appcore.NewCommandResult("WINDOW_SHOWN", nil, i18n.Text("主界面已打开。", "Main window opened."), true, nil, nil)
 }
 
 func (a *App) HideMainWindow() appcore.CommandResult {
 	if a.ctx == nil {
-		return appcore.NewCommandResult("WINDOW_UNAVAILABLE", nil, "主窗口尚未初始化。", false, nil, nil)
+		return appcore.NewCommandResult("WINDOW_UNAVAILABLE", nil, i18n.Text("主窗口尚未初始化。", "Main window is not initialized yet."), false, nil, nil)
 	}
 	wailsruntime.WindowHide(a.ctx)
-	return appcore.NewCommandResult("WINDOW_HIDDEN", nil, "主界面已隐藏。", true, nil, nil)
+	return appcore.NewCommandResult("WINDOW_HIDDEN", nil, i18n.Text("主界面已隐藏。", "Main window hidden."), true, nil, nil)
 }
 
 func (a *App) QuitApplication() appcore.CommandResult {
@@ -96,7 +101,7 @@ func (a *App) QuitApplication() appcore.CommandResult {
 	if a.ctx != nil {
 		wailsruntime.Quit(a.ctx)
 	}
-	return appcore.NewCommandResult("APP_QUIT_REQUESTED", nil, "已请求关闭软件。", true, nil, nil)
+	return appcore.NewCommandResult("APP_QUIT_REQUESTED", nil, i18n.Text("已请求关闭软件。", "Quit requested."), true, nil, nil)
 }
 
 func (a *App) OpenPath(targetPath string) error {
@@ -133,13 +138,13 @@ func (a *App) OpenLogDirectory(payload map[string]any) appcore.CommandResult {
 	return appcore.NewCommandResult("LOG_DIRECTORY_OPENED", map[string]any{
 		"directory": logDir,
 		"path":      logDir,
-	}, "日志目录已打开。", true, nil, nil)
+	}, i18n.Text("日志目录已打开。", "Log directory opened."), true, nil, nil)
 
 }
 
 func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 	if a.ctx == nil {
-		return appcore.NewCommandResult("PATH_DIALOG_UNAVAILABLE", nil, "系统文件选择器尚未初始化。", false, nil, nil)
+		return appcore.NewCommandResult("PATH_DIALOG_UNAVAILABLE", nil, i18n.Text("系统文件选择器尚未初始化。", "System file picker is not initialized yet."), false, nil, nil)
 	}
 
 	mode := host.NormalizePathSelectionMode(configvalue.String(configvalue.FirstNonNil(payload["mode"], payload["kind"]), ""))
@@ -159,13 +164,13 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 	if mode == "storage_dir" {
 		data["path"] = host.StorageRoot()
 		data["directory"] = host.StorageRoot()
-		return appcore.NewCommandResult("PATH_SELECTION_DEPRECATED", data, "当前版本不再支持自定义储存目录，已固定使用应用数据目录。", true, nil, nil)
+		return appcore.NewCommandResult("PATH_SELECTION_DEPRECATED", data, i18n.Text("当前版本不再支持自定义储存目录，已固定使用应用数据目录。", "Custom storage directory is no longer supported; the app data directory is used."), true, nil, nil)
 	}
 
 	switch mode {
 	case "export_target", "export_dir", "directory":
 		if title == "" {
-			title = "选择导出目录"
+			title = i18n.Text("选择导出目录", "Select Export Directory")
 		}
 		selected, err := wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
 			Title:            title,
@@ -175,29 +180,29 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 			return appcore.NewCommandResult("PATH_SELECTION_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		if strings.TrimSpace(selected) == "" {
-			return cancel("已取消选择导出目录。")
+			return cancel(i18n.Text("已取消选择导出目录。", "Export directory selection canceled."))
 		}
 		data["path"] = selected
 		data["directory"] = selected
-		return appcore.NewCommandResult("PATH_SELECTED", data, "已选择导出目录。", true, nil, nil)
+		return appcore.NewCommandResult("PATH_SELECTED", data, i18n.Text("已选择导出目录。", "Export directory selected."), true, nil, nil)
 
 	case "config_import", "import_config", "config_archive_import":
 		if title == "" {
 			if mode == "config_archive_import" {
-				title = "加载配置压缩包"
+				title = i18n.Text("加载配置压缩包", "Load Config Archive")
 			} else {
-				title = "导入配置文件"
+				title = i18n.Text("导入配置文件", "Import Config File")
 			}
 		}
 		filters := []wailsruntime.FileFilter{
-			{DisplayName: "JSON 配置文件 (*.json)", Pattern: "*.json"},
-			{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+			{DisplayName: i18n.Text("JSON 配置文件 (*.json)", "JSON Config Files (*.json)"), Pattern: "*.json"},
+			{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 		}
 		if mode == "config_archive_import" {
 			filters = []wailsruntime.FileFilter{
-				{DisplayName: "配置压缩包 (*.zip)", Pattern: "*.zip"},
-				{DisplayName: "JSON 配置文件 (*.json)", Pattern: "*.json"},
-				{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+				{DisplayName: i18n.Text("配置压缩包 (*.zip)", "Config Archives (*.zip)"), Pattern: "*.zip"},
+				{DisplayName: i18n.Text("JSON 配置文件 (*.json)", "JSON Config Files (*.json)"), Pattern: "*.json"},
+				{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 			}
 		}
 		selected, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
@@ -209,7 +214,7 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 			return appcore.NewCommandResult("PATH_SELECTION_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		if strings.TrimSpace(selected) == "" {
-			return cancel("已取消导入配置。")
+			return cancel(i18n.Text("已取消导入配置。", "Config import canceled."))
 		}
 		raw, err := os.ReadFile(selected)
 		if err != nil {
@@ -217,17 +222,17 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 		}
 		data["path"] = selected
 		if mode == "config_archive_import" {
-			return appcore.NewCommandResult("PATH_SELECTED", data, "已选择配置压缩包。", true, nil, nil)
+			return appcore.NewCommandResult("PATH_SELECTED", data, i18n.Text("已选择配置压缩包。", "Config archive selected."), true, nil, nil)
 		}
 		data["content"] = string(raw)
-		return appcore.NewCommandResult("PATH_SELECTED", data, "已读取配置文件。", true, nil, nil)
+		return appcore.NewCommandResult("PATH_SELECTED", data, i18n.Text("已读取配置文件。", "Config file loaded."), true, nil, nil)
 
 	case "export_file", "save_file", "config_export", "config_archive_export":
 		if title == "" {
 			if mode == "config_export" || mode == "config_archive_export" {
-				title = "导出配置文件"
+				title = i18n.Text("导出配置文件", "Export Config File")
 			} else {
-				title = "选择导出文件"
+				title = i18n.Text("选择导出文件", "Select Export File")
 			}
 		}
 		if defaultFileName == "" {
@@ -241,19 +246,19 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 			}
 		}
 		filters := []wailsruntime.FileFilter{
-			{DisplayName: "CSV 文件 (*.csv)", Pattern: "*.csv"},
-			{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+			{DisplayName: i18n.Text("CSV 文件 (*.csv)", "CSV Files (*.csv)"), Pattern: "*.csv"},
+			{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 		}
 		switch mode {
 		case "config_export":
 			filters = []wailsruntime.FileFilter{
-				{DisplayName: "JSON 配置文件 (*.json)", Pattern: "*.json"},
-				{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+				{DisplayName: i18n.Text("JSON 配置文件 (*.json)", "JSON Config Files (*.json)"), Pattern: "*.json"},
+				{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 			}
 		case "config_archive_export":
 			filters = []wailsruntime.FileFilter{
-				{DisplayName: "配置压缩包 (*.zip)", Pattern: "*.zip"},
-				{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+				{DisplayName: i18n.Text("配置压缩包 (*.zip)", "Config Archives (*.zip)"), Pattern: "*.zip"},
+				{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 			}
 		}
 		selected, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
@@ -266,32 +271,32 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 			return appcore.NewCommandResult("PATH_SELECTION_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		if strings.TrimSpace(selected) == "" {
-			return cancel("已取消选择导出文件。")
+			return cancel(i18n.Text("已取消选择导出文件。", "Export file selection canceled."))
 		}
 		data["path"] = selected
 		data["directory"] = filepath.Dir(selected)
 		data["file_name"] = filepath.Base(selected)
-		return appcore.NewCommandResult("PATH_SELECTED", data, "已选择导出文件。", true, nil, nil)
+		return appcore.NewCommandResult("PATH_SELECTED", data, i18n.Text("已选择导出文件。", "Export file selected."), true, nil, nil)
 
 	default:
 		if title == "" {
-			title = "选择输入源文件"
+			title = i18n.Text("选择输入源文件", "Select Source File")
 		}
 		selected, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 			Title:            title,
 			DefaultDirectory: defaultDir,
 			Filters: []wailsruntime.FileFilter{
-				{DisplayName: "文本/CSV 文件 (*.txt, *.csv)", Pattern: "*.txt;*.csv"},
-				{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+				{DisplayName: i18n.Text("文本/CSV 文件 (*.txt, *.csv)", "Text/CSV Files (*.txt, *.csv)"), Pattern: "*.txt;*.csv"},
+				{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 			},
 		})
 		if err != nil {
 			return appcore.NewCommandResult("PATH_SELECTION_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		if strings.TrimSpace(selected) == "" {
-			return cancel("已取消选择输入源文件。")
+			return cancel(i18n.Text("已取消选择输入源文件。", "Source file selection canceled."))
 		}
 		data["path"] = selected
-		return appcore.NewCommandResult("PATH_SELECTED", data, "已选择输入源文件。", true, nil, nil)
+		return appcore.NewCommandResult("PATH_SELECTED", data, i18n.Text("已选择输入源文件。", "Source file selected."), true, nil, nil)
 	}
 }

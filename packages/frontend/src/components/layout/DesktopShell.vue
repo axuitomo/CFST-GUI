@@ -3,6 +3,7 @@ import type { Component } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { PhCaretLeft, PhCaretRight, PhDatabase, PhGear, PhGlobeHemisphereWest, PhMinus, PhSquaresFour, PhSquare, PhTable, PhX } from "@phosphor-icons/vue";
 import { getDesktopWindowControls, onBridgeRuntimeReady } from "../../lib/bridge";
+import { L } from "../../lib/i18n";
 import SaveStatus from "../ui/SaveStatus.vue";
 import type { ViewName } from "../../lib/app/types";
 
@@ -138,13 +139,20 @@ function closeWindow() {
           <img src="/favicon.png" alt="" class="h-6 w-6 shrink-0 rounded-md" :class="sidebarCollapsed ? '' : 'mr-2.5'" />
           <span v-if="!sidebarCollapsed" class="truncate text-base font-bold tracking-wide text-white">CFST-GUI</span>
         </div>
-        <button type="button" class="desktop-sidebar-toggle desktop-no-drag" :class="sidebarCollapsed ? 'absolute right-1' : ''" :aria-label="sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'" :title="sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'" @click="toggleSidebarCollapsed">
+        <button
+          type="button"
+          class="desktop-sidebar-toggle desktop-no-drag"
+          :class="sidebarCollapsed ? 'absolute right-1' : ''"
+          :aria-label="sidebarCollapsed ? L('展开侧边栏', 'Expand sidebar') : L('折叠侧边栏', 'Collapse sidebar')"
+          :title="sidebarCollapsed ? L('展开侧边栏', 'Expand sidebar') : L('折叠侧边栏', 'Collapse sidebar')"
+          @click="toggleSidebarCollapsed"
+        >
           <PhCaretRight v-if="sidebarCollapsed" size="17" weight="bold" />
           <PhCaretLeft v-else size="17" weight="bold" />
         </button>
       </div>
 
-      <nav class="desktop-nav-scroll flex-1 space-y-1 overflow-y-auto px-2.5 py-4" aria-label="Desktop sections">
+      <nav class="desktop-nav-scroll flex-1 space-y-1 overflow-y-auto px-2.5 py-4" :aria-label="L('桌面导航', 'Desktop sections')">
         <button
           v-for="view in views"
           :key="view.id"
@@ -164,14 +172,14 @@ function closeWindow() {
 
       <div class="border-t border-slate-800 px-3 py-3 text-xs">
         <div v-if="sidebarCollapsed" class="flex items-center justify-center">
-          <span class="truncate text-[11px] font-semibold text-slate-500" :title="`桌面版 ${appVersionLabel}`">{{ appVersionLabel }}</span>
+          <span class="truncate text-[11px] font-semibold text-slate-500" :title="L('桌面版 {ver}', 'Desktop {ver}', { ver: appVersionLabel })">{{ appVersionLabel }}</span>
         </div>
         <div v-else class="flex items-center justify-between">
           <div class="flex items-center" :class="sidebarCollapsed ? 'justify-center' : ''">
             <span class="mr-2 h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
-            <span>服务已连接</span>
+            <span>{{ L("服务已连接", "Connected") }}</span>
           </div>
-          <span class="shrink-0 text-xs text-slate-500">桌面版 {{ appVersionLabel }}</span>
+          <span class="shrink-0 text-xs text-slate-500">{{ L("桌面版 {ver}", "Desktop {ver}", { ver: appVersionLabel }) }}</span>
         </div>
       </div>
     </aside>
@@ -187,13 +195,13 @@ function closeWindow() {
             <SaveStatus :state="saveState" />
           </div>
           <div v-if="showWindowControls" class="desktop-no-drag flex items-center gap-1.5">
-            <button type="button" class="desktop-window-control" aria-label="最小化" title="最小化" @click="minimiseWindow">
+            <button type="button" class="desktop-window-control" :aria-label="L('最小化', 'Minimize')" :title="L('最小化', 'Minimize')" @click="minimiseWindow">
               <PhMinus size="22" weight="bold" />
             </button>
-            <button type="button" class="desktop-window-control" aria-label="切换窗口大小" title="切换窗口大小" @click="toggleMaximiseWindow">
+            <button type="button" class="desktop-window-control" :aria-label="L('切换窗口大小', 'Maximize / Restore')" :title="L('切换窗口大小', 'Maximize / Restore')" @click="toggleMaximiseWindow">
               <PhSquare size="19" weight="bold" />
             </button>
-            <button type="button" class="desktop-window-control" aria-label="关闭" title="关闭" @click="closeWindow">
+            <button type="button" class="desktop-window-control" :aria-label="L('关闭', 'Close')" :title="L('关闭', 'Close')" @click="closeWindow">
               <PhX size="22" weight="bold" />
             </button>
           </div>

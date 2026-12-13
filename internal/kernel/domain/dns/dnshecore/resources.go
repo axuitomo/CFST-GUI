@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // ListSubdomains reads every subdomain available to the API key.
@@ -44,7 +46,7 @@ func (c *Client) ListSubdomains(ctx context.Context) ([]Subdomain, error) {
 // GetSubdomain reads one subdomain by its module ID.
 func (c *Client) GetSubdomain(ctx context.Context, id int) (Subdomain, error) {
 	if id <= 0 {
-		return Subdomain{}, errors.New("缺少 DNSHE 子域 ID")
+		return Subdomain{}, errors.New(i18n.Text("缺少 DNSHE 子域 ID", "Missing DNSHE subdomain ID"))
 	}
 	query := url.Values{}
 	query.Set("m", moduleName)
@@ -57,7 +59,7 @@ func (c *Client) GetSubdomain(ctx context.Context, id int) (Subdomain, error) {
 	}
 	item := response.Subdomain
 	if item.ID == 0 {
-		return Subdomain{}, fmt.Errorf("DNSHE 未返回子域 %d 的信息", id)
+		return Subdomain{}, errors.New(i18n.Textf("DNSHE 未返回子域 %d 的信息", "DNSHE did not return details for subdomain %d", id))
 	}
 	return Subdomain{
 		ID:         item.ID,
@@ -73,7 +75,7 @@ func (c *Client) GetSubdomain(ctx context.Context, id int) (Subdomain, error) {
 func (c *Client) ResolveSubdomain(ctx context.Context, fullDomain string) (Subdomain, error) {
 	fullDomain = normalizeDomain(fullDomain)
 	if fullDomain == "" {
-		return Subdomain{}, errors.New("缺少 DNSHE 域名")
+		return Subdomain{}, errors.New(i18n.Text("缺少 DNSHE 域名", "Missing DNSHE domain name"))
 	}
 	items, err := c.ListSubdomains(ctx)
 	if err != nil {
@@ -93,7 +95,7 @@ func (c *Client) ResolveSubdomain(ctx context.Context, fullDomain string) (Subdo
 		}
 	}
 	if best.ID == 0 {
-		return Subdomain{}, fmt.Errorf("DNSHE 账号下找不到与 %s 匹配的子域名，请先在自由域名管理中注册", fullDomain)
+		return Subdomain{}, errors.New(i18n.Textf("DNSHE 账号下找不到与 %s 匹配的子域名，请先在自由域名管理中注册", "No subdomain matching %s was found in the DNSHE account; register it in free domain management first", fullDomain))
 	}
 	return best, nil
 }
@@ -104,7 +106,7 @@ func (c *Client) ResolveSubdomain(ctx context.Context, fullDomain string) (Subdo
 func (c *Client) ResolveSubdomainByName(ctx context.Context, value string) (Subdomain, error) {
 	normalized := normalizeDomain(value)
 	if normalized == "" {
-		return Subdomain{}, errors.New("缺少 DNSHE 子域名")
+		return Subdomain{}, errors.New(i18n.Text("缺少 DNSHE 子域名", "Missing DNSHE subdomain"))
 	}
 	items, err := c.ListSubdomains(ctx)
 	if err != nil {
@@ -135,7 +137,7 @@ func (c *Client) ResolveSubdomainByName(ctx context.Context, value string) (Subd
 			fullDomains = append(fullDomains, item.FullDomain)
 		}
 		slices.Sort(fullDomains)
-		return Subdomain{}, fmt.Errorf("DNSHE 子域名 %s 对应多个完整域名，请改为填写完整域名：%s", value, strings.Join(fullDomains, ", "))
+		return Subdomain{}, errors.New(i18n.Textf("DNSHE 子域名 %s 对应多个完整域名，请改为填写完整域名：%s", "DNSHE subdomain %s matches multiple full domains; enter the full domain instead: %s", value, strings.Join(fullDomains, ", ")))
 	}
 }
 
@@ -148,7 +150,7 @@ func (c *Client) ResolveSubdomainTarget(ctx context.Context, subdomainValue, rec
 	value := normalizeDomain(subdomainValue)
 	base := normalizeDomain(recordName)
 	if value == "" {
-		return Subdomain{}, "", errors.New("缺少 DNSHE 子域名")
+		return Subdomain{}, "", errors.New(i18n.Text("缺少 DNSHE 子域名", "Missing DNSHE subdomain"))
 	}
 	subdomain, err := c.ResolveSubdomainByName(ctx, value)
 	if err == nil {
@@ -165,7 +167,7 @@ func (c *Client) ResolveSubdomainTarget(ctx context.Context, subdomainValue, rec
 	}
 	subdomain, resolveErr := c.ResolveSubdomain(ctx, target)
 	if resolveErr != nil {
-		return Subdomain{}, "", fmt.Errorf("%w；按完整域名 %s 解析时同样失败：%v", err, target, resolveErr)
+		return Subdomain{}, "", fmt.Errorf("%w: %s: %v", err, i18n.Textf("按完整域名 %s 解析时同样失败", "Also failed resolving full domain %s", target), resolveErr)
 	}
 	return subdomain, target, nil
 }
@@ -215,7 +217,7 @@ func (c *Client) CreateRecord(ctx context.Context, subdomainID int, record Recor
 
 func (c *Client) UpdateRecord(ctx context.Context, record Record) (Record, error) {
 	if strings.TrimSpace(record.ID) == "" && strings.TrimSpace(record.ProviderRecordID) == "" {
-		return Record{}, errors.New("缺少 DNSHE 记录 ID")
+		return Record{}, errors.New(i18n.Text("缺少 DNSHE 记录 ID", "Missing DNSHE record ID"))
 	}
 	body := map[string]any{
 		"name":    record.Name,
@@ -258,7 +260,7 @@ func (c *Client) DeleteRecord(ctx context.Context, record Record) error {
 	} else if record.ProviderRecordID != "" {
 		body["record_id"] = record.ProviderRecordID
 	} else {
-		return errors.New("缺少 DNSHE 记录 ID")
+		return errors.New(i18n.Text("缺少 DNSHE 记录 ID", "Missing DNSHE record ID"))
 	}
 	query := url.Values{}
 	query.Set("m", moduleName)

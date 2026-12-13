@@ -3,7 +3,7 @@
     - text: CFST-GUI
     - button "折叠侧边栏":
       - img
-    - navigation "Desktop sections":
+    - navigation "桌面导航":
       - button "任务看板":
         - img
         - paragraph: 任务看板

@@ -13,6 +13,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func ReadProbeResultRowsFromCSV(path string) ([]contracts.ProbeResultRow, error) {
@@ -26,11 +27,11 @@ func ReadProbeResultRowsFromCSV(path string) ([]contracts.ProbeResultRow, error)
 func QueryProbeResultRowsFromCSV(path string, request contracts.TaskResultsRequest) (contracts.TaskResultsPage, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
-		return contracts.TaskResultsPage{}, errors.New("结果文件路径为空。")
+		return contracts.TaskResultsPage{}, errors.New(i18n.Text("结果文件路径为空。", "Result file path is empty."))
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return contracts.TaskResultsPage{}, fmt.Errorf("读取结果文件失败：%w", err)
+		return contracts.TaskResultsPage{}, fmt.Errorf("%s: %w", i18n.Text("读取结果文件失败", "Failed to read result file"), err)
 	}
 	defer file.Close()
 
@@ -40,13 +41,13 @@ func QueryProbeResultRowsFromCSV(path string, request contracts.TaskResultsReque
 	headerRecord, err := reader.Read()
 	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return contracts.TaskResultsPage{}, errors.New("结果文件为空。")
+			return contracts.TaskResultsPage{}, errors.New(i18n.Text("结果文件为空。", "Result file is empty."))
 		}
-		return contracts.TaskResultsPage{}, fmt.Errorf("解析结果 CSV 失败：%w", err)
+		return contracts.TaskResultsPage{}, fmt.Errorf("%s: %w", i18n.Text("解析结果 CSV 失败", "Failed to parse result CSV"), err)
 	}
 	header := csvHeaderIndex(headerRecord)
 	if len(header) == 0 {
-		return contracts.TaskResultsPage{}, errors.New("结果文件缺少表头。")
+		return contracts.TaskResultsPage{}, errors.New(i18n.Text("结果文件缺少表头。", "Result file is missing a header."))
 	}
 
 	rows := make([]contracts.ProbeResultRow, 0)
@@ -56,7 +57,7 @@ func QueryProbeResultRowsFromCSV(path string, request contracts.TaskResultsReque
 			if errors.Is(readErr, io.EOF) {
 				break
 			}
-			return contracts.TaskResultsPage{}, fmt.Errorf("解析结果 CSV 失败：%w", readErr)
+			return contracts.TaskResultsPage{}, fmt.Errorf("%s: %w", i18n.Text("解析结果 CSV 失败", "Failed to parse result CSV"), readErr)
 		}
 		row, ok := probeResultRowFromCSVRecord(record, header)
 		if !ok {
@@ -65,7 +66,7 @@ func QueryProbeResultRowsFromCSV(path string, request contracts.TaskResultsReque
 		rows = append(rows, row)
 	}
 	if len(rows) == 0 {
-		return contracts.TaskResultsPage{}, errors.New("结果文件没有可读取的结果行。")
+		return contracts.TaskResultsPage{}, errors.New(i18n.Text("结果文件没有可读取的结果行。", "Result file contains no readable result rows."))
 	}
 	page := PageTaskResults(rows, request)
 	page.Found = true
@@ -75,34 +76,34 @@ func QueryProbeResultRowsFromCSV(path string, request contracts.TaskResultsReque
 }
 
 func probeResultRowFromCSVRecord(record []string, header map[string]int) (contracts.ProbeResultRow, bool) {
-	address := strings.TrimSpace(csvField(record, header, "IP 地址", "ip", "address"))
+	address := strings.TrimSpace(csvField(record, header, "IP 地址", "IP Address", "ip", "address"))
 	if address == "" {
 		return contracts.ProbeResultRow{}, false
 	}
-	testPort := csvIntPtr(csvField(record, header, "测速端口", "测试端口", "实际测速端口", "test_port", "testPort"))
+	testPort := csvIntPtr(csvField(record, header, "测速端口", "测试端口", "实际测速端口", "Test Port", "test_port", "testPort"))
 	if host, portStr, err := net.SplitHostPort(address); err == nil && strings.TrimSpace(host) != "" {
 		address = strings.TrimSpace(host)
 		if testPort == nil {
 			testPort = csvIntPtr(portStr)
 		}
 	}
-	downloadSpeed := csvFloatPtr(csvField(record, header, "平均速率(MB/s)", "下载速度(MB/s)", "downloadSpeedMb", "download_mbps"))
-	maxDownloadSpeed := csvFloatPtr(csvField(record, header, "最高速率(MB/s)", "maxDownloadSpeedMb", "max_download_mbps", "maxDownloadMbps"))
+	downloadSpeed := csvFloatPtr(csvField(record, header, "平均速率(MB/s)", "下载速度(MB/s)", "Avg Speed (MB/s)", "downloadSpeedMb", "download_mbps"))
+	maxDownloadSpeed := csvFloatPtr(csvField(record, header, "最高速率(MB/s)", "Peak Speed (MB/s)", "maxDownloadSpeedMb", "max_download_mbps", "maxDownloadMbps"))
 	if maxDownloadSpeed == nil {
 		maxDownloadSpeed = downloadSpeed
 	}
 	return contracts.ProbeResultRow{
 		Address:         address,
-		Colo:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "地区码", "colo"))),
+		Colo:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "地区码", "Region Code", "colo"))),
 		DownloadMbps:    downloadSpeed,
 		ExportStatus:    "exported",
 		StageStatus:     "completed",
 		MaxDownloadMbps: maxDownloadSpeed,
-		Note:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "备注", "note"))),
-		SourcePort:      csvIntPtr(csvField(record, header, "输入源端口", "source_port", "sourcePort")),
-		TCPLatencyMS:    csvFloatPtr(csvField(record, header, "TCP延迟(ms)", "平均延迟", "delayMs", "tcp_latency_ms")),
+		Note:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "备注", "Note", "note"))),
+		SourcePort:      csvIntPtr(csvField(record, header, "输入源端口", "Source Port", "source_port", "sourcePort")),
+		TCPLatencyMS:    csvFloatPtr(csvField(record, header, "TCP延迟(ms)", "平均延迟", "TCP Latency (ms)", "delayMs", "tcp_latency_ms")),
 		TestPort:        testPort,
-		TraceLatencyMS:  csvFloatPtr(csvField(record, header, "追踪延迟(ms)", "traceDelayMs", "trace_latency_ms")),
+		TraceLatencyMS:  csvFloatPtr(csvField(record, header, "追踪延迟(ms)", "Trace Latency (ms)", "traceDelayMs", "trace_latency_ms")),
 	}, true
 }
 

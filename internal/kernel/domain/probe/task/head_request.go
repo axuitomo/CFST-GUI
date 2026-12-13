@@ -13,6 +13,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type traceEndpointResult struct {
@@ -201,7 +202,7 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 			rejectPayload: map[string]any{
 				"error":   err.Error(),
 				"ip":      ip.String(),
-				"message": "追踪请求创建失败，淘汰该 IP。",
+				"message": i18n.Text("追踪请求创建失败，淘汰该 IP。", "Failed to create trace request; IP eliminated."),
 				"reason":  "request_create_failed",
 				"stage":   "stage2_trace",
 				"trace": map[string]any{
@@ -238,7 +239,7 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 			rejectPayload: map[string]any{
 				"error":   err.Error(),
 				"ip":      ip.String(),
-				"message": "追踪请求失败，淘汰该 IP。",
+				"message": i18n.Text("追踪请求失败，淘汰该 IP。", "Trace request failed; IP eliminated."),
 				"reason":  "trace_error",
 				"stage":   "stage2_trace",
 				"trace": map[string]any{
@@ -277,7 +278,7 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 			rejectPayload: map[string]any{
 				"error":   readErr.Error(),
 				"ip":      ip.String(),
-				"message": "追踪响应读取失败，淘汰该 IP。",
+				"message": i18n.Text("追踪响应读取失败，淘汰该 IP。", "Failed to read trace response; IP eliminated."),
 				"reason":  "trace_read_error",
 				"stage":   "stage2_trace",
 				"trace": map[string]any{
@@ -329,7 +330,7 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 			url:        endpoint.url,
 			rejectPayload: map[string]any{
 				"ip":      ip.String(),
-				"message": "追踪请求触发服务端限流，淘汰该 IP。",
+				"message": i18n.Text("追踪请求触发服务端限流，淘汰该 IP。", "Trace request hit server rate limit; IP eliminated."),
 				"reason":  "rate_limited",
 				"stage":   "stage2_trace",
 				"trace": map[string]any{
@@ -363,7 +364,7 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 			url:        endpoint.url,
 			rejectPayload: map[string]any{
 				"ip":      ip.String(),
-				"message": "追踪状态码不匹配，淘汰该 IP。",
+				"message": i18n.Text("追踪状态码不匹配，淘汰该 IP。", "Trace status code mismatch; IP eliminated."),
 				"reason":  "status_mismatch",
 				"stage":   "stage2_trace",
 				"trace": map[string]any{
@@ -408,7 +409,7 @@ func (e *Engine) traceResultForColo(ip *net.IPAddr, delay time.Duration, colo st
 			rejectPayload: map[string]any{
 				"colo":    colo,
 				"ip":      ip.String(),
-				"message": "追踪地区码不匹配输入源 COLO 白名单，淘汰该 IP。",
+				"message": i18n.Text("追踪地区码不匹配输入源 COLO 白名单，淘汰该 IP。", "Trace region code did not match source COLO whitelist; IP eliminated."),
 				"reason":  "source_colo_filter",
 				"stage":   "stage2_trace",
 			},
@@ -432,7 +433,7 @@ func (e *Engine) traceResultForColo(ip *net.IPAddr, delay time.Duration, colo st
 			rejectPayload: map[string]any{
 				"colo":    colo,
 				"ip":      ip.String(),
-				"message": "追踪地区码不匹配，淘汰该 IP。",
+				"message": i18n.Text("追踪地区码不匹配，淘汰该 IP。", "Trace region code mismatch; IP eliminated."),
 				"reason":  "colo_filter",
 				"stage":   "stage2_trace",
 				"trace": map[string]any{

@@ -15,6 +15,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -82,15 +83,15 @@ func SendTelegramUploadNotification(ctx context.Context, snapshot map[string]any
 	client = notificationHTTPClient(client, true)
 	failures := make([]string, 0, 2)
 	if err := SendTelegramMessageToChatIDs(ctx, cfg, TelegramNotificationChatIDs(cfg), UploadNotificationSummaryText(notification), client, apiBaseURL); err != nil {
-		failures = append(failures, "上传结论："+err.Error())
+		failures = append(failures, i18n.Text("上传结论：", "Upload summary: ")+err.Error())
 	}
 	if cfg.IncludeTopN && len(notification.TopEntries) > 0 {
 		if err := SendTelegramMessageToChatIDs(ctx, cfg, TelegramNotificationTopNChatIDs(cfg), UploadNotificationTopNText(notification), client, apiBaseURL); err != nil {
-			failures = append(failures, "Top N："+err.Error())
+			failures = append(failures, "Top N: "+err.Error())
 		}
 	}
 	if len(failures) > 0 {
-		return errors.New(strings.Join(failures, "；"))
+		return errors.New(strings.Join(failures, i18n.Text("；", "; ")))
 	}
 	return nil
 }
@@ -116,7 +117,7 @@ func SendTelegramTestNotification(ctx context.Context, cfg TelegramNotificationC
 	client = notificationHTTPClient(client, true)
 	cfg.BotToken = strings.TrimSpace(cfg.BotToken)
 	if cfg.BotToken == "" || IsMaskedSecret(cfg.BotToken) {
-		return nil, errors.New("Telegram 通知配置不完整")
+		return nil, errors.New(i18n.Text("Telegram 通知配置不完整", "Telegram notification configuration is incomplete."))
 	}
 	receipts, err := telegramNotificationTestReceipts(cfg)
 	if err != nil {
@@ -132,7 +133,7 @@ func SendTelegramTestNotification(ctx context.Context, cfg TelegramNotificationC
 		}
 	}
 	if len(failures) > 0 {
-		return chatIDs, errors.New(strings.Join(failures, "；"))
+		return chatIDs, errors.New(strings.Join(failures, i18n.Text("；", "; ")))
 	}
 	return chatIDs, nil
 }
@@ -146,15 +147,15 @@ func SendTelegramMessageToChatIDs(ctx context.Context, cfg TelegramNotificationC
 	client = notificationHTTPClient(client, true)
 	cfg.BotToken = strings.TrimSpace(cfg.BotToken)
 	if cfg.BotToken == "" || IsMaskedSecret(cfg.BotToken) {
-		return errors.New("Telegram 通知配置不完整")
+		return errors.New(i18n.Text("Telegram 通知配置不完整", "Telegram notification configuration is incomplete."))
 	}
 	chatIDs = dedupeTelegramChatIDs(chatIDs)
 	if len(chatIDs) == 0 {
-		return errors.New("Telegram 通知目标配置不完整")
+		return errors.New(i18n.Text("Telegram 通知目标配置不完整", "Telegram notification target configuration is incomplete."))
 	}
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return errors.New("Telegram 通知内容为空")
+		return errors.New(i18n.Text("Telegram 通知内容为空", "Telegram notification content is empty."))
 	}
 	apiBaseURL = telegramAPIBaseURL(cfg.APIBaseURL, apiBaseURL)
 	failures := make([]string, 0)
@@ -164,7 +165,7 @@ func SendTelegramMessageToChatIDs(ctx context.Context, cfg TelegramNotificationC
 		}
 	}
 	if len(failures) > 0 {
-		return errors.New(strings.Join(failures, "；"))
+		return errors.New(strings.Join(failures, i18n.Text("；", "; ")))
 	}
 	return nil
 }
@@ -230,13 +231,13 @@ func TelegramNotificationTestChatIDs(cfg TelegramNotificationConfig) []string {
 func telegramNotificationTestReceipts(cfg TelegramNotificationConfig) ([]telegramNotificationTestReceipt, error) {
 	uploadChatIDs := TelegramNotificationChatIDs(cfg)
 	if len(uploadChatIDs) == 0 {
-		return nil, errors.New("Telegram 通知目标配置不完整")
+		return nil, errors.New(i18n.Text("Telegram 通知目标配置不完整", "Telegram notification target configuration is incomplete."))
 	}
 	topNChatIDs := []string(nil)
 	if cfg.IncludeTopN {
 		topNChatIDs = TelegramNotificationTopNChatIDs(cfg)
 		if len(topNChatIDs) == 0 {
-			return nil, errors.New("Telegram 通知目标配置不完整")
+			return nil, errors.New(i18n.Text("Telegram 通知目标配置不完整", "Telegram notification target configuration is incomplete."))
 		}
 	}
 	receiptCapacity := len(uploadChatIDs)
@@ -269,18 +270,18 @@ func telegramNotificationTestReceiptText(receipt telegramNotificationTestReceipt
 		labels = append(labels, telegramNotificationTestPurposeLabel(purpose))
 	}
 	return strings.Join([]string{
-		"CFST Telegram 通知测试",
-		"状态：Telegram 通知渠道可用。",
-		"用途：" + strings.Join(labels, "、"),
+		i18n.Text("CFST Telegram 通知测试", "CFST Telegram Notification Test"),
+		i18n.Text("状态：Telegram 通知渠道可用。", "Status: Telegram notification channel is ready."),
+		i18n.Text("用途：", "Purposes: ") + strings.Join(labels, i18n.Text("、", ", ")),
 	}, "\n")
 }
 
 func telegramNotificationTestPurposeLabel(purpose string) string {
 	switch purpose {
 	case "topn":
-		return "Top N 列表"
+		return i18n.Text("Top N 列表", "Top N List")
 	default:
-		return "上传结论"
+		return i18n.Text("上传结论", "Upload Summary")
 	}
 }
 
@@ -327,14 +328,14 @@ func sendTelegramMessageToChat(ctx context.Context, botToken string, chatID stri
 func validateTelegramBotToken(botToken string) error {
 	token := strings.TrimSpace(botToken)
 	if token == "" {
-		return errors.New("Telegram Bot Token 不能为空")
+		return errors.New(i18n.Text("Telegram Bot Token 不能为空", "Telegram Bot Token cannot be empty."))
 	}
 	if strings.Contains(token, "..") || strings.ContainsAny(token, "/\\?#@") {
-		return errors.New("Telegram Bot Token 格式无效")
+		return errors.New(i18n.Text("Telegram Bot Token 格式无效", "Telegram Bot Token format is invalid."))
 	}
 	for _, r := range token {
 		if r <= 0x20 || r == 0x7f {
-			return errors.New("Telegram Bot Token 不能包含空白或控制字符")
+			return errors.New(i18n.Text("Telegram Bot Token 不能包含空白或控制字符", "Telegram Bot Token cannot contain whitespace or control characters."))
 		}
 	}
 	return nil
@@ -346,10 +347,10 @@ func buildTelegramSendMessageURL(apiBaseURL, botToken string) (string, error) {
 	}
 	parsed, err := httpclient.ValidateEndpointURL(apiBaseURL, true)
 	if err != nil {
-		return "", fmt.Errorf("Telegram API 地址无效：%w", err)
+		return "", fmt.Errorf("%s: %w", i18n.Text("Telegram API 地址无效", "Invalid Telegram API URL"), err)
 	}
 	if parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("Telegram API 根地址不能包含查询参数或锚点")
+		return "", errors.New(i18n.Text("Telegram API 根地址不能包含查询参数或锚点", "Telegram API base URL cannot contain query parameters or fragments."))
 	}
 	endpoint := *parsed
 	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + "/bot" + url.PathEscape(strings.TrimSpace(botToken)) + "/sendMessage"
@@ -387,7 +388,7 @@ func sendTelegramMessageChunk(ctx context.Context, botToken string, chatID strin
 	if message == "" {
 		message = res.Status
 	}
-	return redactTelegramRequestError(fmt.Errorf("Telegram 通知发送失败：HTTP %d：%s", res.StatusCode, truncateTelegramLine(message, 300)), botToken)
+	return redactTelegramRequestError(errors.New(i18n.Textf("Telegram 通知发送失败：HTTP %d：%s", "Failed to send Telegram notification: HTTP %d: %s", res.StatusCode, truncateTelegramLine(message, 300))), botToken)
 }
 
 func redactTelegramRequestError(err error, botToken string) error {

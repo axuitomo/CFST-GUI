@@ -2,11 +2,11 @@ package host
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // The host adapter only wakes the shared scheduler. Workflow state and execution
@@ -18,7 +18,7 @@ func (h *Host) ReloadSchedulerFromDisk() {
 		_, _ = h.Core.UpdateSchedulerStatus(func(status *appcore.SchedulerStatus) error {
 			status.Enabled = false
 			status.NextRunAt = ""
-			status.LastMessage = fmt.Sprintf("读取定时任务配置失败：%v", err)
+			status.LastMessage = i18n.Textf("读取定时任务配置失败：%v", "Failed to read scheduled task config: %v", err)
 			status.WorkflowStage = "load_config_failed"
 			status.ConfigSource = "saved"
 			status.LastSourceProfileAction = ""
@@ -197,7 +197,7 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 					st.NextRunAt = ""
 					st.NextRunLevel = ""
 					if !appcore.SchedulerStageActive(st.WorkflowStage) {
-						st.LastMessage = "金丝雀运维没有下一次运行时间。"
+						st.LastMessage = i18n.Text("金丝雀运维没有下一次运行时间。", "Canary ops has no next scheduled run time.")
 					}
 				}
 				return nil

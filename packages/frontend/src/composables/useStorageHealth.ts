@@ -1,6 +1,7 @@
 // 存储健康域（重构计划 §4.2）：从 App.vue 原样迁出。
 import { ref } from "vue";
 import { checkStorageHealth, openPath, type StorageStatus, type TaskTone } from "../lib/bridge";
+import { L } from "../lib/i18n";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import type { ToastTone } from "../lib/app/types";
 export interface UseStorageHealthDeps {
@@ -47,14 +48,14 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
     const runtime = storage.runtime_dir?.trim() || "";
 
     if (current) {
-      details.push(`应用数据目录：${current}`);
+      details.push(L("应用数据目录：{dir}", "App data directory: {dir}", { dir: current }));
     }
 
     if (runtime && runtime !== current) {
-      details.push(`运行时目录：${runtime}`);
+      details.push(L("运行时目录：{dir}", "Runtime directory: {dir}", { dir: runtime }));
     }
 
-    return details.join("；");
+    return details.join(L("；", "; "));
   }
 
   function statusDetailWithStorage(message: string, storage: StorageStatus | null | undefined) {
@@ -79,10 +80,10 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
       const result = await checkStorageHealth({ path: storageStatus.value?.current_dir || "" });
       appendLog("bridge.storage_health", commandDiagnosticPayload(result));
       if (!result.ok) {
-        const message = result.message || "应用数据目录健康检查失败";
+        const message = result.message || L("应用数据目录健康检查失败", "App data directory health check failed");
         setStatus({
           detail: statusDetailWithStorage(message, storageStatus.value),
-          title: "应用数据目录健康检查失败",
+          title: L("应用数据目录健康检查失败", "App Data Health Check Failed"),
           tone: "failed",
         });
         showToast(message, "error");
@@ -90,28 +91,28 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
       }
       applyStorageStatus(asRecord(asRecord(result.data).storage));
       const health = asRecord(asRecord(result.data).health);
-      const message = asString(health.message) || result.message || "应用数据目录健康检查完成";
+      const message = asString(health.message) || result.message || L("应用数据目录健康检查完成", "App data directory health check complete");
       setStatus({
         detail: statusDetailWithStorage(message, storageStatus.value),
-        title: storageStatusTone(storageStatus.value) === "failed" ? "应用数据目录异常" : storageStatusTone(storageStatus.value) === "warning" ? "存储状态异常" : "应用数据目录已检查",
+        title: storageStatusTone(storageStatus.value) === "failed" ? L("应用数据目录异常", "App Data Directory Error") : storageStatusTone(storageStatus.value) === "warning" ? L("存储状态异常", "Storage Warning") : L("应用数据目录已检查", "App Data Directory Checked"),
         tone: storageStatusTone(storageStatus.value),
       });
       showToast(message, storageStatusTone(storageStatus.value) === "failed" ? "error" : storageStatusTone(storageStatus.value) === "warning" ? "info" : "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "应用数据目录健康检查失败", "error");
+      showToast(error instanceof Error ? error.message : L("应用数据目录健康检查失败", "App data directory health check failed"), "error");
     }
   }
 
   async function openStorageDirectory() {
     const target = storageStatus.value?.current_dir || "";
     if (!target) {
-      showToast("尚未读取应用数据目录", "info");
+      showToast(L("尚未读取应用数据目录", "App data directory not loaded yet"), "info");
       return;
     }
     try {
       await openPath(target);
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "打开应用数据目录失败", "error");
+      showToast(error instanceof Error ? error.message : L("打开应用数据目录失败", "Failed to open app data directory"), "error");
     }
   }
 

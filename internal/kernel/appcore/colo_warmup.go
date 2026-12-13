@@ -2,13 +2,13 @@ package appcore
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // coloDictionaryWarmupTimeout 给启动补词典的下载兜个上限：网络卡住时不至于
@@ -51,7 +51,7 @@ func (s *Service) warmupColoDictionary(ctx context.Context, root string) {
 	defer cancel()
 	result, err := s.coloDictionaryRefresh()(warmupCtx, paths)
 	if err != nil {
-		message := fmt.Sprintf("COLO 词典缺失且自动更新失败：%v", err)
+		message := i18n.Textf("COLO 词典缺失且自动更新失败：%v", "COLO dictionary missing and auto-update failed: %v", err)
 		s.setColoDictionaryFailure(root, message)
 		s.DebugLogger().Event("colo.dictionary.warmup", map[string]any{
 			"colo_path": paths.Colo, "duration_ms": time.Since(started).Milliseconds(),
@@ -65,7 +65,7 @@ func (s *Service) warmupColoDictionary(ctx context.Context, root string) {
 		"colo_path":   paths.Colo,
 		"counts":      map[string]any{"colo_rows": result.ColoRows, "geofeed_rows": result.GeofeedRows},
 		"duration_ms": time.Since(started).Milliseconds(),
-		"message":     "启动时补齐 COLO 词典。", "reason": "colo_dictionary_warmup_done",
+		"message":     i18n.Text("启动时补齐 COLO 词典。", "Populated COLO dictionary on startup."), "reason": "colo_dictionary_warmup_done",
 	})
 }
 

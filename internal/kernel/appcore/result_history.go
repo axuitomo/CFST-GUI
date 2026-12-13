@@ -10,6 +10,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/history"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/jsoncompat"
 )
 
@@ -37,7 +38,7 @@ func (s *Service) loadResultHistoryRecordsAt(path string, quarantine bool) ([]hi
 		return nil, "", nil
 	}
 	if oversize {
-		cause := fmt.Errorf("历史文件超过 %d 字节上限", history.MaxFileBytes)
+		cause := errors.New(i18n.Textf("历史文件超过 %d 字节上限", "History file exceeds %d-byte limit", history.MaxFileBytes))
 		warning, qErr := s.quarantineResultHistoryFile(path, cause)
 		return nil, warning, qErr
 	}
@@ -72,9 +73,9 @@ func (s *Service) loadResultHistoryRecordsAt(path string, quarantine bool) ([]hi
 func (s *Service) quarantineResultHistoryFile(path string, cause error) (string, error) {
 	backupPath := path + ".corrupt-" + s.now().Format("20060102-150405.000")
 	if err := os.Rename(path, backupPath); err != nil {
-		return "", fmt.Errorf("%s(%v),留档失败:%w", history.QuarantineHint, cause, err)
+		return "", fmt.Errorf("%s: %w", i18n.Textf("%s(%v),留档失败", "%s (%v), quarantine failed", history.QuarantineHint(), cause), err)
 	}
-	return fmt.Sprintf("%s(%v),已留档为 %s 并重建。", history.QuarantineHint, cause, filepath.Base(backupPath)), nil
+	return i18n.Textf("%s(%v),已留档为 %s 并重建。", "%s (%v), quarantined as %s and rebuilt.", history.QuarantineHint(), cause, filepath.Base(backupPath)), nil
 }
 
 func (s *Service) writeResultHistoryRecordsAt(path string, records []history.Record) error {
@@ -194,21 +195,21 @@ func (s *Service) invokeResultHistory(command, payloadJSON string) CommandResult
 		if at <= 0 {
 			at = s.now().UnixMilli()
 		}
-		return s.mergeResultHistoryCommand("HISTORY_MERGED", history.RecordsFromRows(request.BatchID, at, request.Rows), "历史记录已合并。")
+		return s.mergeResultHistoryCommand("HISTORY_MERGED", history.RecordsFromRows(request.BatchID, at, request.Rows), i18n.Text("历史记录已合并。", "History records merged."))
 	case "history.import":
 		request, err := decodeCommandPayload[history.ImportRequest](payloadJSON)
 		if err != nil {
 			return NewCommandResult("RESULT_HISTORY_PAYLOAD_INVALID", nil, err.Error(), false, nil, nil)
 		}
 		if len(request.Records) > history.MaxImportRecords {
-			return NewCommandResult("RESULT_HISTORY_PAYLOAD_INVALID", nil, fmt.Sprintf("导入记录数超过上限 %d", history.MaxImportRecords), false, nil, nil)
+			return NewCommandResult("RESULT_HISTORY_PAYLOAD_INVALID", nil, i18n.Textf("导入记录数超过上限 %d", "Import record count exceeds limit %d", history.MaxImportRecords), false, nil, nil)
 		}
-		return s.mergeResultHistoryCommand("HISTORY_IMPORTED", request.Records, "历史记录已导入。")
+		return s.mergeResultHistoryCommand("HISTORY_IMPORTED", request.Records, i18n.Text("历史记录已导入。", "History records imported."))
 	case "history.query":
 		if _, err := decodeCommandPayload[struct{}](payloadJSON); err != nil {
 			return NewCommandResult("RESULT_HISTORY_PAYLOAD_INVALID", nil, err.Error(), false, nil, nil)
 		}
-		return NewCommandResult("HISTORY_LISTED", s.queryResultHistory(), "历史记录已读取。", true, nil, nil)
+		return NewCommandResult("HISTORY_LISTED", s.queryResultHistory(), i18n.Text("历史记录已读取。", "History records loaded."), true, nil, nil)
 	default:
 		return NewCommandResult("COMMAND_UNKNOWN", nil, fmt.Sprintf("unknown command: %s", command), false, nil, nil)
 	}

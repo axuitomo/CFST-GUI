@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -24,9 +26,15 @@ const (
 	OperationDelete = "delete"
 )
 
+type cnameProtectedError struct{}
+
+func (cnameProtectedError) Error() string {
+	return i18n.Text("目标记录名存在 CNAME，已拒绝覆盖", "Target record name has a CNAME record; overwrite rejected")
+}
+
 // ErrCNAMEProtected is returned when a managed name already holds a CNAME and
 // the caller did not opt into replacing it. Callers can test it with errors.Is.
-var ErrCNAMEProtected = errors.New("目标记录名存在 CNAME，已拒绝覆盖")
+var ErrCNAMEProtected error = cnameProtectedError{}
 
 // Record is the smallest common shape every supported DNS platform exposes.
 // Attrs carries platform specific fields that must survive a reconcile (for
@@ -206,8 +214,14 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 		if !options.AllowCNAME {
 			return result, &OperationError{
 				Operation: OperationCreate,
-				Err: fmt.Errorf("%w：%s 当前为 %s 记录（%s）；如需替换请启用「允许修改 CNAME」",
-					ErrCNAMEProtected, normalizeName(blocking[0].Name), blocking[0].Type, blocking[0].Content),
+				Err: fmt.Errorf("%w: %s",
+					ErrCNAMEProtected,
+					i18n.Textf(
+						"%s 当前为 %s 记录（%s）；如需替换请启用「允许修改 CNAME」",
+						"%s currently has a %s record (%s); enable \"Allow modifying CNAME\" to replace it",
+						normalizeName(blocking[0].Name), blocking[0].Type, blocking[0].Content,
+					),
+				),
 			}
 		}
 		var deleted, created []Record

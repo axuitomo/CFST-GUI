@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type FileState struct {
@@ -22,7 +24,7 @@ var syncParentDirAfterCommit = syncParentDir
 func WriteFileAtomic(path string, raw []byte, perm os.FileMode) (retErr error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
-		return fmt.Errorf("写入路径不能为空")
+		return errors.New(i18n.Text("写入路径不能为空", "Write path cannot be empty"))
 	}
 	resolvedPath, err := resolveAtomicWritePath(path)
 	if err != nil {
@@ -76,7 +78,7 @@ func resolveAtomicWritePath(path string) (string, error) {
 	seen := map[string]struct{}{}
 	for {
 		if _, exists := seen[resolved]; exists {
-			return "", fmt.Errorf("检测到符号链接循环：%s", path)
+			return "", errors.New(i18n.Textf("检测到符号链接循环：%s", "Symlink loop detected: %s", path))
 		}
 		seen[resolved] = struct{}{}
 		info, err := os.Lstat(resolved)
@@ -88,7 +90,7 @@ func resolveAtomicWritePath(path string) (string, error) {
 		}
 		if info.Mode()&os.ModeSymlink == 0 {
 			if info.IsDir() {
-				return "", fmt.Errorf("%s 是目录，不能作为文件写入", resolved)
+				return "", errors.New(i18n.Textf("%s 是目录，不能作为文件写入", "%s is a directory and cannot be written as a file", resolved))
 			}
 			return resolved, nil
 		}
@@ -140,7 +142,7 @@ func CaptureFileStates(paths ...string) ([]FileState, error) {
 				return nil, err
 			}
 			if targetInfo.IsDir() {
-				return nil, fmt.Errorf("%s 不是文件", path)
+				return nil, errors.New(i18n.Textf("%s 不是文件", "%s is not a file", path))
 			}
 			raw, err := os.ReadFile(path)
 			if err != nil {
@@ -156,7 +158,7 @@ func CaptureFileStates(paths ...string) ([]FileState, error) {
 			continue
 		}
 		if info.IsDir() {
-			return nil, fmt.Errorf("%s 不是文件", path)
+			return nil, errors.New(i18n.Textf("%s 不是文件", "%s is not a file", path))
 		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -180,28 +182,28 @@ func RestoreFileStates(states []FileState) error {
 		}
 		if state.SymlinkTarget != "" {
 			if err := restoreSymlinkPath(state.Path, state.SymlinkTarget); err != nil {
-				restoreErrs = append(restoreErrs, fmt.Errorf("恢复 %s 符号链接失败：%w", state.Path, err))
+				restoreErrs = append(restoreErrs, fmt.Errorf("%s: %w", i18n.Textf("恢复 %s 符号链接失败", "Failed to restore symlink %s", state.Path), err))
 				continue
 			}
 			if state.Exists {
 				if err := WriteFileAtomic(state.Path, state.Data, state.Mode); err != nil {
-					restoreErrs = append(restoreErrs, fmt.Errorf("恢复 %s 失败：%w", state.Path, err))
+					restoreErrs = append(restoreErrs, fmt.Errorf("%s: %w", i18n.Textf("恢复 %s 失败", "Failed to restore %s", state.Path), err))
 				}
 				continue
 			}
 			if err := removeResolvedWriteTarget(state.Path); err != nil {
-				restoreErrs = append(restoreErrs, fmt.Errorf("恢复 %s 断链符号链接目标失败：%w", state.Path, err))
+				restoreErrs = append(restoreErrs, fmt.Errorf("%s: %w", i18n.Textf("恢复 %s 断链符号链接目标失败", "Failed to restore dangling symlink target %s", state.Path), err))
 			}
 			continue
 		}
 		if state.Exists {
 			if err := WriteFileAtomic(state.Path, state.Data, state.Mode); err != nil {
-				restoreErrs = append(restoreErrs, fmt.Errorf("恢复 %s 失败：%w", state.Path, err))
+				restoreErrs = append(restoreErrs, fmt.Errorf("%s: %w", i18n.Textf("恢复 %s 失败", "Failed to restore %s", state.Path), err))
 			}
 			continue
 		}
 		if err := os.Remove(state.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			restoreErrs = append(restoreErrs, fmt.Errorf("删除 %s 失败：%w", state.Path, err))
+			restoreErrs = append(restoreErrs, fmt.Errorf("%s: %w", i18n.Textf("删除 %s 失败", "Failed to delete %s", state.Path), err))
 		}
 	}
 	return errors.Join(restoreErrs...)
@@ -223,7 +225,7 @@ func restoreSymlinkPath(path string, linkTarget string) error {
 			}
 		}
 		if info.IsDir() {
-			return fmt.Errorf("%s 是目录，不能恢复为符号链接", path)
+			return errors.New(i18n.Textf("%s 是目录，不能恢复为符号链接", "%s is a directory and cannot be restored as a symlink", path))
 		}
 		if err := os.Remove(path); err != nil {
 			return err
@@ -247,7 +249,7 @@ func removeResolvedWriteTarget(path string) error {
 		return err
 	}
 	if info.IsDir() {
-		return fmt.Errorf("%s 是目录，不能删除以恢复断链符号链接", resolvedPath)
+		return errors.New(i18n.Textf("%s 是目录，不能删除以恢复断链符号链接", "%s is a directory and cannot be deleted to restore dangling symlink", resolvedPath))
 	}
 	return os.Remove(resolvedPath)
 }

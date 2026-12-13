@@ -5,6 +5,8 @@ import (
 	"os"
 	"runtime/pprof"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // startCPUProfileFromEnv 在 CFST_CPU_PROFILE 指向文件时开启 CPU profile，返回停止函数。
@@ -17,11 +19,11 @@ func StartCPUProfileFromEnv() func() {
 	}
 	file, err := os.Create(path)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "无法创建 CPU profile 文件 %s：%v\n", path, err)
+		fmt.Fprintf(os.Stderr, i18n.Text("无法创建 CPU profile 文件 %s：%v\n", "Failed to create CPU profile file %s: %v\n"), path, err)
 		return func() {}
 	}
 	if err := pprof.StartCPUProfile(file); err != nil {
-		fmt.Fprintf(os.Stderr, "无法启动 CPU profile：%v\n", err)
+		fmt.Fprintf(os.Stderr, i18n.Text("无法启动 CPU profile：%v\n", "Failed to start CPU profile: %v\n"), err)
 		_ = file.Close()
 		return func() {}
 	}

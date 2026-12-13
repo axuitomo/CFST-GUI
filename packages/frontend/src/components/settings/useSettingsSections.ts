@@ -5,6 +5,7 @@ const EXPANDED_SECTIONS_STORAGE_KEY = "cfst.settings.expandedSections.v1";
 
 function loadExpandedSections(): Record<SettingsSectionKey, boolean> {
   const sections: Record<SettingsSectionKey, boolean> = {
+    about: false,
     appearance: false,
     backup: false,
     canaryOps: false,

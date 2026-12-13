@@ -1,5 +1,6 @@
 <script setup vapor lang="ts">
 import type { AndroidSelectOption } from "../../composables/useAndroidSelectPicker";
+import { L } from "../../lib/i18n";
 
 defineProps<{
   open: boolean;
@@ -20,7 +21,7 @@ defineEmits<{
       <section class="android-select-sheet" role="dialog" aria-modal="true" :aria-label="title">
         <div class="android-select-header">
           <h2 class="truncate text-base font-semibold">{{ title }}</h2>
-          <button type="button" class="android-select-close" aria-label="关闭" @click="$emit('close')">×</button>
+          <button type="button" class="android-select-close" :aria-label="L('关闭', 'Close')" @click="$emit('close')">×</button>
         </div>
         <div class="android-select-options" role="listbox">
           <button

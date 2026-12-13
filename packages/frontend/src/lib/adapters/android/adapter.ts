@@ -2,6 +2,7 @@ import { commandResult, normalizeCommandResult } from "../../bridge/command";
 import { normalizeNativePayload, normalizeProbeEvent } from "../../bridge/normalize";
 import type { PathSelectionPayload } from "../../bridge/types";
 import { toObjectRecord, toStringValue } from "../../bridge/values";
+import { L } from "../../i18n";
 import type { PlatformAdapter, PlatformMethodName, ProbeEventSubscriptionOptions } from "../types";
 import { cfstNative, isNativePlatform, type CapacitorCfstPlugin } from "./plugin";
 
@@ -28,7 +29,7 @@ export async function ensureNativeBridge() {
       .then((value: unknown) => {
         const result = toObjectRecord(normalizeNativePayload(value));
         if (result.ok !== true) {
-          throw new Error(toStringValue(result.message) || "原生桥初始化失败。");
+          throw new Error(toStringValue(result.message) || L("原生桥初始化失败。", "Native bridge initialization failed."));
         }
       })
       .catch((error: unknown) => {
@@ -94,7 +95,7 @@ export const androidAdapter: PlatformAdapter = {
       if (typeof cfstNative.ShowNotification === "function") {
         return normalizeCommandResult(normalizeNativePayload(await cfstNative.ShowNotification({ title, body, sound: true })));
       }
-      return commandResult("ANDROID_NOTIFICATION_UNSUPPORTED", null, { message: "当前环境不支持 Android 通知。", ok: false });
+      return commandResult("ANDROID_NOTIFICATION_UNSUPPORTED", null, { message: L("当前环境不支持 Android 通知。", "Android notifications are not supported here."), ok: false });
     },
   },
 

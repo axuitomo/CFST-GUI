@@ -7,7 +7,23 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
+
+var ErrColoFileNotFound = errors.New("COLO file not found")
+
+type coloFileNotFoundError struct {
+	message string
+}
+
+func (e coloFileNotFoundError) Error() string {
+	return e.message
+}
+
+func (e coloFileNotFoundError) Is(target error) bool {
+	return target == ErrColoFileNotFound
+}
 
 type Filter struct {
 	entries []ColoEntry
@@ -38,7 +54,11 @@ func RequireColoFileForAllowList(paths Paths, allowRaw string) error {
 		return nil
 	}
 	if !fileExists(paths.Colo) {
-		return fmt.Errorf("输入源设置了 COLO 筛选，但 COLO 文件不存在：%s，请先处理 COLO 词典", paths.Colo)
+		return coloFileNotFoundError{message: i18n.Textf(
+			"输入源设置了 COLO 筛选，但 COLO 文件不存在：%s，请先处理 COLO 词典",
+			"The source has a COLO filter set, but the COLO file does not exist: %s. Please process the COLO dictionary first.",
+			paths.Colo,
+		)}
 	}
 	return nil
 }
@@ -64,11 +84,11 @@ func ResolveConfiguredColos(paths Paths, raw string, label string) ([]string, er
 	}
 	resolved, unmatched, err := ResolveTokensToColos(paths, raw)
 	if err != nil {
-		return nil, fmt.Errorf("%s需要先更新/处理 COLO 词典：%w", label, err)
+		return nil, fmt.Errorf("%s: %w", i18n.Textf("%s需要先更新/处理 COLO 词典", "%s requires updating/processing the COLO dictionary first", label), err)
 	}
 	if len(unmatched) > 0 {
 		slices.Sort(unmatched)
-		return nil, fmt.Errorf("%s包含未匹配的国家/COLO 筛选词：%s", label, strings.Join(unmatched, ", "))
+		return nil, errors.New(i18n.Textf("%s包含未匹配的国家/COLO 筛选词：%s", "%s contains unmatched country/COLO filter terms: %s", label, strings.Join(unmatched, ", ")))
 	}
 	result := make([]string, 0, len(resolved))
 	for code := range resolved {
@@ -104,7 +124,11 @@ func ResolveTokensToColos(paths Paths, raw string) (map[string]struct{}, []strin
 
 	if len(countries) > 0 {
 		if !fileExists(paths.Colo) {
-			return nil, nil, fmt.Errorf("COLO 文件不存在：%s，请先处理 COLO 词典", paths.Colo)
+			return nil, nil, coloFileNotFoundError{message: i18n.Textf(
+				"COLO 文件不存在：%s，请先处理 COLO 词典",
+				"COLO file does not exist: %s. Please process the COLO dictionary first.",
+				paths.Colo,
+			)}
 		}
 		entries, err := LoadColoEntries(paths.Colo)
 		if err != nil {
@@ -215,7 +239,11 @@ func NewModeFilterForColos(path string, allowed map[string]struct{}, raw string,
 	entries, err := LoadColoEntries(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("输入源设置了 COLO 筛选，但 COLO 文件不存在：%s，请先更新 COLO 词典", path)
+			return nil, coloFileNotFoundError{message: i18n.Textf(
+				"输入源设置了 COLO 筛选，但 COLO 文件不存在：%s，请先更新 COLO 词典",
+				"The source has a COLO filter set, but the COLO file does not exist: %s. Please update the COLO dictionary first.",
+				path,
+			)}
 		}
 		return nil, err
 	}
@@ -227,7 +255,7 @@ func NewModeFilterForColos(path string, allowed map[string]struct{}, raw string,
 	}
 	mode = normalizeFilterMode(mode)
 	if len(filtered) == 0 && mode != "deny" {
-		return nil, fmt.Errorf("COLO 文件中没有匹配的筛选地区码：%s", raw)
+		return nil, errors.New(i18n.Textf("COLO 文件中没有匹配的筛选地区码：%s", "No matching filter region codes found in the COLO file: %s", raw))
 	}
 	if mode == "deny" {
 		return &Filter{entries: filtered, mode: mode}, nil

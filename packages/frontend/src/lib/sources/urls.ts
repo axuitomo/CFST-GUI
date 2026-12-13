@@ -1,3 +1,5 @@
+import { L } from "../i18n";
+
 export interface SourceUrlCdnSwitch {
   label: string;
   nextUrl: string;
@@ -101,12 +103,12 @@ export function jsDelivrToGithubRawUrl(value: string) {
 export function sourceUrlCdnSwitch(value: string): SourceUrlCdnSwitch | null {
   const cdnUrl = githubRawToJsDelivrUrl(value);
   if (cdnUrl) {
-    return { label: "切到 jsDelivr CDN", nextUrl: cdnUrl };
+    return { label: L("切到 jsDelivr CDN", "Switch to jsDelivr CDN"), nextUrl: cdnUrl };
   }
 
   const rawUrl = jsDelivrToGithubRawUrl(value);
   if (rawUrl) {
-    return { label: "切回 GitHub Raw", nextUrl: rawUrl };
+    return { label: L("切回 GitHub Raw", "Switch to GitHub Raw"), nextUrl: rawUrl };
   }
 
   return null;

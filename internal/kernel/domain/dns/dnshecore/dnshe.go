@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -19,6 +18,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var APIBaseURL = "https://api005.dnshe.com/index.php"
@@ -31,9 +31,15 @@ const (
 	moduleName = "domain_hub"
 )
 
+type subdomainNotFoundError struct{}
+
+func (subdomainNotFoundError) Error() string {
+	return i18n.Text("DNSHE 账号下找不到子域名", "Subdomain not found in DNSHE account")
+}
+
 // errSubdomainNotFound marks a lookup that matched no subdomain entry, so
 // callers can fall back to reading a bare label as a host label.
-var errSubdomainNotFound = errors.New("DNSHE 账号下找不到子域名")
+var errSubdomainNotFound error = subdomainNotFoundError{}
 
 type Config struct {
 	APIKey      string
@@ -101,7 +107,7 @@ type apiError struct {
 func (e *apiError) Error() string {
 	message := strings.TrimSpace(e.Message)
 	if message == "" {
-		message = "DNSHE API 返回失败"
+		message = i18n.Text("DNSHE API 返回失败", "DNSHE API returned an error")
 	}
 	if code := strings.TrimSpace(e.ErrorCode); code != "" {
 		return message + " (" + code + ")"
@@ -282,7 +288,7 @@ func (c *Client) do(ctx context.Context, method string, query url.Values, body a
 		}
 		if res.StatusCode == http.StatusTooManyRequests {
 			if attempt >= c.maxRetries {
-				return fmt.Errorf("DNSHE API 触发限流（429），已重试 %d 次：%s", attempt, apiFailureMessage(raw))
+				return errors.New(i18n.Textf("DNSHE API 触发限流（429），已重试 %d 次：%s", "DNSHE API rate limited (429) after %d retries: %s", attempt, apiFailureMessage(raw)))
 			}
 			delay := c.retryDelay(res, attempt)
 			timer := time.NewTimer(delay)
@@ -295,7 +301,7 @@ func (c *Client) do(ctx context.Context, method string, query url.Values, body a
 			continue
 		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
-			return fmt.Errorf("DNSHE API 返回状态 %s：%s", res.Status, apiFailureMessage(raw))
+			return errors.New(i18n.Textf("DNSHE API 返回状态 %s：%s", "DNSHE API returned status %s: %s", res.Status, apiFailureMessage(raw)))
 		}
 		if len(raw) == 0 {
 			return nil

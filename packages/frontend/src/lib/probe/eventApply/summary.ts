@@ -1,6 +1,7 @@
 // 阶段汇总事件处理器（probe.stage_summary）：每个阶段结束时把漏斗与淘汰原因落到进程面板。
 import { stageSummaryDetail, stageTitle } from "../../app/labels";
 import { asCount, asString } from "../../app/valueCoerce";
+import { L } from "../../i18n";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handleStageSummary(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -27,7 +28,7 @@ export function handleStageSummary(ctx: ProbeEventContext, deps: ProbeEventApply
   pushProcessTrace({
     detail: stageSummaryDetail(event.payload),
     stage,
-    title: `${stageTitle(stage)}汇总`,
+    title: L(`${stageTitle(stage)}汇总`, `${stageTitle(stage)} Summary`),
     tone: passed > 0 ? "success" : "warning",
     ts: event.ts,
   });

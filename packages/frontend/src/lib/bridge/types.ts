@@ -8,6 +8,7 @@ export type { ResultHistoryMergeResult, ResultHistoryPage, ResultHistoryRecord }
 export type { CloudflareRoutingRuleSnapshot, DNSProviderSnapshot, DNSSubdomainListResult, DNSSubdomainSnapshot, DnsReadProviderOption, DnsRecordSnapshot, DnsSelfTestProviderOption, DnsSelfTestResult, DnsSelfTestStage } from "./types/dns";
 export type { ConfigSnapshot, GitHubConfigSnapshot, SchedulerStatus, SourceProfileItem, SourceProfileStore, SourceProfileUpdatePayload } from "./types/config";
 export type {
+  AppLanguage,
   CSVEncoding,
   ExportPortPolicy,
   ColoFilterMode,
@@ -20,6 +21,7 @@ export type {
   ProbeResultOrder,
   ProbeResultSortBy,
   ProbeStrategy,
+  ResolvedLocale,
   SourceColoFilterPhase,
   SourceIPMode,
   SourceKind,

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { applyLanguagePreference, setSystemLocaleForTest } from "../i18n";
 import { detectSourceNameFromUrl, isDefaultSourceName } from "./names";
 
 // 链接与期望名称对应 https://bestcf.pages.dev/ 的「优选域名 BestDomain (#yxym)」「优选IP BestIP (#yxip)」「优选网站 (#yxwz)」清单。
@@ -104,10 +105,33 @@ const CASES: [string, string][] = [
 ];
 
 describe("source name detection", () => {
+  afterEach(() => {
+    setSystemLocaleForTest(null);
+    applyLanguagePreference("auto");
+  });
+
   it("names all cards listed across bestcf.pages.dev #yxym, #yxip and #yxwz", () => {
     for (const [url, name] of CASES) {
       expect(detectSourceNameFromUrl(url), url).toBe(name);
     }
+  });
+
+  it("uses localized English preset names when locale is en-US", () => {
+    setSystemLocaleForTest("en-US");
+    applyLanguagePreference("en-US");
+    expect(detectSourceNameFromUrl("https://bestcf.pages.dev/domain/all.txt")).toBe("BestDomain All");
+    expect(detectSourceNameFromUrl("https://bestcf.pages.dev/domain/mini.txt")).toBe("BestDomain Mini");
+    expect(detectSourceNameFromUrl("https://bestcf.pages.dev/domain/Domain-Asia.txt")).toBe("BestDomain Asia");
+    expect(detectSourceNameFromUrl("https://bestcf.pages.dev/domain/ircf/all.txt")).toBe("IRCF Domain");
+    expect(detectSourceNameFromUrl("https://bestcf.pages.dev/tiancheng/all.txt")).toBe("Tiancheng 1 All");
+    expect(detectSourceNameFromUrl("https://bestcf.pages.dev/random-region/US/50.txt")).toBe("Random US");
+    expect(detectSourceNameFromUrl("https://090227.pages.dev/bestcf?isp=ct&ips=50")).toBe("CM Telecom");
+    expect(detectSourceNameFromUrl("https://bestcf.pages.dev/WARP/WARP-MINI-443.txt")).toBe("WARP Mini 443");
+    expect(detectSourceNameFromUrl("https://warp-masque-bestip.pages.dev/?ips=50&level=p0&port=443")).toBe("WARP Core 443");
+    expect(detectSourceNameFromUrl("https://www.wetest.vip/page/cloudfront/address_v4.html")).toBe("WeTest");
+    expect(detectSourceNameFromUrl("https://api.uouin.com/cloudflare.html")).toBe("Qilin");
+    expect(detectSourceNameFromUrl("https://cf.junzhen.qzz.io/best_ips_bj.txt")).toBe("MJZ Telecom");
+    expect(detectSourceNameFromUrl("sub://google.sosorg.nyc.mn#天诚1")).toBe("Tiancheng 1");
   });
 
   it("falls back to the provider segment instead of format or count tokens", () => {

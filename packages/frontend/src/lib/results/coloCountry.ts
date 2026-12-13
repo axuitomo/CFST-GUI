@@ -1,3 +1,5 @@
+import { isEnglish } from "../i18n";
+
 // COLO（Cloudflare 机场码）→ 国家/地区。只收录有把握的常用节点，未知码显示 "-"，
 // 避免把节点标到错误的国家；新节点出现时按相同格式补一行即可。
 const COLO_COUNTRY_CODES: Record<string, string> = {
@@ -280,6 +282,93 @@ const COUNTRY_NAMES: Record<string, string> = {
   ZW: "津巴布韦",
 };
 
+const COUNTRY_NAMES_EN: Record<string, string> = {
+  AE: "UAE",
+  AR: "Argentina",
+  AT: "Austria",
+  AU: "Australia",
+  BD: "Bangladesh",
+  BE: "Belgium",
+  BG: "Bulgaria",
+  BR: "Brazil",
+  CA: "Canada",
+  CH: "Switzerland",
+  CL: "Chile",
+  CN: "China",
+  CO: "Colombia",
+  CR: "Costa Rica",
+  CW: "Curacao",
+  CY: "Cyprus",
+  CZ: "Czechia",
+  DE: "Germany",
+  DO: "Dominican Rep.",
+  EC: "Ecuador",
+  EG: "Egypt",
+  ES: "Spain",
+  FI: "Finland",
+  FJ: "Fiji",
+  FR: "France",
+  GB: "UK",
+  GR: "Greece",
+  GT: "Guatemala",
+  HK: "Hong Kong",
+  HR: "Croatia",
+  HU: "Hungary",
+  ID: "Indonesia",
+  IE: "Ireland",
+  IL: "Israel",
+  IN: "India",
+  IS: "Iceland",
+  IT: "Italy",
+  JO: "Jordan",
+  JP: "Japan",
+  KE: "Kenya",
+  KH: "Cambodia",
+  KR: "South Korea",
+  KW: "Kuwait",
+  KZ: "Kazakhstan",
+  LB: "Lebanon",
+  LK: "Sri Lanka",
+  LU: "Luxembourg",
+  MA: "Morocco",
+  MM: "Myanmar",
+  MO: "Macau",
+  MU: "Mauritius",
+  MX: "Mexico",
+  MY: "Malaysia",
+  NG: "Nigeria",
+  NL: "Netherlands",
+  NO: "Norway",
+  NP: "Nepal",
+  NZ: "New Zealand",
+  OM: "Oman",
+  PA: "Panama",
+  PE: "Peru",
+  PH: "Philippines",
+  PK: "Pakistan",
+  PL: "Poland",
+  PR: "Puerto Rico",
+  PT: "Portugal",
+  PY: "Paraguay",
+  QA: "Qatar",
+  RO: "Romania",
+  RS: "Serbia",
+  RU: "Russia",
+  SA: "Saudi Arabia",
+  SE: "Sweden",
+  SG: "Singapore",
+  TH: "Thailand",
+  TR: "Turkey",
+  TW: "Taiwan",
+  UA: "Ukraine",
+  US: "United States",
+  UY: "Uruguay",
+  UZ: "Uzbekistan",
+  VN: "Vietnam",
+  ZA: "South Africa",
+  ZW: "Zimbabwe",
+};
+
 export type ColoCountryFormat = "name" | "code";
 
 const COLO_COUNTRY_FORMAT_STORAGE_KEY = "cfst-results-colo-country-format";
@@ -290,7 +379,13 @@ export function coloCountryCode(colo: string | undefined | null): string {
 
 export function countryName(code: string | undefined | null): string {
   const normalized = (code || "").trim().toUpperCase();
-  return COUNTRY_NAMES[normalized] || normalized;
+  const table = isEnglish.value ? COUNTRY_NAMES_EN : COUNTRY_NAMES;
+  return table[normalized] || normalized;
+}
+
+export function chineseCountryName(code: string | undefined | null): string {
+  const normalized = (code || "").trim().toUpperCase();
+  return COUNTRY_NAMES[normalized] || "";
 }
 
 export function formatColoCountry(colo: string | undefined | null, format: ColoCountryFormat): string {
@@ -299,6 +394,11 @@ export function formatColoCountry(colo: string | undefined | null, format: ColoC
     return "-";
   }
   return format === "code" ? code : countryName(code);
+}
+
+export function formatColoChineseCountry(colo: string | undefined | null): string {
+  const code = coloCountryCode(colo);
+  return code ? chineseCountryName(code) : "";
 }
 
 export function readColoCountryFormat(): ColoCountryFormat {

@@ -1,7 +1,6 @@
 package diagnostics
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -137,10 +137,10 @@ func (d *TraceDiagnosticsCollector) Summary() string {
 	reason, count := d.topReasonLocked()
 	parts := make([]string, 0, 3)
 	if reason != "" && count > 0 {
-		parts = append(parts, fmt.Sprintf("%s %d 次", TraceReasonLabel(reason), count))
+		parts = append(parts, i18n.Textf("%s %d 次", "%s (%d)", TraceReasonLabel(reason), count))
 	}
 	if code, count := d.topStatusLocked(); code != "" && count > 0 {
-		parts = append(parts, fmt.Sprintf("HTTP %s %d 次", code, count))
+		parts = append(parts, i18n.Textf("HTTP %s %d 次", "HTTP %s (%d)", code, count))
 	}
 	if len(d.samples) > 0 {
 		sample := d.samples[0]
@@ -151,7 +151,7 @@ func (d *TraceDiagnosticsCollector) Summary() string {
 			parts = append(parts, strings.Join(filterNonEmpty(sample.IP, sample.URL), " · "))
 		}
 	}
-	return strings.Join(parts, "；")
+	return strings.Join(parts, i18n.Text("；", "; "))
 }
 
 func StageTraceFailureMessage(summary string, fallback string) string {
@@ -159,7 +159,7 @@ func StageTraceFailureMessage(summary string, fallback string) string {
 	if summary == "" {
 		return fallback
 	}
-	return "追踪阶段失败：" + summary
+	return i18n.Text("追踪阶段失败：", "Trace stage failed: ") + summary
 }
 
 func ShouldMarkTraceFailureStage(completedStages []string, diagnostics *TraceDiagnosticsCollector, resultData []utils.CloudflareIPData) bool {
@@ -223,26 +223,26 @@ func (d *TraceDiagnosticsCollector) topStatusLocked() (string, int) {
 func TraceReasonLabel(reason string) string {
 	switch strings.TrimSpace(reason) {
 	case "colo_filter":
-		return "地区码不匹配"
+		return i18n.Text("地区码不匹配", "COLO mismatch")
 	case "edge_ip_restricted":
-		return "边缘 IP 受限（1034）"
+		return i18n.Text("边缘 IP 受限（1034）", "Edge IP restricted (1034)")
 	case "rate_limited":
-		return "服务端限流"
+		return i18n.Text("服务端限流", "Rate limited by server")
 	case "request_create_failed":
-		return "追踪请求创建失败"
+		return i18n.Text("追踪请求创建失败", "Trace request creation failed")
 	case "source_colo_filter":
-		return "输入源 COLO 过滤未通过"
+		return i18n.Text("输入源 COLO 过滤未通过", "Source COLO filter rejected")
 	case "status_mismatch":
-		return "状态码不匹配"
+		return i18n.Text("状态码不匹配", "Status code mismatch")
 	case "trace_error":
-		return "追踪请求失败"
+		return i18n.Text("追踪请求失败", "Trace request failed")
 	case "trace_latency_limit":
-		return "追踪延迟超阈值"
+		return i18n.Text("追踪延迟超阈值", "Trace latency above threshold")
 	case "trace_read_error":
-		return "追踪响应读取失败"
+		return i18n.Text("追踪响应读取失败", "Trace response read failed")
 	default:
 		if strings.TrimSpace(reason) == "" {
-			return "未知原因"
+			return i18n.Text("未知原因", "Unknown reason")
 		}
 		return strings.TrimSpace(reason)
 	}

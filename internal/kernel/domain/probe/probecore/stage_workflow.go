@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -98,7 +99,7 @@ func RunProbeStages(req StageWorkflowRequest, adapter StageWorkflowAdapter) (Sta
 		warnings := BuildProbeWarnings(req.Source)
 		warnings = append(warnings, req.ConfigWarnings...)
 		warnings = append(warnings, req.DebugWarnings...)
-		warnings = append(warnings, "TCP 测延迟未获得可用候选，后续追踪与文件测速未执行。")
+		warnings = append(warnings, i18n.Text("TCP 测延迟未获得可用候选，后续追踪与文件测速未执行。", "TCP latency test yielded no usable candidates; subsequent trace and file speed test were skipped."))
 		return emptyStageWorkflowResult(req, warnings, completedStages, StageTCP), nil
 	}
 	traceInput := SortAndLimitPingDelaySet(tcpData, req.Config.Stage2Limit)
@@ -118,7 +119,7 @@ func RunProbeStages(req StageWorkflowRequest, adapter StageWorkflowAdapter) (Sta
 	warnings = append(warnings, req.ConfigWarnings...)
 	warnings = append(warnings, req.DebugWarnings...)
 	if len(traceData) == 0 {
-		warnings = append(warnings, "追踪探测未命中可用候选，后续文件测速未执行。")
+		warnings = append(warnings, i18n.Text("追踪探测未命中可用候选，后续文件测速未执行。", "Trace probe matched no usable candidates; subsequent file speed test was skipped."))
 		return emptyStageWorkflowResult(req, warnings, completedStages, StageTrace), nil
 	}
 
@@ -450,7 +451,7 @@ func (adapter StageWorkflowAdapter) emitStageTruncation(stage, limitKind string,
 		"counts":     map[string]any{"dropped": input - kept, "input": input, "kept": kept},
 		"limit":      limit,
 		"limit_kind": limitKind,
-		"message":    "阶段间排序截断，只保留排序靠前的 IP 进入后续阶段。",
+		"message":    i18n.Text("阶段间排序截断，只保留排序靠前的 IP 进入后续阶段。", "Inter-stage sorted truncation: only top-ranked IPs proceed to the next stage."),
 		"reason":     "stage_limit_dropped",
 		"stage":      stage,
 	})
@@ -463,7 +464,7 @@ func (adapter StageWorkflowAdapter) emitStageMetrics(stage, unit string, values 
 	}
 	adapter.emitStageEvent("stage.detail", map[string]any{
 		"counts":  map[string]any{"count": len(values)},
-		"message": "阶段指标分布。",
+		"message": i18n.Text("阶段指标分布。", "Stage metric distribution."),
 		"metrics": metricPercentiles(values),
 		"reason":  "stage_distribution",
 		"stage":   stage,
@@ -474,7 +475,7 @@ func (adapter StageWorkflowAdapter) emitStageMetrics(stage, unit string, values 
 	}
 	adapter.emitStageEvent("stage.detail", map[string]any{
 		"counts":  map[string]any{"sampled": len(samples)},
-		"message": "阶段逐 IP 抽样明细。",
+		"message": i18n.Text("阶段逐 IP 抽样明细。", "Stage per-IP sample details."),
 		"reason":  "stage_sample",
 		"samples": samples,
 		"stage":   stage,

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -126,7 +127,7 @@ func BuildPostProbeNoRowsUploadNotification(cfg PostProbePushConfig, providers [
 		DurationMS: durationMS,
 		Funnel:     funnel,
 		GitHub:     githubReport,
-		Message:    "没有可上传结果，测速后自动上传已跳过。",
+		Message:    i18n.Text("没有可上传结果，测速后自动上传已跳过。", "No uploadable results; post-probe auto upload skipped."),
 		Providers:  providers,
 		Source:     UploadNotificationSourcePostProbePush,
 		TaskID:     taskID,
@@ -302,17 +303,17 @@ func uploadNotificationOverallStatus(statuses ...string) string {
 func uploadNotificationDefaultMessage(notification UploadNotification) string {
 	switch notification.Status {
 	case UploadNotificationStatusCompleted:
-		return "上传流程已完成。"
+		return i18n.Text("上传流程已完成。", "Upload completed.")
 	case UploadNotificationStatusHalfSuccess:
-		return "上传流程半成功（实际推送数量低于设定目标）。"
+		return i18n.Text("上传流程半成功（实际推送数量低于设定目标）。", "Upload half-succeeded (fewer records pushed than target).")
 	case UploadNotificationStatusPartial:
-		return "上传流程部分完成。"
+		return i18n.Text("上传流程部分完成。", "Upload partially completed.")
 	case UploadNotificationStatusFailed:
-		return "上传流程失败。"
+		return i18n.Text("上传流程失败。", "Upload failed.")
 	case UploadNotificationStatusAborted:
-		return "任务被终止或熔断，上传流程没有跑完。"
+		return i18n.Text("任务被终止或熔断，上传流程没有跑完。", "Task aborted or circuit-broken; upload did not finish.")
 	default:
-		return "没有执行上传或没有可上传结果。"
+		return i18n.Text("没有执行上传或没有可上传结果。", "No upload ran or no uploadable results.")
 	}
 }
 

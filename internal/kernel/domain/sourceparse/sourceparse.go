@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"golang.org/x/net/html"
 )
 
@@ -125,7 +126,7 @@ func Parse(raw string, opts Options) Result {
 
 	result.Truncated = state.truncated
 	if isHTML && len(result.Valid) > 0 {
-		result.Warnings = append(result.Warnings, "检测到 HTML 网页响应，已自动跳过页面脚本与标签，仅提取其中的 IP/CIDR 候选。")
+		result.Warnings = append(result.Warnings, i18n.Text("检测到 HTML 网页响应，已自动跳过页面脚本与标签，仅提取其中的 IP/CIDR 候选。", "Detected an HTML page response; skipped scripts and tags and extracted only IP/CIDR candidates."))
 	}
 	result.Warnings = append(result.Warnings, state.resolveBudgetWarnings()...)
 	return result
@@ -331,11 +332,11 @@ func extractLinePort(line string) (string, int, string) {
 		return line, 0, ""
 	}
 	if normalized, ok := stripCIDRPort(value); ok {
-		return normalized, 0, "CIDR 输入暂不支持携带端口，已回退全局测速端口。"
+		return normalized, 0, i18n.Text("CIDR 输入暂不支持携带端口，已回退全局测速端口。", "CIDR inputs do not support per-entry ports; fell back to the global test port.")
 	}
 	if normalized, port, ok := stripHashPort(value); ok {
 		if cidrValue, matched := stripCIDRHashPort(normalized, port); matched {
-			return cidrValue, 0, "CIDR 输入暂不支持携带端口，已回退全局测速端口。"
+			return cidrValue, 0, i18n.Text("CIDR 输入暂不支持携带端口，已回退全局测速端口。", "CIDR inputs do not support per-entry ports; fell back to the global test port.")
 		}
 		return normalized, port, ""
 	}
@@ -668,10 +669,10 @@ func (state *parseState) allowDomainLookup() bool {
 func (state *parseState) resolveBudgetWarnings() []string {
 	warnings := make([]string, 0, 2)
 	if state.lookupBudgetExceeded {
-		warnings = append(warnings, fmt.Sprintf("输入源域名解析次数达到上限 %d，剩余域名已跳过。", state.domainLookupBudget))
+		warnings = append(warnings, i18n.Textf("输入源域名解析次数达到上限 %d，剩余域名已跳过。", "Source domain resolution reached the limit of %d; remaining domains were skipped.", state.domainLookupBudget))
 	}
 	if state.resolveBudgetExceeded {
-		warnings = append(warnings, fmt.Sprintf("输入源域名解析累计耗时超过 %s 上限，剩余域名已跳过。", state.resolveDuration()))
+		warnings = append(warnings, i18n.Textf("输入源域名解析累计耗时超过 %s 上限，剩余域名已跳过。", "Source domain resolution exceeded the total time budget of %s; remaining domains were skipped.", state.resolveDuration()))
 	}
 	return warnings
 }

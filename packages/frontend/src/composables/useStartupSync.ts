@@ -2,6 +2,7 @@
 // 配置读取、任务恢复与看板缓存分别见 lib/startup/*。
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { listenToProbeEvents, onBridgeRuntimeReady, rebindProbeEventListener, subscribeDroppedSources } from "../lib/bridge";
+import { L } from "../lib/i18n";
 import { createDashboardCacheSync } from "../lib/startup/dashboardCacheSync";
 import { refreshConfig as refreshConfigImpl } from "../lib/startup/configRefresh";
 import { restoreAndroidRuntimeState, restoreLatestTaskState } from "../lib/startup/taskRestore";
@@ -169,11 +170,11 @@ export function useStartupSync(deps: StartupSyncDeps) {
           task.stage = "idle";
           taskSessionState.value = "idle";
           setStatus({
-            detail: "Android 原生后台服务已停止，当前没有可重连的活动任务。",
-            title: "后台任务已结束",
+            detail: L("Android 原生后台服务已停止，当前没有可重连的活动任务。", "Android background service stopped; no active task to reconnect."),
+            title: L("后台任务已结束", "Background Task Ended"),
             tone: "warning",
           });
-          pushActivity("后台任务已结束", "Android 前台服务未运行，已清除过期运行态。");
+          pushActivity(L("后台任务已结束", "Background Task Ended"), L("Android 前台服务未运行，已清除过期运行态。", "Android foreground service is not running; stale runtime state cleared."));
         }
       },
       pushActivity,
@@ -239,8 +240,8 @@ export function useStartupSync(deps: StartupSyncDeps) {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       appendLog(`${label}.failed`, message);
-      pushActivity("启动步骤失败", message);
-      showToast(message || "启动步骤失败", "error");
+      pushActivity(L("启动步骤失败", "Startup Step Failed"), message);
+      showToast(message || L("启动步骤失败", "Startup step failed"), "error");
     }
   }
 
@@ -259,8 +260,8 @@ export function useStartupSync(deps: StartupSyncDeps) {
     if (startupSyncing.value) {
       armStartupFallback();
     }
-    appendLog("system.boot", { message: "桌面端调用链已初始化。" });
-    pushActivity("应用已启动", "正在读取配置与任务状态。");
+    appendLog("system.boot", { message: L("桌面端调用链已初始化。", "Bridge runtime initialized.") });
+    pushActivity(L("应用已启动", "App Started"), L("正在读取配置与任务状态。", "Loading configuration and task status."));
     const subscribeProbeEvents = async () => {
       removeProbeListener = await listenToProbeEvents(applyProbeEvent);
     };

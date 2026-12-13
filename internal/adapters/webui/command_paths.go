@@ -3,12 +3,12 @@ package webui
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var webUITopLevelPathKeys = []string{
@@ -196,10 +196,10 @@ func validateWebUIAllowedPath(rawPath string, roots []string) error {
 		return nil
 	}
 	if strings.HasPrefix(strings.ToLower(trimmed), "content://") {
-		return fmt.Errorf("路径不在 WebUI 允许访问范围内: %s", rawPath)
+		return errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
 	}
 	if len(roots) == 0 {
-		return errors.New("未配置 WebUI 可访问目录")
+		return errors.New(i18n.Text("未配置 WebUI 可访问目录", "No WebUI accessible directories configured"))
 	}
 	absTarget, err := filepath.Abs(filepath.Clean(trimmed))
 	if err != nil {
@@ -218,7 +218,7 @@ func validateWebUIAllowedPath(rawPath string, roots []string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("路径不在 WebUI 允许访问范围内: %s", rawPath)
+	return errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
 }
 
 func isWithinWebUIRoot(root, target string) bool {

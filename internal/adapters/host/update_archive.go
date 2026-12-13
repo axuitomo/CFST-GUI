@@ -5,12 +5,13 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // 更新包解压安全上限：单文件 512 MiB、解压总量 1 GiB，作为解压炸弹的纵深防御。
@@ -72,7 +73,7 @@ func extractLinuxBinary(downloadedPath string) (string, func(), error) {
 	}
 	if len(entries) == 0 {
 		cleanup()
-		return "", nil, errors.New("Linux 更新包中没有可执行文件")
+		return "", nil, errors.New(i18n.Text("Linux 更新包中没有可执行文件", "No executable found in Linux update package"))
 	}
 	slices.Sort(entries)
 	return entries[0], cleanup, nil
@@ -94,7 +95,7 @@ func untarRegularFiles(reader io.Reader, targetDir string) ([]string, error) {
 			continue
 		}
 		if header.Size > maxArchiveEntryBytes {
-			return nil, fmt.Errorf("更新包解压超限：%s 超过单文件上限 %d MiB", header.Name, maxArchiveEntryBytes>>20)
+			return nil, errors.New(i18n.Textf("更新包解压超限：%s 超过单文件上限 %d MiB", "Update archive extraction limit exceeded: %s exceeds per-file limit of %d MiB", header.Name, maxArchiveEntryBytes>>20))
 		}
 		name := filepath.Clean(strings.ReplaceAll(header.Name, "\\", "/"))
 		if name == "." {
@@ -121,11 +122,11 @@ func untarRegularFiles(reader io.Reader, targetDir string) ([]string, error) {
 				return nil, closeErr
 			}
 			if copied > maxArchiveEntryBytes {
-				return nil, fmt.Errorf("更新包解压超限：%s 超过单文件上限 %d MiB", header.Name, maxArchiveEntryBytes>>20)
+				return nil, errors.New(i18n.Textf("更新包解压超限：%s 超过单文件上限 %d MiB", "Update archive extraction limit exceeded: %s exceeds per-file limit of %d MiB", header.Name, maxArchiveEntryBytes>>20))
 			}
 			totalBytes += copied
 			if totalBytes > maxArchiveTotalBytes {
-				return nil, fmt.Errorf("更新包解压超过总大小上限 %d MiB", maxArchiveTotalBytes>>20)
+				return nil, errors.New(i18n.Textf("更新包解压超过总大小上限 %d MiB", "Update archive extraction exceeded total size limit of %d MiB", maxArchiveTotalBytes>>20))
 			}
 			if header.FileInfo().Mode()&0o111 != 0 || strings.Contains(strings.ToLower(filepath.Base(targetPath)), "cfst-gui") {
 				entries = append(entries, targetPath)
@@ -181,7 +182,7 @@ func unzip(sourcePath, targetDir string) error {
 	for _, file := range reader.File {
 		// #nosec G115 -- maxArchiveEntryBytes 恒为正且远小于 uint64 上限，转换无溢出风险
 		if file.UncompressedSize64 > uint64(maxArchiveEntryBytes) {
-			return fmt.Errorf("更新包解压超限：%s 超过单文件上限 %d MiB", file.Name, maxArchiveEntryBytes>>20)
+			return errors.New(i18n.Textf("更新包解压超限：%s 超过单文件上限 %d MiB", "Update archive extraction limit exceeded: %s exceeds per-file limit of %d MiB", file.Name, maxArchiveEntryBytes>>20))
 		}
 		name := filepath.Clean(strings.ReplaceAll(file.Name, "\\", "/"))
 		if name == "." {
@@ -223,11 +224,11 @@ func unzip(sourcePath, targetDir string) error {
 				return closeOutputErr
 			}
 			if copied > maxArchiveEntryBytes {
-				return fmt.Errorf("更新包解压超限：%s 超过单文件上限 %d MiB", file.Name, maxArchiveEntryBytes>>20)
+				return errors.New(i18n.Textf("更新包解压超限：%s 超过单文件上限 %d MiB", "Update archive extraction limit exceeded: %s exceeds per-file limit of %d MiB", file.Name, maxArchiveEntryBytes>>20))
 			}
 			totalBytes += copied
 			if totalBytes > maxArchiveTotalBytes {
-				return fmt.Errorf("更新包解压超过总大小上限 %d MiB", maxArchiveTotalBytes>>20)
+				return errors.New(i18n.Textf("更新包解压超过总大小上限 %d MiB", "Update archive extraction exceeded total size limit of %d MiB", maxArchiveTotalBytes>>20))
 			}
 		}
 	}
@@ -250,7 +251,7 @@ func findFirstAppBundle(root string) (string, error) {
 		return "", err
 	}
 	if found == "" {
-		return "", errors.New("macOS 更新包中没有 .app")
+		return "", errors.New(i18n.Text("macOS 更新包中没有 .app", "No .app bundle found in macOS update package"))
 	}
 	return found, nil
 }

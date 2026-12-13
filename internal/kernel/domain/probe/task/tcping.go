@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -75,7 +76,7 @@ func (e *Engine) NewPing() (*Ping, error) {
 		ips:     ips,
 		csv:     make(utils.PingDelaySet, 0),
 		control: makeBoundedChan[bool](e.config.Routines, defaultRoutines, MaxRoutines),
-		bar:     utils.NewBar(len(ips), "可用:", ""),
+		bar:     utils.NewBar(len(ips), i18n.Text("可用:", "Available:"), ""),
 		total:   len(ips),
 	}, nil
 }
@@ -85,7 +86,7 @@ func (p *Ping) Run() utils.PingDelaySet {
 		return p.csv
 	}
 	config := p.probeEngine().config
-	utils.Cyan.Printf("开始延迟测速（模式：TCP, 端口：%d, 范围：%v ~ %v ms, 丢包：%.2f)\n", config.TCPPort, config.InputMinDelay.Milliseconds(), config.InputMaxDelay.Milliseconds(), config.InputMaxLossRate)
+	utils.Cyan.Printf(i18n.Text("开始延迟测速（模式：TCP, 端口：%d, 范围：%v ~ %v ms, 丢包：%.2f)\n", "Starting latency test (mode: TCP, port: %d, range: %v ~ %v ms, loss: %.2f)\n"), config.TCPPort, config.InputMinDelay.Milliseconds(), config.InputMaxDelay.Milliseconds(), config.InputMaxLossRate)
 	results := make(utils.PingDelaySet, len(p.ips))
 	passed := make([]bool, len(p.ips))
 	for index, ip := range p.ips {
@@ -240,7 +241,7 @@ func (p *Ping) tcpingHandler(index int, ip *net.IPAddr, results utils.PingDelayS
 		// 不再用 debugEnabled 做门：这条事件同时是阶段汇总的「无响应」计数来源。
 		p.probeEngine().debugEvent("stage.reject", map[string]any{
 			"ip":      ip.String(),
-			"message": "TCP 测延迟未获得成功样本，淘汰该 IP。",
+			"message": i18n.Text("TCP 测延迟未获得成功样本，淘汰该 IP。", "TCP latency test got no successful samples; IP eliminated."),
 			"reason":  "tcp_no_response",
 			"stage":   "stage1_tcp",
 			"tcp": map[string]any{

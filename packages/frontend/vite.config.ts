@@ -1,8 +1,65 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
+
+function readRepoFile(relativePath: string): string {
+  const url = new URL(relativePath, import.meta.url);
+  return existsSync(url) ? readFileSync(url, "utf8") : "";
+}
+
+function readPackageVersion(name: string, fallbackSpec: string): string {
+  const installedPath = `./node_modules/${name}/package.json`;
+  const raw = readRepoFile(installedPath);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as { version?: string };
+      if (parsed.version) {
+        return parsed.version;
+      }
+    } catch {
+      // Fall back to declared spec below.
+    }
+  }
+  return fallbackSpec.replace(/^[~^]/, "");
+}
+
+function matchVersion(source: string, pattern: RegExp, fallback = ""): string {
+  const match = source.match(pattern);
+  return match?.[1]?.trim() || fallback;
+}
+
+function readTechStackInfo() {
+  const pkgRaw = readRepoFile("./package.json");
+  const pkg = pkgRaw ? (JSON.parse(pkgRaw) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }) : {};
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  const goMod = readRepoFile("../../go.mod");
+  const androidGradle = readRepoFile("../../apps/android/build.gradle");
+  const androidVars = readRepoFile("../../apps/android/variables.gradle");
+
+  return {
+    agp: matchVersion(androidGradle, /com\.android\.tools\.build:gradle:([^\s'"]+)/),
+    androidMinSdk: matchVersion(androidVars, /minSdkVersion\s*=\s*(\d+)/),
+    androidTargetSdk: matchVersion(androidVars, /targetSdkVersion\s*=\s*(\d+)/),
+    capacitorAndroid: readPackageVersion("@capacitor/android", deps["@capacitor/android"] || ""),
+    capacitorCore: readPackageVersion("@capacitor/core", deps["@capacitor/core"] || ""),
+    capacitorIos: readPackageVersion("@capacitor/ios", deps["@capacitor/ios"] || ""),
+    go: matchVersion(goMod, /^go\s+([0-9.]+)/m),
+    kotlin: matchVersion(androidGradle, /org\.jetbrains\.kotlin:kotlin-gradle-plugin:([^\s'"]+)/),
+    mobileShellLabel: "Capacitor",
+    motionV: readPackageVersion("motion-v", deps["motion-v"] || ""),
+    phosphorIcons: readPackageVersion("@phosphor-icons/vue", deps["@phosphor-icons/vue"] || ""),
+    quicGo: matchVersion(goMod, /github\.com\/quic-go\/quic-go\s+(\S+)/),
+    sqlite: matchVersion(goMod, /modernc\.org\/sqlite\s+(\S+)/),
+    tailwindcss: readPackageVersion("tailwindcss", deps.tailwindcss || ""),
+    typescript: readPackageVersion("typescript", deps.typescript || ""),
+    vite: readPackageVersion("vite", deps.vite || ""),
+    vue: readPackageVersion("vue", deps.vue || ""),
+    vueTsc: readPackageVersion("vue-tsc", deps["vue-tsc"] || ""),
+    wails: matchVersion(goMod, /github\.com\/wailsapp\/wails\/v3\s+(\S+)/),
+  };
+}
 
 // Vue 3.6 Vapor：从 3.6.0-rc.13 起，裸 `vue` 的默认入口（runtime.esm-bundler）同时
 // 再导出 `@vue/runtime-dom` 与 `@vue/runtime-vapor`，Vapor SFC 的编译产物可以直接从
@@ -13,12 +70,27 @@ import vue from "@vitejs/plugin-vue";
 // （scripts/checks/vapor-mode.mjs 守这条不变量）。
 
 export default defineConfig(() => ({
+  define: {
+    __APP_TECH_STACK__: JSON.stringify(readTechStackInfo()),
+  },
   // features.vapor：强制所有 <script setup> SFC 以 Vapor 模式编译
   plugins: [
     vue({ features: { vapor: true } }),
     tailwindcss(),
     {
       name: "distribution-legal-files",
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const pathname = (req.url ?? "").split("?")[0];
+          if (pathname === "/LICENSE" || pathname === "/THIRD-PARTY-NOTICES.md") {
+            const fileName = pathname.slice(1);
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.end(readFileSync(new URL(`../../${fileName}`, import.meta.url), "utf8"));
+            return;
+          }
+          next();
+        });
+      },
       generateBundle() {
         for (const fileName of ["LICENSE", "THIRD-PARTY-NOTICES.md"]) {
           this.emitFile({ type: "asset", fileName, source: readFileSync(new URL(`../../${fileName}`, import.meta.url), "utf8") });

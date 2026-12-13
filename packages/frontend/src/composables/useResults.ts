@@ -1,6 +1,7 @@
 // 结果工作区域（重构计划 §4.2）：从 App.vue 原样迁出。
-import { ref, type Ref } from "vue";
+import { computed, ref, type Ref } from "vue";
 import { listTaskResults, mergeResultHistoryBatch, type ProbeResult, type ProbeResultIPFilter, type ProbeResultOrder, type ProbeResultSortBy, type TaskSnapshot } from "../lib/bridge";
+import { L } from "../lib/i18n";
 import { asCount } from "../lib/app/valueCoerce";
 
 export interface ResultsDeps {
@@ -25,17 +26,17 @@ export function useResults(deps: ResultsDeps) {
   const resultsTotalCount = ref(0);
   let resultsEpoch = 0;
 
-  const resultIpFilterOptions: Array<{ label: string; value: ProbeResultIPFilter }> = [
-    { label: "全部 IP", value: "all" },
-    { label: "仅 IPv4", value: "ipv4" },
-    { label: "仅 IPv6", value: "ipv6" },
-  ];
-  const resultSortOptions: Array<{ label: string; value: ProbeResultSortBy }> = [
-    { label: "TCP 延迟", value: "tcp" },
-    { label: "追踪延迟", value: "trace" },
-    { label: "平均速率", value: "download" },
-    { label: "最高速率", value: "max_download" },
-  ];
+  const resultIpFilterOptions = computed<Array<{ label: string; value: ProbeResultIPFilter }>>(() => [
+    { label: L("全部 IP", "All IPs"), value: "all" },
+    { label: L("仅 IPv4", "IPv4 Only"), value: "ipv4" },
+    { label: L("仅 IPv6", "IPv6 Only"), value: "ipv6" },
+  ]);
+  const resultSortOptions = computed<Array<{ label: string; value: ProbeResultSortBy }>>(() => [
+    { label: L("TCP 延迟", "TCP Latency"), value: "tcp" },
+    { label: L("追踪延迟", "Trace Latency"), value: "trace" },
+    { label: L("平均速率", "Avg Speed"), value: "download" },
+    { label: L("最高速率", "Peak Speed"), value: "max_download" },
+  ]);
 
   function clearCurrentTaskResultWorkspace(options: { preserveSnapshot?: boolean } = {}) {
     resultsEpoch += 1;

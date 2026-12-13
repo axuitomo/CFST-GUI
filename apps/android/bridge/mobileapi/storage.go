@@ -10,6 +10,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const storageSchemaVersion = "cfst-gui-storage-v1"
@@ -81,7 +82,7 @@ func checkMobileStorageHealth(path string) mobileStorageHealth {
 		Path:      path,
 	}
 	if strings.TrimSpace(path) == "" {
-		health.Message = "应用私有目录为空。"
+		health.Message = i18n.Text("应用私有目录为空。", "App private directory is empty.")
 		return health
 	}
 	info, err := os.Stat(path)
@@ -95,7 +96,7 @@ func checkMobileStorageHealth(path string) mobileStorageHealth {
 		return health
 	}
 	if !health.IsDir {
-		health.Message = "目标路径不是目录。"
+		health.Message = i18n.Text("目标路径不是目录。", "Target path is not a directory.")
 		return health
 	}
 	if err := os.MkdirAll(path, 0o755); err != nil {
@@ -110,7 +111,7 @@ func checkMobileStorageHealth(path string) mobileStorageHealth {
 	_ = os.Remove(testPath)
 	health.Exists = true
 	health.Writable = true
-	health.Message = "应用私有目录可用。"
+	health.Message = i18n.Text("应用私有目录可用。", "App private directory is ready.")
 	return health
 }
 

@@ -1,6 +1,7 @@
 import { commandResult } from "../../bridge/command";
 import type { CommandResult, PathSelectionPayload } from "../../bridge/types";
 import { toStringValue } from "../../bridge/values";
+import { L } from "../../i18n";
 import { browseWebUIDirectory as pickWebUIDirectory, type WebUIFileList } from "./directoryPicker";
 import { ensureWebUIToken, webUIFetch, webUIJSON } from "./transport";
 
@@ -43,7 +44,7 @@ async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelect
     input.click();
   });
   if (!file) {
-    return commandResult("PATH_SELECTION_CANCELED", { canceled: true, mode }, { message: "已取消选择文件。" });
+    return commandResult("PATH_SELECTION_CANCELED", { canceled: true, mode }, { message: L("已取消选择文件。", "File selection canceled.") });
   }
   if (mode === "config_archive_import") {
     return commandResult(
@@ -56,7 +57,7 @@ async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelect
         mode,
         path: `browser-upload:${file.name}`,
       },
-      { message: "已选择配置压缩包。" },
+      { message: L("已选择配置压缩包。", "Selected configuration archive.") },
     );
   }
   return commandResult(
@@ -69,7 +70,7 @@ async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelect
       mode,
       path: `browser-upload:${file.name}`,
     },
-    { message: "已选择输入源文件。" },
+    { message: L("已选择输入源文件。", "Selected source file.") },
   );
 }
 
@@ -101,12 +102,12 @@ export async function selectWebUIPath(payload: Record<string, unknown>) {
         mode,
         target_uri: `browser-download:${defaultFileName}`,
       },
-      { message: "已选择浏览器下载。" },
+      { message: L("已选择浏览器下载。", "Selected browser download.") },
     );
   }
-  const selected = await browseWebUIDirectory(toStringValue(payload.current_path ?? payload.currentPath), title || "选择服务端目录");
+  const selected = await browseWebUIDirectory(toStringValue(payload.current_path ?? payload.currentPath), title || L("选择服务端目录", "Select Server Directory"));
   if (!selected) {
-    return commandResult<PathSelectionPayload>("PATH_SELECTION_CANCELED", { canceled: true, mode }, { message: "已取消选择目录。" });
+    return commandResult<PathSelectionPayload>("PATH_SELECTION_CANCELED", { canceled: true, mode }, { message: L("已取消选择目录。", "Directory selection canceled.") });
   }
   return commandResult<PathSelectionPayload>(
     "PATH_SELECTED",
@@ -116,7 +117,7 @@ export async function selectWebUIPath(payload: Record<string, unknown>) {
       mode,
       path: selected,
     },
-    { message: "已选择服务端目录。" },
+    { message: L("已选择服务端目录。", "Selected server directory.") },
   );
 }
 
@@ -127,7 +128,7 @@ export async function openWebUIPath(targetPath: string) {
   }
   try {
     await fetchWebUIFileList(targetPath);
-    await browseWebUIDirectory(targetPath, "浏览服务端目录");
+    await browseWebUIDirectory(targetPath, L("浏览服务端目录", "Browse Server Directory"));
     return;
   } catch {
     const token = await ensureWebUIToken();

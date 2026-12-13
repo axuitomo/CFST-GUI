@@ -2,17 +2,96 @@
 // 桌面端通过窗口适配器读取原生窗口尺寸并支持固定验收预设；浏览器 / WebUI 回退 innerWidth/innerHeight。
 import { reactive, ref } from "vue";
 import type { ToastTone, ViewportPreset, ViewportSize } from "../lib/app/types";
+import { L } from "../lib/i18n";
 import { getDesktopWindowControls } from "../lib/bridge";
 
 export const VIEWPORT_PRESETS: ViewportPreset[] = [
-  { description: "最大化到当前屏幕可用区域，作为默认 UI 尺寸。", id: "adaptive", label: "自适应", mode: "adaptive", shell: "desktop" },
-  { description: "小屏移动端，验证底部导航和触控安全区。", height: 844, id: "phone390", label: "390x844", mode: "fixed", shell: "mobile", width: 390 },
-  { description: "平板竖屏，验证移动壳表单和卡片布局。", height: 1024, id: "tablet768", label: "768x1024", mode: "fixed", shell: "mobile", width: 768 },
-  { description: "桌面断点起点，验证侧栏和桌面壳切换。", height: 768, id: "desktop1024", label: "1024x768", mode: "fixed", shell: "desktop", width: 1024 },
-  { description: "常见 Windows 工作窗口，验证首屏信息密度。", height: 768, id: "desktop1366", label: "1366x768", mode: "fixed", shell: "desktop", width: 1366 },
-  { description: "全高清桌面，验证阅读宽度和表格可读性。", height: 1080, id: "desktop1920", label: "1920x1080", mode: "fixed", shell: "desktop", width: 1920 },
-  { description: "大屏桌面，验证最大宽度约束和留白。", height: 1440, id: "desktop2560", label: "2560x1440", mode: "fixed", shell: "desktop", width: 2560 },
+  {
+    get description() {
+      return L("最大化到当前屏幕可用区域，作为默认 UI 尺寸。", "Maximize to available screen area as the default UI size.");
+    },
+    id: "adaptive",
+    get label() {
+      return L("自适应", "Adaptive");
+    },
+    mode: "adaptive",
+    shell: "desktop",
+  },
+  {
+    get description() {
+      return L("小屏移动端，验证底部导航和触控安全区。", "Small mobile viewport for verifying bottom nav and safe areas.");
+    },
+    height: 844,
+    id: "phone390",
+    label: "390x844",
+    mode: "fixed",
+    shell: "mobile",
+    width: 390,
+  },
+  {
+    get description() {
+      return L("平板竖屏，验证移动壳表单和卡片布局。", "Tablet portrait viewport for verifying mobile forms and cards.");
+    },
+    height: 1024,
+    id: "tablet768",
+    label: "768x1024",
+    mode: "fixed",
+    shell: "mobile",
+    width: 768,
+  },
+  {
+    get description() {
+      return L("桌面断点起点，验证侧栏和桌面壳切换。", "Desktop breakpoint start for sidebar and desktop shell layout.");
+    },
+    height: 768,
+    id: "desktop1024",
+    label: "1024x768",
+    mode: "fixed",
+    shell: "desktop",
+    width: 1024,
+  },
+  {
+    get description() {
+      return L("常见 Windows 工作窗口，验证首屏信息密度。", "Common Windows workspace size for verifying initial density.");
+    },
+    height: 768,
+    id: "desktop1366",
+    label: "1366x768",
+    mode: "fixed",
+    shell: "desktop",
+    width: 1366,
+  },
+  {
+    get description() {
+      return L("全高清桌面，验证阅读宽度和表格可读性。", "Full HD desktop for verifying reading width and table legibility.");
+    },
+    height: 1080,
+    id: "desktop1920",
+    label: "1920x1080",
+    mode: "fixed",
+    shell: "desktop",
+    width: 1920,
+  },
+  {
+    get description() {
+      return L("大屏桌面，验证最大宽度约束和留白。", "Large desktop for verifying max-width constraints and spacing.");
+    },
+    height: 1440,
+    id: "desktop2560",
+    label: "2560x1440",
+    mode: "fixed",
+    shell: "desktop",
+    width: 2560,
+  },
 ];
+
+export function viewportPresets(): ViewportPreset[] {
+  return VIEWPORT_PRESETS.map((preset) => ({
+    ...preset,
+    description: preset.description,
+    label: preset.label,
+  }));
+}
 
 export interface ViewportDeps {
   appendLog: (event: string, payload: unknown) => void;
@@ -126,7 +205,7 @@ export function useViewport(deps: ViewportDeps) {
   async function applyViewportPreset(presetId: string) {
     const preset = VIEWPORT_PRESETS.find((entry) => entry.id === presetId);
     if (!preset) {
-      deps.showToast("未知的验收尺寸", "error");
+      deps.showToast(L("未知的验收尺寸", "Unknown viewport preset"), "error");
       return;
     }
 
@@ -134,10 +213,10 @@ export function useViewport(deps: ViewportDeps) {
     if (!controls?.isAvailable()) {
       await refreshViewportSize();
       if (preset.mode === "adaptive") {
-        deps.showToast("已刷新浏览器自适应尺寸", "success");
+        deps.showToast(L("已刷新浏览器自适应尺寸", "Refreshed adaptive browser viewport"), "success");
         return;
       }
-      deps.showToast("固定验收尺寸仅 Wails 桌面支持", "error");
+      deps.showToast(L("固定验收尺寸仅 Wails 桌面支持", "Fixed viewport presets are only supported in desktop app"), "error");
       return;
     }
 
@@ -164,9 +243,9 @@ export function useViewport(deps: ViewportDeps) {
         presetId: preset.id,
         width: viewportSize.width,
       });
-      deps.showToast(`已切换到 ${preset.label}`, "success");
+      deps.showToast(L("已切换到 {label}", "Switched to {label}", { label: preset.label }), "success");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "切换验收尺寸失败";
+      const message = error instanceof Error ? error.message : L("切换验收尺寸失败", "Failed to switch viewport preset");
       deps.appendLog("runtime.viewport_preset.failed", { message, preset });
       deps.showToast(message, "error");
     } finally {

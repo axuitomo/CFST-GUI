@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { applyLanguagePreference, setSystemLocaleForTest } from "../i18n";
 import { normalizeConfigSnapshot, normalizeSourceConfig, normalizeSourceProfileStore } from "../bridge/config";
-import { duplicateSourceUrlIds, resolveSourceGroupIPMode, sourceInputIssue, sourcePreviewKey } from "./groups";
+import { duplicateSourceUrlIds, localizeBuiltinSourceProfileName, resolveSourceGroupIPMode, sourceInputIssue, sourcePreviewKey } from "./groups";
 
 const source = (input = {}) => normalizeSourceConfig(input, 0);
 
@@ -90,4 +91,32 @@ describe("source groups", () => {
     expect(sourcePreviewKey(original, "JP", "allow")).not.toBe(sourcePreviewKey(original, "US", "allow"));
     expect(sourcePreviewKey(original, "JP", "allow")).not.toBe(sourcePreviewKey(original, "JP", "deny"));
   });
+
+  it("localizes built-in source profile names without overriding custom user names", () => {
+    setSystemLocaleForTest("en-US");
+    applyLanguagePreference("auto");
+    expect(localizeBuiltinSourceProfileName("source-profile-default-v4", "默认组V4")).toBe("Default Group V4");
+    expect(localizeBuiltinSourceProfileName("source-profile-default-v6", "默认组V6")).toBe("Default Group V6");
+    expect(localizeBuiltinSourceProfileName("source-profile-recent-run", "最近运行输入源")).toBe("Recent Run Sources");
+    expect(localizeBuiltinSourceProfileName("source-profile-default", "默认输入源")).toBe("Default Sources");
+    expect(localizeBuiltinSourceProfileName("source-profile-default-v4", "My Custom V4")).toBe("My Custom V4");
+
+    const normalized = normalizeSourceProfileStore({
+      active_profile_id: "source-profile-default-v4",
+      items: [
+        { id: "source-profile-default-v4", name: "默认组V4", sources: [] },
+        { id: "source-profile-default-v6", name: "默认组V6", sources: [] },
+        { id: "custom-1", name: "My Group", sources: [] },
+      ],
+    });
+    expect(normalized.items.map((item) => item.name)).toEqual(["Default Group V4", "Default Group V6", "My Group"]);
+
+    applyLanguagePreference("zh-CN");
+    expect(localizeBuiltinSourceProfileName("source-profile-default-v4", "Default Group V4")).toBe("默认组V4");
+  });
+});
+
+afterEach(() => {
+  setSystemLocaleForTest(null);
+  applyLanguagePreference("auto");
 });

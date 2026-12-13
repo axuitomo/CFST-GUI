@@ -1,9 +1,10 @@
 import type { ColoDictionaryStatus, SchedulerStatus } from "../../bridge/types";
+import { detectSystemLocale } from "../../i18n";
 import { triggerExportDownload } from "../files";
 import { invokeCore } from "../invoke";
 
 export async function loadConfig() {
-  return invokeCore("config.load");
+  return invokeCore("config.load", { system_locale: detectSystemLocale() });
 }
 
 export async function saveDraft(payload: Record<string, unknown>) {
@@ -15,7 +16,7 @@ export async function discardDraft(payload: Record<string, unknown> = {}) {
 }
 
 export async function saveConfig(payload: Record<string, unknown>) {
-  return invokeCore("config.save", payload);
+  return invokeCore("config.save", { system_locale: detectSystemLocale(), ...payload });
 }
 
 export async function setStorageDirectory(payload: Record<string, unknown>) {

@@ -1,6 +1,7 @@
 // 探测阶段0（MICS 抽样 / IP 池 / 进度 / 恢复）事件处理器。
 import { asCount, asString } from "../../app/valueCoerce";
 import { stageTitle } from "../../app/labels";
+import { L } from "../../i18n";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handleMcisProgress(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -13,13 +14,21 @@ export function handleMcisProgress(ctx: ProbeEventContext, deps: ProbeEventApply
   if (refreshProgressUI) {
     resetDownloadSpeedState();
     updateMCISProgress(event.payload);
-    const sourceLabel = mcisProgress.sourceName || "当前输入源";
-    const latestLabel = mcisProgress.lastIP ? `，最近 ${mcisProgress.lastIP}${mcisProgress.lastColo ? `(${mcisProgress.lastColo})` : ""}` : "";
+    const sourceLabel = mcisProgress.sourceName || L("当前输入源", "Current source");
+    const latestLabel = mcisProgress.lastIP ? L(`，最近 ${mcisProgress.lastIP}${mcisProgress.lastColo ? `(${mcisProgress.lastColo})` : ""}`, `, latest ${mcisProgress.lastIP}${mcisProgress.lastColo ? `(${mcisProgress.lastColo})` : ""}`) : "";
     pushProcessTrace({
-      detail: `${sourceLabel}，已完成 ${mcisProgress.completed}/${mcisProgress.total || "-"}，成功 ${mcisProgress.succeeded}，失败/超时 ${mcisProgress.failed}，候选 ${mcisProgress.candidateCount}${latestLabel}。`,
+      detail: L(`{source}，已完成 {done}/{total}，成功 {ok}，失败/超时 {fail}，候选 {cand}{latest}。`, `{source}: done {done}/{total}, ok {ok}, failed/timeout {fail}, candidates {cand}{latest}.`, {
+        source: sourceLabel,
+        done: mcisProgress.completed,
+        total: mcisProgress.total || "-",
+        ok: mcisProgress.succeeded,
+        fail: mcisProgress.failed,
+        cand: mcisProgress.candidateCount,
+        latest: latestLabel,
+      }),
       key: "progress:stage0_mcis",
       stage: "stage0_mcis",
-      title: "MICS 抽样进行中",
+      title: L("MICS 抽样进行中", "MCIS Sampling in Progress"),
       tone: "running",
       ts: event.ts,
     });
@@ -44,9 +53,9 @@ export function handlePreprocessed(ctx: ProbeEventContext, deps: ProbeEventApply
   task.stage = "stage0_pool";
   applySourceStatuses(event.payload.source_statuses);
   pushProcessTrace({
-    detail: `候选 ${summary.total} 条，接受 ${summary.accepted} 条，过滤 ${summary.filtered} 条，非法 ${summary.invalid} 条。`,
+    detail: L(`候选 ${summary.total} 条，接受 ${summary.accepted} 条，过滤 ${summary.filtered} 条，非法 ${summary.invalid} 条。`, `Candidates ${summary.total}, accepted ${summary.accepted}, filtered ${summary.filtered}, invalid ${summary.invalid}.`),
     stage: "stage0_pool",
-    title: "阶段0 IP池完成",
+    title: L("阶段0 IP池完成", "Stage 0 IP Pool Ready"),
     tone: summary.accepted > 0 ? "success" : "warning",
     ts: event.ts,
   });
@@ -78,14 +87,21 @@ export function handleProgress(ctx: ProbeEventContext, deps: ProbeEventApplyDeps
     if (task.stage !== "stage3_get") {
       resetDownloadSpeedState();
     }
-    const progressPrefix = task.stage === "stage3_get" ? "文件测速" : "";
+    const progressPrefix = task.stage === "stage3_get" ? L("文件测速", "Download test") : "";
     // 有成功 IP 配额时进度条按配额走，这一行把两个口径都写清楚，免得数字看起来对不上。
-    const quotaSuffix = summary.downloadTarget > 0 ? `，目标 ${summary.passed}/${summary.downloadTarget}` : "";
+    const quotaSuffix = summary.downloadTarget > 0 ? L(`，目标 ${summary.passed}/${summary.downloadTarget}`, `, target ${summary.passed}/${summary.downloadTarget}`) : "";
     pushProcessTrace({
-      detail: `${progressPrefix ? `${progressPrefix}，` : ""}已处理 ${summary.processed}/${summary.total || "-"}，通过 ${summary.passed}，失败 ${summary.failed}${quotaSuffix}。`,
+      detail: L(`{prefix}已处理 {processed}/{total}，通过 {passed}，失败 {failed}{quota}。`, `{prefix}Processed {processed}/{total}, passed {passed}, failed {failed}{quota}.`, {
+        prefix: progressPrefix ? `${progressPrefix}${L("，", ": ")}` : "",
+        processed: summary.processed,
+        total: summary.total || "-",
+        passed: summary.passed,
+        failed: summary.failed,
+        quota: quotaSuffix,
+      }),
       key: `progress:${task.stage}`,
       stage: task.stage,
-      title: `${stageTitle(task.stage)}进行中`,
+      title: L(`${stageTitle(task.stage)}进行中`, `${stageTitle(task.stage)} Running`),
       tone: "running",
       ts: event.ts,
     });
@@ -100,9 +116,9 @@ export function handleResumed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps)
   task.active = true;
   task.stage = asString(event.payload.stage || event.payload.current_stage || task.stage) || task.stage;
   pushProcessTrace({
-    detail: asString(event.payload.message || "任务已恢复执行。"),
+    detail: asString(event.payload.message || L("任务已恢复执行。", "Task resumed.")),
     stage: task.stage || "running",
-    title: "任务继续执行",
+    title: L("任务继续执行", "Task Resumed"),
     tone: "running",
     ts: event.ts,
   });

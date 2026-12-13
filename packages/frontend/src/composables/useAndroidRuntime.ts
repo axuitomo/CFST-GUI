@@ -3,6 +3,7 @@
 import { ref } from "vue";
 import { checkBatteryOptimization, checkKeepAliveStatus, checkNotificationPermission, openBatteryOptimizationSettings, openNotificationSettings, requestNotificationPermission, setKeepAliveEnabled, type AndroidBatteryStatus, type AndroidKeepAliveStatus, type AndroidNotificationPermissionStatus } from "../lib/bridge";
 import type { ToastTone } from "../lib/app/types";
+import { L } from "../lib/i18n";
 
 export interface AndroidRuntimeDeps {
   appendLog: (event: string, payload: unknown) => void;
@@ -97,13 +98,13 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
       const result = await openBatteryOptimizationSettings(mode);
       deps.appendLog("bridge.open_battery_optimization_settings", result);
       if (!result.ok) {
-        deps.showToast(result.message || "打开省电策略设置失败", "error");
+        deps.showToast(result.message || L("打开省电策略设置失败", "Failed to open battery settings"), "error");
         return;
       }
-      deps.showToast(mode === "request" ? "已打开系统电池优化豁免页" : "已打开电池与后台运行相关设置", "info");
+      deps.showToast(mode === "request" ? L("已打开系统电池优化豁免页", "Opened battery optimization prompt") : L("已打开电池与后台运行相关设置", "Opened battery & background settings"), "info");
       await refreshAndroidBatteryStatus();
     } catch (error) {
-      deps.showToast(error instanceof Error ? error.message : "打开省电策略设置失败", "error");
+      deps.showToast(error instanceof Error ? error.message : L("打开省电策略设置失败", "Failed to open battery settings"), "error");
     }
   }
 
@@ -114,11 +115,11 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
       if (result.data) {
         androidNotificationStatus.value = result.data;
       }
-      deps.showToast(result.message || (result.ok ? "通知权限已允许" : "通知权限未允许"), result.ok ? "success" : "error");
+      deps.showToast(result.message || (result.ok ? L("通知权限已允许", "Notification permission granted") : L("通知权限未允许", "Notification permission denied")), result.ok ? "success" : "error");
       await refreshAndroidNotificationStatus();
       await refreshAndroidKeepAliveStatus();
     } catch (error) {
-      deps.showToast(error instanceof Error ? error.message : "申请通知权限失败", "error");
+      deps.showToast(error instanceof Error ? error.message : L("申请通知权限失败", "Failed to request notification permission"), "error");
     }
   }
 
@@ -130,13 +131,13 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
         androidNotificationStatus.value = result.data;
       }
       if (!result.ok) {
-        deps.showToast(result.message || "打开通知权限设置失败", "error");
+        deps.showToast(result.message || L("打开通知权限设置失败", "Failed to open notification settings"), "error");
         return;
       }
       androidNotificationSettingsRefreshPending = true;
-      deps.showToast(result.message || "已打开通知权限设置", "info");
+      deps.showToast(result.message || L("已打开通知权限设置", "Opened notification settings"), "info");
     } catch (error) {
-      deps.showToast(error instanceof Error ? error.message : "打开通知权限设置失败", "error");
+      deps.showToast(error instanceof Error ? error.message : L("打开通知权限设置失败", "Failed to open notification settings"), "error");
     }
   }
 
@@ -148,13 +149,13 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
         androidKeepAliveStatus.value = result.data;
       }
       if (!result.ok) {
-        deps.showToast(result.message || "更新通知栏保活失败", "error");
+        deps.showToast(result.message || L("更新通知栏保活失败", "Failed to update keep-alive service"), "error");
         return;
       }
-      deps.showToast(result.message || (enabled ? "通知栏保活已开启" : "通知栏保活已关闭"), "success");
+      deps.showToast(result.message || (enabled ? L("通知栏保活已开启", "Keep-alive notification enabled") : L("通知栏保活已关闭", "Keep-alive notification disabled")), "success");
       await refreshAndroidKeepAliveStatus();
     } catch (error) {
-      deps.showToast(error instanceof Error ? error.message : "更新通知栏保活失败", "error");
+      deps.showToast(error instanceof Error ? error.message : L("更新通知栏保活失败", "Failed to update keep-alive service"), "error");
     }
   }
 

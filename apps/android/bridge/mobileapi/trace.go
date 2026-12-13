@@ -11,6 +11,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -115,7 +116,7 @@ func (s *Service) recordBridgeTrace(payload map[string]any) string {
 		fields[key] = value
 	}
 	s.trace(event, fields)
-	return encodeCommand(appcore.NewCommandResult("BRIDGE_TRACE_OK", map[string]any{"event": event}, "桥接追踪已记录。", true, nil, nil))
+	return encodeCommand(appcore.NewCommandResult("BRIDGE_TRACE_OK", map[string]any{"event": event}, i18n.Text("桥接追踪已记录。", "Bridge trace recorded."), true, nil, nil))
 }
 
 func traceIdentifier(value string) string {

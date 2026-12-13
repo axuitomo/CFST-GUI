@@ -8,6 +8,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var dnsheDNSProviderModule = dnsProviderModule{
@@ -158,13 +159,13 @@ func (c *dnsheCanaryClient) DeleteRecord(ctx context.Context, record dnspush.Rec
 
 func dnsheConfigProblem(provider DNSProviderConfig) string {
 	if provider.APIKey == "" || dns.IsMaskedSecret(provider.APIKey) {
-		return "缺少完整 DNSHE API Key"
+		return i18n.Text("缺少完整 DNSHE API Key", "Missing complete DNSHE API Key")
 	}
 	if provider.APISecret == "" || dns.IsMaskedSecret(provider.APISecret) {
-		return "缺少完整 DNSHE API Secret"
+		return i18n.Text("缺少完整 DNSHE API Secret", "Missing complete DNSHE API Secret")
 	}
 	if provider.RecordName == "" && strings.TrimSpace(provider.Subdomain) == "" && provider.SubdomainID <= 0 && !hasUsableRoutingTarget(provider.Routing) {
-		return "缺少 DNSHE 记录名称（完整域名或子域名）"
+		return i18n.Text("缺少 DNSHE 记录名称（完整域名或子域名）", "Missing DNSHE record name (FQDN or subdomain)")
 	}
 	return ""
 }

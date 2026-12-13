@@ -5,6 +5,7 @@ import type { SettingsForm } from "../../config/settingsForm";
 import { asCount, asRecord, asString } from "../../app/valueCoerce";
 import type { ToastTone, ViewName } from "../../app/types";
 import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../../config/snapshotBuild";
+import { L } from "../../i18n";
 
 export interface CsvExportOptions {
   settings: SettingsForm;
@@ -31,7 +32,7 @@ export async function exportCurrentResultsCSV(options: CsvExportOptions) {
   const visibleRows = currentVisibleResultRows();
   if (visibleRows.length === 0) {
     void navigateTo("results");
-    showToast("没有可导出的测速结果", "error");
+    showToast(L("没有可导出的测速结果", "No probe results to export"), "error");
     return;
   }
 
@@ -41,7 +42,7 @@ export async function exportCurrentResultsCSV(options: CsvExportOptions) {
     const configuredTargetUri = settings.exportTargetUri.trim();
     const targetDir = settings.exportTargetDir.trim();
     if (isAndroidApp() && !configuredTargetUri) {
-      showToast("请先选择 Android SAF 导出目录", "error");
+      showToast(L("请先选择 Android SAF 导出目录", "Select an Android SAF export directory first"), "error");
       return;
     }
     const targetUri = configuredTargetUri || (!isAndroidApp() && !targetDir && currentBridgeMode() === "webui" ? `browser-download:${defaultFileName}` : "");
@@ -58,12 +59,12 @@ export async function exportCurrentResultsCSV(options: CsvExportOptions) {
     const data = asRecord(result.data);
     if (!result.ok) {
       setStatus({
-        detail: result.message || "导出当前测速结果 CSV 失败。",
-        title: "CSV 导出失败",
+        detail: result.message || L("导出当前测速结果 CSV 失败。", "Failed to export probe results CSV."),
+        title: L("CSV 导出失败", "CSV export failed"),
         tone: "failed",
       });
-      pushActivity("CSV 导出失败", result.message || "未能写入导出目标。");
-      showToast("CSV 导出失败", "error");
+      pushActivity(L("CSV 导出失败", "CSV export failed"), result.message || L("未能写入导出目标。", "Could not write to export destination."));
+      showToast(L("CSV 导出失败", "CSV export failed"), "error");
       return;
     }
 
@@ -73,19 +74,19 @@ export async function exportCurrentResultsCSV(options: CsvExportOptions) {
     const resolvedTargetURI = asString(data.target_uri || data.targetUri).trim();
     const targetLabel = resolvedPath || resolvedTargetURI || resolvedFileName;
     setStatus({
-      detail: targetLabel ? `已导出 ${writtenCount} 条结果到 ${targetLabel}。` : result.message || `已导出 ${writtenCount} 条结果。`,
-      title: "CSV 导出完成",
+      detail: targetLabel ? L(`已导出 ${writtenCount} 条结果到 ${targetLabel}。`, `Exported ${writtenCount} result(s) to ${targetLabel}.`) : result.message || L(`已导出 ${writtenCount} 条结果。`, `Exported ${writtenCount} result(s).`),
+      title: L("CSV 导出完成", "CSV export completed"),
       tone: "completed",
     });
-    pushActivity("CSV 导出完成", targetLabel ? `已导出 ${writtenCount} 条结果到 ${targetLabel}。` : `已导出 ${writtenCount} 条结果。`);
-    showToast("已导出当前测速结果 CSV", "success");
+    pushActivity(L("CSV 导出完成", "CSV export completed"), targetLabel ? L(`已导出 ${writtenCount} 条结果到 ${targetLabel}。`, `Exported ${writtenCount} result(s) to ${targetLabel}.`) : L(`已导出 ${writtenCount} 条结果。`, `Exported ${writtenCount} result(s).`));
+    showToast(L("已导出当前测速结果 CSV", "Exported probe results CSV"), "success");
   } catch (error) {
     setStatus({
-      detail: error instanceof Error ? error.message : "导出当前测速结果 CSV 失败。",
-      title: "CSV 导出失败",
+      detail: error instanceof Error ? error.message : L("导出当前测速结果 CSV 失败。", "Failed to export probe results CSV."),
+      title: L("CSV 导出失败", "CSV export failed"),
       tone: "failed",
     });
-    showToast(error instanceof Error ? error.message : "CSV 导出失败", "error");
+    showToast(error instanceof Error ? error.message : L("CSV 导出失败", "CSV export failed"), "error");
   } finally {
     csvExporting.value = false;
   }

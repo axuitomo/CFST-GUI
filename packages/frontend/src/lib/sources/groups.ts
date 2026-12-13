@@ -1,6 +1,26 @@
 import type { SourceConfig, SourceIPMode } from "../bridge/types";
+import { L } from "../i18n";
 
 export type SourceGroupIPMode = SourceIPMode | "";
+
+const BUILTIN_SOURCE_PROFILE_LABELS: Record<string, { zh: string; en: string }> = {
+  "source-profile-default-v4": { zh: "默认组V4", en: "Default Group V4" },
+  "source-profile-default-v6": { zh: "默认组V6", en: "Default Group V6" },
+  "source-profile-recent-run": { zh: "最近运行输入源", en: "Recent Run Sources" },
+  "source-profile-default": { zh: "默认输入源", en: "Default Sources" },
+};
+
+export function localizeBuiltinSourceProfileName(id: string, rawName: string): string {
+  const builtin = BUILTIN_SOURCE_PROFILE_LABELS[id.trim()];
+  if (!builtin) {
+    return rawName;
+  }
+  const trimmed = rawName.trim();
+  if (!trimmed || trimmed === builtin.zh || trimmed === builtin.en) {
+    return L(builtin.zh, builtin.en);
+  }
+  return rawName;
+}
 
 // 空模式只用于保留旧配置里混用的模式；用户明确选择后，全组统一。
 export function resolveSourceGroupIPMode(value: unknown, sources: Pick<SourceConfig, "ip_mode">[]): SourceGroupIPMode {
@@ -13,25 +33,27 @@ export function resolveSourceGroupIPMode(value: unknown, sources: Pick<SourceCon
 }
 
 export function sourceInputIssue(source: Pick<SourceConfig, "kind" | "content" | "path" | "url">): string {
-  if (source.kind === "inline") return source.content.trim() ? "" : "请粘贴 IP、CIDR 或域名，每行一条。";
-  if (source.kind === "file") return source.path.trim() ? "" : "请选择文件或填写文件路径。";
+  if (source.kind === "inline") return source.content.trim() ? "" : L("请粘贴 IP、CIDR 或域名，每行一条。", "Paste IPs, CIDRs, or domains, one per line.");
+  if (source.kind === "file") return source.path.trim() ? "" : L("请选择文件或填写文件路径。", "Choose a file or enter a file path.");
   const value = source.url.trim();
-  if (!value) return "请填写来源链接，例如 https://example.com/ips.txt。";
+  if (!value) return L("请填写来源链接，例如 https://example.com/ips.txt。", "Enter a source URL, e.g. https://example.com/ips.txt.");
   if (/^sub:\/\//i.test(value)) {
-    return "sub:// 为节点订阅链接，不提供纯 IP 或域名列表，请改用优选IP或优选域名中的 .txt / API 链接。";
+    return L("sub:// 为节点订阅链接，不提供纯 IP 或域名列表，请改用优选IP或优选域名中的 .txt / API 链接。", "sub:// is a node subscription link and does not provide plain IP/domain lists. Use a .txt or API link instead.");
   }
   try {
     const url = new URL(value.startsWith("//") ? `https:${value}` : value.includes("://") ? value : `https://${value}`);
     if (!["http:", "https:"].includes(url.protocol) || !url.hostname || /\s/.test(value)) {
-      return "链接必须是有效的 HTTP 或 HTTPS 地址。";
+      return L("链接必须是有效的 HTTP 或 HTTPS 地址。", "URL must be a valid HTTP or HTTPS address.");
     }
     return "";
   } catch {
-    return "链接格式不正确，请检查主机名和地址。";
+    return L("链接格式不正确，请检查主机名和地址。", "Invalid URL format; check the hostname and address.");
   }
 }
 
-export const duplicateSourceUrlIssue = "该链接与其它输入源重复，同一链接只保留一个，请删除或修改其中一个。";
+export function duplicateSourceUrlIssueText(): string {
+  return L("该链接与其它输入源重复，同一链接只保留一个，请删除或修改其中一个。", "This URL duplicates another source. Remove or edit one of them.");
+}
 
 // 同链接判定做常见等价归一：忽略 http(s):// 与 // 前缀、#fragment、路径末尾斜杠与大小写差异。
 function sourceUrlKey(value: string): string {

@@ -1,4 +1,5 @@
 import { reactive } from "vue";
+import { L } from "../lib/i18n";
 
 export type ChoiceDialogResult = "cancel" | "confirm" | "dismiss" | "secondary";
 
@@ -46,8 +47,8 @@ const dialogQueue: PendingDialog[] = [];
 let dialogHostMounted = false;
 
 export const appDialogState = reactive({
-  cancelText: "取消",
-  confirmText: "确定",
+  cancelText: L("取消", "Cancel"),
+  confirmText: L("确定", "OK"),
   inputType: "text" as "password" | "text",
   inputValue: "",
   kind: "confirm" as "choice" | "confirm" | "prompt",
@@ -123,15 +124,15 @@ export function requestChoice(options: ChoiceDialogOptions): Promise<ChoiceDialo
   }
   return new Promise<ChoiceDialogResult>((resolve) => {
     dialogQueue.push({
-      cancelText: options.cancelText || "取消",
-      confirmText: options.confirmText || "确定",
+      cancelText: options.cancelText || L("取消", "Cancel"),
+      confirmText: options.confirmText || L("确定", "OK"),
       inputType: "text",
       kind: "choice",
       message: options.message,
       placeholder: "",
       resolve: (value) => resolve(value === "confirm" || value === "secondary" || value === "cancel" ? value : "dismiss"),
       secondaryText: options.secondaryText || "",
-      title: options.title || "请选择",
+      title: options.title || L("请选择", "Choose an Action"),
       tone: options.tone || "primary",
     });
     flushNextDialog();
@@ -147,15 +148,15 @@ export function requestConfirm(options: ConfirmDialogOptions): Promise<boolean> 
   }
   return new Promise<boolean>((resolve) => {
     dialogQueue.push({
-      cancelText: options.cancelText || "取消",
-      confirmText: options.confirmText || "确定",
+      cancelText: options.cancelText || L("取消", "Cancel"),
+      confirmText: options.confirmText || L("确定", "OK"),
       inputType: "text",
       kind: "confirm",
       message: options.message,
       placeholder: "",
       resolve: (value) => resolve(Boolean(value)),
       secondaryText: "",
-      title: options.title || "请确认",
+      title: options.title || L("请确认", "Confirm"),
       tone: options.tone || "primary",
     });
     flushNextDialog();
@@ -171,8 +172,8 @@ export function requestPrompt(options: PromptDialogOptions): Promise<string | nu
   }
   return new Promise<string | null>((resolve) => {
     const entry: PendingDialog = {
-      cancelText: options.cancelText || "取消",
-      confirmText: options.confirmText || "确定",
+      cancelText: options.cancelText || L("取消", "Cancel"),
+      confirmText: options.confirmText || L("确定", "OK"),
       inputType: options.inputType || "text",
       kind: "prompt",
       message: options.message || "",

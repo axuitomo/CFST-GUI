@@ -1,6 +1,7 @@
 // 任务终态与冷却事件处理器（completed / failed / cancelled / cooling）。
 import { coolingReasonLabel } from "../../app/labels";
 import { asBoolean, asCount, asString } from "../../app/valueCoerce";
+import { L } from "../../i18n";
 import { clearDownloadSpeedRows } from "../../results/downloadSpeedRows";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
@@ -43,16 +44,18 @@ export function handleCompleted(ctx: ProbeEventContext, deps: ProbeEventApplyDep
     updatedAt: event.ts,
   });
   pushProcessTrace({
-    detail: hasResults ? `任务完成，可用结果 ${resultCount} 条${task.exportPath ? `，导出路径 ${task.exportPath}` : ""}。` : "任务执行完成，但当前筛选条件下没有可用结果。",
+    detail: hasResults
+      ? L(`任务完成，可用结果 ${resultCount} 条${task.exportPath ? `，导出路径 ${task.exportPath}` : ""}。`, `Task completed with ${resultCount} result(s)${task.exportPath ? `, exported to ${task.exportPath}` : ""}.`)
+      : L("任务执行完成，但当前筛选条件下没有可用结果。", "Task completed, but no results matched the current filters."),
     stage: "completed",
-    title: hasResults ? "探测任务完成" : "任务完成但无结果",
+    title: hasResults ? L("探测任务完成", "Probe Task Completed") : L("任务完成但无结果", "Completed with No Results"),
     tone: hasResults ? "success" : "warning",
     ts: event.ts,
   });
   void reconcileTaskData(task.taskId || incomingTaskId, {
     switchToResultsOnData: hasResults || isAndroidApp(),
   });
-  showToast(hasResults ? "探测任务已完成" : "任务结束但没有可用结果", hasResults ? "success" : "info");
+  showToast(hasResults ? L("探测任务已完成", "Probe task completed") : L("任务结束但没有可用结果", "Task ended with no results"), hasResults ? "success" : "info");
 }
 
 export function handleFailed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -65,7 +68,7 @@ export function handleFailed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) 
   resetDownloadSpeedState();
   taskResultCSVPath.value = asString(event.payload.source_path || taskResultCSVPath.value).trim();
   task.exportPath = asString(event.payload.target_path || task.exportPath).trim();
-  const failureMessage = asString(status.detail || event.payload.message).trim() || "探测任务失败。";
+  const failureMessage = asString(status.detail || event.payload.message).trim() || L("探测任务失败。", "Probe task failed.");
   updateHistory({
     debugLogPath: eventDebugLogPath,
     debugLogTarget: eventDebugLogTarget,
@@ -81,7 +84,7 @@ export function handleFailed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) 
   pushProcessTrace({
     detail: failureMessage,
     stage: "failed",
-    title: "探测任务失败",
+    title: L("探测任务失败", "Probe Task Failed"),
     tone: "error",
     ts: event.ts,
   });
@@ -116,7 +119,7 @@ export function handleCancelled(ctx: ProbeEventContext, deps: ProbeEventApplyDep
       pushWarningTrace(cancelledWarnings, event.ts);
     }
   }
-  const cancelMessage = asString(event.payload.message || nextTaskState.detail).trim() || "测速任务已终止。";
+  const cancelMessage = asString(event.payload.message || nextTaskState.detail).trim() || L("测速任务已终止。", "Probe task stopped.");
   updateHistory({
     debugLogPath: eventDebugLogPath,
     debugLogTarget: eventDebugLogTarget,
@@ -125,14 +128,14 @@ export function handleCancelled(ctx: ProbeEventContext, deps: ProbeEventApplyDep
     failureSummary: "",
     targetPath: task.exportPath,
     taskId: task.taskId,
-    title: hasPartialResults ? "任务提前终止（已导出部分结果）" : "任务已终止",
+    title: hasPartialResults ? L("任务提前终止（已导出部分结果）", "Task stopped early (partial results exported)") : L("任务已终止", "Task stopped"),
     tone: "cancelled",
     updatedAt: event.ts,
   });
   pushProcessTrace({
-    detail: hasPartialResults && task.exportPath ? `${cancelMessage} 导出路径 ${task.exportPath}` : cancelMessage,
+    detail: hasPartialResults && task.exportPath ? L(`${cancelMessage} 导出路径 ${task.exportPath}`, `${cancelMessage} Export path: ${task.exportPath}`) : cancelMessage,
     stage: "cancelled",
-    title: hasPartialResults ? "探测提前终止并保留结果" : "探测任务已终止",
+    title: hasPartialResults ? L("探测提前终止并保留结果", "Probe Stopped Early with Partial Results") : L("探测任务已终止", "Probe Task Stopped"),
     tone: "warning",
     ts: event.ts,
   });
@@ -146,10 +149,10 @@ export function handleCancelled(ctx: ProbeEventContext, deps: ProbeEventApplyDep
       resultCount,
       taskId: resolvedTaskId,
     });
-    showToast(`探测已提前终止，已保留 ${resultCount} 条第三阶段下载结果`, "info");
+    showToast(L(`探测已提前终止，已保留 ${resultCount} 条第三阶段下载结果`, `Probe stopped early; kept ${resultCount} Stage 3 download result(s)`), "info");
     return;
   }
-  showToast("探测任务已终止", "info");
+  showToast(L("探测任务已终止", "Probe task stopped"), "info");
 }
 
 export function handleCooling(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -168,9 +171,9 @@ export function handleCooling(ctx: ProbeEventContext, deps: ProbeEventApplyDeps)
   clearDownloadSpeedRows(downloadSpeedRows);
   stopDownloadSpeedRowPruneTimer();
   pushProcessTrace({
-    detail: coolingReasonLabel(asString(event.payload.reason), "当前任务进入冷却阶段。"),
+    detail: coolingReasonLabel(asString(event.payload.reason), L("当前任务进入冷却阶段。", "Current task is cooling down.")),
     stage: "cooling",
-    title: "任务进入冷却",
+    title: L("任务进入冷却", "Task Cooling Down"),
     tone: "warning",
     ts: event.ts,
   });

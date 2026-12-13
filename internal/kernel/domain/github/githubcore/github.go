@@ -16,6 +16,7 @@ import (
 
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -151,13 +152,13 @@ func ParseConfigFromSnapshot(config map[string]any, defaults ConfigDefaults) (Co
 		cfg.APIBaseURL = normalizedBaseURL
 	}
 	if cfg.Owner == "" {
-		return cfg, warnings, errors.New("缺少 GitHub owner")
+		return cfg, warnings, errors.New(i18n.Text("缺少 GitHub owner", "Missing GitHub owner"))
 	}
 	if cfg.Repo == "" {
-		return cfg, warnings, errors.New("缺少 GitHub repo")
+		return cfg, warnings, errors.New(i18n.Text("缺少 GitHub repo", "Missing GitHub repo"))
 	}
 	if cfg.Token == "" || isMaskedSecret(cfg.Token) {
-		return cfg, warnings, errors.New("缺少完整 GitHub PAT")
+		return cfg, warnings, errors.New(i18n.Text("缺少完整 GitHub PAT", "Missing full GitHub PAT"))
 	}
 	return cfg, warnings, nil
 }
@@ -293,7 +294,7 @@ func (c *Client) PutContent(ctx context.Context, cfg Config, targetPath string, 
 
 func ExportCSV(ctx context.Context, client *Client, cfg Config, taskID string, body []byte, rowCount int, now time.Time) (ExportResult, error) {
 	if rowCount <= 0 || len(body) == 0 {
-		return ExportResult{}, errors.New("没有可导出的测速结果")
+		return ExportResult{}, errors.New(i18n.Text("没有可导出的测速结果", "No speed test results to export"))
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -369,7 +370,7 @@ func (c *Client) do(ctx context.Context, method, endpoint string, body any, targ
 		return ErrContentNotFound
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return fmt.Errorf("GitHub API 返回状态 %s：%s", res.Status, strings.TrimSpace(string(raw)))
+		return errors.New(i18n.Textf("GitHub API 返回状态 %s：%s", "GitHub API returned status %s: %s", res.Status, strings.TrimSpace(string(raw))))
 	}
 	if target == nil || len(raw) == 0 {
 		return nil
@@ -396,14 +397,14 @@ func NormalizeAPIBaseURL(raw string) (string, error) {
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil {
-		return "", fmt.Errorf("GitHub API Base URL 格式无效：%w", err)
+		return "", fmt.Errorf("%s: %w", i18n.Text("GitHub API Base URL 格式无效", "Invalid GitHub API Base URL format"), err)
 	}
 	scheme := strings.ToLower(strings.TrimSpace(parsed.Scheme))
 	if scheme != "http" && scheme != "https" {
-		return "", errors.New("GitHub API Base URL 必须使用 http:// 或 https://")
+		return "", errors.New(i18n.Text("GitHub API Base URL 必须使用 http:// 或 https://", "GitHub API Base URL must use http:// or https://"))
 	}
 	if strings.TrimSpace(parsed.Host) == "" {
-		return "", errors.New("GitHub API Base URL 缺少主机名")
+		return "", errors.New(i18n.Text("GitHub API Base URL 缺少主机名", "GitHub API Base URL is missing hostname"))
 	}
 	parsed.RawQuery = ""
 	parsed.Fragment = ""

@@ -5,6 +5,7 @@ import { listDnsRecords, listDnsSubdomains, normalizeDnsRecords, type DnsRecordS
 import { dnsProviderFormComplete, dnsProviderPlatformLabel } from "../lib/dns/providerForm";
 import type { DnsProviderForm, SettingsForm } from "../lib/config/settingsForm";
 import { asCount, asRecord, asString } from "../lib/app/valueCoerce";
+import { L } from "../lib/i18n";
 import type { ToastTone, ViewName } from "../lib/app/types";
 import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../lib/config/snapshotBuild";
 
@@ -86,7 +87,7 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       return dnsProviderResolvedRecordName(entry);
     }
     if (entry.provider === "dnshe" && entry.subdomain.trim()) {
-      return `子域名 ${entry.subdomain.trim()}`;
+      return L("子域名 {sub}", "Subdomain {sub}", { sub: entry.subdomain.trim() });
     }
     return "";
   }
@@ -126,9 +127,9 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       }
       appendLog("bridge.list_dns_subdomains", result);
       if (!result.ok) {
-        dnsSubdomainErrors.value = { ...dnsSubdomainErrors.value, [providerId]: result.message || "读取 DNSHE 子域名失败。" };
+        dnsSubdomainErrors.value = { ...dnsSubdomainErrors.value, [providerId]: result.message || L("读取 DNSHE 子域名失败。", "Failed to load DNSHE subdomains.") };
         if (!silent) {
-          showToast(result.message || "读取 DNSHE 子域名失败", "error");
+          showToast(result.message || L("读取 DNSHE 子域名失败", "Failed to load DNSHE subdomains"), "error");
         }
         return;
       }
@@ -147,7 +148,7 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
         : [];
       dnsSubdomainsByProvider.value = { ...dnsSubdomainsByProvider.value, [providerId]: items };
       if (!silent) {
-        showToast(items.length > 0 ? `已读取 ${items.length} 个 DNSHE 子域名` : "该账号下没有可用子域名", items.length > 0 ? "success" : "info");
+        showToast(items.length > 0 ? L("已读取 {count} 个 DNSHE 子域名", "Loaded {count} DNSHE subdomains", { count: items.length }) : L("该账号下没有可用子域名", "No subdomains available in this account"), items.length > 0 ? "success" : "info");
       }
     } finally {
       if (activeSubdomainTokenByProvider.get(providerId) === requestSeq) {
@@ -159,7 +160,7 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
   async function fetchDnsRecords() {
     if (dnsReadScope.value === "custom" && !dnsReadName.value.trim()) {
       void navigateTo("dns");
-      showToast("请输入要读取的子域名或记录名", "error");
+      showToast(L("请输入要读取的子域名或记录名", "Enter a subdomain or record name to query"), "error");
       return;
     }
 
@@ -191,12 +192,12 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       appendLog("bridge.list_dns_records", result);
       if (!result.ok) {
         setStatus({
-          detail: result.message || "读取 DNS 记录失败。",
-          title: "DNS 读取失败",
+          detail: result.message || L("读取 DNS 记录失败。", "Failed to load DNS records."),
+          title: L("DNS 读取失败", "DNS Read Failed"),
           tone: "failed",
         });
-        pushActivity("读取 DNS 失败", result.message || "未能读取所选平台的 DNS 记录。");
-        showToast("读取 DNS 失败", "error");
+        pushActivity(L("读取 DNS 失败", "DNS Read Failed"), result.message || L("未能读取所选平台的 DNS 记录。", "Unable to read DNS records from selected provider."));
+        showToast(L("读取 DNS 失败", "Failed to read DNS records"), "error");
         return;
       }
 
@@ -206,8 +207,8 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       if (zoneName && requestProviderId) {
         dnsZoneNames.value = { ...dnsZoneNames.value, [requestProviderId]: zoneName };
       }
-      pushActivity("DNS 已同步", result.message || `共加载 ${dnsRecords.value.length} 条记录。`);
-      showToast(dnsRecords.value.length > 0 ? `已同步 ${dnsRecords.value.length} 条记录` : "当前没有匹配记录", "info");
+      pushActivity(L("DNS 已同步", "DNS Synced"), result.message || L("共加载 {count} 条记录。", "Loaded {count} records.", { count: dnsRecords.value.length }));
+      showToast(dnsRecords.value.length > 0 ? L("已同步 {count} 条记录", "Synced {count} records", { count: dnsRecords.value.length }) : L("当前没有匹配记录", "No matching records found"), "info");
     } finally {
       if (activeFetchRecordsToken === requestSeq) {
         isLoadingDns.value = false;
@@ -222,7 +223,7 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       label: entry.label.trim() || `${dnsProviderPlatformLabel(entry.provider)}${dnsProviderTargetLabel(entry) ? ` · ${dnsProviderTargetLabel(entry)}` : ""}`,
       provider: entry.provider,
       recordName: dnsProviderResolvedRecordName(entry),
-      status: entry.enabled ? (dnsProviderFormComplete(entry) ? "已就绪" : "待补全") : "已停用",
+      status: entry.enabled ? (dnsProviderFormComplete(entry) ? L("已就绪", "Ready") : L("待补全", "Incomplete")) : L("已停用", "Disabled"),
     })),
   );
 
@@ -232,7 +233,7 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
       if (providers.some((provider) => provider.id === dnsReadProviderId.value)) {
         return;
       }
-      const ready = providers.find((provider) => provider.status === "已就绪");
+      const ready = providers.find((provider) => provider.enabled && (provider.status === "已就绪" || provider.status === "Ready"));
       dnsReadProviderId.value = ready?.id || providers[0]?.id || "";
     },
     { immediate: true },

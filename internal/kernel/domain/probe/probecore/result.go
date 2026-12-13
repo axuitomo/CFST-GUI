@@ -1,10 +1,10 @@
 package probecore
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -274,10 +274,10 @@ func SelectTopProbeRowsByMetric(rows []ProbeRow, limit int, metric string) []Pro
 func BuildProbeWarnings(source SourceSummary) []string {
 	warnings := make([]string, 0)
 	if source.InvalidCount > 0 {
-		warnings = append(warnings, fmt.Sprintf("已忽略 %d 条非法 IP/CIDR/域名。", source.InvalidCount))
+		warnings = append(warnings, i18n.Textf("已忽略 %d 条非法 IP/CIDR/域名。", "Ignored %d invalid IP/CIDR/domain entries.", source.InvalidCount))
 	}
 	if source.DuplicateCount > 0 {
-		warnings = append(warnings, fmt.Sprintf("已忽略 %d 条重复候选。", source.DuplicateCount))
+		warnings = append(warnings, i18n.Textf("已忽略 %d 条重复候选。", "Ignored %d duplicate candidates.", source.DuplicateCount))
 	}
 	return warnings
 }

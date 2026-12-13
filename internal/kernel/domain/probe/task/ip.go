@@ -8,6 +8,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const defaultInputFile = "ip.txt"
@@ -161,7 +163,7 @@ func loadIPRangesConfig(config Config) ([]*net.IPAddr, error) {
 		}
 		file, err := os.Open(config.IPFile)
 		if err != nil {
-			return nil, fmt.Errorf("读取 IP 数据文件失败：%w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.Text("读取 IP 数据文件失败", "Failed to read IP data file"), err)
 		}
 		defer file.Close()
 		scanner := bufio.NewScanner(file)
@@ -180,7 +182,7 @@ func loadIPRangesConfig(config Config) ([]*net.IPAddr, error) {
 			}
 		}
 		if err := scanner.Err(); err != nil {
-			return nil, fmt.Errorf("读取 IP 数据文件失败：%w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.Text("读取 IP 数据文件失败", "Failed to read IP data file"), err)
 		}
 	}
 	return ranges.ips, nil

@@ -13,6 +13,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func defaultUpdateHTTPClient() *http.Client {
@@ -47,7 +48,12 @@ func fetchUpdateSources(ctx context.Context, client *http.Client, urlCandidates 
 	}
 	if strings.TrimSpace(locationsAltURL) != "" {
 		// A third-party mirror must not stall the whole update, so bound this one.
-		sources = append(sources, updateSourceDownload{key: "locations_alt", label: "备用 COLO locations", url: locationsAltURL, timeout: updateAltSourceTimeout})
+		sources = append(sources, updateSourceDownload{
+			key:     "locations_alt",
+			label:   i18n.Text("备用 COLO locations", "Fallback COLO locations"),
+			url:     locationsAltURL,
+			timeout: updateAltSourceTimeout,
+		})
 	}
 	results := make(chan updateSourceDownload, len(sources))
 	for _, source := range sources {
@@ -61,7 +67,7 @@ func fetchUpdateSources(ctx context.Context, client *http.Client, urlCandidates 
 			}
 			raw, err := fetchURL(requestCtx, client, urlCandidates, source.url, source.label)
 			if err != nil {
-				err = fmt.Errorf("%s 下载失败：%w", source.label, err)
+				err = fmt.Errorf("%s: %w", i18n.Textf("%s 下载失败", "Failed to download %s", source.label), err)
 			}
 			source.raw = raw
 			source.err = err
@@ -80,7 +86,11 @@ func fetchUpdateSources(ctx context.Context, client *http.Client, urlCandidates 
 			if result.key == "geofeed" {
 				return nil, nil, nil, nil, nil, result.err
 			}
-			warnings = append(warnings, fmt.Sprintf("%v，处理词典时会使用上次本地文件或内置映射。", result.err))
+			warnings = append(warnings, i18n.Textf(
+				"%v，处理词典时会使用上次本地文件或内置映射。",
+				"%v; the previous local file or built-in mapping will be used when processing the dictionary.",
+				result.err,
+			))
 			continue
 		}
 		switch result.key {
@@ -95,7 +105,10 @@ func fetchUpdateSources(ctx context.Context, client *http.Client, urlCandidates 
 		}
 	}
 	if (len(locationRaw) == 0 && len(locationAltRaw) == 0) || len(countryRaw) == 0 {
-		warnings = append(warnings, "辅助 COLO 映射源未完整拉取；处理词典时会使用上次本地文件或内置映射。")
+		warnings = append(warnings, i18n.Text(
+			"辅助 COLO 映射源未完整拉取；处理词典时会使用上次本地文件或内置映射。",
+			"Auxiliary COLO mapping sources were not fully fetched; the previous local file or built-in mapping will be used when processing the dictionary.",
+		))
 	}
 	return geofeedRaw, locationRaw, locationAltRaw, countryRaw, dedupeWarnings(warnings), nil
 }
@@ -109,7 +122,11 @@ func mergeLocationSources(primary, alt []byte) ([]byte, []string, error) {
 	primaryRecords, primaryErr := parseLocationRecords(primary)
 	altRecords, altErr := parseLocationRecords(alt)
 	if altErr != nil {
-		warnings = append(warnings, fmt.Sprintf("备用 COLO locations 解析失败，已仅使用主源：%v", altErr))
+		warnings = append(warnings, i18n.Textf(
+			"备用 COLO locations 解析失败，已仅使用主源：%v",
+			"Failed to parse fallback COLO locations; using primary source only: %v",
+			altErr,
+		))
 		altRecords = nil
 	}
 	if primaryErr != nil {
@@ -128,7 +145,11 @@ func mergeLocationSources(primary, alt []byte) ([]byte, []string, error) {
 			key := strings.ToUpper(jsonStringField(record, "cca2")) + "|" + normalizeName(jsonStringField(record, "city"))
 			if previous, ok := seen[key]; ok {
 				if previous != "" && iata != "" && previous != iata {
-					warnings = append(warnings, fmt.Sprintf("COLO locations 命名冲突：%s 同时对应 %s 与 %s，已保留 %s。", key, previous, iata, previous))
+					warnings = append(warnings, i18n.Textf(
+						"COLO locations 命名冲突：%s 同时对应 %s 与 %s，已保留 %s。",
+						"COLO locations naming conflict: %s maps to both %s and %s; kept %s.",
+						key, previous, iata, previous,
+					))
 				}
 				continue
 			}
@@ -185,7 +206,7 @@ func dedupeWarnings(warnings []string) []string {
 func fetchURL(ctx context.Context, client *http.Client, urlCandidates func(string) []string, sourceURL, label string) ([]byte, error) {
 	candidates := urlCandidates(sourceURL)
 	if len(candidates) == 0 {
-		return nil, fmt.Errorf("%s 缺少下载地址", label)
+		return nil, errors.New(i18n.Textf("%s 缺少下载地址", "%s is missing a download URL", label))
 	}
 	raceCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -211,7 +232,7 @@ func fetchURL(ctx context.Context, client *http.Client, urlCandidates func(strin
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
-	return nil, fmt.Errorf("%s 下载失败", label)
+	return nil, errors.New(i18n.Textf("%s 下载失败", "Failed to download %s", label))
 }
 
 type updateSourceFetchAttempt struct {
@@ -230,7 +251,7 @@ func fetchURLCandidate(ctx context.Context, client *http.Client, candidate, labe
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, fmt.Errorf("%s 更新返回状态 %s (%s)", label, response.Status, candidate)
+		return nil, errors.New(i18n.Textf("%s 更新返回状态 %s (%s)", "%s update returned status %s (%s)", label, response.Status, candidate))
 	}
 	raw, err := io.ReadAll(response.Body)
 	if err != nil {

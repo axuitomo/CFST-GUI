@@ -2,12 +2,12 @@ package appcore
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // dnsRecordSnapshot is the read-only record shape the DNS page renders. It
@@ -40,10 +40,10 @@ func (s *Service) invokeDNSRecordsList(payloadJSON string) CommandResult {
 	config := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
 	provider, ok := selectDNSProvider(DNSProvidersFromSnapshot(config), providerID)
 	if !ok {
-		return NewCommandResult("DNS_PROVIDER_NOT_FOUND", nil, "没有找到该 DNS 平台，请先在设置页保存后再读取。", false, nil, nil)
+		return NewCommandResult("DNS_PROVIDER_NOT_FOUND", nil, i18n.Text("没有找到该 DNS 平台，请先在设置页保存后再读取。", "DNS provider not found; please save it in Settings first."), false, nil, nil)
 	}
 	if problem := dnsProviderConfigProblem(provider); problem != "" {
-		return NewCommandResult("DNS_CONFIG_INVALID", dnsProviderSelectionData(provider), "平台配置未完成："+problem, false, nil, nil)
+		return NewCommandResult("DNS_CONFIG_INVALID", dnsProviderSelectionData(provider), i18n.Text("平台配置未完成：", "Provider configuration incomplete: ")+problem, false, nil, nil)
 	}
 
 	target, err := resolveDNSReadTarget(payload, provider)
@@ -71,7 +71,7 @@ func (s *Service) invokeDNSRecordsList(payloadJSON string) CommandResult {
 	if zoneName != "" {
 		data["zone_name"] = zoneName
 	}
-	return NewCommandResult("DNS_RECORDS_LISTED", data, fmt.Sprintf("Read %d %s DNS records matching %s.", len(records), provider.Provider, target.describe(provider)), true, nil, nil)
+	return NewCommandResult("DNS_RECORDS_LISTED", data, i18n.Textf("已读取 %d 条 %s DNS 记录（匹配 %s）。", "Read %d %s DNS records matching %s.", len(records), provider.Provider, target.describe(provider)), true, nil, nil)
 }
 
 func dnsProviderSelectionData(provider DNSProviderConfig) map[string]any {
@@ -111,14 +111,14 @@ func resolveDNSReadTarget(payload map[string]any, provider DNSProviderConfig) (d
 		return dnsReadTarget{Scope: "zone"}, nil
 	case "custom", "subdomain", "name":
 		if name == "" {
-			return dnsReadTarget{}, errorsNew("请输入要读取的子域名或记录名")
+			return dnsReadTarget{}, errorsNew(i18n.Text("请输入要读取的子域名或记录名", "Please enter a subdomain or record name to read"))
 		}
 		return dnsTargetForName(name, "custom"), nil
 	case "routes", "routing":
 		if names := dnsRoutingRecordNames(provider); len(names) > 0 {
 			return dnsReadTarget{Names: names, Scope: "routes"}, nil
 		}
-		return dnsReadTarget{}, errorsNew("当前平台没有启用的分流规则记录名")
+		return dnsReadTarget{}, errorsNew(i18n.Text("当前平台没有启用的分流规则记录名", "No enabled routing rule record names found for this provider"))
 	default:
 		if name = normalizeDNSRecordName(provider.RecordName); name != "" {
 			return dnsTargetForName(name, "configured"), nil
@@ -129,7 +129,7 @@ func resolveDNSReadTarget(payload map[string]any, provider DNSProviderConfig) (d
 		if names := dnsRoutingRecordNames(provider); len(names) > 0 {
 			return dnsReadTarget{Names: names[:1], Scope: "configured"}, nil
 		}
-		return dnsReadTarget{}, errorsNew("当前平台没有填写记录名，无法读取记录")
+		return dnsReadTarget{}, errorsNew(i18n.Text("当前平台没有填写记录名，无法读取记录", "Cannot read records because no record name is configured for this provider"))
 	}
 }
 
@@ -163,12 +163,12 @@ func (target dnsReadTarget) describe(provider DNSProviderConfig) string {
 		return strings.Join(target.Names, ", ")
 	}
 	if len(target.Labels) > 0 {
-		return strings.Join(target.Labels, ", ") + " (any zone record named by this first label)"
+		return strings.Join(target.Labels, ", ") + i18n.Text("（任意以此一级标签命名的域名记录）", " (any zone record named by this first label)")
 	}
 	if name := normalizeDNSRecordName(provider.RecordName); name != "" {
 		return name
 	}
-	return "current zone"
+	return i18n.Text("当前域名", "current zone")
 }
 
 func dnsReadRecordType(payload map[string]any) string {
@@ -187,7 +187,7 @@ func normalizeDNSRecordName(value string) string {
 func (s *Service) listDNSProviderRecords(ctx context.Context, provider DNSProviderConfig, target dnsReadTarget, recordType string) ([]dnsRecordSnapshot, string, error) {
 	module, ok := dnsProviderModuleFor(provider.Provider)
 	if !ok {
-		return nil, "", errorsNew("该平台暂不支持读取 DNS 记录")
+		return nil, "", errorsNew(i18n.Text("该平台暂不支持读取 DNS 记录", "Listing DNS records is not supported for this provider"))
 	}
 	return module.listRecords(s, ctx, provider, target, recordType)
 }

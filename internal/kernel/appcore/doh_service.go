@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"net"
 	"strings"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/doh"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // defaultDoHTestHost 是连通性测试的默认域名。DoH 的真实职责是解析输入源域名和
@@ -46,7 +46,7 @@ func (s *Service) invokeDoHTest(payloadJSON string) CommandResult {
 	}
 	// 端点自身失败时不能回退系统 DNS，否则一个坏端点会被测成可用。
 	resolver.Fallback = func(context.Context, string) ([]net.IPAddr, error) {
-		return nil, errors.New("DoH 端点没有返回有效答案")
+		return nil, errors.New(i18n.Text("DoH 端点没有返回有效答案", "DoH endpoint did not return a valid answer"))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), dohTestTimeout)
 	defer cancel()
@@ -70,7 +70,7 @@ func dohTestRequestFromPayload(payload map[string]any) (dohTestRequest, []string
 	if raw := strings.TrimSpace(stringValue(firstNonNil(payload["ech_config"], payload["echConfig"]), "")); raw != "" {
 		decoded, err := base64.StdEncoding.DecodeString(raw)
 		if err != nil || len(decoded) == 0 {
-			warnings = append(warnings, "ECH 配置不是有效的 base64 ECHConfigList；已改为从 DoH 的 HTTPS RR 自动获取。")
+			warnings = append(warnings, i18n.Text("ECH 配置不是有效的 base64 ECHConfigList；已改为从 DoH 的 HTTPS RR 自动获取。", "ECH config is not a valid base64 ECHConfigList; falling back to HTTPS RR from DoH."))
 		} else {
 			config = decoded
 		}
@@ -79,7 +79,7 @@ func dohTestRequestFromPayload(payload map[string]any) (dohTestRequest, []string
 	domain := probecore.NormalizeECHDomain(domainValue)
 	if domain == "" {
 		if domainValue != "" {
-			warnings = append(warnings, fmt.Sprintf("ECH 域名 %q 无效，必须是裸域名（不带协议和路径）；已改用 %s。", domainValue, probecore.DefaultECHDomain))
+			warnings = append(warnings, i18n.Textf("ECH 域名 %q 无效，必须是裸域名（不带协议和路径）；已改用 %s。", "Invalid ECH domain %q (must be a bare domain without scheme or path); using %s instead.", domainValue, probecore.DefaultECHDomain))
 		}
 		domain = probecore.DefaultECHDomain
 	}
@@ -107,7 +107,7 @@ func runDoHTest(ctx context.Context, resolver dohResolver, request dohTestReques
 		dnsErr, ok := errors.AsType[*net.DNSError](err)
 		if !ok || !dnsErr.IsNotFound {
 			data["ipv4"], data["ipv6"] = ipv4, ipv6
-			return data, "DOH_TEST_FAILED", fmt.Sprintf("DoH 端点测试失败：%v", err), false
+			return data, "DOH_TEST_FAILED", i18n.Textf("DoH 端点测试失败：%v", "DoH endpoint test failed: %v", err), false
 		}
 		// 有效 NXDOMAIN 证明端点工作正常，只是这个域名本身没有记录。
 		notFound = true
@@ -128,19 +128,19 @@ func runDoHTest(ctx context.Context, resolver dohResolver, request dohTestReques
 	}
 
 	if notFound {
-		return data, "DOH_TEST_OK", fmt.Sprintf("DoH 可用，但 %s 没有解析结果。%s", request.Host, note), true
+		return data, "DOH_TEST_OK", i18n.Textf("DoH 可用，但 %s 没有解析结果。%s", "DoH is reachable, but %s returned no records. %s", request.Host, note), true
 	}
-	message := fmt.Sprintf("DoH 可用：%s 解析出 %d 个 IPv4、%d 个 IPv6。", request.Host, len(ipv4), len(ipv6))
+	message := i18n.Textf("DoH 可用：%s 解析出 %d 个 IPv4、%d 个 IPv6。", "DoH is reachable: %s resolved to %d IPv4 and %d IPv6 address(es).", request.Host, len(ipv4), len(ipv6))
 	if request.ECH {
 		switch source {
 		case "manual":
-			message += fmt.Sprintf(" 使用手填 ECH 配置（%d 字节）。", configBytes)
+			message += i18n.Textf(" 使用手填 ECH 配置（%d 字节）。", " Using manual ECH config (%d bytes).", configBytes)
 		case "host":
-			message += fmt.Sprintf(" ECH 配置来自 %s（%d 字节）。", request.Host, configBytes)
+			message += i18n.Textf(" ECH 配置来自 %s（%d 字节）。", " ECH config fetched from %s (%d bytes).", request.Host, configBytes)
 		case "domain":
-			message += fmt.Sprintf(" ECH 配置来自 %s（%d 字节）。", request.ECHDomain, configBytes)
+			message += i18n.Textf(" ECH 配置来自 %s（%d 字节）。", " ECH config fetched from %s (%d bytes).", request.ECHDomain, configBytes)
 		default:
-			message += " 未取到 ECH 配置：" + note
+			message += i18n.Text(" 未取到 ECH 配置：", " No ECH config found: ") + note
 		}
 	}
 	return data, "DOH_TEST_OK", message, true
@@ -163,5 +163,5 @@ func resolveECHForTest(ctx context.Context, resolver dohResolver, request dohTes
 			return "domain", len(list), ""
 		}
 	}
-	return "none", 0, fmt.Sprintf("%s 和 %s 都没有发布 ech 记录。", request.Host, request.ECHDomain)
+	return "none", 0, i18n.Textf("%s 和 %s 都没有发布 ech 记录。", "Neither %s nor %s published an ech record.", request.Host, request.ECHDomain)
 }

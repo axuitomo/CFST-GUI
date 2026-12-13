@@ -18,6 +18,7 @@ import (
 	mcisengine "github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/mcis/engine"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/sourceparse"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func (s *Service) prepareProbeSources(ctx context.Context, payload contracts.ProbePayload, cfg probecore.ProbeConfig, taskID string) (sources.PreparedSources, probecore.SourceSummary, int, error) {
@@ -55,14 +56,14 @@ func (s *Service) prepareProbeSources(ctx context.Context, payload contracts.Pro
 		Sources: usableSources,
 	})
 	if skippedEmpty > 0 {
-		prepared.Warnings = append(prepared.Warnings, fmt.Sprintf("已跳过 %d 个未填写可用内容的输入源。", skippedEmpty))
+		prepared.Warnings = append(prepared.Warnings, i18n.Textf("已跳过 %d 个未填写可用内容的输入源。", "Skipped %d source(s) with no usable input.", skippedEmpty))
 	}
 	if prepared.Error != nil || s.probeCancelled(ctx, taskID) {
 		s.publishProbeCancelled(taskID, "stage0_pool", "")
 		return prepared, probecore.SourceSummary{}, 0, probecore.ErrProbeCanceled
 	}
 	if err := s.PersistSourceStatuses(prepared.SourceStatuses); err != nil {
-		prepared.Warnings = append(prepared.Warnings, fmt.Sprintf("更新输入源状态失败：%v", err))
+		prepared.Warnings = append(prepared.Warnings, i18n.Textf("更新输入源状态失败：%v", "Failed to update source statuses: %v", err))
 	}
 	// 阶段 0 的候选已经展开成 IP：这里只做网络键去重，不再重新解析整份文本。
 	summary, poolTruncated := probecore.CapSourceSummary(probecore.SummarizeEntries(prepared.Entries), probecore.MaxSourcePoolLimit)
@@ -70,7 +71,7 @@ func (s *Service) prepareProbeSources(ctx context.Context, payload contracts.Pro
 	summary.DuplicateCount += prepared.DuplicateCount
 	prepared.Text = strings.Join(summary.Valid, "\n")
 	if poolTruncated {
-		prepared.Warnings = append(prepared.Warnings, fmt.Sprintf("聚合候选池超过绝对上限 %d 条，已截断；请降低输入源 ip_limit 或 source_pool_limit。", probecore.MaxSourcePoolLimit))
+		prepared.Warnings = append(prepared.Warnings, i18n.Textf("聚合候选池超过绝对上限 %d 条，已截断；请降低输入源 ip_limit 或 source_pool_limit。", "Combined candidate pool exceeded hard limit (%d) and was truncated; lower source ip_limit or source_pool_limit.", probecore.MaxSourcePoolLimit))
 	}
 	invalidCount := summary.InvalidCount + prepared.InvalidCount
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.preprocessed", TaskID: taskID, Payload: map[string]any{
@@ -216,7 +217,7 @@ func resolveServiceProbeSource(cfg probecore.ProbeConfig, raw string, resolver s
 	if text == "" {
 		loaded, err := sources.LoadLocalSourceFile(context.Background(), cfg.IPFile, contracts.MaxSourceContentBytes)
 		if err != nil {
-			return "", probecore.SourceSummary{}, fmt.Errorf("读取 IP 数据文件失败：%w", err)
+			return "", probecore.SourceSummary{}, fmt.Errorf("%s: %w", i18n.Text("读取 IP 数据文件失败", "failed to read IP data file"), err)
 		}
 		text = loaded.Raw
 	}
@@ -263,9 +264,9 @@ func sharedSourceContentLoadOptions() sources.SourceContentLoadOptions {
 				return nil
 			}
 			if parsed, err := url.Parse(used.URL); err == nil && strings.EqualFold(parsed.Host, "cdn.jsdelivr.net") {
-				return []string{fmt.Sprintf("输入源 %s 已通过 jsDelivr CDN 兜底读取。", sources.SourceName(source))}
+				return []string{i18n.Textf("输入源 %s 已通过 jsDelivr CDN 兜底读取。", "Source %s fell back to jsDelivr CDN.", sources.SourceName(source))}
 			}
-			return []string{fmt.Sprintf("输入源 %s 已自动切换至 GitHub Raw 地址读取。", sources.SourceName(source))}
+			return []string{i18n.Textf("输入源 %s 已自动切换至 GitHub Raw 地址读取。", "Source %s automatically switched to GitHub Raw URL.", sources.SourceName(source))}
 		},
 	}
 }

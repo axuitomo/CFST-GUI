@@ -1,6 +1,6 @@
 // 标量字段（枚举、时间、数值区间）的归一化工具。
 import { clampInteger, positiveInteger, toInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
-import type { ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
+import type { AppLanguage, ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
 import { DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_UTC_OFFSET_MINUTES, LEGACY_FILE_TEST_URLS } from "./defaults";
 
 export function downloadSpeedSampleIntervalMs(probe: Record<string, unknown>) {
@@ -52,6 +52,17 @@ export function normalizeThemeMode(value: unknown): ThemeMode {
     return "auto_system_time";
   }
   return "auto_time";
+}
+
+export function normalizeLanguageMode(value: unknown): AppLanguage {
+  const normalized = toStringValue(value).toLowerCase().trim().replace(/_/g, "-");
+  if (normalized === "zh" || normalized.startsWith("zh-")) {
+    return "zh-CN";
+  }
+  if (normalized === "en" || normalized.startsWith("en-")) {
+    return "en-US";
+  }
+  return "auto";
 }
 
 export function normalizeUTCOffsetMinutes(value: unknown) {

@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { openPath, testTelegramNotification } from "../lib/bridge";
 import { dnsProviderPlatformLabel } from "../lib/dns/providerForm";
+import { L } from "../lib/i18n";
 import type { HistoryEntry } from "../lib/app/types";
 import { createResultPushSettings } from "../lib/results/export/pushSettings";
 import { exportCurrentResultsToGitHub as exportCurrentResultsToGitHubImpl, testGitHubExportSettings as testGitHubExportSettingsImpl, type GithubExportOptions } from "../lib/results/export/github";
@@ -45,14 +46,14 @@ export function useResultExport(deps: ResultExportDeps) {
     try {
       const result = await testTelegramNotification({ config: buildConfigSnapshot() });
       appendLog("bridge.test_telegram_notification", result);
-      showToast(result.message || (result.ok ? "Telegram 通知可用" : "Telegram 通知测试失败"), result.ok ? "success" : "error");
+      showToast(result.message || (result.ok ? L("Telegram 通知可用", "Telegram notification works") : L("Telegram 通知测试失败", "Telegram notification test failed")), result.ok ? "success" : "error");
       if (!result.ok) {
-        pushActivity("Telegram 通知测试失败", result.message || "请检查 Bot Token 与 Chat ID。");
+        pushActivity(L("Telegram 通知测试失败", "Telegram Test Failed"), result.message || L("请检查 Bot Token 与 Chat ID。", "Check your Bot Token and Chat ID."));
         return;
       }
-      pushActivity("Telegram 通知测试通过", result.message || "上传通知渠道可用。");
+      pushActivity(L("Telegram 通知测试通过", "Telegram Test Passed"), result.message || L("上传通知渠道可用。", "Notification channel is ready."));
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "Telegram 通知测试失败", "error");
+      showToast(error instanceof Error ? error.message : L("Telegram 通知测试失败", "Telegram notification test failed"), "error");
     } finally {
       telegramTesting.value = false;
     }

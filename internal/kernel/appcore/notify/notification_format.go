@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func UploadNotificationText(notification UploadNotification) string {
@@ -12,7 +14,7 @@ func UploadNotificationText(notification UploadNotification) string {
 		lines = append(lines, uploadNotificationTopNLines(notification)...)
 	}
 	if message := strings.TrimSpace(notification.Message); message != "" {
-		lines = append(lines, "消息："+truncateTelegramLine(message, 700))
+		lines = append(lines, i18n.Text("消息：", "Message: ")+truncateTelegramLine(message, 700))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -20,40 +22,40 @@ func UploadNotificationText(notification UploadNotification) string {
 func UploadNotificationSummaryText(notification UploadNotification) string {
 	lines := uploadNotificationSummaryLines(notification)
 	if message := strings.TrimSpace(notification.Message); message != "" {
-		lines = append(lines, "消息："+truncateTelegramLine(message, 700))
+		lines = append(lines, i18n.Text("消息：", "Message: ")+truncateTelegramLine(message, 700))
 	}
 	return strings.Join(lines, "\n")
 }
 
 func UploadNotificationTopNText(notification UploadNotification) string {
 	lines := []string{
-		"CFST Top N 上传列表",
-		"来源：" + UploadNotificationSourceLabel(notification.Source),
+		i18n.Text("CFST Top N 上传列表", "CFST Top N Upload List"),
+		i18n.Text("来源：", "Source: ") + UploadNotificationSourceLabel(notification.Source),
 	}
 	if taskID := strings.TrimSpace(notification.TaskID); taskID != "" {
-		lines = append(lines, "任务："+taskID)
+		lines = append(lines, i18n.Text("任务：", "Task: ")+taskID)
 	}
 	if createdAt := strings.TrimSpace(notification.CreatedAt); createdAt != "" {
-		lines = append(lines, "时间："+notificationTimeLabel(createdAt))
+		lines = append(lines, i18n.Text("时间：", "Time: ")+notificationTimeLabel(createdAt))
 	}
 	lines = append(lines, uploadNotificationTopNLines(notification)...)
 	return truncateTelegramMessage(strings.Join(lines, "\n"), MaxTelegramMessageLength)
 }
 
 func uploadFailureTaskReason(notification UploadNotification) string {
-	parts := []string{"上传失败：" + UploadNotificationSourceLabel(notification.Source)}
+	parts := []string{i18n.Text("上传失败：", "Upload failed: ") + UploadNotificationSourceLabel(notification.Source)}
 	for _, provider := range uploadNotificationProviderEntries(notification) {
 		if line := uploadFailureProviderLine(provider.Label, provider.Status, provider.UploadCount); line != "" {
 			parts = append(parts, line)
 		}
 	}
 	if len(parts) == 1 {
-		parts = append(parts, "状态："+UploadNotificationStatusLabel(notification.Status))
+		parts = append(parts, i18n.Text("状态：", "Status: ")+UploadNotificationStatusLabel(notification.Status))
 	}
 	if message := strings.TrimSpace(notification.Message); message != "" {
 		parts = append(parts, truncateTelegramLine(message, 160))
 	}
-	return strings.Join(parts, "；")
+	return strings.Join(parts, i18n.Text("；", "; "))
 }
 
 // uploadNotificationProviderEntries normalizes the provider list, falling back to
@@ -95,7 +97,7 @@ func uploadNotificationProviderLines(notification UploadNotification) []string {
 		if label == "" {
 			label = "DNS"
 		}
-		lines = append(lines, fmt.Sprintf("%s：%s，上传 %d 条", label, UploadNotificationStatusLabel(entry.Status), max(0, entry.UploadCount)))
+		lines = append(lines, i18n.Textf("%s：%s，上传 %d 条", "%s: %s, uploaded %d", label, UploadNotificationStatusLabel(entry.Status), max(0, entry.UploadCount)))
 	}
 	return lines
 }
@@ -103,7 +105,7 @@ func uploadNotificationProviderLines(notification UploadNotification) []string {
 func uploadFailureProviderLine(provider string, status string, uploadCount int) string {
 	switch normalizeUploadNotificationStatus(status) {
 	case UploadNotificationStatusFailed, UploadNotificationStatusPartial:
-		return fmt.Sprintf("%s：%s，上传 %d 条", provider, UploadNotificationStatusLabel(status), max(0, uploadCount))
+		return i18n.Textf("%s：%s，上传 %d 条", "%s: %s, uploaded %d", provider, UploadNotificationStatusLabel(status), max(0, uploadCount))
 	default:
 		return ""
 	}
@@ -116,21 +118,21 @@ func TaskFailureNotificationText(input TaskFailureNotificationInput) string {
 	}
 	reason := strings.TrimSpace(input.Message)
 	if reason == "" {
-		reason = "任务异常结束，未提供详细原因。"
+		reason = i18n.Text("任务异常结束，未提供详细原因。", "Task ended abnormally without details.")
 	}
 	lines := []string{
-		"CFST 任务失败",
-		"状态：" + UploadNotificationStatusLabel(UploadNotificationStatusFailed),
+		i18n.Text("CFST 任务失败", "CFST Task Failed"),
+		i18n.Text("状态：", "Status: ") + UploadNotificationStatusLabel(UploadNotificationStatusFailed),
 	}
 	if taskID := strings.TrimSpace(input.TaskID); taskID != "" {
-		lines = append(lines, "任务："+taskID)
+		lines = append(lines, i18n.Text("任务：", "Task: ")+taskID)
 	}
 	if stage := strings.TrimSpace(input.Stage); stage != "" {
-		lines = append(lines, "阶段："+stage)
+		lines = append(lines, i18n.Text("阶段：", "Stage: ")+stage)
 	}
 	lines = append(lines,
-		"原因："+truncateTelegramLine(reason, 300),
-		"时间："+notificationTimeLabel(createdAt.Format(time.RFC3339)),
+		i18n.Text("原因：", "Reason: ")+truncateTelegramLine(reason, 300),
+		i18n.Text("时间：", "Time: ")+notificationTimeLabel(createdAt.Format(time.RFC3339)),
 	)
 	return truncateTelegramMessage(strings.Join(lines, "\n"), MaxTelegramMessageLength)
 }
@@ -140,33 +142,33 @@ func TaskFailureNotificationText(input TaskFailureNotificationInput) string {
 func UploadNotificationStatusLabel(status string) string {
 	switch normalizeUploadNotificationStatus(status) {
 	case UploadNotificationStatusCompleted:
-		return "✅ 成功"
+		return i18n.Text("✅ 成功", "✅ Succeeded")
 	case UploadNotificationStatusHalfSuccess:
-		return "🟡 半成功"
+		return i18n.Text("🟡 半成功", "🟡 Half-succeeded")
 	case UploadNotificationStatusFailed:
-		return "❌ 失败"
+		return i18n.Text("❌ 失败", "❌ Failed")
 	case UploadNotificationStatusPartial:
-		return "⚠️ 部分成功"
+		return i18n.Text("⚠️ 部分成功", "⚠️ Partial")
 	case UploadNotificationStatusAborted:
-		return "🚫 熔断/终止"
+		return i18n.Text("🚫 熔断/终止", "🚫 Aborted")
 	case UploadNotificationStatusUnsupported:
-		return "❓ 暂不支持"
+		return i18n.Text("❓ 暂不支持", "❓ Unsupported")
 	default:
-		return "⏭️ 跳过"
+		return i18n.Text("⏭️ 跳过", "⏭️ Skipped")
 	}
 }
 
 func UploadNotificationSourceLabel(source string) string {
 	switch strings.TrimSpace(source) {
 	case UploadNotificationSourceManualPush:
-		return "手动推送"
+		return i18n.Text("手动推送", "Manual Push")
 	case UploadNotificationSourcePostProbePush:
-		return "手动测速后自动上传"
+		return i18n.Text("手动测速后自动上传", "Post-Probe Auto Upload")
 	case UploadNotificationSourceScheduledProbe:
-		return "定时任务自动上传"
+		return i18n.Text("定时任务自动上传", "Scheduled Auto Upload")
 	default:
 		if strings.TrimSpace(source) == "" {
-			return "上传任务"
+			return i18n.Text("上传任务", "Upload Task")
 		}
 		return strings.TrimSpace(source)
 	}
@@ -195,20 +197,20 @@ func truncateTelegramMessage(value string, limit int) string {
 
 func uploadNotificationSummaryLines(notification UploadNotification) []string {
 	lines := []string{
-		"CFST 上传通知",
-		"来源：" + UploadNotificationSourceLabel(notification.Source),
-		"状态：" + UploadNotificationStatusLabel(notification.Status),
+		i18n.Text("CFST 上传通知", "CFST Upload Notification"),
+		i18n.Text("来源：", "Source: ") + UploadNotificationSourceLabel(notification.Source),
+		i18n.Text("状态：", "Status: ") + UploadNotificationStatusLabel(notification.Status),
 	}
 	lines = append(lines, uploadNotificationProviderLines(notification)...)
 	lines = append(lines, uploadNotificationFunnelLines(notification)...)
 	if taskID := strings.TrimSpace(notification.TaskID); taskID != "" {
-		lines = append(lines, "任务："+taskID)
+		lines = append(lines, i18n.Text("任务：", "Task: ")+taskID)
 	}
 	if createdAt := strings.TrimSpace(notification.CreatedAt); createdAt != "" {
-		lines = append(lines, "时间："+notificationTimeLabel(createdAt))
+		lines = append(lines, i18n.Text("时间：", "Time: ")+notificationTimeLabel(createdAt))
 	}
 	if notification.DurationMS > 0 {
-		lines = append(lines, "耗时："+notificationDurationLabel(notification.DurationMS))
+		lines = append(lines, i18n.Text("耗时：", "Duration: ")+notificationDurationLabel(notification.DurationMS))
 	}
 	return lines
 }
@@ -217,7 +219,7 @@ func uploadNotificationTopNLines(notification UploadNotification) []string {
 	if len(notification.TopEntries) == 0 {
 		return nil
 	}
-	lines := []string{fmt.Sprintf("Top %d：", len(notification.TopEntries))}
+	lines := []string{i18n.Textf("Top %d：", "Top %d:", len(notification.TopEntries))}
 	for index, entry := range notification.TopEntries {
 		if line := uploadNotificationTopEntryText(index, entry); line != "" {
 			lines = append(lines, line)
@@ -244,13 +246,17 @@ func uploadNotificationTopEntryText(index int, entry UploadNotificationTopEntry)
 		metrics = append(metrics, fmt.Sprintf("TCP %.2fms", entry.TCPDelayMS))
 	}
 	if entry.TraceDelayMS > 0 {
-		metrics = append(metrics, fmt.Sprintf("追踪 %.2fms", entry.TraceDelayMS))
+		metrics = append(metrics, i18n.Textf("追踪 %.2fms", "Trace %.2fms", entry.TraceDelayMS))
 	}
 	if entry.DownloadSpeedMB > 0 {
-		metrics = append(metrics, fmt.Sprintf("下载 %.2f MB/s", entry.DownloadSpeedMB))
+		metrics = append(metrics, i18n.Textf("下载 %.2f MB/s", "Download %.2f MB/s", entry.DownloadSpeedMB))
 	}
 	if len(metrics) > 0 {
-		line += "（" + strings.Join(metrics, "，") + "）"
+		if i18n.IsEnglish() {
+			line += " (" + strings.Join(metrics, ", ") + ")"
+		} else {
+			line += "（" + strings.Join(metrics, "，") + "）"
+		}
 	}
 	return truncateTelegramLine(line, 700)
 }
@@ -262,7 +268,11 @@ func uploadNotificationFunnelLines(notification UploadNotification) []string {
 	if funnel == nil || (funnel.Scanned <= 0 && funnel.Candidates <= 0) {
 		return nil
 	}
-	return []string{fmt.Sprintf("漏斗：扫描 %d → 候选 %d → 通过 %d → 达标 %d", max(0, funnel.Scanned), max(0, funnel.Candidates), max(0, funnel.Passed), max(0, funnel.Qualified))}
+	return []string{i18n.Textf(
+		"漏斗：扫描 %d → 候选 %d → 通过 %d → 达标 %d",
+		"Funnel: Scanned %d -> Candidates %d -> Passed %d -> Qualified %d",
+		max(0, funnel.Scanned), max(0, funnel.Candidates), max(0, funnel.Passed), max(0, funnel.Qualified),
+	)}
 }
 
 // NotificationTimeLabel 把 RFC3339 时间转成本机时区的墙上时间：通知面向人看，
@@ -279,11 +289,11 @@ func NotificationTimeLabel(createdAt string) string {
 func NotificationDurationLabel(durationMS int64) string {
 	seconds := max(0, durationMS) / 1000
 	if seconds < 60 {
-		return fmt.Sprintf("%d 秒", seconds)
+		return i18n.Textf("%d 秒", "%ds", seconds)
 	}
 	minutes := seconds / 60
 	if minutes < 60 {
-		return fmt.Sprintf("%d 分 %d 秒", minutes, seconds%60)
+		return i18n.Textf("%d 分 %d 秒", "%dm %ds", minutes, seconds%60)
 	}
-	return fmt.Sprintf("%d 时 %d 分", minutes/60, minutes%60)
+	return i18n.Textf("%d 时 %d 分", "%dh %dm", minutes/60, minutes%60)
 }

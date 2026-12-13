@@ -10,6 +10,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type App struct {
@@ -80,16 +81,16 @@ func (a *App) OpenReleasePage() appcore.CommandResult {
 }
 
 func (a *App) ShowMainWindow() appcore.CommandResult {
-	return appcore.NewCommandResult("WINDOW_WEBUI_UNAVAILABLE", nil, "WebUI 模式不使用桌面窗口。", true, nil, nil)
+	return appcore.NewCommandResult("WINDOW_WEBUI_UNAVAILABLE", nil, i18n.Text("WebUI 模式不使用桌面窗口。", "WebUI mode does not use a desktop window."), true, nil, nil)
 }
 
 func (a *App) HideMainWindow() appcore.CommandResult {
-	return appcore.NewCommandResult("WINDOW_WEBUI_UNAVAILABLE", nil, "WebUI 模式不使用桌面窗口。", true, nil, nil)
+	return appcore.NewCommandResult("WINDOW_WEBUI_UNAVAILABLE", nil, i18n.Text("WebUI 模式不使用桌面窗口。", "WebUI mode does not use a desktop window."), true, nil, nil)
 }
 
 func (a *App) QuitApplication() appcore.CommandResult {
 	a.markQuitting()
-	return appcore.NewCommandResult("APP_QUIT_REQUESTED", nil, "WebUI 模式已收到关闭请求，请通过 Docker Compose 管理服务生命周期。", true, nil, nil)
+	return appcore.NewCommandResult("APP_QUIT_REQUESTED", nil, i18n.Text("WebUI 模式已收到关闭请求，请通过 Docker Compose 管理服务生命周期。", "Quit requested in WebUI mode. Please manage the service lifecycle via Docker Compose."), true, nil, nil)
 }
 
 func (a *App) OpenPath(targetPath string) error {
@@ -103,7 +104,7 @@ func (a *App) OpenLogDirectory(payload map[string]any) appcore.CommandResult {
 	return appcore.NewCommandResult("LOG_DIRECTORY_WEBUI", map[string]any{
 		"directory": logDir,
 		"path":      logDir,
-	}, "WebUI 模式请在服务端日志目录查看。", true, nil, nil)
+	}, i18n.Text("WebUI 模式请在服务端日志目录查看。", "In WebUI mode, please check the server log directory."), true, nil, nil)
 
 }
 
@@ -112,6 +113,6 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 	return appcore.NewCommandResult("PATH_SELECTION_WEBUI", map[string]any{
 		"canceled": true,
 		"mode":     mode,
-	}, "WebUI 使用浏览器文件选择和服务端文件浏览。", true, nil, nil)
+	}, i18n.Text("WebUI 使用浏览器文件选择和服务端文件浏览。", "WebUI uses the browser file picker and server-side file browsing."), true, nil, nil)
 
 }

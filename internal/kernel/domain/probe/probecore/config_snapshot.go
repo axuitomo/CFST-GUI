@@ -6,6 +6,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -19,6 +20,7 @@ const (
 	DefaultGitHubExportPathTemplate       = "cfst-results/{date}/{time}-{task_id}.csv"
 	DefaultGitHubExportRepo               = ""
 	DefaultGitHubUploadTopN               = 20
+	DefaultLanguageMode                   = i18n.ModeAuto
 	DefaultThemeMode                      = "auto_time"
 	DefaultThemeLightStart                = "07:00"
 	DefaultThemeDarkStart                 = "19:00"
@@ -143,6 +145,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		"auto_check_updates":      true,
 		"auto_detect_source_name": true,
 		"hide_dns_view":           false,
+		"language":                DefaultLanguageMode,
 		"settings_mode":           "basic",
 		"skipped_update_version":  "",
 	}

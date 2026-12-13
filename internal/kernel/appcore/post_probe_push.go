@@ -2,10 +2,10 @@ package appcore
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/notify"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func (s *Service) processPostProbePush(ctx context.Context, payload contracts.ProbePayload, result contracts.ProbeRunResult, checkpoints ...func()) ProbePostProcessResult {
@@ -35,7 +35,7 @@ func (s *Service) processPostProbePush(ctx context.Context, payload contracts.Pr
 	}})
 	selection, err := notify.BuildUploadSelectionWithColoPaths(payload.Config, result.Results, result.Config.DownloadSpeedMetric, s.ColoPaths())
 	if err != nil {
-		return ProbePostProcessResult{Warnings: []string{fmt.Sprintf("post-probe upload selection failed: %v", err)}}
+		return ProbePostProcessResult{Warnings: []string{i18n.Textf("测速后上传筛选失败：%v", "post-probe upload selection failed: %v", err)}}
 	}
 	warnings := append([]string(nil), selection.Warnings...)
 	if dnsReady {
@@ -46,7 +46,7 @@ func (s *Service) processPostProbePush(ctx context.Context, payload contracts.Pr
 		warnings = append(warnings, command.Warnings...)
 		dnsReports = DNSProviderReportsFromCommandData(command.Data)
 		if !command.OK {
-			warnings = append(warnings, "post-probe DNS push failed: "+command.Message)
+			warnings = append(warnings, i18n.Text("测速后 DNS 推送失败：", "post-probe DNS push failed: ")+command.Message)
 		}
 	}
 	if githubReady {
@@ -54,7 +54,7 @@ func (s *Service) processPostProbePush(ctx context.Context, payload contracts.Pr
 			return ProbePostProcessResult{}
 		}
 		if len(selection.GitHubRows) == 0 {
-			warnings = append(warnings, "post-probe GitHub export skipped: no results after filtering")
+			warnings = append(warnings, i18n.Text("测速后 GitHub 导出已跳过：筛选后没有可用结果", "post-probe GitHub export skipped: no results after filtering"))
 			githubReport = &contracts.UploadProviderReport{Status: notify.UploadNotificationStatusSkipped}
 		} else {
 			command := s.exportResultsToGitHubContext(ctx, map[string]any{"config": payload.Config, "results": selection.GitHubRows, "task_id": payload.TaskID})
@@ -62,7 +62,7 @@ func (s *Service) processPostProbePush(ctx context.Context, payload contracts.Pr
 			report := notify.UploadProviderReportFromCommandResult(notify.UploadNotificationProviderGitHub, command)
 			githubReport = &report
 			if !command.OK {
-				warnings = append(warnings, "post-probe GitHub export failed: "+command.Message)
+				warnings = append(warnings, i18n.Text("测速后 GitHub 导出失败：", "post-probe GitHub export failed: ")+command.Message)
 			}
 		}
 	}
@@ -149,7 +149,7 @@ func (s *Service) buildPostProbeAbortedNotification(snapshot map[string]any, res
 		DurationMS: result.DurationMS,
 		Funnel:     notify.UploadNotificationFunnelForProbe(result.Source, result.Summary, 0),
 		GitHub:     githubReport,
-		Message:    "上传链路被终止，本次推送没有跑完。",
+		Message:    i18n.Text("上传链路被终止，本次推送没有跑完。", "Upload pipeline terminated; this push did not complete."),
 		Providers:  providers,
 		Source:     notify.UploadNotificationSourcePostProbePush,
 		TaskID:     result.TaskID,

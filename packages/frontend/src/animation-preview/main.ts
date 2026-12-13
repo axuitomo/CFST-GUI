@@ -1,6 +1,9 @@
 // 页面 markup 全部写实于 frontend/animation-preview.html（13 张 demo 卡片 + 外壳），
 // 样式按分区拆在 ./styles/*.css，由 preview.css 汇总 @import。本文件只保留行为。
 import "./preview.css";
+import { initI18n, L } from "../lib/i18n";
+
+initI18n();
 
 const root = document.querySelector<HTMLDivElement>("#animation-preview");
 if (!root) throw new Error("Animation preview root is missing");
@@ -28,7 +31,7 @@ root.addEventListener("click", (event) => {
     const kept = button.getAttribute("aria-pressed") === "true";
     button.setAttribute("aria-pressed", String(!kept));
     const label = button.querySelector<HTMLElement>("[data-review-label]");
-    if (label) label.textContent = kept ? "标记为候选" : "已加入候选";
+    if (label) label.textContent = kept ? L("标记为候选", "Mark as Candidate") : L("已加入候选", "Marked as Candidate");
     updateCount();
     return;
   }

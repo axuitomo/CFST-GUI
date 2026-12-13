@@ -1,5 +1,7 @@
 package appcore
 
+import "github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
+
 func (s *Service) invokeStorage(command, payloadJSON string) CommandResult {
 	payload, err := decodeCommandObject(payloadJSON)
 	if err != nil {
@@ -22,7 +24,7 @@ func (s *Service) invokeStorage(command, payloadJSON string) CommandResult {
 		if err != nil {
 			return NewCommandResult("STORAGE_SET_FAILED", data, err.Error(), false, nil, nil)
 		}
-		return NewCommandResult("STORAGE_SET_DEPRECATED", data, "当前版本不再支持自定义储存目录，已固定使用应用数据目录。", true, nil, nil)
+		return NewCommandResult("STORAGE_SET_DEPRECATED", data, i18n.Text("当前版本不再支持自定义储存目录，已固定使用应用数据目录。", "Custom storage directory is no longer supported; the app data directory is used."), true, nil, nil)
 	case "storage.health":
 		result := StorageHealthResult{Storage: s.archiveStorageState()}
 		if hooks.Health != nil {
@@ -36,7 +38,7 @@ func (s *Service) invokeStorage(command, payloadJSON string) CommandResult {
 		return NewCommandResult("STORAGE_HEALTH_READY", map[string]any{
 			"health":  result.Health,
 			"storage": result.Storage,
-		}, "应用数据目录健康检查已完成。", true, nil, nil)
+		}, i18n.Text("应用数据目录健康检查已完成。", "App data directory health check completed."), true, nil, nil)
 	default:
 		return NewCommandResult("COMMAND_UNKNOWN", nil, "unknown storage command", false, nil, nil)
 	}

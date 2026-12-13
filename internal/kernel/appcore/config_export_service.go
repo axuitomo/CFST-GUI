@@ -10,6 +10,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func (s *Service) invokeConfigExport(payloadJSON string) CommandResult {
@@ -49,7 +50,7 @@ func (s *Service) invokeConfigExport(payloadJSON string) CommandResult {
 	return NewCommandResult("CONFIG_EXPORT_OK", map[string]any{
 		"content": string(raw),
 		"path":    targetPath,
-	}, "完整配置已导出。", true, nil, []string{"导出的配置包含完整 Cloudflare API Token，请仅保存到可信位置。"})
+	}, i18n.Text("完整配置已导出。", "Full configuration exported."), true, nil, []string{i18n.Text("导出的配置包含完整 Cloudflare API Token，请仅保存到可信位置。", "The exported configuration includes your Cloudflare API Token; store it only in a trusted location.")})
 }
 
 func (s *Service) invokeConfigBackup(payloadJSON string) CommandResult {
@@ -79,7 +80,7 @@ func (s *Service) invokeConfigBackup(payloadJSON string) CommandResult {
 	if err := fileio.WriteFileAtomic(targetPath, raw, 0o600); err != nil {
 		return NewCommandResult("CONFIG_BACKUP_WRITE_FAILED", nil, err.Error(), false, nil, nil)
 	}
-	return NewCommandResult("CONFIG_BACKUP_OK", map[string]any{"path": targetPath}, "当前配置已备份。", true, nil, nil)
+	return NewCommandResult("CONFIG_BACKUP_OK", map[string]any{"path": targetPath}, i18n.Text("当前配置已备份。", "Current configuration backed up."), true, nil, nil)
 }
 
 func (s *Service) configSnapshotForExport(payload map[string]any) (map[string]any, CommandResult) {

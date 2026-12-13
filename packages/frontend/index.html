@@ -33,6 +33,12 @@
         if (window.Capacitor && typeof window.Capacitor.getPlatform === "function" && window.Capacitor.getPlatform() === "android") {
           document.documentElement.dataset.cfstAndroid = "true";
         }
+        var cachedLanguageMode = window.localStorage.getItem("cfst.language-mode");
+        var navLang = (Array.isArray(window.navigator.languages) && window.navigator.languages[0]) || window.navigator.language || "zh-CN";
+        var systemResolvedLocale = String(navLang).trim().toLowerCase().indexOf("zh") === 0 ? "zh-CN" : "en-US";
+        var bootLocale = cachedLanguageMode === "zh-CN" || cachedLanguageMode === "en-US" ? cachedLanguageMode : systemResolvedLocale;
+        document.documentElement.lang = bootLocale;
+        document.documentElement.dataset.bootLocale = bootLocale;
       } catch {
         // 存储不可用（隐私模式等）时保持默认浅色启动画面。
       }
@@ -231,7 +237,7 @@
             <div class="boot-card">
               <span class="boot-bar" style="--w: 5rem; --h: 0.7rem"></span>
               <span class="boot-bar" style="--w: 9rem; --h: 1.75rem"></span>
-              <p class="boot-hint">正在读取配置与任务状态…</p>
+              <p id="cfst-boot-hint" class="boot-hint">正在读取配置与任务状态…</p>
             </div>
             <div class="boot-grid">
               <div class="boot-card">
@@ -267,6 +273,14 @@
       </nav>
     </div>
     <script>
+      try {
+        var bootHint = document.getElementById("cfst-boot-hint");
+        if (bootHint && document.documentElement.dataset.bootLocale === "en-US") {
+          bootHint.textContent = "Loading configuration & task status…";
+        }
+      } catch {
+        // ignore
+      }
       window.setTimeout(function () {
         var boot = document.getElementById("cfst-boot");
         if (boot) boot.remove();

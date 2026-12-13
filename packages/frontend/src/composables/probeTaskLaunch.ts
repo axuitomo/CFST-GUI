@@ -2,6 +2,7 @@
 import type { ComputedRef, Ref } from "vue";
 import { startProbe, type SourceConfig, type SourceIPMode, type TaskTone } from "../lib/bridge";
 import { asRecord, asString } from "../lib/app/valueCoerce";
+import { L } from "../lib/i18n";
 import type { TaskActionKind } from "../lib/app/labels";
 import type { ViewName } from "../lib/app/types";
 import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../lib/config/snapshotBuild";
@@ -80,21 +81,21 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
       return;
     }
     if (hasActiveTask.value && !hasPausedTask.value) {
-      notifyActiveProbeBlocked("启动任务被拦截");
+      notifyActiveProbeBlocked(L("启动任务被拦截", "Start Blocked"));
       return;
     }
 
     if (preparedSources().length === 0) {
       setStatus({
-        detail: "当前还不能开始测速：请先到“输入源”添加一个已启用的来源，并填写 URL、文件路径或 IP 内容。",
-        title: "缺少输入源",
+        detail: L("当前还不能开始测速：请先到“输入源”添加一个已启用的来源，并填写 URL、文件路径或 IP 内容。", "Cannot start probe yet: enable at least one source in Sources with a URL, file path, or IP content."),
+        title: L("缺少输入源", "Missing Sources"),
         tone: "failed",
       });
-      showToast("请先配置至少一个输入源", "error");
+      showToast(L("请先配置至少一个输入源", "Please configure at least one source first"), "error");
       return;
     }
     if (hasPausedTask.value) {
-      const stopped = await stopPausedTaskForRestart("启动新任务前需要先终止暂停中的任务。");
+      const stopped = await stopPausedTaskForRestart(L("启动新任务前需要先终止暂停中的任务。", "Stop the paused task before starting a new one."));
       if (!stopped) {
         return;
       }
@@ -116,18 +117,18 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
     task.stage = "accepted";
     task.taskId = taskId;
     setStatus({
-      detail: "正在准备输入源并启动桌面探测任务。",
-      title: "任务提交中",
+      detail: L("正在准备输入源并启动桌面探测任务。", "Preparing sources and starting probe task."),
+      title: L("任务提交中", "Submitting Task"),
       tone: "preparing",
     });
     pushProcessTrace({
-      detail: `任务 ${taskId} 已提交，等待原生探测引擎开始执行。`,
+      detail: L("任务 {id} 已提交，等待原生探测引擎开始执行。", "Task {id} submitted, waiting for probe engine to start.", { id: taskId }),
       stage: "accepted",
-      title: "探测任务已提交",
+      title: L("探测任务已提交", "Probe Task Submitted"),
       tone: "info",
       ts: task.acceptedAt,
     });
-    pushActivity("任务提交中", `${taskId} 正在等待原生探测引擎处理。`);
+    pushActivity(L("任务提交中", "Submitting Task"), L("{id} 正在等待原生探测引擎处理。", "{id} is waiting for probe engine.", { id: taskId }));
     void navigateTo("dashboard");
 
     try {
@@ -147,22 +148,22 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
         task.active = false;
         task.completedAt = new Date().toISOString();
         pushProcessTrace({
-          detail: result.message || "桌面端未接受探测任务。",
+          detail: result.message || L("桌面端未接受探测任务。", "Backend rejected the probe task."),
           stage: "failed",
-          title: "任务启动失败",
+          title: L("任务启动失败", "Task Start Failed"),
           tone: "error",
           ts: task.completedAt,
         });
         if (status.tone !== "failed") {
           setStatus({
-            detail: result.message || "启动探测失败。",
-            title: "启动失败",
+            detail: result.message || L("启动探测失败。", "Failed to start probe."),
+            title: L("启动失败", "Start Failed"),
             tone: "failed",
           });
         }
-        pushActivity("启动失败", result.message || "桌面端未接受探测任务。");
+        pushActivity(L("启动失败", "Start Failed"), result.message || L("桌面端未接受探测任务。", "Backend rejected the probe task."));
         if (status.tone !== "failed") {
-          showToast("启动探测失败", "error");
+          showToast(L("启动探测失败", "Failed to start probe"), "error");
         }
         return;
       }
@@ -190,11 +191,11 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
     }
 
     if (hasActiveTask.value && !hasPausedTask.value) {
-      notifyActiveProbeBlocked("单条重测被拦截");
+      notifyActiveProbeBlocked(L("单条重测被拦截", "Single Rerun Blocked"));
       return;
     }
     if (hasPausedTask.value) {
-      const stopped = await stopPausedTaskForRestart("单条重测前需要先终止暂停中的任务。");
+      const stopped = await stopPausedTaskForRestart(L("单条重测前需要先终止暂停中的任务。", "Stop the paused task before rerunning a single IP."));
       if (!stopped) {
         return;
       }
@@ -217,14 +218,14 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
     task.stage = "accepted";
     task.taskId = taskId;
     setStatus({
-      detail: `${trimmedAddress} 正在提交到桌面探测引擎。`,
-      title: "单条重测提交中",
+      detail: L("{addr} 正在提交到桌面探测引擎。", "Submitting {addr} to the probe engine.", { addr: trimmedAddress }),
+      title: L("单条重测提交中", "Submitting Single Rerun"),
       tone: "preparing",
     });
     pushProcessTrace({
-      detail: `${trimmedAddress} 已提交为单条重测任务。`,
+      detail: L("{addr} 已提交为单条重测任务。", "{addr} submitted as a single-IP rerun task.", { addr: trimmedAddress }),
       stage: "accepted",
-      title: "单条重测已提交",
+      title: L("单条重测已提交", "Single Rerun Submitted"),
       tone: "info",
       ts: task.acceptedAt,
     });
@@ -245,7 +246,7 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
             kind: "inline",
             last_fetched_at: "",
             last_fetched_count: 0,
-            name: `单条重测 ${trimmedAddress}`,
+            name: L("单条重测 {addr}", "Single rerun {addr}", { addr: trimmedAddress }),
             path: "",
             status_text: "",
             url: "",
@@ -263,19 +264,19 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
         task.active = false;
         task.completedAt = new Date().toISOString();
         pushProcessTrace({
-          detail: result.message || "单条重测未能启动。",
+          detail: result.message || L("单条重测未能启动。", "Single-IP rerun failed to start."),
           stage: "failed",
-          title: "单条重测失败",
+          title: L("单条重测失败", "Single Rerun Failed"),
           tone: "error",
           ts: task.completedAt,
         });
         if (status.tone !== "failed") {
           setStatus({
-            detail: result.message || "单条重测启动失败。",
-            title: "重测失败",
+            detail: result.message || L("单条重测启动失败。", "Failed to start single-IP rerun."),
+            title: L("重测失败", "Rerun Failed"),
             tone: "failed",
           });
-          showToast("单条重测失败", "error");
+          showToast(L("单条重测失败", "Single-IP rerun failed"), "error");
         }
         return;
       }
@@ -298,9 +299,9 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
 
     try {
       await navigator.clipboard.writeText(trimmedAddress);
-      showToast("IP 已复制", "success");
+      showToast(L("IP 已复制", "IP copied"), "success");
     } catch (_error) {
-      showToast("复制失败，请手动选择该地址", "error");
+      showToast(L("复制失败，请手动选择该地址", "Copy failed, please select the address manually"), "error");
     }
   }
 

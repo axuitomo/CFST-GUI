@@ -15,7 +15,8 @@ import { useActivityFeed } from "./composables/useActivityFeed";
 import { useToasts } from "./composables/useToasts";
 import { useTheme } from "./composables/useTheme";
 import { useNavigation } from "./composables/useNavigation";
-import { useViewport, VIEWPORT_PRESETS } from "./composables/useViewport";
+import { applyLanguagePreference, L } from "./lib/i18n";
+import { useViewport, viewportPresets } from "./composables/useViewport";
 import { useAndroidSelectPicker } from "./composables/useAndroidSelectPicker";
 import { androidBackLayerVersion, canInterceptAndroidBack as canInterceptAndroidBackState, dispatchAndroidBack, installAndroidBackBridge } from "./composables/useAndroidBackHandler";
 import { useDownloadSpeed } from "./composables/useDownloadSpeed";
@@ -57,21 +58,21 @@ const ResultsView = defineAsyncComponent(resultsViewImport);
 const SettingsView = defineAsyncComponent(settingsViewImport);
 const SourcesView = defineAsyncComponent(sourcesViewImport);
 
-const views: Array<{ id: ViewName; title: string; copy: string; shortLabel: string }> = [
-  { id: "dashboard", title: "任务看板", copy: "运行状态、进度条与测试进程", shortLabel: "看板" },
-  { id: "results", title: "当前结果", copy: "本次测速结果、排序与导出位置", shortLabel: "结果" },
-  { id: "sources", title: "输入源", copy: "本次任务要读的输入源、启用状态与 IP 模式", shortLabel: "来源" },
-  { id: "settings", title: "系统配置", copy: "Cloudflare、导出与探测参数", shortLabel: "配置" },
-  { id: "dns", title: "DNS 读取", copy: "读取当前域名与子域名记录", shortLabel: "DNS" },
-];
+const views = computed<Array<{ id: ViewName; title: string; copy: string; shortLabel: string }>>(() => [
+  { id: "dashboard", title: L("任务看板", "Dashboard"), copy: L("运行状态、进度条与测试进程", "Run status, progress & live stages"), shortLabel: L("看板", "Dashboard") },
+  { id: "results", title: L("当前结果", "Results"), copy: L("本次测速结果、排序与导出位置", "Speed test results, sorting & exports"), shortLabel: L("结果", "Results") },
+  { id: "sources", title: L("输入源", "Sources"), copy: L("本次任务要读的输入源、启用状态与 IP 模式", "Input sources, status & IP mode"), shortLabel: L("来源", "Sources") },
+  { id: "settings", title: L("系统配置", "Settings"), copy: L("Cloudflare、导出与探测参数", "Cloudflare, export & probe settings"), shortLabel: L("配置", "Settings") },
+  { id: "dns", title: L("DNS 读取", "DNS"), copy: L("读取当前域名与子域名记录", "Inspect domain and subdomain records"), shortLabel: "DNS" },
+]);
 
-const routeTitles: Record<ViewName, string> = {
-  dashboard: "任务看板",
-  dns: "DNS 记录读取",
-  results: "当前测速结果",
-  settings: "系统配置",
-  sources: "输入源",
-};
+const routeTitles = computed<Record<ViewName, string>>(() => ({
+  dashboard: L("任务看板", "Dashboard"),
+  dns: L("DNS 记录读取", "DNS Records"),
+  results: L("当前测速结果", "Results"),
+  settings: L("系统配置", "Settings"),
+  sources: L("输入源", "Sources"),
+}));
 
 const selectedView = ref<ViewName>("dashboard");
 const { activityFeed, pushActivity } = useActivityFeed();
@@ -141,11 +142,11 @@ const {
 const { dismissToast, showToast, toasts } = useToasts();
 setWebUITokenPromptHandler(() =>
   requestPrompt({
-    cancelText: "取消",
-    confirmText: "确认",
+    cancelText: L("取消", "Cancel"),
+    confirmText: L("确认", "Confirm"),
     inputType: "password",
-    placeholder: "访问令牌",
-    title: "请输入 CFST WebUI 访问令牌",
+    placeholder: L("访问令牌", "Access Token"),
+    title: L("请输入 CFST WebUI 访问令牌", "Enter CFST WebUI Access Token"),
   }),
 );
 const appUpdateApi = useAppUpdate({
@@ -174,7 +175,7 @@ const { applyNavigation, changeSingleView, navigateTo } = useNavigation({
   selectedView,
   sourcePageHasUnsavedChanges: () => sourcePageHasUnsavedChanges(),
 });
-const visibleViews = computed(() => (settings.hideDnsView ? views.filter((view) => view.id !== "dns") : views));
+const visibleViews = computed(() => (settings.hideDnsView ? views.value.filter((view) => view.id !== "dns") : views.value));
 const dnsRecordsApi = useDnsRecords({ settings, buildConfigSnapshot, appendLog, showToast, setStatus, pushActivity, navigateTo, selectedView: () => selectedView.value });
 const { dnsReadName, dnsReadProviderId, dnsReadScope, dnsRecordType, dnsRecords, dnsSubdomainErrors, dnsSubdomainsByProvider, dnsSubdomainsLoading, isLoadingDns, dnsReadProviders, dnsReadZoneName, dnsProviderTargetLabel, dnsProviderResolvedRecordName, fetchDnsRecords, loadDnsProviderSubdomains } = dnsRecordsApi;
 const dnsSelfTestApi = useDnsSelfTest({ settings, buildConfigSnapshot, enabledDNSProviders, targetLabel: dnsProviderTargetLabel, resolvedRecordName: dnsProviderResolvedRecordName, zoneName: dnsRecordsApi.dnsProviderZoneName, probeWarnings, pushWarningTrace, appendLog, showToast, setStatus, pushActivity });
@@ -502,6 +503,7 @@ function handleBeforeUnload(event: BeforeUnloadEvent) {
 }
 
 const viewportRuntimeSupported = computed(() => isViewportRuntimeSupported());
+const localizedViewportPresets = computed(() => viewportPresets());
 
 function buildConfigSnapshot() {
   const primaryCloudflare = primaryCloudflareProvider();
@@ -529,14 +531,14 @@ function eventTraceFailureSummary(payload: Record<string, unknown>) {
 function notifyUploadResult(event: ProbeEventEnvelope) {
   if (event.event !== "upload.notification") return;
   const status = asString(event.payload.status) || "completed";
-  const body = asString(event.payload.message) || `上传结论：${status}`;
+  const body = asString(event.payload.message) || L("上传结论：{status}", "Upload result: {status}", { status });
   if (appInfo.value.platform === "android") {
     void (async () => {
       if (!androidNotificationStatus.value?.granted) {
         const permission = await requestNotificationPermission();
         androidNotificationStatus.value = permission.data || androidNotificationStatus.value;
       }
-      if (androidNotificationStatus.value?.granted) await showAndroidNotification("CFST 上传结论", body);
+      if (androidNotificationStatus.value?.granted) await showAndroidNotification(L("CFST 上传结论", "CFST Upload Result"), body);
     })();
     return;
   }
@@ -617,6 +619,14 @@ function applyProbeEvent(event: ProbeEventEnvelope) {
 }
 
 // 设置页的点击/失焦会连发，逐次保存要重建整份配置快照并稳定化；合并到一次。
+
+watch(
+  () => settings.language,
+  (mode) => {
+    applyLanguagePreference(mode);
+  },
+  { immediate: true },
+);
 
 watch(
   () => [settings.themeMode, settings.themeLightStart, settings.themeDarkStart, settings.utcOffsetMinutes],
@@ -943,7 +953,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :storage="storageStatus"
       :update-state="updateState"
       :viewport-adaptive-active="viewportAdaptiveActive"
-      :viewport-presets="VIEWPORT_PRESETS"
+      :viewport-presets="localizedViewportPresets"
       :viewport-runtime-supported="viewportRuntimeSupported"
       :viewport-size="viewportSize"
       :viewport-switching="viewportSwitching"
@@ -1151,7 +1161,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :storage="storageStatus"
       :update-state="updateState"
       :viewport-adaptive-active="viewportAdaptiveActive"
-      :viewport-presets="VIEWPORT_PRESETS"
+      :viewport-presets="localizedViewportPresets"
       :viewport-runtime-supported="viewportRuntimeSupported"
       :viewport-size="viewportSize"
       :viewport-switching="viewportSwitching"

@@ -7,6 +7,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type SourceProfileSaveRequest struct {
@@ -44,7 +45,7 @@ func (s *Service) readSourceProfiles() CommandResult {
 	if !result.OK {
 		return result
 	}
-	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, "输入组已加载。", true, nil, nil)
+	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, i18n.Text("输入组已加载。", "Source groups loaded."), true, nil, nil)
 }
 
 func (s *Service) LoadSourceProfiles() CommandResult {
@@ -59,7 +60,7 @@ func (s *Service) LoadSourceProfiles() CommandResult {
 			return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 		}
 	}
-	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, "输入组已加载。", true, nil, nil)
+	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, i18n.Text("输入组已加载。", "Source groups loaded."), true, nil, nil)
 }
 
 func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandResult {
@@ -77,7 +78,7 @@ func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandRes
 	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
-		name = "输入组"
+		name = i18n.Text("输入组", "Source Group")
 	}
 	if profileID != sources.DefaultSourceProfileID && sources.IsBlankSourceProfilePlaceholder(store, sources.DefaultSourceProfileID) {
 		store.Items = []contracts.SourceProfileItem{}
@@ -131,7 +132,7 @@ func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandRes
 			return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 		}
 	}
-	return NewCommandResult("SOURCE_PROFILE_SAVE_OK", store, "输入组已保存。", true, nil, nil)
+	return NewCommandResult("SOURCE_PROFILE_SAVE_OK", store, i18n.Text("输入组已保存。", "Source group saved."), true, nil, nil)
 }
 
 func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest) CommandResult {
@@ -171,7 +172,7 @@ func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest)
 			store.Items[index].Name = name
 		}
 		if strings.TrimSpace(store.Items[index].Name) == "" {
-			store.Items[index].Name = "当前输入源"
+			store.Items[index].Name = i18n.Text("当前输入源", "Current Sources")
 		}
 		store.Items[index].IPMode = mode
 		store.Items[index].ColoFilter = coloFilter
@@ -186,7 +187,7 @@ func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest)
 	}
 	if !updated {
 		if name == "" {
-			name = "当前输入源"
+			name = i18n.Text("当前输入源", "Current Sources")
 		}
 		store.Items = append(store.Items, contracts.SourceProfileItem{
 			CreatedAt:      now,
@@ -214,7 +215,7 @@ func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest)
 		"config_snapshot": snapshot,
 		"source_profiles": store,
 		"sources":         profileSources,
-	}, "当前输入组已更新并保存。", true, nil, nil)
+	}, i18n.Text("当前输入组已更新并保存。", "Current source group updated and saved."), true, nil, nil)
 }
 
 func (s *Service) SaveSourceProfileStore(request SourceProfileStoreSaveRequest) CommandResult {
@@ -231,13 +232,13 @@ func (s *Service) SaveSourceProfileStore(request SourceProfileStoreSaveRequest) 
 	if err := s.saveSourceProfiles(store); err != nil {
 		return NewCommandResult("SOURCE_PROFILE_STORE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 	}
-	return NewCommandResult("SOURCE_PROFILE_STORE_SAVE_OK", store, "输入组列表已恢复。", true, nil, nil)
+	return NewCommandResult("SOURCE_PROFILE_STORE_SAVE_OK", store, i18n.Text("输入组列表已恢复。", "Source group list restored."), true, nil, nil)
 }
 
 func (s *Service) SwitchSourceProfile(request SourceProfileSelectRequest) CommandResult {
 	profileID := strings.TrimSpace(request.ProfileID)
 	if profileID == "" {
-		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, "缺少 profile_id。", false, nil, nil)
+		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, i18n.Text("缺少 profile_id。", "Missing profile_id."), false, nil, nil)
 	}
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
@@ -266,15 +267,15 @@ func (s *Service) SwitchSourceProfile(request SourceProfileSelectRequest) Comman
 			"config_snapshot": snapshot,
 			"source_profiles": store,
 			"sources":         profileSources,
-		}, "输入组已切换。", true, nil, nil)
+		}, i18n.Text("输入组已切换。", "Source group switched."), true, nil, nil)
 	}
-	return NewCommandResult("SOURCE_PROFILE_NOT_FOUND", nil, "未找到输入组。", false, nil, nil)
+	return NewCommandResult("SOURCE_PROFILE_NOT_FOUND", nil, i18n.Text("未找到输入组。", "Source group not found."), false, nil, nil)
 }
 
 func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) CommandResult {
 	profileID := strings.TrimSpace(request.ProfileID)
 	if profileID == "" {
-		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, "缺少 profile_id。", false, nil, nil)
+		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, i18n.Text("缺少 profile_id。", "Missing profile_id."), false, nil, nil)
 	}
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
@@ -294,7 +295,7 @@ func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) Comman
 		items = append(items, item)
 	}
 	if !deleted {
-		return NewCommandResult("SOURCE_PROFILE_NOT_FOUND", nil, "未找到输入组。", false, nil, nil)
+		return NewCommandResult("SOURCE_PROFILE_NOT_FOUND", nil, i18n.Text("未找到输入组。", "Source group not found."), false, nil, nil)
 	}
 	store.Items = items
 	if len(store.Items) == 0 {
@@ -314,7 +315,7 @@ func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) Comman
 			return NewCommandResult("SOURCE_PROFILE_DELETE_FAILED", nil, err.Error(), false, nil, nil)
 		}
 	}
-	return NewCommandResult("SOURCE_PROFILE_DELETE_OK", store, "输入组已删除。", true, nil, nil)
+	return NewCommandResult("SOURCE_PROFILE_DELETE_OK", store, i18n.Text("输入组已删除。", "Source group deleted."), true, nil, nil)
 }
 
 func (s *Service) loadSourceProfileContext() (map[string]any, contracts.SourceProfileStore, CommandResult) {

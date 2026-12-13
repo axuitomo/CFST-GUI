@@ -7,6 +7,7 @@ import (
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func SourceGroupIPMode(mode string, sources []contracts.Source) string {
@@ -134,7 +135,7 @@ func ActiveSourceProfileIPMode(store contracts.SourceProfileStore) string {
 
 func SourceGroupWarnings(snapshot map[string]any, sources []contracts.Source) []string {
 	if SourceGroupModeFromSnapshot(snapshot) == "" && SourceGroupIPMode("", sources) == "" {
-		return []string{"旧输入组包含不同 IP 模式，暂按原来源设置运行；请在输入组中选择统一模式。"}
+		return []string{i18n.Text("旧输入组包含不同 IP 模式，暂按原来源设置运行；请在输入组中选择统一模式。", "Legacy source group has mixed IP modes and will run with per-source settings; please select a unified mode in the source group.")}
 	}
 	return nil
 }

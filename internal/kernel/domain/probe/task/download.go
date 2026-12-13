@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -127,11 +128,11 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 	}
 	if len(ipSet) <= 0 { // IP 数组长度(IP数量) 大于 0 时才会继续下载测速
 		e.setDownloadStageSummary(DownloadStageSummary{})
-		utils.Yellow.Println("[信息] 延迟测速结果 IP 数量为 0，跳过下载测速。")
+		utils.Yellow.Println(i18n.Text("[信息] 延迟测速结果 IP 数量为 0，跳过下载测速。", "[Info] Latency test yielded 0 IPs; skipping download speed test."))
 		return
 	}
 	testNum := len(ipSet)
-	utils.Cyan.Printf("开始下载测速（下限：%.2f MB/s, 数量：全部 %d, 并发线程：%d）\n", config.MinSpeed, testNum, config.DownloadRoutines)
+	utils.Cyan.Printf(i18n.Text("开始下载测速（下限：%.2f MB/s, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (min: %.2f MB/s, total: %d, threads: %d)\n"), config.MinSpeed, testNum, config.DownloadRoutines)
 	// 控制 下载测速进度条 与 延迟测速进度条 长度一致（强迫症）
 	bar_a := len(strconv.Itoa(len(ipSet)))
 	bar_b := "     "
@@ -235,7 +236,7 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 						"valid_measurement":    result.validMeasurement,
 					},
 					"ip":      item.IP.String(),
-					"message": "文件测速完成。",
+					"message": i18n.Text("文件测速完成。", "File speed test complete."),
 					"reason":  downloadResultReason(result, isQualified),
 					"stage":   "stage3_get",
 				})

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:152.0) Gecko/20100101 Firefox/152.0"
@@ -114,16 +116,16 @@ func parseRequestHeaders(raw string, collectWarnings bool) ([]RequestHeader, []s
 		name = strings.TrimSpace(name)
 		value = strings.TrimSpace(value)
 		if !ok || name == "" || !isValidHeaderName(name) {
-			warn("请求 Header 第 " + strconv.Itoa(index+1) + " 行格式无效，已忽略。")
+			warn(i18n.Textf("请求 Header 第 %d 行格式无效，已忽略。", "Request header line %d has invalid format and was ignored.", index+1))
 			continue
 		}
 		if !isValidHeaderValue(value) {
-			warn("请求 Header " + strconv.Quote(name) + " 包含非法控制字符，已忽略。")
+			warn(i18n.Textf("请求 Header %s 包含非法控制字符，已忽略。", "Request header %s contains invalid control characters and was ignored.", strconv.Quote(name)))
 			continue
 		}
 		canonicalName := http.CanonicalHeaderKey(name)
 		if isReservedRequestHeader(canonicalName) {
-			warn("请求 Header " + strconv.Quote(canonicalName) + " 为保留字段，已忽略。")
+			warn(i18n.Textf("请求 Header %s 为保留字段，已忽略。", "Request header %s is reserved and was ignored.", strconv.Quote(canonicalName)))
 			continue
 		}
 		headers = append(headers, RequestHeader{Name: canonicalName, Value: value})

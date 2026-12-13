@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { loadSchedulerStatus, type SchedulerStatus } from "../lib/bridge";
 import { schedulerDailyTimesFromText } from "../lib/app/valueCoerce";
+import { L } from "../lib/i18n";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ToastTone } from "../lib/app/types";
 import type { PersistConfigOptions } from "./useConfigPersistence";
@@ -24,7 +25,7 @@ export function useScheduler(deps: UseSchedulerDeps) {
       if (!result.ok) {
         schedulerStatus.value = null;
         if (result.code !== "SCHEDULER_UNSUPPORTED") {
-          pushActivity("读取定时任务状态失败", result.message || "无法读取桌面定时任务状态。");
+          pushActivity(L("读取定时任务状态失败", "Failed to Load Scheduler Status"), result.message || L("无法读取桌面定时任务状态。", "Unable to load scheduler status."));
         }
         return;
       }
@@ -40,7 +41,7 @@ export function useScheduler(deps: UseSchedulerDeps) {
     if (settings.canaryLevel2TriggerMode === "daily") {
       const l2DailyTimes = schedulerDailyTimesFromText(settings.canaryLevel2DailyTimes);
       if (l2DailyTimes.length === 0) {
-        showToast("请填写有效的 2 级每日定时时间", "error");
+        showToast(L("请填写有效的 2 级每日定时时间", "Please enter valid Level-2 daily schedule times"), "error");
         return;
       }
       settings.canaryLevel2DailyTimes = l2DailyTimes.join("\n");
@@ -48,7 +49,7 @@ export function useScheduler(deps: UseSchedulerDeps) {
     if (settings.schedulerTriggerMode === "daily") {
       const dailyTimes = schedulerDailyTimesFromText(settings.schedulerDailyTimes);
       if (dailyTimes.length === 0) {
-        showToast("请填写有效的每日定时时间", "error");
+        showToast(L("请填写有效的每日定时时间", "Please enter valid daily schedule times"), "error");
         return;
       }
       settings.schedulerDailyTimes = dailyTimes.join("\n");

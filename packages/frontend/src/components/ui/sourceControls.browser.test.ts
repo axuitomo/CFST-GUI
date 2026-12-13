@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { createVaporApp, nextTick, reactive, vaporInteropPlugin } from "vue";
 import SourceAddMenu from "./SourceAddMenu.vue";
@@ -6,16 +6,26 @@ import SourceFeedback from "./SourceFeedback.vue";
 import SourceGroupControls from "./SourceGroupControls.vue";
 import ResultToolbar from "../ResultToolbar.vue";
 import { normalizeSourceConfig } from "../../lib/bridge/config";
+import { applyLanguagePreference, setSystemLocaleForTest } from "../../lib/i18n";
 import "../../styles.css";
 
 let unmount: (() => void) | undefined;
 const host = document.createElement("div");
 document.body.append(host);
 
+beforeEach(() => {
+  localStorage.clear();
+  applyLanguagePreference("auto");
+  setSystemLocaleForTest("zh-CN");
+});
+
 afterEach(() => {
   unmount?.();
   host.replaceChildren();
   delete document.documentElement.dataset.theme;
+  localStorage.clear();
+  applyLanguagePreference("auto");
+  setSystemLocaleForTest(null);
 });
 
 test("reactively replaces source feedback without leaving stale live regions", async () => {
@@ -164,8 +174,10 @@ test("SourceGroupControls aligns IP mode select and colo filter input horizontal
   expect(Math.abs(selectRect.height - inputRect.height)).toBeLessThanOrEqual(1);
 });
 
-test("ResultToolbar defaults includePort to checked and emits toggle updates", async () => {
-  const onTogglePort = vi.fn();
+test("ResultToolbar collapses copy options into a popover and emits format updates", async () => {
+  setSystemLocaleForTest("zh-CN");
+  localStorage.clear();
+  const onUpdateCopyFormat = vi.fn();
   const app = createVaporApp(ResultToolbar, {
     csvExporting: false,
     exportDisabled: true,
@@ -175,18 +187,52 @@ test("ResultToolbar defaults includePort to checked and emits toggle updates", a
     resultIpFilter: "all",
     resultIpFilterOptions: [{ label: "全部", value: "all" }],
     resultOrder: "desc",
-    resultRows: [{ address: "1.1.1.1", test_port: 443 }],
+    resultRows: [{ address: "1.1.1.1", colo: "HKG", download_mbps: 12.5, max_download_mbps: 24.68, test_port: 443 }],
     resultSortBy: "download",
     resultSortOptions: [{ label: "平均速率", value: "download" }],
     resultTimeRange: "current",
     resultsLoading: false,
-    "onUpdate-copy-include-port": () => onTogglePort,
+    "onUpdate-copy-format": () => onUpdateCopyFormat,
   }).use(vaporInteropPlugin);
   app.mount(host);
   unmount = () => app.unmount();
 
+  const trigger = page.getByRole("button", { name: "复制选项" });
+  await expect.element(trigger).toBeVisible();
+  await expect.element(page.getByRole("checkbox", { name: "复制带端口" })).not.toBeInTheDocument();
+
+  await trigger.click();
   const portCheckbox = page.getByRole("checkbox", { name: "复制带端口" });
+  const speedCheckbox = page.getByRole("checkbox", { name: "复制带速度" });
+  const coloCheckbox = page.getByRole("checkbox", { name: "复制带地区码" });
+  const countryCheckbox = page.getByRole("checkbox", { name: "复制带备注：中文国家" });
+  const peakSpeedBtn = page.getByRole("button", { name: "最高速率" });
+  const avgSpeedBtn = page.getByRole("button", { name: "平均速率" });
+
   await expect.element(portCheckbox).toBeChecked();
+  await expect.element(speedCheckbox).not.toBeChecked();
+  await expect.element(coloCheckbox).not.toBeChecked();
+  await expect.element(countryCheckbox).not.toBeChecked();
+  await expect.element(peakSpeedBtn).toHaveAttribute("aria-pressed", "true");
+  await expect.element(avgSpeedBtn).toHaveAttribute("aria-pressed", "false");
+  await expect.element(page.getByText("示例：1.1.1.1:443")).toBeVisible();
+
+  await coloCheckbox.click();
+  await countryCheckbox.click();
+  await speedCheckbox.click();
+  await expect.element(page.getByText("示例：1.1.1.1:443#HKG-中国香港-24.68MB/s")).toBeVisible();
+
+  await avgSpeedBtn.click();
+  await expect.element(page.getByText("示例：1.1.1.1:443#HKG-中国香港-12.50MB/s")).toBeVisible();
+
   await portCheckbox.click();
-  expect(onTogglePort).toHaveBeenCalledWith(false);
+  await expect.element(page.getByText("示例：1.1.1.1#HKG-中国香港-12.50MB/s")).toBeVisible();
+
+  expect(onUpdateCopyFormat).toHaveBeenLastCalledWith({
+    includeChineseCountry: true,
+    includeColo: true,
+    includePort: false,
+    includeSpeed: true,
+    speedSource: "avg",
+  });
 });

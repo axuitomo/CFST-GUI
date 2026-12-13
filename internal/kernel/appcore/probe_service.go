@@ -11,6 +11,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -42,7 +43,7 @@ func (s *Service) RunProbe(payload contracts.ProbePayload) (contracts.ProbeRunRe
 	}
 	if result.TaskID == "" && len(result.Results) == 0 && len(result.Warnings) == 0 {
 		if _, ok := value.(contracts.ProbeRunResult); !ok {
-			return contracts.ProbeRunResult{}, fmt.Errorf("unexpected probe result type %T", value)
+			return contracts.ProbeRunResult{}, errors.New(i18n.Textf("未知探测结果类型 %T", "unexpected probe result type %T", value))
 		}
 	}
 	return result, nil
@@ -114,7 +115,7 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 	prepared.Warnings = append(prepared.Warnings, portWarnings...)
 	groups := probecore.PortGroups(summary.Valid, prepared.SourcePorts, cfg.TCPPort, cfg.PortPolicy)
 	if cfg.PortPolicy == probecore.PortPolicySourceOverrideGlobal && len(groups) > 1 {
-		prepared.Warnings = append(prepared.Warnings, fmt.Sprintf("输入源端口已按 %d 个测试端口分组执行：%v。", len(groups), probecore.PortGroupPorts(groups)))
+		prepared.Warnings = append(prepared.Warnings, i18n.Textf("输入源端口已按 %d 个测试端口分组执行：%v。", "Source ports grouped across %d test port(s): %v.", len(groups), probecore.PortGroupPorts(groups)))
 	}
 
 	result, err := s.runProbePortGroups(ctx, cfg, configWarnings, taskContext, prepared, summary, taskID, groups)
@@ -124,7 +125,7 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 				result.SourceStatuses = prepared.SourceStatuses
 				result.Warnings = probecore.DedupeStrings(append(result.Warnings, prepared.Warnings...))
 				if persistErr := s.PersistCancelledProbe(taskID, result); persistErr != nil {
-					result.Warnings = append(result.Warnings, fmt.Sprintf("保存提前截止结果失败：%v", persistErr))
+					result.Warnings = append(result.Warnings, i18n.Textf("保存提前截止结果失败：%v", "Failed to persist partial results after early stop: %v", persistErr))
 					s.appendProbeError("task_results.persist_failed", map[string]any{"debug_log_path": result.DebugLogPath, "message": persistErr.Error(), "task_id": taskID})
 				}
 				s.publishProbeCancelledWithResult(taskID, result, payload.AndroidExportURI)
@@ -162,7 +163,7 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 
 	s.waitProbePaused(taskID, "persist_results", "")
 	if err := s.PersistCompletedProbe(taskID, result); err != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("保存任务结果失败：%v", err))
+		result.Warnings = append(result.Warnings, i18n.Textf("保存任务结果失败：%v", "Failed to persist probe results: %v", err))
 		s.appendProbeError("task_results.persist_failed", map[string]any{"debug_log_path": result.DebugLogPath, "message": err.Error(), "task_id": taskID})
 	}
 	if s.probeCancelled(ctx, taskID) {

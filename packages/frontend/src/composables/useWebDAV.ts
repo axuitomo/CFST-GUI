@@ -1,5 +1,6 @@
 // WebDAV 备份/还原域（重构计划 §4.2）：从 App.vue 原样迁出。
 import { backupConfigToWebDAV, restoreConfigFromWebDAV, testWebDAV } from "../lib/bridge";
+import { L } from "../lib/i18n";
 import { requestConfirm } from "./useAppDialog";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ToastTone, ViewName } from "../lib/app/types";
@@ -18,18 +19,18 @@ export function useWebDAV(deps: WebDAVDeps) {
     try {
       const result = await testWebDAV({ config_snapshot: buildConfigSnapshot() });
       appendLog("bridge.test_webdav", result);
-      showToast(result.message || (result.ok ? "WebDAV 连接可用" : "WebDAV 测试失败"), result.ok ? "success" : "error");
+      showToast(result.message || (result.ok ? L("WebDAV 连接可用", "WebDAV connection works") : L("WebDAV 测试失败", "WebDAV test failed")), result.ok ? "success" : "error");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "WebDAV 测试失败", "error");
+      showToast(error instanceof Error ? error.message : L("WebDAV 测试失败", "WebDAV test failed"), "error");
     }
   }
 
   async function backupToWebDAV() {
     const confirmed = await requestConfirm({
-      cancelText: "取消",
-      confirmText: "继续备份",
-      message: "WebDAV 备份会覆盖远端配置压缩包，并包含完整 Cloudflare Token 和 WebDAV 凭据。确认继续？",
-      title: "WebDAV 备份",
+      cancelText: L("取消", "Cancel"),
+      confirmText: L("继续备份", "Continue Backup"),
+      message: L("WebDAV 备份会覆盖远端配置压缩包，并包含完整 Cloudflare Token 和 WebDAV 凭据。确认继续？", "WebDAV backup overwrites the remote archive and includes full API tokens and WebDAV credentials. Continue?"),
+      title: L("WebDAV 备份", "WebDAV Backup"),
       tone: "warning",
     });
     if (!confirmed) {
@@ -39,22 +40,22 @@ export function useWebDAV(deps: WebDAVDeps) {
       const result = await backupConfigToWebDAV({ config_snapshot: buildConfigSnapshot() });
       appendLog("bridge.backup_config_webdav", result);
       if (!result.ok) {
-        showToast(result.message || "WebDAV 备份失败", "error");
+        showToast(result.message || L("WebDAV 备份失败", "WebDAV backup failed"), "error");
         return;
       }
       settings.webdavLastBackupAt = new Date().toISOString();
-      showToast(result.message || "已备份到 WebDAV", "success");
+      showToast(result.message || L("已备份到 WebDAV", "Backed up to WebDAV"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "WebDAV 备份失败", "error");
+      showToast(error instanceof Error ? error.message : L("WebDAV 备份失败", "WebDAV backup failed"), "error");
     }
   }
 
   async function restoreFromWebDAV() {
     const confirmed = await requestConfirm({
-      cancelText: "取消",
-      confirmText: "继续还原",
-      message: "从 WebDAV 还原会替换当前配置，当前配置会先自动备份到本地。确认继续？",
-      title: "从 WebDAV 还原",
+      cancelText: L("取消", "Cancel"),
+      confirmText: L("继续还原", "Continue Restore"),
+      message: L("从 WebDAV 还原会替换当前配置，当前配置会先自动备份到本地。确认继续？", "Restoring from WebDAV replaces your current configuration (a local backup is created first). Continue?"),
+      title: L("从 WebDAV 还原", "Restore from WebDAV"),
       tone: "warning",
     });
     if (!confirmed) {
@@ -67,14 +68,14 @@ export function useWebDAV(deps: WebDAVDeps) {
       });
       appendLog("bridge.restore_config_webdav", result);
       if (!result.ok) {
-        showToast(result.message || "WebDAV 还原失败", "error");
+        showToast(result.message || L("WebDAV 还原失败", "WebDAV restore failed"), "error");
         return;
       }
       applyImportedConfigData(result.data);
       applyNavigation("settings");
-      showToast(result.message || "已从 WebDAV 还原配置", "success");
+      showToast(result.message || L("已从 WebDAV 还原配置", "Configuration restored from WebDAV"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "WebDAV 还原失败", "error");
+      showToast(error instanceof Error ? error.message : L("WebDAV 还原失败", "WebDAV restore failed"), "error");
     }
   }
 

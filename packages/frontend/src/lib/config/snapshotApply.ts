@@ -195,6 +195,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.autoCheckUpdates = normalized.ui.auto_check_updates;
   settings.sourceAutoDetectName = normalized.ui.auto_detect_source_name;
   settings.hideDnsView = normalized.ui.hide_dns_view;
+  settings.language = normalized.ui.language || "auto";
   settings.skippedUpdateVersion = normalized.ui.skipped_update_version || "";
   settings.themeDarkStart = normalized.ui.theme_dark_start || "19:00";
   settings.themeLightStart = normalized.ui.theme_light_start || "07:00";

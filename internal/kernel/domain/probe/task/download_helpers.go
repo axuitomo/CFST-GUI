@@ -16,6 +16,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func newDownloadRequest(ctx context.Context, profile httpcfg.Profile, rawURL, rangeHeader string) (*http.Request, error) {
@@ -145,7 +146,7 @@ func (e *Engine) notifyDownloadURLRotated(ip, fromURL, toURL string) {
 			"url":      toURL,
 		},
 		"ip":      ip,
-		"message": "文件测速遇到 429 限流，已轮换测速地址。",
+		"message": i18n.Text("文件测速遇到 429 限流，已轮换测速地址。", "File speed test hit 429 rate limit; rotated to another test URL."),
 		"reason":  "rate_limited_url_rotated",
 		"stage":   "stage3_get",
 	})
@@ -258,7 +259,7 @@ func (e *Engine) logDownloadReconnect(ip *net.IPAddr, targetURL string, segment 
 			"url":                  targetURL,
 		},
 		"ip":      ip.String(),
-		"message": "文件测速连接中断，继续对同一 IP 发起下载测速。",
+		"message": i18n.Text("文件测速连接中断，继续对同一 IP 发起下载测速。", "File speed test connection interrupted; continuing download test on the same IP."),
 		"reason":  "download_reconnect",
 		"stage":   "stage3_get",
 	})

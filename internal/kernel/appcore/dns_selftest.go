@@ -2,13 +2,14 @@ package appcore
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/notify"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -83,13 +84,13 @@ func (s *Service) RunDNSPlatformSelfTest(ctx context.Context, payload map[string
 	providerID := strings.TrimSpace(stringValue(firstNonNil(payload["provider_id"], payload["providerId"]), ""))
 	provider, ok := selectDNSProvider(providers, providerID)
 	if !ok {
-		return dnsSelfTestConfigFailure("没有可用的 DNS 推送平台。", map[string]any{})
+		return dnsSelfTestConfigFailure(i18n.Text("没有可用的 DNS 推送平台。", "No available DNS push provider."), map[string]any{})
 	}
 	if !provider.Enabled {
-		return dnsSelfTestConfigFailure("平台未启用，请先在设置页启用该平台。", dnsSelfTestProviderData(provider))
+		return dnsSelfTestConfigFailure(i18n.Text("平台未启用，请先在设置页启用该平台。", "Provider is disabled; please enable it in Settings first."), dnsSelfTestProviderData(provider))
 	}
 	if problem := dnsProviderConfigProblem(provider); problem != "" {
-		return dnsSelfTestConfigFailure("平台配置未完成："+problem, dnsSelfTestProviderData(provider))
+		return dnsSelfTestConfigFailure(i18n.Text("平台配置未完成：", "Provider configuration incomplete: ")+problem, dnsSelfTestProviderData(provider))
 	}
 
 	var dnsheSubdomain *dnshecore.Subdomain
@@ -97,7 +98,7 @@ func (s *Service) RunDNSPlatformSelfTest(ctx context.Context, payload map[string
 	if provider.Provider == DNSProviderDNSHE {
 		subdomain, recordName, err := resolveDNSHETarget(ctx, s.newDNSHESelfTestClient(provider), provider)
 		if err != nil {
-			return dnsSelfTestConfigFailure("DNSHE 子域名解析失败："+err.Error(), dnsSelfTestProviderData(provider))
+			return dnsSelfTestConfigFailure(i18n.Text("DNSHE 子域名解析失败：", "Failed to resolve DNSHE subdomain: ")+err.Error(), dnsSelfTestProviderData(provider))
 		}
 		provider.RecordName = recordName
 		dnsheSubdomain = &subdomain
@@ -129,7 +130,7 @@ func (s *Service) runDNSPlatformSelfTestWithAdapter(ctx context.Context, provide
 	}
 	run.initStages()
 	run.stages[0].Status = dnsSelfTestStatusPassed
-	run.stages[0].Message = fmt.Sprintf("%s 配置可用，测试记录名：%s", dnsProviderDisplayName(provider), testName)
+	run.stages[0].Message = i18n.Textf("%s 配置可用，测试记录名：%s", "%s configuration is valid; test record name: %s", dnsProviderDisplayName(provider), testName)
 
 	run.execute(baseTTL, altTTL)
 
@@ -148,15 +149,15 @@ func (s *Service) runDNSPlatformSelfTestWithAdapter(ctx context.Context, provide
 
 	switch {
 	case run.countStatus(dnsSelfTestStatusFailed) > 0:
-		message := fmt.Sprintf("DNS 自检失败：%d 项失败、%d 项通过、%d 项跳过。", data["failed"], data["passed"], data["skipped"])
+		message := i18n.Textf("DNS 自检失败：%d 项失败、%d 项通过、%d 项跳过。", "DNS self-test failed: %d failed, %d passed, %d skipped.", data["failed"], data["passed"], data["skipped"])
 		if !run.cleanupOK {
-			message += " 测试记录可能残留，请按阶段详情手动清理。"
+			message += i18n.Text(" 测试记录可能残留，请按阶段详情手动清理。", " Test records may remain; please clean them up manually using the stage details.")
 		}
 		return NewCommandResult("DNS_SELFTEST_FAILED", data, message, false, nil, warnings)
 	case run.countStatus(dnsSelfTestStatusSkipped) > 0:
-		return NewCommandResult("DNS_SELFTEST_PARTIAL", data, fmt.Sprintf("DNS 自检完成：%d 项通过、%d 项跳过。", data["passed"], data["skipped"]), true, nil, warnings)
+		return NewCommandResult("DNS_SELFTEST_PARTIAL", data, i18n.Textf("DNS 自检完成：%d 项通过、%d 项跳过。", "DNS self-test completed: %d passed, %d skipped.", data["passed"], data["skipped"]), true, nil, warnings)
 	default:
-		return NewCommandResult("DNS_SELFTEST_COMPLETED", data, fmt.Sprintf("DNS 自检通过：%d 项全部通过，测试记录已清理。", data["passed"]), true, nil, warnings)
+		return NewCommandResult("DNS_SELFTEST_COMPLETED", data, i18n.Textf("DNS 自检通过：%d 项全部通过，测试记录已清理。", "DNS self-test passed: all %d check(s) passed and test records were cleaned up.", data["passed"]), true, nil, warnings)
 	}
 }
 
@@ -165,13 +166,13 @@ func dnsSelfTestConfigFailure(message string, data map[string]any) CommandResult
 }
 
 func dnsSelfTestBusyFailure() CommandResult {
-	return dnsSelfTestPreflightFailure("DNS_SELFTEST_BUSY", "已有 DNS 自检正在运行，请等待当前任务结束。", map[string]any{})
+	return dnsSelfTestPreflightFailure("DNS_SELFTEST_BUSY", i18n.Text("已有 DNS 自检正在运行，请等待当前任务结束。", "A DNS self-test is already running; please wait for it to finish."), map[string]any{})
 }
 
 func dnsSelfTestPreflightFailure(code, message string, data map[string]any) CommandResult {
 	stages := make([]dnsSelfTestStage, 0, len(dnsSelfTestStageSpecs))
 	for _, definition := range dnsSelfTestStageSpecs {
-		status, detail := dnsSelfTestStatusSkipped, "配置检查未通过，未执行。"
+		status, detail := dnsSelfTestStatusSkipped, i18n.Text("配置检查未通过，未执行。", "Not executed because preflight configuration check failed.")
 		if definition.ID == "preflight" {
 			status, detail = dnsSelfTestStatusFailed, message
 		}
@@ -180,7 +181,7 @@ func dnsSelfTestPreflightFailure(code, message string, data map[string]any) Comm
 			ID:      definition.ID,
 			Message: detail,
 			Status:  status,
-			Title:   definition.Title,
+			Title:   definition.title(),
 		})
 	}
 	data["stages"] = stages
@@ -245,14 +246,14 @@ func resolveDNSHETarget(ctx context.Context, client *dnshecore.Client, provider 
 	}
 	fullDomain := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(subdomain.FullDomain), "."))
 	if fullDomain == "" {
-		return dnshecore.Subdomain{}, "", fmt.Errorf("DNSHE 子域 %d 缺少完整域名", subdomain.ID)
+		return dnshecore.Subdomain{}, "", errors.New(i18n.Textf("DNSHE 子域 %d 缺少完整域名", "DNSHE subdomain %d is missing a full domain", subdomain.ID))
 	}
 	name := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(recordName), "."))
 	if name == "" {
 		name = fullDomain
 	}
 	if name != fullDomain && !strings.HasSuffix(name, "."+fullDomain) {
-		return dnshecore.Subdomain{}, "", fmt.Errorf("DNSHE 记录名 %s 不属于子域名 %s", name, fullDomain)
+		return dnshecore.Subdomain{}, "", errors.New(i18n.Textf("DNSHE 记录名 %s 不属于子域名 %s", "DNSHE record name %s does not belong to subdomain %s", name, fullDomain))
 	}
 	subdomain.FullDomain = fullDomain
 	return subdomain, name, nil
@@ -265,27 +266,27 @@ func resolveDNSHETarget(ctx context.Context, client *dnshecore.Client, provider 
 func dnsSelfTestRecordName(base, raw string) (string, error) {
 	base = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(base), "."))
 	if base == "" {
-		return "", fmt.Errorf("当前平台没有填写推送记录名，无法确定测试记录名")
+		return "", errors.New(i18n.Text("当前平台没有填写推送记录名，无法确定测试记录名", "Cannot determine test record name because push record name is not configured"))
 	}
 	name := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
 	if name == "" {
 		name = dnsSelfTestPrefix + "." + base
 	}
 	if strings.Contains(name, "*") {
-		return "", fmt.Errorf("测试记录名不能包含通配符")
+		return "", errors.New(i18n.Text("测试记录名不能包含通配符", "Test record name cannot contain wildcards"))
 	}
 	if name == base {
-		return "", fmt.Errorf("测试记录名不能等于当前推送记录名 %s", base)
+		return "", errors.New(i18n.Textf("测试记录名不能等于当前推送记录名 %s", "Test record name cannot equal the push record name %s", base))
 	}
 	if !strings.HasSuffix(name, "."+base) {
-		return "", fmt.Errorf("测试记录名必须是 %s 的子域名（例如 %s.%s）", base, dnsSelfTestPrefix, base)
+		return "", errors.New(i18n.Textf("测试记录名必须是 %s 的子域名（例如 %s.%s）", "Test record name must be a subdomain of %s (e.g. %s.%s)", base, dnsSelfTestPrefix, base))
 	}
 	label := strings.TrimSuffix(name, "."+base)
 	if label != dnsSelfTestPrefix && !strings.HasPrefix(label, dnsSelfTestPrefix+".") {
-		return "", fmt.Errorf("测试记录名必须以 %s 开头，避免误用生产子域名", dnsSelfTestPrefix)
+		return "", errors.New(i18n.Textf("测试记录名必须以 %s 开头，避免误用生产子域名", "Test record name must start with %s to avoid touching production subdomains", dnsSelfTestPrefix))
 	}
 	if label == "" || strings.Contains(label, "..") || strings.HasPrefix(label, ".") || strings.HasSuffix(label, ".") {
-		return "", fmt.Errorf("测试记录名格式无效")
+		return "", errors.New(i18n.Text("测试记录名格式无效", "Invalid test record name format"))
 	}
 	return name, nil
 }

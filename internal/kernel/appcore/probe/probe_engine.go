@@ -7,6 +7,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type ProbeEngineOptions struct {
@@ -18,7 +19,7 @@ type ProbeEngineOptions struct {
 }
 
 func NewProbeEngine(cfg probecore.ProbeConfig, options ProbeEngineOptions) (*task.Engine, error) {
-	resolvedTraceColos, err := ResolveConfiguredColos(options.ColoPaths, cfg.TraceCFColo, "第二阶段全局 COLO 筛选")
+	resolvedTraceColos, err := ResolveConfiguredColos(options.ColoPaths, cfg.TraceCFColo, i18n.Text("第二阶段全局 COLO 筛选", "Stage 2 global COLO filter"))
 	if err != nil {
 		return nil, err
 	}

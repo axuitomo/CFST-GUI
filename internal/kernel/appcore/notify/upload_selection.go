@@ -8,6 +8,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -101,7 +102,7 @@ func BuildCloudflareRouteSelections(snapshot map[string]any, rows []probecore.Pr
 		selection := UploadCloudflareRouteSelection{InputCount: len(rows), Rule: rule}
 		if strings.TrimSpace(rule.RecordName) == "" {
 			selection.Skipped = true
-			selection.Warnings = append(selection.Warnings, uploadRouteWarning(rule, "目标 DNS 记录名为空，已跳过。"))
+			selection.Warnings = append(selection.Warnings, uploadRouteWarning(rule, i18n.Text("目标 DNS 记录名为空，已跳过。", "Target DNS record name is empty, skipped.")))
 			result = append(result, selection)
 			warnings = append(warnings, selection.Warnings...)
 			continue
@@ -112,7 +113,7 @@ func BuildCloudflareRouteSelections(snapshot map[string]any, rows []probecore.Pr
 		selection.Rows = limitUploadRows(routeRows, rule.TopN, metric)
 		if len(selection.Rows) == 0 {
 			selection.Skipped = true
-			selection.Warnings = append(selection.Warnings, uploadRouteWarning(rule, "筛选后无匹配 IP，已跳过。"))
+			selection.Warnings = append(selection.Warnings, uploadRouteWarning(rule, i18n.Text("筛选后无匹配 IP，已跳过。", "No matching IP after filtering, skipped.")))
 		}
 		result = append(result, selection)
 		warnings = append(warnings, selection.Warnings...)
@@ -185,7 +186,7 @@ func filterUploadRowsForCloudflareRoute(rows []probecore.ProbeRow, rule UploadCl
 	warnings := make([]string, 0)
 	if len(unmatched) > 0 {
 		slices.Sort(unmatched)
-		warnings = append(warnings, uploadRouteWarning(rule, "国家/COLO 筛选词未匹配："+strings.Join(unmatched, ", ")))
+		warnings = append(warnings, uploadRouteWarning(rule, i18n.Text("国家/COLO 筛选词未匹配：", "Unmatched country/COLO filters: ")+strings.Join(unmatched, ", ")))
 	}
 	if len(colos) == 0 {
 		return nil, warnings
@@ -217,7 +218,7 @@ func loadOptionalUploadColoEntries(paths colodict.Paths) ([]colodict.ColoEntry, 
 		return entries, "", nil
 	}
 	if os.IsNotExist(err) {
-		return nil, "COLO 文件不存在，已仅按结果行自带 COLO 字段筛选：" + paths.Colo, nil
+		return nil, i18n.Text("COLO 文件不存在，已仅按结果行自带 COLO 字段筛选：", "COLO file does not exist; filtering by row COLO field only: ") + paths.Colo, nil
 	}
 	return nil, "", err
 }
@@ -257,9 +258,9 @@ func uploadRouteWarning(rule UploadCloudflareRoutingRule, message string) string
 		label = strings.TrimSpace(rule.RecordName)
 	}
 	if label == "" {
-		label = "未命名规则"
+		label = i18n.Text("未命名规则", "Unnamed Rule")
 	}
-	return "分流规则「" + label + "」：" + message
+	return i18n.Textf("分流规则「%s」：%s", "Routing rule \"%s\": %s", label, message)
 }
 
 func normalizeUploadRouteFilterMode(raw string) string {

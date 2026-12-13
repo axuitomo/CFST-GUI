@@ -8,6 +8,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/desktop/wailsruntime"
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -141,14 +142,14 @@ func runGUI() {
 	// 才校验入口是否存在，缺失时给出可操作的构建指引，而不是渲染空白或陈旧页面。
 	if !host.FrontendUsesDevServer() {
 		if err := host.VerifyEmbeddedFrontend(resources.FrontendAssets); err != nil {
-			fmt.Println("前端资源校验失败:", err)
+			fmt.Println(i18n.Text("前端资源校验失败:", "Frontend asset verification failed:"), err)
 		}
 	}
 
 	app := NewApp()
 	wailsApp := application.New(application.Options{
 		Name:        "CFST-GUI",
-		Description: "Cloudflare/CDN IP 测速工具",
+		Description: i18n.Text("Cloudflare/CDN IP 测速工具", "Cloudflare/CDN IP Speed Test Tool"),
 		Icon:        resources.AppPNGIcon,
 		Windows: application.WindowsOptions{
 			WebviewUserDataPath: webviewUserDataPath(),
@@ -193,6 +194,6 @@ func runGUI() {
 	})
 
 	if err := wailsApp.Run(); err != nil {
-		fmt.Println("Wails 启动失败:", err)
+		fmt.Println(i18n.Text("Wails 启动失败:", "Wails failed to start:"), err)
 	}
 }

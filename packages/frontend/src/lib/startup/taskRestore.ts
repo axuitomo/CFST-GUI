@@ -3,6 +3,7 @@ import type { Ref } from "vue";
 import { getAndroidRuntimeStatus, listTaskSnapshots, type AndroidBatteryStatus, type AndroidKeepAliveStatus, type AppInfo, type TaskSnapshot, type TaskTone } from "../bridge";
 import { asString } from "../app/valueCoerce";
 import type { HistoryEntry, ViewName } from "../app/types";
+import { L } from "../i18n";
 
 export interface AndroidRuntimeRestoreDeps {
   appInfo: Ref<AppInfo>;
@@ -23,13 +24,13 @@ export interface AndroidRuntimeRestoreDeps {
 function terminalStatusFromSnapshot(status: string): { detail: string; title: string; tone: TaskTone } | null {
   switch (status) {
     case "completed":
-      return { title: "测速已完成", detail: "后台探测任务已结束，可在「结果」页查看明细。", tone: "completed" };
+      return { title: L("测速已完成", "Probe Completed"), detail: L("后台探测任务已结束，可在「结果」页查看明细。", "Background probe task finished; view details on the Results page."), tone: "completed" };
     case "failed":
-      return { title: "测速失败", detail: "后台探测任务未能完成，请查看日志或重新启动。", tone: "failed" };
+      return { title: L("测速失败", "Probe Failed"), detail: L("后台探测任务未能完成，请查看日志或重新启动。", "Background probe task failed; check logs or restart."), tone: "failed" };
     case "cancelled":
-      return { title: "任务已终止", detail: "探测任务已取消或终止。", tone: "cancelled" };
+      return { title: L("任务已终止", "Task Stopped"), detail: L("探测任务已取消或终止。", "Probe task was cancelled or stopped."), tone: "cancelled" };
     case "no_results":
-      return { title: "无合格结果", detail: "探测任务已完成，但当前没有符合条件的结果。", tone: "no_results" };
+      return { title: L("无合格结果", "No Qualified Results"), detail: L("探测任务已完成，但当前没有符合条件的结果。", "Probe task finished, but no results matched the criteria."), tone: "no_results" };
     default:
       return null;
   }
@@ -64,11 +65,12 @@ export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps
       if (runtimeAttached || taskSessionState.value === "paused_runtime") {
         finishTaskAction();
         setStatus({
-          detail: taskSessionState.value === "paused_runtime" ? "已重新接入暂停中的 Android 探测任务，可以继续执行。" : "已重新接入 Android 后台探测任务，界面将继续接收实时进度。",
-          title: taskSessionState.value === "paused_runtime" ? "任务已恢复" : "任务重新接入",
+          detail:
+            taskSessionState.value === "paused_runtime" ? L("已重新接入暂停中的 Android 探测任务，可以继续执行。", "Reconnected to paused Android probe task; ready to resume.") : L("已重新接入 Android 后台探测任务，界面将继续接收实时进度。", "Reconnected to background Android probe task; live updates will continue."),
+          title: taskSessionState.value === "paused_runtime" ? L("任务已恢复", "Task Restored") : L("任务重新接入", "Task Reconnected"),
           tone: taskSessionState.value === "paused_runtime" ? "cooling" : "running",
         });
-        pushActivity("Android 任务已恢复", taskSessionState.value === "paused_runtime" ? "检测到暂停中的原生任务。" : "检测到仍在运行的原生任务。");
+        pushActivity(L("Android 任务已恢复", "Android Task Restored"), taskSessionState.value === "paused_runtime" ? L("检测到暂停中的原生任务。", "Detected paused native task.") : L("检测到仍在运行的原生任务。", "Detected running native task."));
         void navigateTo("dashboard");
       } else if (terminal) {
         finishTaskAction();
@@ -81,13 +83,11 @@ export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps
           taskSessionState.value = "idle";
         }
         setStatus({
-          detail: "已恢复上次任务快照和结果文件，但原生运行时会话已经结束，需要重新启动任务。可在「结果」页查看已落盘结果。",
-          title: "已恢复历史结果",
+          detail: L("已恢复上次任务快照和结果文件，但原生运行时会话已经结束，需要重新启动任务。可在「结果」页查看已落盘结果。", "Restored the previous task snapshot and results, but the native session has ended. View saved results on the Results page."),
+          title: L("已恢复历史结果", "Restored Previous Results"),
           tone: "warning",
         });
-        pushActivity("恢复到已落盘结果", "已读取 Android 任务快照，但当前没有可重连的原生活动会话。");
-        // 冷启动统一落在任务看板：结果行照旧读取（下面 refreshTaskData），但不再把用户
-        // 直接推进结果页；要看历史结果由用户自己在「结果」页打开。
+        pushActivity(L("恢复到已落盘结果", "Restored Saved Results"), L("已读取 Android 任务快照，但当前没有可重连的原生活动会话。", "Loaded Android task snapshot; no active native session to reconnect."));
       }
       if (runtimeTaskId) {
         await refreshTaskData(runtimeTaskId);
@@ -142,15 +142,15 @@ export async function restoreLatestTaskState(deps: LatestTaskRestoreDeps) {
   let restoredStatus: { detail: string; title: string; tone: TaskTone };
   if (sessionState === "active_runtime" || sessionState === "paused_runtime") {
     restoredStatus = {
-      detail: sessionState === "paused_runtime" ? "已重新接入暂停中的探测任务，可以继续执行。" : "已重新接入仍在运行的探测任务，界面将继续接收实时进度。",
-      title: sessionState === "paused_runtime" ? "任务已恢复" : "任务重新接入",
+      detail: sessionState === "paused_runtime" ? L("已重新接入暂停中的探测任务，可以继续执行。", "Reconnected to paused probe task; ready to resume.") : L("已重新接入仍在运行的探测任务，界面将继续接收实时进度。", "Reconnected to running probe task; live updates will continue."),
+      title: sessionState === "paused_runtime" ? L("任务已恢复", "Task Restored") : L("任务重新接入", "Task Reconnected"),
       tone: sessionState === "paused_runtime" ? "cooling" : "running",
     };
   } else {
     const tone = (["cancelled", "completed", "failed", "no_results"] as TaskTone[]).includes(snapshotStatus as TaskTone) ? (snapshotStatus as TaskTone) : "warning";
     restoredStatus = {
-      detail: failureSummary || (snapshotStatus === "completed" ? "已恢复最近一次任务快照和结果。" : "已恢复最近一次任务快照；原运行会话已结束，不能直接继续。"),
-      title: snapshotStatus === "completed" ? "已恢复历史结果" : "已恢复历史任务",
+      detail: failureSummary || (snapshotStatus === "completed" ? L("已恢复最近一次任务快照和结果。", "Restored latest task snapshot and results.") : L("已恢复最近一次任务快照；原运行会话已结束，不能直接继续。", "Restored latest task snapshot; previous session ended and cannot be resumed.")),
+      title: snapshotStatus === "completed" ? L("已恢复历史结果", "Restored Previous Results") : L("已恢复历史任务", "Restored Previous Task"),
       tone,
     };
   }

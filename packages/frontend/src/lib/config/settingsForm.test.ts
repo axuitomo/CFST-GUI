@@ -82,6 +82,7 @@ describe("createDefaultSettingsForm", () => {
         "githubTXTRowTemplate": "{ip}",
         "githubToken": "",
         "hideDnsView": false,
+        "language": "auto",
         "maintenanceCompletedTaskRetentionDays": 7,
         "maxLossRate": 0.15,
         "maxTcpLatencyMs": null,

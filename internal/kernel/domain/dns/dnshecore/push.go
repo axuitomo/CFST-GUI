@@ -2,10 +2,11 @@ package dnshecore
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // Push synchronizes the managed record name with ipsRaw through the shared
@@ -43,11 +44,11 @@ func PushResolved(ctx context.Context, client *Client, cfg Config, subdomain Sub
 	}
 	subdomain.FullDomain = normalizeDomain(subdomain.FullDomain)
 	if subdomain.FullDomain == "" {
-		return result, fmt.Errorf("DNSHE 子域 %d 缺少完整域名", subdomain.ID)
+		return result, errors.New(i18n.Textf("DNSHE 子域 %d 缺少完整域名", "DNSHE subdomain %d is missing its full domain", subdomain.ID))
 	}
 	recordName := normalizeDomain(cfg.RecordName)
 	if recordName != "" && recordName != subdomain.FullDomain && !strings.HasSuffix(recordName, "."+subdomain.FullDomain) {
-		return result, fmt.Errorf("DNSHE 记录名 %s 不属于子域名 %s，已拒绝写入以避免覆盖其它子域", recordName, subdomain.FullDomain)
+		return result, errors.New(i18n.Textf("DNSHE 记录名 %s 不属于子域名 %s，已拒绝写入以避免覆盖其它子域", "DNSHE record %s does not belong to subdomain %s; write rejected to avoid overwriting other subdomains", recordName, subdomain.FullDomain))
 	}
 	if recordName == "" {
 		cfg.RecordName = subdomain.FullDomain
@@ -89,7 +90,7 @@ func pushResolvedWithGroups(ctx context.Context, client *Client, cfg Config, sub
 	}
 	recordsAfter, listErr := client.ListRecords(ctx, subdomain.ID)
 	if listErr != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("推送完成但刷新 DNS 记录失败：%v", listErr))
+		result.Warnings = append(result.Warnings, i18n.Textf("推送完成但刷新 DNS 记录失败：%v", "Push completed, but refreshing DNS records failed: %v", listErr))
 	} else {
 		result.RecordsAfter = recordsAfter
 	}
@@ -117,14 +118,14 @@ func resolveTarget(ctx context.Context, client *Client, cfg Config) (Subdomain, 
 	}
 	subdomain.FullDomain = normalizeDomain(subdomain.FullDomain)
 	if subdomain.FullDomain == "" {
-		return Subdomain{}, "", fmt.Errorf("DNSHE 子域 %d 缺少完整域名", subdomain.ID)
+		return Subdomain{}, "", errors.New(i18n.Textf("DNSHE 子域 %d 缺少完整域名", "DNSHE subdomain %d is missing its full domain", subdomain.ID))
 	}
 	recordName = normalizeDomain(recordName)
 	if recordName == "" {
 		recordName = subdomain.FullDomain
 	}
 	if recordName != subdomain.FullDomain && !strings.HasSuffix(recordName, "."+subdomain.FullDomain) {
-		return Subdomain{}, "", fmt.Errorf("DNSHE 记录名 %s 不属于子域名 %s，已拒绝写入以避免覆盖其它子域", recordName, subdomain.FullDomain)
+		return Subdomain{}, "", errors.New(i18n.Textf("DNSHE 记录名 %s 不属于子域名 %s，已拒绝写入以避免覆盖其它子域", "DNSHE record %s does not belong to subdomain %s; write rejected to avoid overwriting other subdomains", recordName, subdomain.FullDomain))
 	}
 	return subdomain, recordName, nil
 }

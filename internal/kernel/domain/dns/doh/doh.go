@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"golang.org/x/net/dns/dnsmessage"
 )
 
@@ -46,7 +47,7 @@ type Resolver struct {
 func New(endpoint string) (*Resolver, error) {
 	parsed, err := httpclient.ValidateEndpointURL(endpoint, false)
 	if err != nil {
-		return nil, fmt.Errorf("DoH 地址无效：%w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.Text("DoH 地址无效", "Invalid DoH URL"), err)
 	}
 	return &Resolver{Endpoint: parsed.String()}, nil
 }
@@ -174,7 +175,7 @@ func (r *Resolver) exchange(ctx context.Context, host string, qtype dnsmessage.T
 func (r *Resolver) exchangePayload(ctx context.Context, payload []byte) ([]byte, error) {
 	parsed, err := httpclient.ValidateEndpointURL(r.Endpoint, true)
 	if err != nil {
-		return nil, fmt.Errorf("DoH 地址无效：%w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.Text("DoH 地址无效", "Invalid DoH URL"), err)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, parsed.String(), bytes.NewReader(payload))
 	if err != nil {
@@ -189,14 +190,14 @@ func (r *Resolver) exchangePayload(ctx context.Context, payload []byte) ([]byte,
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-		return nil, fmt.Errorf("DoH 返回状态 %s", response.Status)
+		return nil, errors.New(i18n.Textf("DoH 返回状态 %s", "DoH returned status %s", response.Status))
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(body) > maxResponseBytes {
-		return nil, fmt.Errorf("DoH 响应超过 %d 字节上限", maxResponseBytes)
+		return nil, errors.New(i18n.Textf("DoH 响应超过 %d 字节上限", "DoH response exceeds %d-byte limit", maxResponseBytes))
 	}
 	return body, nil
 }
@@ -204,7 +205,7 @@ func (r *Resolver) exchangePayload(ctx context.Context, payload []byte) ([]byte,
 func packQuery(host string, qtype dnsmessage.Type) ([]byte, error) {
 	name, err := dnsmessage.NewName(host + ".")
 	if err != nil {
-		return nil, fmt.Errorf("域名 %q 无效：%w", host, err)
+		return nil, fmt.Errorf("%s: %w", i18n.Textf("域名 %q 无效", "Invalid domain %q", host), err)
 	}
 	message := dnsmessage.Message{
 		Header: dnsmessage.Header{RecursionDesired: true},
@@ -221,7 +222,7 @@ func parseAnswers(body []byte, host string) ([]net.IPAddr, bool, error) {
 	var parser dnsmessage.Parser
 	header, err := parser.Start(body)
 	if err != nil {
-		return nil, false, fmt.Errorf("DoH 响应无效：%w", err)
+		return nil, false, fmt.Errorf("%s: %w", i18n.Text("DoH 响应无效", "Invalid DoH response"), err)
 	}
 	if header.RCode != dnsmessage.RCodeSuccess {
 		notFound := header.RCode == dnsmessage.RCodeNameError
@@ -229,11 +230,11 @@ func parseAnswers(body []byte, host string) ([]net.IPAddr, bool, error) {
 	}
 	// Answers can only be parsed after the question section.
 	if err := parser.SkipAllQuestions(); err != nil {
-		return nil, false, fmt.Errorf("DoH 响应无效：%w", err)
+		return nil, false, fmt.Errorf("%s: %w", i18n.Text("DoH 响应无效", "Invalid DoH response"), err)
 	}
 	answers, err := parser.AllAnswers()
 	if err != nil {
-		return nil, false, fmt.Errorf("DoH 响应无效：%w", err)
+		return nil, false, fmt.Errorf("%s: %w", i18n.Text("DoH 响应无效", "Invalid DoH response"), err)
 	}
 	addrs := make([]net.IPAddr, 0, len(answers))
 	for _, answer := range answers {
@@ -253,17 +254,17 @@ func parseECHConfig(body []byte, host string) ([]byte, error) {
 	var parser dnsmessage.Parser
 	header, err := parser.Start(body)
 	if err != nil {
-		return nil, fmt.Errorf("DoH 响应无效：%w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.Text("DoH 响应无效", "Invalid DoH response"), err)
 	}
 	if header.RCode != dnsmessage.RCodeSuccess {
 		return nil, nil
 	}
 	if err := parser.SkipAllQuestions(); err != nil {
-		return nil, fmt.Errorf("DoH 响应无效：%w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.Text("DoH 响应无效", "Invalid DoH response"), err)
 	}
 	answers, err := parser.AllAnswers()
 	if err != nil {
-		return nil, fmt.Errorf("DoH 响应无效：%w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.Text("DoH 响应无效", "Invalid DoH response"), err)
 	}
 	for _, answer := range answers {
 		record, ok := answer.Body.(*dnsmessage.HTTPSResource)

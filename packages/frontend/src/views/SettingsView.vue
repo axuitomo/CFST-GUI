@@ -8,6 +8,7 @@ import type { ViewportPreset, ViewportSize } from "../lib/app/types";
 import type { SettingsSectionController, SettingsTimestampFormatOptions, SettingsUpdateState } from "../components/settings/types";
 import { useSettingsSections } from "../components/settings/useSettingsSections";
 import { registerAndroidBackHandler, runAndroidSubLayers } from "../composables/useAndroidBackHandler";
+import SettingsAboutDomain from "../components/settings/SettingsAboutDomain.vue";
 import SettingsAutomationDomain from "../components/settings/SettingsAutomationDomain.vue";
 import SettingsGeneralDomain from "../components/settings/SettingsGeneralDomain.vue";
 import SettingsNetworkDomain from "../components/settings/SettingsNetworkDomain.vue";
@@ -247,5 +248,7 @@ onBeforeUnmount(() => {
       @request-notification-permission="$emit('request-notification-permission')"
       @set-keep-alive-enabled="$emit('set-keep-alive-enabled', $event)"
     />
+
+    <SettingsAboutDomain :app-info="appInfo" :sections="sections" />
   </section>
 </template>

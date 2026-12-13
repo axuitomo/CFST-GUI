@@ -1,9 +1,10 @@
 package probecore
 
 import (
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type ProfileItemPatch[TValue any] struct {
@@ -89,7 +90,7 @@ func NormalizeProfileStoreForArchive[TStore any, TItem any](opts ArchiveProfileN
 		if opts.NormalizeItem != nil {
 			opts.NormalizeItem(&items[index], ArchiveProfileItemPatch{
 				DefaultID:   defaultID,
-				DefaultName: "配置档案 " + strconv.Itoa(index+1),
+				DefaultName: i18n.Textf("配置档案 %d", "Profile %d", index+1),
 				Index:       index,
 				Now:         now,
 			})
@@ -129,7 +130,7 @@ func UpdateCurrentProfileStore[TStore any, TItem any, TValue any](opts CurrentPr
 	name := strings.TrimSpace(opts.Name)
 	defaultName := strings.TrimSpace(opts.DefaultName)
 	if defaultName == "" {
-		defaultName = "当前配置"
+		defaultName = i18n.Text("当前配置", "Current Config")
 	}
 
 	if opts.DropPlaceholder != nil && opts.DropPlaceholder(store, profileID) {

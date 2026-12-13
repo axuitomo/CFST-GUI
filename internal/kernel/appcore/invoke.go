@@ -9,6 +9,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func (s *Service) Invoke(command, payloadJSON string) CommandResult {
@@ -72,7 +73,7 @@ func (s *Service) TryInvoke(command, payloadJSON string) (CommandResult, bool) {
 	case "archive.export":
 		return s.invokeArchiveExport(payloadJSON), true
 	case "archive.import":
-		return s.invokeArchiveImport(payloadJSON, "配置压缩包已导入。"), true
+		return s.invokeArchiveImport(payloadJSON, i18n.Text("配置压缩包已导入。", "Config archive imported.")), true
 	case "webdav.test":
 		return s.invokeWebDAVTest(payloadJSON), true
 	case "webdav.backup":
@@ -118,7 +119,7 @@ func (s *Service) TryInvoke(command, payloadJSON string) (CommandResult, bool) {
 			}
 			return NewCommandResult(code, result, runErr.Error(), false, stringPtr(resultTaskID(result.TaskID, taskID, request.TaskID)), result.Warnings), true
 		}
-		return NewCommandResult("PROBE_COMPLETED", result, "探测任务已完成。", true, stringPtr(resultTaskID(result.TaskID, taskID, request.TaskID)), result.Warnings), true
+		return NewCommandResult("PROBE_COMPLETED", result, i18n.Text("探测任务已完成。", "Probe task completed."), true, stringPtr(resultTaskID(result.TaskID, taskID, request.TaskID)), result.Warnings), true
 	case "probe.pause", "probe.cancel", "probe.resume", "task.get", "task.list", "task.results":
 	default:
 		return CommandResult{}, false

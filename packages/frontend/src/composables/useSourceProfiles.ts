@@ -1,9 +1,10 @@
 // 输入组档案域（重构计划 §4.2）：sourceProfiles 状态、档案 CRUD 与档案签名。
 // 从 App.vue 原样迁出；sources/分组 ref 与跨域回调经 deps 注入。
 import { requestConfirm, requestPrompt } from "./useAppDialog";
+import { L } from "../lib/i18n";
 import { ref, type Ref } from "vue";
 import { deleteSourceProfile, normalizeConfigSnapshot, normalizeSourceProfileStore, saveSourceProfile, switchSourceProfile, updateCurrentSourceProfile, type ColoFilterMode, type SourceConfig, type SourceProfileStore } from "../lib/bridge";
-import { resolveSourceGroupIPMode, type SourceGroupIPMode } from "../lib/sources/groups";
+import { localizeBuiltinSourceProfileName, resolveSourceGroupIPMode, type SourceGroupIPMode } from "../lib/sources/groups";
 import { decodeSourceShareToken, encodeSourceShareToken } from "../lib/sources/shareToken";
 import { copyTextToClipboard } from "../lib/app/clipboard";
 import { asRecord, asString } from "../lib/app/valueCoerce";
@@ -99,7 +100,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     deps.cancelScheduledSourceAutoSave?.();
     if (setActive && profileId !== sourceProfiles.value.active_profile_id && sourcePageHasUnsavedChanges()) {
       if (!(await autoSaveSourcePage("create_source_profile"))) {
-        showToast("当前输入组保存失败，已取消创建或复制", "error");
+        showToast(L("当前输入组保存失败，已取消创建或复制", "Failed to save current source group; create/duplicate cancelled"), "error");
         return false;
       }
     }
@@ -110,11 +111,11 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         const payloadSources = Array.isArray(profileSources)
           ? profileSources.map((entry, index) => ({
               ...entry,
-              name: asString(asRecord(entry).name).trim() || `输入源 ${index + 1}`,
+              name: asString(asRecord(entry).name).trim() || L("输入源 {n}", "Source {n}", { n: index + 1 }),
             }))
           : deps.sourcePayloads();
         const result = await saveSourceProfile({
-          name: name.trim() || "当前输入源",
+          name: name.trim() || L("当前输入源", "Current Sources"),
           profile_id: profileId,
           set_active: setActive,
           ip_mode: payloadMode,
@@ -124,7 +125,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         });
         appendLog("bridge.save_source_profile", result);
         if (!result.ok) {
-          showToast(result.message || "保存输入组失败", "error");
+          showToast(result.message || L("保存输入组失败", "Failed to save source group"), "error");
           return false;
         }
         if (profileEpoch !== requestEpoch) {
@@ -141,10 +142,10 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
           deps.syncSavedSnapshotSignature?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-        showToast("输入组已保存", "success");
+        showToast(L("输入组已保存", "Source group saved"), "success");
         return true;
       } catch (error) {
-        showToast(error instanceof Error ? error.message : "保存输入组失败", "error");
+        showToast(error instanceof Error ? error.message : L("保存输入组失败", "Failed to save source group"), "error");
         return false;
       }
     });
@@ -156,10 +157,10 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     const targetProfile = sourceProfiles.value.items.find((profile) => profile.id === targetId);
     const payloadSources: SourceConfig[] = isActive ? deps.sourcePayloads() : (targetProfile?.sources || []).map((source) => ({ ...source }));
     if (payloadSources.length === 0) {
-      showToast("当前输入组没有可分享的输入源", "error");
+      showToast(L("当前输入组没有可分享的输入源", "No sources to share in this source group"), "error");
       return "";
     }
-    const groupName = targetProfile?.name || "当前输入源";
+    const groupName = (targetProfile ? localizeBuiltinSourceProfileName(targetProfile.id, targetProfile.name) : "") || L("当前输入源", "Current Sources");
     const ipMode = isActive ? sourceGroupIPMode.value : targetProfile?.ip_mode || "";
     const coloFilter = isActive ? sourceGroupColoFilter.value : targetProfile?.colo_filter || "";
     const coloFilterMode = isActive ? sourceGroupColoFilterMode.value : targetProfile?.colo_filter_mode || "allow";
@@ -173,20 +174,22 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
       });
       const copied = await copyTextToClipboard(token);
       if (copied) {
-        showToast(`“${groupName}”分享口令已复制（${token.length} 字符）`, "success");
+        showToast(L("“{name}”分享口令已复制（{len} 字符）", 'Share token for "{name}" copied ({len} chars)', { name: groupName, len: token.length }), "success");
       } else {
-        showToast("已生成分享口令，请在弹窗中复制", "info");
+        showToast(L("已生成分享口令，请在弹窗中复制", "Share token generated; copy it from the dialog"), "info");
       }
       await requestPrompt({
-        cancelText: "关闭",
-        confirmText: "完成",
+        cancelText: L("关闭", "Close"),
+        confirmText: L("完成", "Done"),
         defaultValue: token,
-        message: copied ? `分享口令已生成并自动复制到剪贴板（${token.length} 字符），可直接粘贴发送给他人：` : "当前环境无法自动写入剪贴板，请复制下方无状态分享口令：",
-        title: `分享输入组：${groupName}`,
+        message: copied
+          ? L("分享口令已生成并自动复制到剪贴板（{len} 字符），可直接粘贴发送给他人：", "Share token generated and copied to clipboard ({len} chars):", { len: token.length })
+          : L("当前环境无法自动写入剪贴板，请复制下方无状态分享口令：", "Cannot access clipboard automatically. Copy the stateless share token below:"),
+        title: L("分享输入组：{name}", "Share Source Group: {name}", { name: groupName }),
       });
       return token;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "生成分享口令失败", "error");
+      showToast(error instanceof Error ? error.message : L("生成分享口令失败", "Failed to generate share token"), "error");
       return "";
     }
   }
@@ -194,7 +197,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
   async function importSharedSourceGroup(rawToken: string) {
     try {
       const decoded = await decodeSourceShareToken(rawToken);
-      const baseName = decoded.groupName || "导入输入组";
+      const baseName = decoded.groupName || L("导入输入组", "Imported Group");
       const existingNames = new Set(sourceProfiles.value.items.map((item) => item.name.trim()));
       let uniqueName = baseName;
       if (existingNames.has(uniqueName)) {
@@ -206,19 +209,20 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
       }
       const saved = await saveCurrentSourceProfile(uniqueName, "", decoded.sources, true, decoded.ipMode, decoded.coloFilter, decoded.coloFilterMode);
       if (saved) {
-        showToast(`已导入输入组“${uniqueName}”并切换`, "success");
+        showToast(L("已导入输入组“{name}”并切换", 'Imported and switched to source group "{name}"', { name: uniqueName }), "success");
       }
       return saved;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "导入分享口令失败", "error");
+      showToast(error instanceof Error ? error.message : L("导入分享口令失败", "Failed to import share token"), "error");
       return false;
     }
   }
 
   async function copyCurrentSourceProfile() {
     const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
+    const activeName = (active ? localizeBuiltinSourceProfileName(active.id, active.name) : "") || L("当前输入源", "Current Sources");
     await saveCurrentSourceProfile(
-      `${active?.name || "当前输入源"} 副本`,
+      L("{name} 副本", "{name} Copy", { name: activeName }),
       "",
       deps.sourcePayloads().map((source) => ({ ...source })),
       true,
@@ -233,7 +237,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
         const submittedSignature = currentSourceSignature();
         const result = await updateCurrentSourceProfile({
-          name: active?.name || "当前输入源",
+          name: active?.name || L("当前输入源", "Current Sources"),
           profile_id: active?.id || "",
           ip_mode: sourceGroupIPMode.value,
           colo_filter: sourceGroupColoFilter.value.trim(),
@@ -242,7 +246,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         });
         appendLog("bridge.update_current_source_profile", result);
         if (!result.ok) {
-          showToast(result.message || "更新输入组失败", "error");
+          showToast(result.message || L("更新输入组失败", "Failed to update source group"), "error");
           return false;
         }
         if (profileEpoch !== requestEpoch) {
@@ -267,10 +271,10 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
           deps.syncSavedSnapshotSignature?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-        showToast("输入组已更新并保存", "success");
+        showToast(L("输入组已更新并保存", "Source group updated and saved"), "success");
         return true;
       } catch (error) {
-        showToast(error instanceof Error ? error.message : "更新输入组失败", "error");
+        showToast(error instanceof Error ? error.message : L("更新输入组失败", "Failed to update source group"), "error");
         return false;
       }
     });
@@ -283,7 +287,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
         const submittedSignature = currentSourceSignature();
         const result = await updateCurrentSourceProfile({
-          name: active?.name || "当前输入源",
+          name: active?.name || L("当前输入源", "Current Sources"),
           profile_id: active?.id || "",
           ip_mode: sourceGroupIPMode.value,
           colo_filter: sourceGroupColoFilter.value.trim(),
@@ -292,7 +296,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         });
         appendLog("bridge.update_current_source_profile", result);
         if (!result.ok) {
-          appendLog("source.profile_quiet_save.failed", result.message || "更新输入组失败");
+          appendLog("source.profile_quiet_save.failed", result.message || L("更新输入组失败", "Failed to update source group"));
           return false;
         }
         if (profileEpoch !== requestEpoch) {
@@ -330,7 +334,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     if (deps.selectedView() === "sources" && sourcePageHasUnsavedChanges()) {
       const saved = await autoSaveSourcePage("switch_source_profile");
       if (!saved) {
-        showToast("输入源保存失败，已取消切换", "error");
+        showToast(L("输入源保存失败，已取消切换", "Failed to save sources; switch cancelled"), "error");
         return;
       }
     }
@@ -341,7 +345,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         appendLog("bridge.switch_source_profile", result);
         const data = asRecord(result.data);
         if (!result.ok) {
-          showToast(result.message || "切换输入组失败", "error");
+          showToast(result.message || L("切换输入组失败", "Failed to switch source group"), "error");
           return;
         }
         if (profileEpoch !== requestEpoch) {
@@ -358,21 +362,21 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         if (data.config_snapshot || data.configSnapshot) {
           configPath.value = asString(data.configPath || data.config_path || configPath.value);
         }
-        showToast("输入组已切换", "success");
+        showToast(L("输入组已切换", "Source group switched"), "success");
       } catch (error) {
-        showToast(error instanceof Error ? error.message : "切换输入组失败", "error");
+        showToast(error instanceof Error ? error.message : L("切换输入组失败", "Failed to switch source group"), "error");
       }
     });
   }
 
   async function removeSourceProfile(profileId: string) {
     const confirmed = deps.confirm
-      ? await deps.confirm("删除输入组后无法恢复。若删除当前输入组，当前输入源会切换到新的当前输入组。")
+      ? await deps.confirm(L("删除输入组后无法恢复。若删除当前输入组，当前输入源会切换到新的当前输入组。", "Deleting a source group cannot be undone. If it is active, another group will become active."))
       : await requestConfirm({
-          cancelText: "取消",
-          confirmText: "删除输入组",
-          message: "删除输入组后无法恢复。若删除当前输入组，当前输入源会切换到新的当前输入组。",
-          title: "删除输入组",
+          cancelText: L("取消", "Cancel"),
+          confirmText: L("删除输入组", "Delete Group"),
+          message: L("删除输入组后无法恢复。若删除当前输入组，当前输入源会切换到新的当前输入组。", "Deleting a source group cannot be undone. If it is active, another group will become active."),
+          title: L("删除输入组", "Delete Source Group"),
           tone: "danger",
         });
     if (!confirmed) {
@@ -383,7 +387,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     if (deletedActiveProfile && deps.selectedView() === "sources" && sourcePageHasUnsavedChanges()) {
       const saved = await autoSaveSourcePage("delete_active_source_profile");
       if (!saved) {
-        showToast("输入源保存失败，已取消删除", "error");
+        showToast(L("输入源保存失败，已取消删除", "Failed to save sources; deletion cancelled"), "error");
         return;
       }
     }
@@ -393,7 +397,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         const result = await deleteSourceProfile({ profile_id: profileId });
         appendLog("bridge.delete_source_profile", result);
         if (!result.ok) {
-          showToast(result.message || "删除输入组失败", "error");
+          showToast(result.message || L("删除输入组失败", "Failed to delete source group"), "error");
           return;
         }
         if (profileEpoch !== requestEpoch) {
@@ -414,9 +418,9 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         if (deletedActiveProfile) {
           deps.syncSavedSnapshotSignature?.();
         }
-        showToast("输入组已删除", "success");
+        showToast(L("输入组已删除", "Source group deleted"), "success");
       } catch (error) {
-        showToast(error instanceof Error ? error.message : "删除输入组失败", "error");
+        showToast(error instanceof Error ? error.message : L("删除输入组失败", "Failed to delete source group"), "error");
       }
     });
   }

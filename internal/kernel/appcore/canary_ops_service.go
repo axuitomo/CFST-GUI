@@ -3,7 +3,6 @@ package appcore
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"slices"
@@ -18,6 +17,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -60,7 +60,7 @@ func (s *Service) runCanaryInspection(
 	status.LastProbeStatus = "running"
 	status.LastDNSStatus = "skipped"
 	status.LastGitHubStatus = "skipped"
-	status.LastMessage = fmt.Sprintf("金丝雀 %s 巡检开始执行。", canaryLevelLabel(level))
+	status.LastMessage = i18n.Textf("金丝雀 %s 巡检开始执行。", "Canary %s inspection started.", canaryLevelLabel(level))
 	status.WorkflowStage = "canary_" + level
 	status.ConfigSource = configSource
 	status.LastSourceProfileAction = ""
@@ -72,7 +72,7 @@ func (s *Service) runCanaryInspection(
 
 	if cfg.SkipIfActive && s.hasActiveProbeRuntime() {
 		status.LastProbeStatus = "skipped"
-		status.LastMessage = "已有探测任务运行或暂停，本次金丝雀巡检已跳过。"
+		status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次金丝雀巡检已跳过。", "A probe task is already running or paused; this canary inspection was skipped.")
 		status.WorkflowStage = "skipped"
 		markCanaryLevelOwnLastRun(&status, level, now)
 		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
@@ -82,7 +82,7 @@ func (s *Service) runCanaryInspection(
 	selectedProviders := canarySelectedProviders(snapshot, cfg.ProviderIDs)
 	if len(selectedProviders) == 0 {
 		status.LastProbeStatus = "skipped"
-		status.LastMessage = fmt.Sprintf("金丝雀 %s 巡检已跳过：未勾选有效且已启用的 DNS 解析平台。", canaryLevelLabel(level))
+		status.LastMessage = i18n.Textf("金丝雀 %s 巡检已跳过：未勾选有效且已启用的 DNS 解析平台。", "Canary %s inspection skipped: no valid enabled DNS provider is selected.", canaryLevelLabel(level))
 		status.WorkflowStage = "completed"
 		markCanaryLevelOwnLastRun(&status, level, now)
 		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
@@ -108,14 +108,14 @@ func (s *Service) runCanaryInspection(
 		targets, targetErr := canaryTargetsForProvider(dnsReadCtx, client, provider)
 		if targetErr != nil {
 			readFailures++
-			warnings = append(warnings, fmt.Sprintf("%s 目标解析失败：%v", dnsProviderDisplayName(provider), targetErr))
+			warnings = append(warnings, i18n.Textf("%s 目标解析失败：%v", "%s target resolution failed: %v", dnsProviderDisplayName(provider), targetErr))
 			continue
 		}
 		for _, targetName := range targets {
 			records, listErr := client.ListTargetRecords(dnsReadCtx, targetName)
 			if listErr != nil {
 				readFailures++
-				warnings = append(warnings, fmt.Sprintf("%s (%s) 读取记录失败：%v", dnsProviderDisplayName(provider), targetName, listErr))
+				warnings = append(warnings, i18n.Textf("%s (%s) 读取记录失败：%v", "%s (%s) failed to read records: %v", dnsProviderDisplayName(provider), targetName, listErr))
 				continue
 			}
 			successfulTargets++
@@ -161,7 +161,7 @@ func (s *Service) runCanaryInspection(
 		dedupedWarnings := notify.DedupeStrings(warnings)
 		status.LastProbeStatus = "failed"
 		status.WorkflowStage = "dns_read_failed"
-		status.LastMessage = fmt.Sprintf("金丝雀 %s 巡检失败：DNS 记录读取失败（%s）。", canaryLevelLabel(level), strings.Join(dedupedWarnings, "；"))
+		status.LastMessage = i18n.Textf("金丝雀 %s 巡检失败：DNS 记录读取失败（%s）。", "Canary %s inspection failed: failed to read DNS records (%s).", canaryLevelLabel(level), strings.Join(dedupedWarnings, i18n.Text("；", "; ")))
 		markCanaryLevelOwnLastRun(&status, level, now)
 		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 		return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, dedupedWarnings)
@@ -180,7 +180,7 @@ func (s *Service) runCanaryInspection(
 			if probeErr != nil {
 				if errors.Is(probeErr, errCanaryProbeSkippedActive) {
 					status.LastProbeStatus = "skipped"
-					status.LastMessage = "已有探测任务运行或暂停，本次金丝雀巡检已跳过。"
+					status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次金丝雀巡检已跳过。", "A probe task is already running or paused; this canary inspection was skipped.")
 					status.WorkflowStage = "skipped"
 					markCanaryLevelOwnLastRun(&status, level, now)
 					status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
@@ -188,7 +188,7 @@ func (s *Service) runCanaryInspection(
 				}
 				status.LastProbeStatus = "failed"
 				status.WorkflowStage = "probe_failed"
-				status.LastMessage = fmt.Sprintf("金丝雀 1 级巡检失败：%v", probeErr)
+				status.LastMessage = i18n.Textf("金丝雀 1 级巡检失败：%v", "Canary Level 1 inspection failed: %v", probeErr)
 				markCanaryLevelOwnLastRun(&status, level, now)
 				status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 				return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, notify.DedupeStrings(warnings))
@@ -211,7 +211,7 @@ func (s *Service) runCanaryInspection(
 			if probeErr != nil {
 				if errors.Is(probeErr, errCanaryProbeSkippedActive) {
 					status.LastProbeStatus = "skipped"
-					status.LastMessage = "已有探测任务运行或暂停，本次金丝雀巡检已跳过。"
+					status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次金丝雀巡检已跳过。", "A probe task is already running or paused; this canary inspection was skipped.")
 					status.WorkflowStage = "skipped"
 					markCanaryLevelOwnLastRun(&status, level, now)
 					status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
@@ -219,7 +219,7 @@ func (s *Service) runCanaryInspection(
 				}
 				status.LastProbeStatus = "failed"
 				status.WorkflowStage = "probe_failed"
-				status.LastMessage = fmt.Sprintf("金丝雀 2 级测速失败：%v", probeErr)
+				status.LastMessage = i18n.Textf("金丝雀 2 级测速失败：%v", "Canary Level 2 probe failed: %v", probeErr)
 				markCanaryLevelOwnLastRun(&status, level, now)
 				status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 				return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, notify.DedupeStrings(warnings))
@@ -260,7 +260,7 @@ func (s *Service) runCanaryInspection(
 			}
 			if delErr := target.client.DeleteRecord(dnsWriteCtx, rec); delErr != nil {
 				deleteFailures++
-				warnings = append(warnings, fmt.Sprintf("%s (%s) 剔除 %s 失败：%v", dnsProviderDisplayName(target.provider), target.recordName, ip, delErr))
+				warnings = append(warnings, i18n.Textf("%s (%s) 剔除 %s 失败：%v", "%s (%s) failed to prune %s: %v", dnsProviderDisplayName(target.provider), target.recordName, ip, delErr))
 				continue
 			}
 			deletedInTarget++
@@ -286,8 +286,9 @@ func (s *Service) runCanaryInspection(
 			status.LastProbeStatus = "completed"
 			status.WorkflowStage = "completed"
 			status.LastWakeupTriggered = false
-			status.LastMessage = fmt.Sprintf(
+			status.LastMessage = i18n.Textf(
 				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，处于冷却期至 %s，已跳过自动唤醒。%s",
+				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), in cooldown until %s, auto-wakeup skipped.%s",
 				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs, cooldownUntil.Format(time.RFC3339), warningSuffix,
 			)
 			status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
@@ -297,8 +298,9 @@ func (s *Service) runCanaryInspection(
 			status.LastProbeStatus = "completed"
 			status.WorkflowStage = "completed"
 			status.LastWakeupTriggered = false
-			status.LastMessage = fmt.Sprintf(
+			status.LastMessage = i18n.Textf(
 				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，当前处于高峰期（19:30 至次日 01:00），已跳过 3 级补货。%s",
+				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), currently in peak hours (19:30 to 01:00), Level 3 replenishment skipped.%s",
 				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs, warningSuffix,
 			)
 			status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
@@ -310,7 +312,7 @@ func (s *Service) runCanaryInspection(
 
 	status.LastProbeStatus = "completed"
 	status.WorkflowStage = "completed"
-	status.LastMessage = fmt.Sprintf("金丝雀 %s 巡检完成：检查 %d 个线上 IP，剔除 %d 条异常记录。%s", canaryLevelLabel(level), len(uniqueIPs), prunedTotal, warningSuffix)
+	status.LastMessage = i18n.Textf("金丝雀 %s 巡检完成：检查 %d 个线上 IP，剔除 %d 条异常记录。%s", "Canary %s inspection completed: checked %d live IPs, pruned %d unhealthy records.%s", canaryLevelLabel(level), len(uniqueIPs), prunedTotal, warningSuffix)
 	status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 	return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 }
@@ -481,7 +483,7 @@ func canaryWarningSuffix(readFailures, deleteFailures int) string {
 	if total <= 0 {
 		return ""
 	}
-	return fmt.Sprintf("（另有 %d 个目标读取或剔除异常）", total)
+	return i18n.Textf("（另有 %d 个目标读取或剔除异常）", " (%d additional targets failed to read or prune)", total)
 }
 
 func (s *Service) executeCanaryLevel1Trace(ctx context.Context, taskID string, snapshot map[string]any, ips []string) (map[string]bool, error) {
@@ -607,13 +609,13 @@ func (s *Service) sendCanaryFailureAlert(ctx context.Context, snapshot map[strin
 
 	var warnings []string
 	if err := notify.SendTelegramTaskFailureNotification(ctx, snapshot, input, client, baseURL); err != nil {
-		warnings = append(warnings, "Telegram failure alert failed: "+err.Error())
+		warnings = append(warnings, i18n.Text("Telegram 失败告警发送失败：", "Telegram failure alert failed: ")+err.Error())
 	}
 	if err := notify.SendWebhookTaskFailureNotification(ctx, snapshot, input, client); err != nil {
-		warnings = append(warnings, "Webhook failure alert failed: "+err.Error())
+		warnings = append(warnings, i18n.Text("Webhook 失败告警发送失败：", "Webhook failure alert failed: ")+err.Error())
 	}
 	if err := notify.SendEmailTaskFailureNotification(ctx, snapshot, input); err != nil {
-		warnings = append(warnings, "Email failure alert failed: "+err.Error())
+		warnings = append(warnings, i18n.Text("邮件失败告警发送失败：", "Email failure alert failed: ")+err.Error())
 	}
 	return notify.DedupeStrings(warnings)
 }
@@ -763,11 +765,11 @@ func formatOptionalRFC3339(ts time.Time) string {
 func canaryLevelLabel(level string) string {
 	switch level {
 	case scheduler.CanaryLevel1:
-		return "1 级（轻量边缘巡检）"
+		return i18n.Text("1 级（轻量边缘巡检）", "Level 1 (Light Edge Check)")
 	case scheduler.CanaryLevel2:
-		return "2 级（线上 IP 完整测速）"
+		return i18n.Text("2 级（线上 IP 完整测速）", "Level 2 (Full Live IP Probe)")
 	default:
-		return "3 级（全量补货）"
+		return i18n.Text("3 级（全量补货）", "Level 3 (Full Replenish)")
 	}
 }
 

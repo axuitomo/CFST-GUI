@@ -3,7 +3,6 @@ package appcore
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspodcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func (s *Service) newAliyunClient(provider DNSProviderConfig) *alidnscore.Client {
@@ -133,19 +133,19 @@ func (s *Service) pushDNSProvidersContext(ctx context.Context, payload map[strin
 		"provider_count":  len(targets),
 	}
 	if len(targets) == 0 {
-		return NewCommandResult("DNS_INPUT_EMPTY", data, "没有启用的 DNS 推送平台，已跳过。", false, nil, nil)
+		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Text("没有启用的 DNS 推送平台，已跳过。", "No enabled DNS push providers; skipped."), false, nil, nil)
 	}
 	switch {
 	case succeeded == 0 && failed > 0:
-		return NewCommandResult("DNS_PUSH_FAILED", data, fmt.Sprintf("DNS 推送失败：%d 个平台全部未完成。", failed), false, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_PUSH_FAILED", data, i18n.Textf("DNS 推送失败：%d 个平台全部未完成。", "DNS push failed: all %d provider(s) failed.", failed), false, nil, notify.DedupeStrings(warnings))
 	case failed > 0 || anyPartial:
-		return NewCommandResult("DNS_PUSH_PARTIAL", data, fmt.Sprintf("DNS 推送部分完成：成功 %d 个平台，失败 %d 个平台，跳过 %d 个平台。", succeeded, failed, skipped), true, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_PUSH_PARTIAL", data, i18n.Textf("DNS 推送部分完成：成功 %d 个平台，失败 %d 个平台，跳过 %d 个平台。", "DNS push partially completed: %d succeeded, %d failed, %d skipped.", succeeded, failed, skipped), true, nil, notify.DedupeStrings(warnings))
 	case succeeded == 0:
-		return NewCommandResult("DNS_INPUT_EMPTY", data, "DNS 推送已跳过：没有可推送的 IP。", false, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Text("DNS 推送已跳过：没有可推送的 IP。", "DNS push skipped: no IPs to push."), false, nil, notify.DedupeStrings(warnings))
 	case anyHalfSuccess:
-		return NewCommandResult("DNS_PUSH_HALF_SUCCESS", data, fmt.Sprintf("DNS 推送半成功：成功 %d 个平台（存在推送数低于目标），跳过 %d 个平台，共推送 %d 条。", succeeded, skipped, totalUpload), true, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_PUSH_HALF_SUCCESS", data, i18n.Textf("DNS 推送半成功：成功 %d 个平台（存在推送数低于目标），跳过 %d 个平台，共推送 %d 条。", "DNS push half-succeeded: %d provider(s) succeeded (below target), %d skipped, %d record(s) pushed.", succeeded, skipped, totalUpload), true, nil, notify.DedupeStrings(warnings))
 	default:
-		return NewCommandResult("DNS_PUSH_COMPLETED", data, fmt.Sprintf("DNS 推送完成：成功 %d 个平台，跳过 %d 个平台，共推送 %d 条。", succeeded, skipped, totalUpload), true, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_PUSH_COMPLETED", data, i18n.Textf("DNS 推送完成：成功 %d 个平台，跳过 %d 个平台，共推送 %d 条。", "DNS push completed: %d provider(s) succeeded, %d skipped, %d record(s) pushed.", succeeded, skipped, totalUpload), true, nil, notify.DedupeStrings(warnings))
 	}
 }
 
@@ -164,9 +164,10 @@ func (s *Service) pushDNSProviderTarget(ctx context.Context, provider DNSProvide
 	var result CommandResult
 	switch problem := dnsProviderConfigProblem(provider); {
 	case problem != "":
-		result = NewCommandResult("DNS_CONFIG_INVALID", emptyDNSProviderPushData(), dnsProviderDisplayName(provider)+" 配置未完成："+problem, false, nil, []string{dnsProviderDisplayName(provider) + " 配置未完成：" + problem})
+		msg := i18n.Textf("%s 配置未完成：%s", "%s configuration incomplete: %s", dnsProviderDisplayName(provider), problem)
+		result = NewCommandResult("DNS_CONFIG_INVALID", emptyDNSProviderPushData(), msg, false, nil, []string{msg})
 	case len(rows) == 0:
-		result = NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), "没有可推送的探测结果。", false, nil, nil)
+		result = NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), i18n.Text("没有可推送的探测结果。", "No probe results to push."), false, nil, nil)
 	default:
 		result = dnsProviderModuleOrDefault(provider.Provider).push(s, ctx, provider, snapshot, rows)
 	}
@@ -203,8 +204,8 @@ func (s *Service) pushDNSHERecordsContext(ctx context.Context, provider DNSProvi
 	warnings := append([]string(nil), selection.Warnings...)
 	selected := notify.FilterRowsForCloudflareRecordType(notify.LimitUploadRows(selection.FilteredRows, provider.TopN, probeCfg.DownloadSpeedMetric), provider.RecordType)
 	if len(selected) == 0 {
-		warnings = append(warnings, label+"：本次筛选后没有匹配 IP，已跳过 DNS 推送。")
-		return NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), label+" 本次筛选后没有匹配 IP，已跳过。", false, nil, notify.DedupeStrings(warnings))
+		warnings = append(warnings, i18n.Textf("%s：本次筛选后没有匹配 IP，已跳过 DNS 推送。", "%s: no matching IPs after filtering; skipped DNS push.", label))
+		return NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), i18n.Textf("%s 本次筛选后没有匹配 IP，已跳过。", "%s skipped: no matching IPs after filtering.", label), false, nil, notify.DedupeStrings(warnings))
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -217,20 +218,20 @@ func (s *Service) pushDNSHERecordsContext(ctx context.Context, provider DNSProvi
 			"ignored_entries": pushResult.IgnoredEntries,
 			"summary":         dnsheSummaryMap(pushResult.Summary),
 			"upload_count":    0,
-		}, fmt.Sprintf("%s 推送失败：%v", label, pushErr), false, nil, notify.DedupeStrings(warnings))
+		}, i18n.Textf("%s 推送失败：%v", "%s push failed: %v", label, pushErr), false, nil, notify.DedupeStrings(warnings))
 	}
 	if !pushResult.HasInputIPs {
 		data := emptyDNSProviderPushData()
 		data["ignored_entries"] = pushResult.IgnoredEntries
 		data["summary"] = dnsheSummaryMap(pushResult.Summary)
-		return NewCommandResult("DNS_INPUT_EMPTY", data, "没有可推送的有效 IP。", false, nil, warnings)
+		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Text("没有可推送的有效 IP。", "No valid IPs to push."), false, nil, warnings)
 	}
 	targetCount, halfSuccess := dnsTargetHalfSuccess(len(selected), provider.TopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(snapshot))
 	code := "DNS_PUSH_COMPLETED"
-	message := fmt.Sprintf("%s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", label, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+	message := i18n.Textf("%s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push completed: created %d, updated %d, deleted %d, ignored %d.", label, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	if halfSuccess {
 		code = "DNS_PUSH_HALF_SUCCESS"
-		message = fmt.Sprintf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", label, targetCount, len(selected), pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+		message = i18n.Textf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, targetCount, len(selected), pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	}
 	return NewCommandResult(code, map[string]any{
 		"half_success":    halfSuccess,
@@ -281,8 +282,8 @@ func (s *Service) pushZoneDNSRecordsContext(ctx context.Context, provider DNSPro
 	warnings := append([]string(nil), selection.Warnings...)
 	selected := notify.FilterRowsForCloudflareRecordType(notify.LimitUploadRows(selection.FilteredRows, provider.TopN, probeCfg.DownloadSpeedMetric), provider.RecordType)
 	if len(selected) == 0 {
-		warnings = append(warnings, label+"：本次筛选后没有匹配 IP，已跳过 DNS 推送。")
-		return NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), label+" 本次筛选后没有匹配 IP，已跳过。", false, nil, notify.DedupeStrings(warnings))
+		warnings = append(warnings, i18n.Textf("%s：本次筛选后没有匹配 IP，已跳过 DNS 推送。", "%s: no matching IPs after filtering; skipped DNS push.", label))
+		return NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), i18n.Textf("%s 本次筛选后没有匹配 IP，已跳过。", "%s skipped: no matching IPs after filtering.", label), false, nil, notify.DedupeStrings(warnings))
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -297,20 +298,20 @@ func (s *Service) pushZoneDNSRecordsContext(ctx context.Context, provider DNSPro
 			"records_after":   pushResult.RecordsAfter,
 			"summary":         summary,
 			"upload_count":    0,
-		}, fmt.Sprintf("%s 推送失败：%v", label, pushErr), false, nil, notify.DedupeStrings(warnings))
+		}, i18n.Textf("%s 推送失败：%v", "%s push failed: %v", label, pushErr), false, nil, notify.DedupeStrings(warnings))
 	}
 	if !pushResult.HasInputIPs {
 		data := emptyDNSProviderPushData()
 		data["ignored_entries"] = pushResult.IgnoredEntries
 		data["summary"] = summary
-		return NewCommandResult("DNS_INPUT_EMPTY", data, "没有可推送的有效 IP。", false, nil, warnings)
+		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Text("没有可推送的有效 IP。", "No valid IPs to push."), false, nil, warnings)
 	}
 	targetCount, halfSuccess := dnsTargetHalfSuccess(len(selected), provider.TopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(snapshot))
 	code := "DNS_PUSH_COMPLETED"
-	message := fmt.Sprintf("%s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", label, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+	message := i18n.Textf("%s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push completed: created %d, updated %d, deleted %d, ignored %d.", label, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	if halfSuccess {
 		code = "DNS_PUSH_HALF_SUCCESS"
-		message = fmt.Sprintf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", label, targetCount, len(selected), pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+		message = i18n.Textf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, targetCount, len(selected), pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	}
 	return NewCommandResult(code, map[string]any{
 		"half_success":    halfSuccess,

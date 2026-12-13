@@ -53,7 +53,7 @@ test("loads the WebUI and navigates its primary sections", async ({ page }) => {
 
   await expect(page).toHaveTitle("CFST-GUI");
   await expect(
-    page.getByRole("navigation", { name: "Desktop sections" }),
+    page.getByRole("navigation", { name: "桌面导航" }),
   ).toBeVisible();
 
   const sections = [
@@ -108,8 +108,8 @@ for (const platform of ["android", "webui"] as const) {
     await page.getByRole("button", { name: "系统配置", exact: true }).click();
     await expect(page.locator("header h1")).toHaveText("系统配置");
     await expect(page.getByRole("switch", { name: "高级设置" })).toHaveCount(0);
-    for (const domain of ["通用设置", "数据与存储", "网络与任务", "自动化与导出", "安全与诊断"]) {
-      await expect(page.getByRole("heading", { name: domain })).toBeVisible();
+    for (const domain of ["通用设置", "数据与存储", "网络与任务", "自动化与导出", "安全与诊断", "关于"]) {
+      await expect(page.getByRole("heading", { name: `${domain} 查看说明`, exact: true })).toBeVisible();
     }
   });
 }
@@ -122,6 +122,40 @@ test("builds settings section content on first expand", async ({ page }) => {
   expect(await sectionContent.count()).toBe(0);
   await page.locator(".settings-view-root summary").first().click();
   await expect.poll(() => sectionContent.count()).toBeGreaterThan(0);
+});
+
+test("displays about section with contact links, legal viewers, and tech stack", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "系统配置", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "关于 查看说明", exact: true })).toBeVisible();
+
+  const aboutDetails = page.locator("details").filter({ has: page.getByRole("heading", { name: "关于 CFST-GUI", exact: true }) });
+  await aboutDetails.locator("summary").click();
+
+  await expect(aboutDetails).toContainText("https://t.me/axuitomo_pindao?direct");
+  await expect(aboutDetails).toContainText("https://t.me/CFSTGUI");
+  await expect(aboutDetails).toContainText("GNU General Public License v3.0");
+  await expect(aboutDetails).toContainText("THIRD-PARTY-NOTICES.md");
+  await expect(aboutDetails).toContainText("Vue (Vapor Mode)");
+  await expect(aboutDetails).toContainText("Wails");
+  await expect(aboutDetails).toContainText("Capacitor");
+
+  await aboutDetails.getByRole("button", { name: "查看许可证全文" }).click();
+  const licenseDialog = page.getByRole("dialog", { name: "项目许可证 (GNU GPL v3.0)" });
+  await expect(licenseDialog).toBeVisible();
+  await expect(licenseDialog.locator("pre")).toContainText("GNU GENERAL PUBLIC LICENSE");
+  await licenseDialog.getByRole("button", { name: "关闭" }).click();
+  await expect(licenseDialog).toHaveCount(0);
+
+  await aboutDetails.getByRole("button", { name: "查看第三方许可证" }).click();
+  const noticesDialog = page.getByRole("dialog", { name: "第三方许可证声明" });
+  await expect(noticesDialog).toBeVisible();
+  await expect(noticesDialog.locator("pre")).toContainText("Frontend and Capacitor Packages");
+  await noticesDialog.getByPlaceholder("按包名、模块名或协议关键字筛选").fill("quic-go");
+  await expect(noticesDialog.locator("pre")).toContainText("quic-go");
+  await expect(noticesDialog).toContainText(/匹配 \d+ 行/);
+  await noticesDialog.getByRole("button", { name: "关闭" }).click();
+  await expect(noticesDialog).toHaveCount(0);
 });
 test("adds sources from the group header and remembers collapsed group settings", async ({
   page,
@@ -475,4 +509,112 @@ test("reorders download speedtest URLs via vertical drag and drop", async ({ pag
     "https://third.example.com/512m",
   ]);
   await expect(page.getByLabel("当前测速地址（主用 URL）")).toHaveValue("https://st.net64.loc.cc/512m");
+});
+
+test("applies collapsed copy options to both batch copy and row copy", async ({ page }) => {
+  const snapshot = {
+    completed_at: "2026-12-01T12:00:00Z",
+    current_stage: "completed",
+    progress: { failed: 0, passed: 1, processed: 1, qualified_target: 1, total: 1 },
+    runtime_attached: false,
+    session_state: "persisted_only",
+    started_at: "2026-12-01T11:59:00Z",
+    status: "completed",
+    task_id: "task-copy-1",
+    updated_at: "2026-12-01T12:00:00Z",
+  };
+  await page.addInitScript(() => {
+    const copied: string[] = [];
+    (window as unknown as { __copiedTexts?: string[] }).__copiedTexts = copied;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          copied.push(text);
+        },
+      },
+    });
+  });
+
+  await page.route("**/api/command/task.list", async (route) => {
+    await route.fulfill({
+      json: {
+        code: "TEST_OK",
+        data: { items: [snapshot] },
+        message: "",
+        ok: true,
+        schema_version: schemaVersion,
+        task_id: snapshot.task_id,
+        warnings: [],
+      },
+    });
+  });
+  await page.route("**/api/command/task.get", async (route) => {
+    await route.fulfill({
+      json: {
+        code: "TEST_OK",
+        data: snapshot,
+        message: "",
+        ok: true,
+        schema_version: schemaVersion,
+        task_id: snapshot.task_id,
+        warnings: [],
+      },
+    });
+  });
+  await page.route("**/api/command/task.results", async (route) => {
+    await route.fulfill({
+      json: {
+        code: "TEST_OK",
+        data: {
+          count: 1,
+          results: [
+            {
+              address: "1.1.1.1",
+              colo: "HKG",
+              download_mbps: 18.25,
+              export_status: "exported",
+              max_download_mbps: 24.68,
+              source_port: 80,
+              stage_status: "completed",
+              tcp_latency_ms: 15.2,
+              test_port: 443,
+              trace_latency_ms: 28.4,
+            },
+          ],
+          total_count: 1,
+        },
+        message: "",
+        ok: true,
+        schema_version: schemaVersion,
+        task_id: snapshot.task_id,
+        warnings: [],
+      },
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "当前结果", exact: true }).click();
+  await expect(page.locator("tbody tr.desktop-data-row")).toHaveCount(1);
+
+  await expect(page.getByRole("checkbox", { name: "复制带端口" })).toHaveCount(0);
+  await page.getByRole("button", { name: "复制选项" }).click();
+  await page.getByRole("checkbox", { name: "复制带速度" }).check();
+  await page.getByRole("checkbox", { name: "复制带地区码" }).check();
+  await page.getByRole("checkbox", { name: "复制带备注：中文国家" }).check();
+
+  await page.getByRole("button", { name: "复制 IP (1)" }).click();
+  await page.locator("tbody tr.desktop-data-row").getByRole("button", { name: "复制", exact: true }).click();
+
+  await page.getByRole("button", { name: "复制选项" }).click();
+  await page.getByRole("button", { name: "平均速率", exact: true }).click();
+  await page.getByRole("checkbox", { name: "复制带端口" }).uncheck();
+  await page.locator("tbody tr.desktop-data-row").getByRole("button", { name: "复制", exact: true }).click();
+
+  const copied = await page.evaluate(() => (window as unknown as { __copiedTexts?: string[] }).__copiedTexts ?? []);
+  expect(copied).toEqual([
+    "1.1.1.1:443#HKG-中国香港-24.68MB/s",
+    "1.1.1.1:443#HKG-中国香港-24.68MB/s",
+    "1.1.1.1#HKG-中国香港-18.25MB/s",
+  ]);
 });

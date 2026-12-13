@@ -1,8 +1,8 @@
 # CFST-GUI — Cloudflare CDN 优选 IP 测速与 DNS 自动推送工具
 
-[![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261205-f36f45?style=flat-square)](https://wails.io/)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
+[![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-TG%E7%BE%A4%E7%BB%84-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/CFSTGUI)
 
@@ -69,88 +69,6 @@
 | 上传筛选和自动推送口径 | [docs/integration/upload-design.md](docs/integration/upload-design.md) |
 | 版本更新日志 | [CHANGELOG.md](CHANGELOG.md) |
 | 全部历史版本发布说明 | [docs/release-notes/README.md](docs/release-notes/README.md) |
-
-## 快速开始
-
-### 环境要求
-
-Go 1.27.5、Node.js 26.12.1 + pnpm 12.16.1、Wails v3 CLI。日常主环境是 PowerShell 7；跨平台 `.sh` 脚本通过 Git for Windows 提供的 `bash.exe` 调用，不需要 WSL。Linux 和 macOS 目标仍需对应平台工具链。
-
-```powershell
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
-pnpm install
-```
-
-### 开发调试
-
-```powershell
-wails3 dev                                                     # 拉起 Vite 并打开 Wails 原生窗口，前端热更新
-wails3 generate bindings -d packages/frontend/bindings ./apps/desktop   # 缺 bindings 时生成 Wails 桥接代码
-pnpm --dir packages/frontend build; go run ./apps/desktop      # 跑嵌有当前前端产物的桌面独立程序
-pnpm --dir packages/frontend build; go run ./apps/webui        # 跑嵌有当前前端产物的 WebUI 服务
-bash scripts/dev/open-dev.sh webui                             # 浏览器形态快捷启动，http://127.0.0.1:34115
-bash scripts/build/build-android-mobile.sh                     # 生成 Web assets 与 mobileapi.aar
-```
-
-`packages/frontend/dist` 是构建产物、不入库（只保留 `.gitkeep` 让 `//go:embed` 可编译），任何要运行或出货的二进制都必须先构建前端；漏构建会直接报错要求先 `pnpm --dir packages/frontend build`，不会回退到旧界面。启动日志会打印当前前端来源：`proxying live Vite dev server` 表示走 Vite 实时源码，`serving embedded dist snapshot` 表示用的是二进制内嵌快照。
-
-WebView2 用户数据目录固定为 `%LOCALAPPDATA%\CFST-GUI\webview2`（不放漫游目录，避免同步浏览器缓存）。开发端口占用、孤儿 Vite 进程、单实例锁与托盘的排查步骤见[部署与构建](docs/guide/deployment.md#本地开发)，Android 真机调试见[移动端文档](docs/mobile/android-mobile.md#android-studio-真机调试)。
-
-### 构建发行版
-
-```powershell
-$env:CFST_ANDROID_KEYSTORE = 'C:\path\to\release.jks'   # 另需 KEYSTORE_PASSWORD
-$env:CFST_ANDROID_KEY_ALIAS = '...'                     # 与 KEY_PASSWORD
-bash scripts/build/build-release.sh                     # 默认 all
-bash scripts/build/build-release.sh windows             # 或按目标单独构建
-```
-
-可用 target：`windows`、`linux`、`linux-amd64`、`linux-arm64`、`macos`、`darwin-amd64`、`darwin-arm64`、`android`、`ios`、`manifest`。默认 `all` 强制完成 Windows amd64、Linux amd64/arm64、macOS amd64/arm64、Android arm64 和 iOS arm64，缺任一产物即失败；用逗号分隔的 `CFST_RELEASE_TARGETS`（如 `windows,android`）可收缩本地构建集合。macOS 与 iOS 目标需在 macOS 主机/runner 上构建。
-
-发行产物（`build/artifacts/release/`）：Windows 安装器 `cfst-gui-windows-amd64.exe`（界面简体中文，安装前检查 WebView2 Runtime，底部可查看 GPL-3.0 与第三方声明）与便携版 `-portable.exe`；macOS 应用包 `cfst-gui-darwin-{amd64,arm64}.app.zip`；Linux WebUI bundle `cfst-gui-linux-{amd64,arm64}.tar.gz`；Android `cfst-gui-android-arm64-v8a-release.apk`；iOS 未签名安装包 `cfst-gui-ios-arm64.ipa`；`cfst-gui-update-manifest.json`。GitHub Actions 流水线位于 `.github/workflows/release.yml`，由 `v*` tag、推送 `test` 分支或手动触发，发布 Windows、macOS、Android、iOS 和 manifest。签名证书、Windows SDK SignTool、Docker/GHCR 及其他发行细节见[部署与构建](docs/guide/deployment.md)。
-
-## 仓库结构
-
-```text
-apps/
-├── desktop/       桌面主入口（绑定 buildassets + frontendassets 后进入 internal/adapters/desktop）
-├── webui/         WebUI 服务入口（绑定 frontendassets 后进入 internal/adapters/webui）
-├── android/       Android 原生工程（Kotlin/Gradle + bridge/{mobileapi,sqlitegate,tools.go}）
-├── ios/           iOS 原生工程（Capacitor 9 Swift/Xcode + CfstPlugin.swift）
-├── installer/     Windows 安装器源码（安装动作、安全校验与自绘 UI）
-└── probe-worker/  Cloudflare Worker 探测辅助服务
-packages/
-└── frontend/      Vue 前端（src/lib/bridge.ts 门面 + domain 模块 + bridge 契约 + client 客户端 + adapters/{desktop,webui,android}）
-internal/
-├── adapters/      L4 适配层（host 共享桌面/WebUI 宿主 + desktop Wails 壳 + webui HTTP/SSE 壳）
-├── kernel/        后端共享内核（appcore 应用编排与领域子包 + domain/* 领域能力 + infra/* 技术底座）
-└── contracttest/  跨端契约测试（验证 desktop、webui 与 mobileapi 适配器一致）
-build/             共享图标与嵌入资源（assets*.go）、build/config.yml 统一构建配置、windows/ 安装器清单与本地产物（artifacts/，不提交）
-scripts/           构建（build/）、质量门禁（checks/）、开发辅助（dev/）和共享函数（lib/）
-docs/              guide/ 用户指南、dev/ 开发者、integration/ 集成、mobile/ 移动端、reference/ 接口参考、release-notes/ 版本记录、plan/ 维护记录
-tests/             Playwright 端到端用例、布局几何断言与 ARIA 快照
-devtools/          CDP 调试脚本（提交）与第三方运行时库、浏览器档案（不提交）
-```
-
-Go module 路径为 `github.com/axuitomo/CFST-GUI`。构建产物统一放在 `build/artifacts/`；`cfst-results/` 存放按日期归档的结果 CSV，不属于构建产物；`devtools/profiles/` 含敏感登录数据，已被忽略。
-
-## 常用开发命令
-
-```powershell
-& .\scripts\checks\ci-local.ps1          # 一键本地质量门禁
-& .\scripts\checks\check.ps1              # Go 测试 + 前端单测/typecheck/build
-pnpm check:fast                           # 秒级闭环：只跑变更区域的最小检查集
-& .\scripts\checks\lint.ps1               # go vet、golangci-lint、shellcheck、actionlint、zizmor、Oxlint、rumdl、ktfmt/ktlint/detekt
-bash scripts/dev/format.sh                # 格式化
-& .\scripts\dev\audit.ps1                 # 依赖校验与安全审计
-& .\scripts\checks\verify-generated.ps1   # Wails/前端生成物一致性
-bash scripts/checks/changed-check.sh      # 只检查当前变更
-bash scripts/checks/doctor.sh             # 诊断开发环境
-bash scripts/checks/check-android.sh      # Android debug 构建、16KB 页对齐与 APK manifest 检查
-bash scripts/checks/release-preflight.sh <version>   # 发版前检查
-```
-
-帮助脚本默认只读或 dry-run，会改动文件或环境的脚本要求显式参数（如 `--apply`、`--force`）。完整命令清单、`check.ps1` 与 `verify-generated.ps1` 的前置条件见 [docs/dev/commands.md](docs/dev/commands.md) 和 [`scripts/`](scripts/)。
 
 ## 配置与数据
 

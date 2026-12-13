@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
 import { PhCheckCircle, PhClockCounterClockwise, PhListChecks, PhSpinnerGap, PhWarningCircle, PhXCircle } from "@phosphor-icons/vue";
+import { L } from "../../lib/i18n";
 
 type ProcessTone = "success" | "error" | "running" | "info" | "warning";
 
@@ -21,11 +22,11 @@ interface TimestampFormatOptions {
 }
 
 const {
-  emptyText = "等待任务启动...",
+  emptyText,
   entries,
   formatTimestamp,
   mobile = false,
-  title = "实时测试进程",
+  title,
 } = defineProps<{
   emptyText?: string;
   entries: ProcessEntry[];
@@ -38,6 +39,8 @@ defineEmits<{
   (event: "clear"): void;
 }>();
 
+const resolvedTitle = computed(() => title ?? L("实时测试进程", "Live Probe Process"));
+const resolvedEmptyText = computed(() => emptyText ?? L("等待任务启动...", "Waiting for task to start..."));
 const shellClass = computed(() => (mobile ? "rounded-2xl" : "rounded-xl"));
 
 function toneCardClass(tone: ProcessTone) {
@@ -75,23 +78,23 @@ function toneTextClass(tone: ProcessTone) {
 function stageLabel(stage: string) {
   const normalized = stage.trim().toLowerCase();
   if (!normalized) {
-    return "通用";
+    return L("通用", "General");
   }
 
   const labels: Record<string, string> = {
-    accepted: "提交",
-    cooling: "冷却",
-    completed: "完成",
-    export: "导出",
-    failed: "失败",
-    preprocessed: "预处理",
-    probe: "探测",
-    stage0_pool: "IP池",
-    stage1_tcp: "TCP测延迟",
-    stage2_head: "追踪探测",
-    stage2_trace: "追踪探测",
-    stage3_get: "文件测速",
-    warning: "提示",
+    accepted: L("提交", "Submitted"),
+    cooling: L("冷却", "Cooldown"),
+    completed: L("完成", "Completed"),
+    export: L("导出", "Export"),
+    failed: L("失败", "Failed"),
+    preprocessed: L("预处理", "Preprocess"),
+    probe: L("探测", "Probe"),
+    stage0_pool: L("IP池", "IP Pool"),
+    stage1_tcp: L("TCP测延迟", "TCP Latency"),
+    stage2_head: L("追踪探测", "Trace Probe"),
+    stage2_trace: L("追踪探测", "Trace Probe"),
+    stage3_get: L("文件测速", "Speed Test"),
+    warning: L("提示", "Notice"),
   };
 
   return labels[normalized] || stage;
@@ -126,15 +129,15 @@ function toneIcon(tone: ProcessTone) {
     <div class="task-process-header flex items-center justify-between gap-3 px-4 py-3">
       <div class="min-w-0 flex items-center gap-2 text-sm font-semibold">
         <PhListChecks :size="mobile ? 16 : 18" />
-        <span class="truncate">{{ title }}</span>
+        <span class="truncate">{{ resolvedTitle }}</span>
       </div>
 
-      <button type="button" class="task-process-clear ui-pill ui-pill-neutral rounded-lg px-2.5 py-1 text-xs font-medium transition" @click="$emit('clear')">清空</button>
+      <button type="button" class="task-process-clear ui-pill ui-pill-neutral rounded-lg px-2.5 py-1 text-xs font-medium transition" @click="$emit('clear')">{{ L("清空", "Clear") }}</button>
     </div>
 
     <div class="task-process-scroll max-h-[26rem] overflow-y-auto p-3 lg:max-h-[22rem]">
       <div v-if="entries.length === 0" class="task-process-empty py-10 text-center text-sm italic">
-        {{ emptyText }}
+        {{ resolvedEmptyText }}
       </div>
 
       <div v-else class="space-y-3 lg:space-y-2.5">

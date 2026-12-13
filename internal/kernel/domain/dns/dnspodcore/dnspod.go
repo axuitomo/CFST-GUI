@@ -22,6 +22,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var APIBaseURL = "https://dnspod.tencentcloudapi.com/"
@@ -79,7 +80,7 @@ type apiError struct {
 func (e *apiError) Error() string {
 	message := strings.TrimSpace(e.Message)
 	if message == "" {
-		message = "DNSPod API 返回失败"
+		message = i18n.Text("DNSPod API 返回失败", "DNSPod API returned an error")
 	}
 	if code := strings.TrimSpace(e.Code); code != "" {
 		return message + " (" + code + ")"
@@ -194,7 +195,7 @@ func (c *Client) ListZones(ctx context.Context) ([]Zone, error) {
 func (c *Client) ResolveZone(ctx context.Context, fullName string) (Zone, error) {
 	fullName = normalizeDomain(fullName)
 	if fullName == "" {
-		return Zone{}, errors.New("缺少 DNSPod 域名")
+		return Zone{}, errors.New(i18n.Text("缺少 DNSPod 域名", "Missing DNSPod domain name"))
 	}
 	zones, err := c.ListZones(ctx)
 	if err != nil {
@@ -206,7 +207,7 @@ func (c *Client) ResolveZone(ctx context.Context, fullName string) (Zone, error)
 	}
 	name, ok := dnspush.MatchZone(names, fullName)
 	if !ok {
-		return Zone{}, fmt.Errorf("DNSPod 账号下找不到与 %s 匹配的域名，请先在 DNSPod 控制台添加该域名", fullName)
+		return Zone{}, errors.New(i18n.Textf("DNSPod 账号下找不到与 %s 匹配的域名，请先在 DNSPod 控制台添加该域名", "No domain matching %s was found in the DNSPod account; add it in the DNSPod console first", fullName))
 	}
 	return Zone{Name: name}, nil
 }
@@ -321,7 +322,7 @@ func Push(ctx context.Context, client *Client, cfg Config, ipsRaw string) (dnspu
 	}
 	recordsAfter, listErr := client.ListRecords(ctx, zone)
 	if listErr != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("推送完成但刷新 DNS 记录失败：%v", listErr))
+		result.Warnings = append(result.Warnings, i18n.Textf("推送完成但刷新 DNS 记录失败：%v", "Push completed, but refreshing DNS records failed: %v", listErr))
 	} else {
 		result.RecordsAfter = recordsAfter
 	}
@@ -393,7 +394,7 @@ func fromAPIRecord(zone Zone, item apiRecord) dnspush.Record {
 func recordIDNumber(value string) (int64, error) {
 	id, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errors.New("缺少 DNSPod 记录 ID")
+		return 0, errors.New(i18n.Text("缺少 DNSPod 记录 ID", "Missing DNSPod record ID"))
 	}
 	return id, nil
 }
@@ -485,7 +486,7 @@ func (c *Client) call(ctx context.Context, action string, payload any, target an
 		return err
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("DNSPod API 返回状态 %s：%w", response.Status, parseFailure(raw))
+		return fmt.Errorf("%s: %w", i18n.Textf("DNSPod API 返回状态 %s", "DNSPod API returned status %s", response.Status), parseFailure(raw))
 	}
 	if len(raw) == 0 {
 		return nil

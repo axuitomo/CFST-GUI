@@ -1,9 +1,10 @@
 package probecore
 
 import (
-	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -53,7 +54,11 @@ func TaskContextForPorts(globalPort int, sourcePorts map[string]int, portPolicy 
 			if hasUnspecifiedSourcePort(sourcePorts) {
 				currentPort = 0
 				groupedPorts = []int{globalPort, values[0]}
-				warnings = append(warnings, fmt.Sprintf("输入源同时包含未声明端口和显式端口 %v，将按端口分组执行；未声明端口的候选使用全局测速端口 %d。", values, globalPort))
+				warnings = append(warnings, i18n.Textf(
+					"输入源同时包含未声明端口和显式端口 %v，将按端口分组执行；未声明端口的候选使用全局测速端口 %d。",
+					"Sources contain both unspecified ports and explicit port(s) %v; running in port groups, using global test port %d for unspecified candidates.",
+					values, globalPort,
+				))
 			} else {
 				groupedPorts = []int{values[0]}
 			}
@@ -63,7 +68,11 @@ func TaskContextForPorts(globalPort int, sourcePorts map[string]int, portPolicy 
 			if hasUnspecifiedSourcePort(sourcePorts) {
 				groupedPorts = append([]int{globalPort}, groupedPorts...)
 			}
-			warnings = append(warnings, fmt.Sprintf("输入源包含多个端口 %v，将按端口分组执行；未声明端口的候选使用全局测速端口 %d。", values, globalPort))
+			warnings = append(warnings, i18n.Textf(
+				"输入源包含多个端口 %v，将按端口分组执行；未声明端口的候选使用全局测速端口 %d。",
+				"Sources contain multiple ports %v; running in port groups, using global test port %d for unspecified candidates.",
+				values, globalPort,
+			))
 		}
 	}
 	return TaskContext{

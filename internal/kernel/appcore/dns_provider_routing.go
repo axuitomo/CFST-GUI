@@ -2,7 +2,6 @@ package appcore
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspodcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // providerRowsPush runs one provider push against an already-selected IP list.
@@ -78,13 +78,13 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 			target["selected_count"] = len(job.route.Rows)
 		}
 		if job.route != nil && job.route.Skipped {
-			message := fmt.Sprintf("%s 分流目标 %s 已跳过：筛选后没有匹配 IP。", label, job.targetLabel)
+			message := i18n.Textf("%s 分流目标 %s 已跳过：筛选后没有匹配 IP。", "%s routing target %s skipped: no matching IPs after filtering.", label, job.targetLabel)
 			target["message"], target["ok"], target["skipped"] = message, false, true
 			target["warnings"] = notify.DedupeStrings(job.route.Warnings)
 			return routingPushOutcome{target: target, warnings: job.route.Warnings, skipped: true}
 		}
 		if len(job.rows) == 0 {
-			message := fmt.Sprintf("%s 目标 %s：记录类型 %s 没有匹配 IP，已跳过。", label, job.targetLabel, job.cfg.RecordType)
+			message := i18n.Textf("%s 目标 %s：记录类型 %s 没有匹配 IP，已跳过。", "%s target %s: no matching IPs for record type %s; skipped.", label, job.targetLabel, job.cfg.RecordType)
 			target["message"], target["ok"], target["skipped"], target["warnings"] = message, false, true, []string{message}
 			return routingPushOutcome{target: target, warnings: []string{message}, skipped: true}
 		}
@@ -98,7 +98,7 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 			targetWarnings = append(targetWarnings, job.route.Warnings...)
 		}
 		if pushErr != nil {
-			message := fmt.Sprintf("%s 目标 %s 推送失败：%v", label, job.targetLabel, pushErr)
+			message := i18n.Textf("%s 目标 %s 推送失败：%v", "%s target %s push failed: %v", label, job.targetLabel, pushErr)
 			target["message"], target["ok"], target["skipped"], target["error"] = message, false, false, pushErr.Error()
 			target["warnings"] = notify.DedupeStrings(append(routeWarningsFromRoute(job.route), result.Warnings...))
 			return routingPushOutcome{
@@ -108,11 +108,11 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 			}
 		}
 		targetCount, halfSuccess := dnsTargetHalfSuccess(len(job.rows), job.cfg.TopN, effectiveProbeDownloadLimit(probeCfg), canaryMinKeepIPs)
-		message := fmt.Sprintf("%s 目标 %s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", label, job.targetLabel, result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
+		message := i18n.Textf("%s 目标 %s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s target %s push completed: created %d, updated %d, deleted %d, ignored %d.", label, job.targetLabel, result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
 		status := notify.UploadNotificationStatusCompleted
 		if halfSuccess {
 			status = notify.UploadNotificationStatusHalfSuccess
-			message = fmt.Sprintf("%s 目标 %s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", label, job.targetLabel, targetCount, len(job.rows), result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
+			message = i18n.Textf("%s 目标 %s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s target %s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, job.targetLabel, targetCount, len(job.rows), result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
 		}
 		target["message"], target["ok"], target["skipped"], target["status"] = message, true, false, status
 		target["half_success"], target["target_count"] = halfSuccess, targetCount
@@ -138,7 +138,7 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 			cfg:         provider,
 			rows:        primaryRows,
 			kind:        "primary",
-			targetLabel: cloudflareTargetLabel("主目标", dnsProviderPrimaryTargetLabel(provider)),
+			targetLabel: cloudflareTargetLabel(i18n.Text("主目标", "primary target"), dnsProviderPrimaryTargetLabel(provider)),
 		})
 	}
 	for index := range routes {
@@ -150,7 +150,7 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 			cfg:         cfg,
 			rows:        routeRows,
 			kind:        "route",
-			targetLabel: cloudflareTargetLabel("分流目标", cloudflareRouteLabel(route.Rule)),
+			targetLabel: cloudflareTargetLabel(i18n.Text("分流目标", "routing target"), cloudflareRouteLabel(route.Rule)),
 			route:       &route,
 		})
 	}
@@ -202,15 +202,15 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 	switch {
 	case successCount == 0 && failureCount > 0:
 		code := dnsProviderErrorCode(provider.Provider, firstErr)
-		return NewCommandResult(code, data, fmt.Sprintf("%s 分流推送失败：没有目标完成。", label), false, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult(code, data, i18n.Textf("%s 分流推送失败：没有目标完成。", "%s routing push failed: no targets succeeded.", label), false, nil, notify.DedupeStrings(warnings))
 	case successCount == 0:
-		return NewCommandResult("DNS_INPUT_EMPTY", data, fmt.Sprintf("%s 分流推送已跳过：没有目标可写。", label), false, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Textf("%s 分流推送已跳过：没有目标可写。", "%s routing push skipped: no targets to update.", label), false, nil, notify.DedupeStrings(warnings))
 	case failureCount > 0:
-		return NewCommandResult("DNS_PUSH_PARTIAL", data, fmt.Sprintf("%s 分流推送部分完成：成功 %d 个目标，失败 %d 个，跳过 %d 个。", label, successCount, failureCount, skippedCount), true, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_PUSH_PARTIAL", data, i18n.Textf("%s 分流推送部分完成：成功 %d 个目标，失败 %d 个，跳过 %d 个。", "%s routing push partially completed: %d succeeded, %d failed, %d skipped.", label, successCount, failureCount, skippedCount), true, nil, notify.DedupeStrings(warnings))
 	case halfSuccessCount > 0:
-		return NewCommandResult("DNS_PUSH_HALF_SUCCESS", data, fmt.Sprintf("%s 分流推送半成功：成功 %d 个目标（含 %d 个低于目标），跳过 %d 个，共推送 %d 条。", label, successCount, halfSuccessCount, skippedCount, totalUpload), true, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_PUSH_HALF_SUCCESS", data, i18n.Textf("%s 分流推送半成功：成功 %d 个目标（含 %d 个低于目标），跳过 %d 个，共推送 %d 条。", "%s routing push half-succeeded: %d target(s) succeeded (%d below target), %d skipped, %d record(s) pushed.", label, successCount, halfSuccessCount, skippedCount, totalUpload), true, nil, notify.DedupeStrings(warnings))
 	default:
-		return NewCommandResult("DNS_PUSH_COMPLETED", data, fmt.Sprintf("%s 分流推送完成：成功 %d 个目标，跳过 %d 个，共推送 %d 条。", label, successCount, skippedCount, totalUpload), true, nil, notify.DedupeStrings(warnings))
+		return NewCommandResult("DNS_PUSH_COMPLETED", data, i18n.Textf("%s 分流推送完成：成功 %d 个目标，跳过 %d 个，共推送 %d 条。", "%s routing push completed: %d target(s) succeeded, %d skipped, %d record(s) pushed.", label, successCount, skippedCount, totalUpload), true, nil, notify.DedupeStrings(warnings))
 	}
 }
 
@@ -236,10 +236,10 @@ func dnsProviderPrimaryTargetLabel(provider DNSProviderConfig) string {
 		return provider.RecordName
 	}
 	if strings.TrimSpace(provider.Subdomain) != "" {
-		return fmt.Sprintf("子域名 %s", provider.Subdomain)
+		return i18n.Textf("子域名 %s", "subdomain %s", provider.Subdomain)
 	}
 	if provider.SubdomainID > 0 {
-		return fmt.Sprintf("子域 ID %d", provider.SubdomainID)
+		return i18n.Textf("子域 ID %d", "subdomain ID %d", provider.SubdomainID)
 	}
 	return ""
 }

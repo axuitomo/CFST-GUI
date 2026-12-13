@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { coloCountryCode, formatColoCountry, readColoCountryFormat, saveColoCountryFormat } from "./coloCountry";
+import { setSystemLocaleForTest } from "../i18n";
+import { chineseCountryName, coloCountryCode, formatColoChineseCountry, formatColoCountry, readColoCountryFormat, saveColoCountryFormat } from "./coloCountry";
 
 describe("coloCountry", () => {
   afterEach(() => {
+    setSystemLocaleForTest("zh-CN");
     vi.unstubAllGlobals();
   });
 
@@ -12,12 +14,20 @@ describe("coloCountry", () => {
     expect(formatColoCountry("HKG", "code")).toBe("HK");
     expect(formatColoCountry("TPE", "name")).toBe("中国台湾");
     expect(formatColoCountry("NRT", "name")).toBe("日本");
+    expect(chineseCountryName("hk")).toBe("中国香港");
+    expect(formatColoChineseCountry("hkg")).toBe("中国香港");
+
+    setSystemLocaleForTest("en-US");
+    expect(formatColoCountry("HKG", "name")).toBe("Hong Kong");
+    expect(formatColoChineseCountry("HKG")).toBe("中国香港");
   });
 
   it("未知或空机场码统一显示 -", () => {
     expect(coloCountryCode("ZZZ")).toBe("");
     expect(formatColoCountry("ZZZ", "name")).toBe("-");
     expect(formatColoCountry(undefined, "code")).toBe("-");
+    expect(formatColoChineseCountry("ZZZ")).toBe("");
+    expect(formatColoChineseCountry(undefined)).toBe("");
   });
 
   it("显示口径持久化在 localStorage，默认中文名称", () => {

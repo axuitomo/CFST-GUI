@@ -1,6 +1,7 @@
 import { createVaporApp, vaporInteropPlugin } from "vue";
 import App from "./App.vue";
 import { resolveBridgeMode } from "./lib/bridge";
+import { initI18n } from "./lib/i18n";
 import "./styles.css";
 
 // 全树 Vapor：根组件经 @vitejs/plugin-vue 的 features.vapor 编译为 Vapor 组件，
@@ -21,6 +22,8 @@ function dismissBootScreen(): void {
   // 与 index.html 的 opacity 过渡（0.12s）对齐：多留 40ms 给过渡收尾，避免提前抽掉节点露白。
   window.setTimeout(() => boot.remove(), 160);
 }
+
+initI18n();
 
 void resolveBridgeMode()
   .catch(() => undefined)

@@ -7,7 +7,8 @@ import { applyConfigSnapshotFrom } from "../lib/config/snapshotApply";
 import { buildConfigSnapshot as buildConfigSnapshotFrom, snapshotSignature } from "../lib/config/snapshotBuild";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { SourceDraft } from "./useSources";
-import { duplicateSourceUrlIds, duplicateSourceUrlIssue, type SourceGroupIPMode } from "../lib/sources/groups";
+import { duplicateSourceUrlIds, duplicateSourceUrlIssueText, type SourceGroupIPMode } from "../lib/sources/groups";
+import { L } from "../lib/i18n";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import { requestConfirm } from "./useAppDialog";
 import type { ToastTone, ViewName } from "../lib/app/types";
@@ -155,12 +156,12 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       return;
     }
     const restore = deps.confirm
-      ? await deps.confirm("检测到比正式配置更新的未保存草稿，是否恢复？取消将保留正式配置并丢弃草稿。")
+      ? await deps.confirm(L("检测到比正式配置更新的未保存草稿，是否恢复？取消将保留正式配置并丢弃草稿。", "A newer unsaved draft was found. Restore it? Cancelling keeps the saved config and discards the draft."))
       : await requestConfirm({
-          cancelText: "丢弃草稿",
-          confirmText: "恢复草稿",
-          message: "检测到比正式配置更新的未保存草稿，是否恢复？取消将保留正式配置并丢弃草稿。",
-          title: "恢复未保存草稿",
+          cancelText: L("丢弃草稿", "Discard Draft"),
+          confirmText: L("恢复草稿", "Restore Draft"),
+          message: L("检测到比正式配置更新的未保存草稿，是否恢复？取消将保留正式配置并丢弃草稿。", "A newer unsaved draft was found. Restore it? Cancelling keeps the saved config and discards the draft."),
+          title: L("恢复未保存草稿", "Restore Unsaved Draft"),
           tone: "primary",
         });
     if (!restore) {
@@ -175,8 +176,8 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     applyConfigSnapshot(normalizeConfigSnapshot(snapshot));
     draftRestoring = false;
     lastDraftSnapshotSignature = currentSnapshotSignature();
-    pushActivity("草稿已恢复", "已恢复上次未保存的桌面配置草稿。");
-    showToast("已恢复未保存草稿", "success");
+    pushActivity(L("草稿已恢复", "Draft Restored"), L("已恢复上次未保存的桌面配置草稿。", "Restored your unsaved configuration draft."));
+    showToast(L("已恢复未保存草稿", "Unsaved draft restored"), "success");
   }
 
   const settingsAutoSaver = createSettingsAutoSaver(() => {
@@ -261,15 +262,15 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
         return false;
       }
       setStatus({
-        detail: "当前只拿到了脱敏 Token。请重新输入完整 API Token 后再保存。",
-        title: "需要完整 Token",
+        detail: L("当前只拿到了脱敏 Token。请重新输入完整 API Token 后再保存。", "Only a masked API token is present. Re-enter the full API token before saving."),
+        title: L("需要完整 Token", "Full Token Required"),
         tone: "failed",
       });
-      pushActivity("保存被阻止", "检测到脱敏 Token，占位值不能直接回写。");
+      pushActivity(L("保存被阻止", "Save Blocked"), L("检测到脱敏 Token，占位值不能直接回写。", "Masked token detected; placeholder values cannot be saved back."));
       if (options.redirectOnMaskedToken !== false) {
         applyNavigation("settings");
       }
-      showToast("需要重新输入完整 Token", "error");
+      showToast(L("需要重新输入完整 Token", "Re-enter full API token"), "error");
       return false;
     }
 
@@ -281,12 +282,12 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
         return false;
       }
       setStatus({
-        detail: "存在链接相同的输入源。请到“输入源”删除或修改重复项后再保存。",
-        title: "保存被阻止",
+        detail: L("存在链接相同的输入源。请到“输入源”删除或修改重复项后再保存。", "Duplicate source URLs found. Remove or edit duplicates in Sources before saving."),
+        title: L("保存被阻止", "Save Blocked"),
         tone: "failed",
       });
-      pushActivity("保存被阻止", "检测到链接相同的输入源，同一链接只保留一个。");
-      showToast(duplicateSourceUrlIssue, "error");
+      pushActivity(L("保存被阻止", "Save Blocked"), L("检测到链接相同的输入源，同一链接只保留一个。", "Duplicate source URLs detected; keep only one source per URL."));
+      showToast(duplicateSourceUrlIssueText(), "error");
       return false;
     }
 
@@ -307,12 +308,12 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
         markSaveState("error");
         if (!options.silentFailure) {
           setStatus({
-            detail: result.message || "保存配置失败。",
-            title: "保存失败",
+            detail: result.message || L("保存配置失败。", "Failed to save configuration."),
+            title: L("保存失败", "Save Failed"),
             tone: "failed",
           });
-          pushActivity("保存失败", result.message || "保存配置失败。");
-          showToast("保存配置失败", "error");
+          pushActivity(L("保存失败", "Save Failed"), result.message || L("保存配置失败。", "Failed to save configuration."));
+          showToast(L("保存配置失败", "Failed to save configuration"), "error");
         }
         return false;
       }
@@ -346,12 +347,12 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       configPath.value = asString(data.configPath || data.config_path || configPath.value);
       if (!options.silentSuccess) {
         setStatus({
-          detail: result.message || "配置已保存。",
-          title: "配置已保存",
+          detail: result.message || L("配置已保存。", "Configuration saved."),
+          title: L("配置已保存", "Configuration Saved"),
           tone: "idle",
         });
-        pushActivity("配置已保存", result.message || "设置已保存并可用于后续任务。");
-        showToast("配置已保存");
+        pushActivity(L("配置已保存", "Configuration Saved"), result.message || L("设置已保存并可用于后续任务。", "Settings saved for upcoming tasks."));
+        showToast(L("配置已保存", "Configuration saved"));
       }
       markSaveState("saved");
       await refreshSchedulerStatus();
@@ -362,12 +363,12 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       markSaveState("error");
       if (!options.silentFailure) {
         setStatus({
-          detail: message || "保存配置失败。",
-          title: "保存失败",
+          detail: message || L("保存配置失败。", "Failed to save configuration."),
+          title: L("保存失败", "Save Failed"),
           tone: "failed",
         });
-        pushActivity("保存失败", message || "保存配置失败。");
-        showToast("保存配置失败", "error");
+        pushActivity(L("保存失败", "Save Failed"), message || L("保存配置失败。", "Failed to save configuration."));
+        showToast(L("保存配置失败", "Failed to save configuration"), "error");
       }
       return false;
     } finally {

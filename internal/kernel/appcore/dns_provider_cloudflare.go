@@ -8,6 +8,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var cloudflareDNSProviderModule = dnsProviderModule{
@@ -96,13 +97,13 @@ func (c *cloudflareCanaryClient) DeleteRecord(ctx context.Context, record dnspus
 
 func cloudflareConfigProblem(provider DNSProviderConfig) string {
 	if provider.APIToken == "" || dns.IsMaskedSecret(provider.APIToken) {
-		return "缺少完整 Cloudflare API Token"
+		return i18n.Text("缺少完整 Cloudflare API Token", "Missing complete Cloudflare API Token")
 	}
 	if provider.ZoneID == "" {
-		return "缺少 Cloudflare Zone ID"
+		return i18n.Text("缺少 Cloudflare Zone ID", "Missing Cloudflare Zone ID")
 	}
 	if provider.RecordName == "" && !hasUsableRoutingTarget(provider.Routing) {
-		return "缺少 Cloudflare DNS 记录名称"
+		return i18n.Text("缺少 Cloudflare DNS 记录名称", "Missing Cloudflare DNS record name")
 	}
 	return ""
 }

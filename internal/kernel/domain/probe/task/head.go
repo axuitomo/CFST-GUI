@@ -1,7 +1,6 @@
 package task
 
 import (
-	"fmt"
 	"net"
 	"net/http"
 	"sort"
@@ -9,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -137,7 +137,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 					e.debugEvent("probe.failed", map[string]any{
 						"ip":      item.IP.String(),
 						"level":   "error",
-						"message": fmt.Sprintf("追踪探测 worker 异常退出：%v", recovered),
+						"message": i18n.Textf("追踪探测 worker 异常退出：%v", "Trace probe worker exited unexpectedly: %v", recovered),
 						"reason":  "trace_worker_panic",
 						"stage":   "stage2_trace",
 					})
@@ -158,7 +158,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 				rejected = true
 				e.debugEvent("stage.reject", map[string]any{
 					"ip":      item.IP.String(),
-					"message": "追踪延迟超过阈值，淘汰该 IP。",
+					"message": i18n.Text("追踪延迟超过阈值，淘汰该 IP。", "Trace latency exceeded threshold; IP eliminated."),
 					"reason":  "trace_latency_limit",
 					"stage":   "stage2_trace",
 					"trace": map[string]any{
@@ -181,7 +181,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 					e.debugEvent("stage.reject", map[string]any{
 						"colo":    originalColo,
 						"ip":      item.IP.String(),
-						"message": "追踪地区码不匹配输入源 COLO 白名单，淘汰该 IP。",
+						"message": i18n.Text("追踪地区码不匹配输入源 COLO 白名单，淘汰该 IP。", "Trace region code did not match source COLO whitelist; IP eliminated."),
 						"reason":  "source_colo_filter",
 						"stage":   "stage2_trace",
 					})
@@ -202,7 +202,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 					e.debugEvent("stage.reject", map[string]any{
 						"colo":    originalColo,
 						"ip":      item.IP.String(),
-						"message": "追踪地区码不匹配，淘汰该 IP。",
+						"message": i18n.Text("追踪地区码不匹配，淘汰该 IP。", "Trace region code mismatch; IP eliminated."),
 						"reason":  "colo_filter",
 						"stage":   "stage2_trace",
 						"trace": map[string]any{
@@ -231,7 +231,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 				ok = true
 				e.debugEvent("stage.detail", map[string]any{
 					"ip":      item.IP.String(),
-					"message": "追踪探测遇到临时异常，保留该 IP 进入后续文件测速。",
+					"message": i18n.Text("追踪探测遇到临时异常，保留该 IP 进入后续文件测速。", "Trace probe encountered a transient error; keeping IP for subsequent file speed test."),
 					"reason":  "trace_soft_pass",
 					"stage":   "stage2_trace",
 					"trace": map[string]any{
@@ -279,7 +279,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 				"fallback": len(traceSet),
 				"total":    len(candidates),
 			},
-			"message": "追踪请求全部失败，未启用追踪硬筛选，保留 TCP 通过候选进入后续测速。",
+			"message": i18n.Text("追踪请求全部失败，未启用追踪硬筛选，保留 TCP 通过候选进入后续测速。", "All trace requests failed and no strict trace filter is enabled; keeping TCP-passed candidates for subsequent speed test."),
 			"reason":  "trace_transport_all_failed",
 			"stage":   "stage2_trace",
 			"trace": map[string]any{
@@ -316,7 +316,7 @@ func (e *Engine) runTraceProbeWithRetry(ip *net.IPAddr) traceProbeResult {
 	for attempt <= e.retryAttemptLimit() {
 		e.checkPause(stage, ipText)
 		if e.isCanceled(stage, ipText) {
-			return traceProbeResult{errorText: "任务已取消", reason: traceFailureInterrupted}
+			return traceProbeResult{errorText: i18n.Text("任务已取消", "Task canceled"), reason: traceFailureInterrupted}
 		}
 		if e.traceProbe != nil {
 			result = e.traceProbe(e, ip)

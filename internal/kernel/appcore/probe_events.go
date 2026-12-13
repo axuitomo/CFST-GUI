@@ -2,7 +2,6 @@ package appcore
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	mcisengine "github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/mcis/engine"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -49,53 +49,53 @@ func stageRejectReasonLabel(reason string) string {
 	switch strings.TrimSpace(reason) {
 	// 阶段 1：TCP 测延迟
 	case "tcp_no_response":
-		return "TCP 无响应"
+		return i18n.Text("TCP 无响应", "TCP no response")
 	case "tcp_delay_above_limit":
-		return "TCP 延迟超上限"
+		return i18n.Text("TCP 延迟超上限", "TCP latency above limit")
 	case "tcp_delay_below_min":
-		return "TCP 延迟低于下限"
+		return i18n.Text("TCP 延迟低于下限", "TCP latency below minimum")
 	case "tcp_loss_above_limit":
-		return "TCP 丢包超上限"
+		return i18n.Text("TCP 丢包超上限", "TCP packet loss above limit")
 	case "tcp_worker_panic":
-		return "TCP 探测异常退出"
+		return i18n.Text("TCP 探测异常退出", "TCP probe worker panic")
 	// 阶段 3：文件测速（status_mismatch / get_error / rate_limited 等与追踪阶段共用）
 	case "download_speed_below_min":
-		return "下载速度低于阈值"
+		return i18n.Text("下载速度低于阈值", "Download speed below threshold")
 	case "download_invalid":
-		return "测速结果无效"
+		return i18n.Text("测速结果无效", "Invalid speed test result")
 	case "download_no_valid_measurement":
-		return "未取得有效测速样本"
+		return i18n.Text("未取得有效测速样本", "No valid speed sample")
 	case "download_no_body_read":
-		return "未读到响应正文"
+		return i18n.Text("未读到响应正文", "No response body read")
 	case "download_interrupted":
-		return "测速被中断"
+		return i18n.Text("测速被中断", "Speed test interrupted")
 	case "body_disconnected":
-		return "响应体提前断开"
+		return i18n.Text("响应体提前断开", "Response body disconnected early")
 	case "download_reconnect":
-		return "文件测速断流重连"
+		return i18n.Text("文件测速断流重连", "Download stream reconnected")
 	case "get_error":
-		return "文件测速请求失败"
+		return i18n.Text("文件测速请求失败", "Download request failed")
 	case "too_many_redirects":
-		return "重定向次数过多"
+		return i18n.Text("重定向次数过多", "Too many redirects")
 	case "request_create_failed":
-		return "请求创建失败"
+		return i18n.Text("请求创建失败", "Request creation failed")
 	case "download_worker_panic":
-		return "测速探测异常退出"
+		return i18n.Text("测速探测异常退出", "Download probe worker panic")
 	case "trace_worker_panic":
-		return "追踪探测异常退出"
+		return i18n.Text("追踪探测异常退出", "Trace probe worker panic")
 	case "trace_transport_all_failed":
-		return "追踪传输全部失败"
+		return i18n.Text("追踪传输全部失败", "All trace transports failed")
 	case "colo_dictionary_unavailable":
-		return "COLO 词典不可用"
+		return i18n.Text("COLO 词典不可用", "COLO dictionary unavailable")
 	// 通用
 	case "status_mismatch":
-		return "状态码不匹配"
+		return i18n.Text("状态码不匹配", "Status code mismatch")
 	case "rate_limited":
-		return "服务端限流"
+		return i18n.Text("服务端限流", "Rate limited by server")
 	case "forbidden":
-		return "HTTP 403 拒绝"
+		return i18n.Text("HTTP 403 拒绝", "HTTP 403 forbidden")
 	case "consecutive_failures":
-		return "连续失败冷却"
+		return i18n.Text("连续失败冷却", "Consecutive failure cooldown")
 	default:
 		return diagnostics.TraceReasonLabel(reason)
 	}
@@ -122,7 +122,7 @@ func (s *Service) emitProbeProgressWithURL(taskID, stage string, processed, pass
 	if s.runtime.ShouldLogProgress(stage, processed, total) {
 		detail := map[string]any{
 			"counts":  map[string]any{"failed": failed, "passed": passed, "processed": processed, "total": total},
-			"message": "阶段进度。", "reason": "stage_progress", "stage": stage, "task_id": taskID,
+			"message": i18n.Text("阶段进度。", "Stage progress."), "reason": "stage_progress", "stage": stage, "task_id": taskID,
 		}
 		if trimmedURL := strings.TrimSpace(activeURL); trimmedURL != "" {
 			detail["url"] = trimmedURL
@@ -148,7 +148,7 @@ func (s *Service) emitMCISProgress(taskID string, source contracts.Source, progr
 		for key, value := range payload {
 			fields[key] = value
 		}
-		fields["message"], fields["reason"], fields["task_id"] = "MCIS 候选测速进度。", "stage_progress", taskID
+		fields["message"], fields["reason"], fields["task_id"] = i18n.Text("MCIS 候选测速进度。", "MCIS candidate probe progress."), "stage_progress", taskID
 		s.DebugLogger().Event("stage.detail", fields)
 	}
 }
@@ -171,15 +171,22 @@ func (s *Service) publishEdgeRejected(taskID string, rejection task.EdgeRejectio
 }
 
 func edgeRejectedMessage(rejection task.EdgeRejection) string {
-	scope := "文件测速"
+	scope := i18n.Text("文件测速", "Download probe")
 	if rejection.Stage == "stage2_trace" {
-		scope = "追踪探测"
+		scope = i18n.Text("追踪探测", "Trace probe")
 	}
-	message := scope + "遇到 403（" + rejection.Note + "）"
 	if rejection.Note == task.EdgeNote1034 {
-		message = scope + "遇到 Cloudflare 边缘 IP 限制（403 error code 1034）"
+		return i18n.Textf(
+			"%s遇到 Cloudflare 边缘 IP 限制（403 error code 1034），已直接淘汰该 IP：不重试、不计入连续失败冷却。",
+			"%s hit Cloudflare edge IP restriction (403 error code 1034); IP rejected immediately without retry or failure-streak cooldown.",
+			scope,
+		)
 	}
-	return message + "，已直接淘汰该 IP：不重试、不计入连续失败冷却。"
+	return i18n.Textf(
+		"%s遇到 403（%s），已直接淘汰该 IP：不重试、不计入连续失败冷却。",
+		"%s encountered 403 (%s); IP rejected immediately without retry or failure-streak cooldown.",
+		scope, rejection.Note,
+	)
 }
 
 func (s *Service) emitProbeSpeed(taskID string, sample task.DownloadSpeedSample) {
@@ -201,17 +208,21 @@ func (s *Service) emitDownloadURLRotated(taskID string, rotation task.DownloadUR
 		Payload: map[string]any{
 			"from_url": rotation.FromURL,
 			"ip":       rotation.IP,
-			"message":  fmt.Sprintf("文件测速遇到 429 限流，测速地址已从 %s 轮换为 %s。", rotation.FromURL, rotation.ToURL),
-			"stage":    rotation.Stage,
-			"to_url":   rotation.ToURL,
-			"url":      rotation.ToURL,
+			"message": i18n.Textf(
+				"文件测速遇到 429 限流，测速地址已从 %s 轮换为 %s。",
+				"Download test hit 429 rate limit; rotated download URL from %s to %s.",
+				rotation.FromURL, rotation.ToURL,
+			),
+			"stage":  rotation.Stage,
+			"to_url": rotation.ToURL,
+			"url":    rotation.ToURL,
 		},
 	})
 }
 
 func (s *Service) waitProbePaused(taskID, stage, ip string) {
 	s.runtime.WaitWhilePaused(taskID, func() {
-		_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cooling", TaskID: taskID, Payload: map[string]any{"ip": ip, "message": "测速任务已暂停。", "reason": "pause_requested", "recoverable": true, "stage": stage}})
+		_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cooling", TaskID: taskID, Payload: map[string]any{"ip": ip, "message": i18n.Text("测速任务已暂停。", "Probe task paused."), "reason": "pause_requested", "recoverable": true, "stage": stage}})
 	})
 }
 
@@ -220,7 +231,7 @@ func (s *Service) probeCancelled(ctx context.Context, taskID string) bool {
 }
 
 func (s *Service) publishProbeCancelled(taskID, stage, debugLogPath string) {
-	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cancelled", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"message": "测速任务已终止。", "stage": stage}, debugLogPath)})
+	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cancelled", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"message": i18n.Text("测速任务已终止。", "Probe task terminated."), "stage": stage}, debugLogPath)})
 }
 
 func (s *Service) publishProbeCancelledWithResult(taskID string, result contracts.ProbeRunResult, androidExportURI string) {
@@ -232,7 +243,7 @@ func (s *Service) publishProbeCancelledWithResult(taskID string, result contract
 		"exported":            exported,
 		"failed":              result.Summary.Failed,
 		"has_partial_results": len(result.Results) > 0,
-		"message":             fmt.Sprintf("测速任务已提前终止，已保留 %d 条第三阶段下载测速结果。", len(result.Results)),
+		"message":             i18n.Textf("测速任务已提前终止，已保留 %d 条第三阶段下载测速结果。", "Probe task terminated early; kept %d Stage 3 download results.", len(result.Results)),
 		"passed":              result.Summary.Passed,
 		"processed":           result.Summary.Processed,
 		"result_count":        len(result.Results),
@@ -265,15 +276,15 @@ func (s *Service) publishProbeFailure(taskID string, err error, stage, debugLogP
 func (s *Service) configureProbeDebug(cfg probecore.ProbeConfig, taskID string) (func(), []string, string) {
 	path, err := s.DebugLogger().Configure(cfg.Debug, s.probeDebugLogPath(cfg), cfg.DebugLogMode, cfg.DebugLogFormat, cfg.DebugLogVerbosity)
 	if err != nil {
-		return func() {}, []string{fmt.Sprintf("初始化调试日志失败：%v", err)}, ""
+		return func() {}, []string{i18n.Textf("初始化调试日志失败：%v", "Failed to initialize debug log: %v", err)}, ""
 	}
 	s.DebugLogger().SetContext(taskID)
 	warnings := []string{}
 	if cfg.Debug && path != "" {
-		warnings = append(warnings, fmt.Sprintf("调试日志已写入 %s", path))
+		warnings = append(warnings, i18n.Textf("调试日志已写入 %s", "Debug log written to %s", path))
 	}
 	if capture := effectiveServiceCaptureAddress(cfg); capture != "" {
-		warnings = append(warnings, fmt.Sprintf("调试模式已将请求拨号目标覆盖为 %s", capture))
+		warnings = append(warnings, i18n.Textf("调试模式已将请求拨号目标覆盖为 %s", "Debug mode overrode dial target to %s", capture))
 	}
 	return func() { _ = s.DebugLogger().Close() }, warnings, path
 }
@@ -294,18 +305,18 @@ func (s *Service) logProbePreparationFailure(cfg probecore.ProbeConfig, taskID s
 	closeLog, _, _ := s.configureProbeDebug(cfg, taskID)
 	defer closeLog()
 	s.debugProbeStart(cfg, taskID, statuses)
-	s.DebugLogger().Event("stage.complete", map[string]any{"counts": debugStage0Counts(source, invalidCount), "duration_ms": duration.Milliseconds(), "message": "IP 池生成失败。", "source": debugSourceSummary(source, statuses), "stage": "stage0_pool", "task_id": taskID})
+	s.DebugLogger().Event("stage.complete", map[string]any{"counts": debugStage0Counts(source, invalidCount), "duration_ms": duration.Milliseconds(), "message": i18n.Text("IP 池生成失败。", "Failed to build IP pool."), "source": debugSourceSummary(source, statuses), "stage": "stage0_pool", "task_id": taskID})
 	s.logProbeFailed(taskID, "stage0_pool", s.now().Add(-duration), nil, err, false, map[string]any{"debug_log_path": s.probeDebugLogPath(cfg)})
 }
 
 func (s *Service) debugProbeStart(cfg probecore.ProbeConfig, taskID string, statuses []contracts.SourceStatus) {
 	s.DebugLogger().SetEnabled(cfg.Debug)
-	s.DebugLogger().Event("probe.start", map[string]any{"config": debugProbeConfigSummary(cfg), "message": "探测任务启动。", "source": map[string]any{"status": "pending", "source_statuses": statuses}, "task_id": taskID})
-	s.DebugLogger().Event("stage.start", map[string]any{"message": "开始生成 IP 池。", "stage": "stage0_pool", "task_id": taskID})
+	s.DebugLogger().Event("probe.start", map[string]any{"config": debugProbeConfigSummary(cfg), "message": i18n.Text("探测任务启动。", "Probe task started."), "source": map[string]any{"status": "pending", "source_statuses": statuses}, "task_id": taskID})
+	s.DebugLogger().Event("stage.start", map[string]any{"message": i18n.Text("开始生成 IP 池。", "Started building IP pool."), "stage": "stage0_pool", "task_id": taskID})
 }
 
 func (s *Service) logProbeFailed(taskID, stage string, started time.Time, completed []string, err error, recoverable bool, extras map[string]any) {
-	message, errText := "探测任务失败。", ""
+	message, errText := i18n.Text("探测任务失败。", "Probe task failed."), ""
 	if err != nil {
 		message, errText = err.Error(), err.Error()
 	}
@@ -323,7 +334,7 @@ func (s *Service) logSourceObservation(taskID string, source contracts.Source, r
 		"counts":      map[string]any{"entries": len(result.Entries), "invalid": result.InvalidCount},
 		"duration_ms": elapsed.Milliseconds(),
 		"kind":        sources.SourceKind(source),
-		"message":     "输入源处理完成。",
+		"message":     i18n.Text("输入源处理完成。", "Source processed."),
 		"reason":      "stage_source",
 		"source_id":   strings.TrimSpace(source.ID),
 		"source_name": sources.SourceName(source),
@@ -332,7 +343,7 @@ func (s *Service) logSourceObservation(taskID string, source contracts.Source, r
 		"task_id":     taskID,
 	}
 	if err != nil {
-		fields["error"], fields["level"], fields["message"] = err.Error(), "error", "输入源处理失败。"
+		fields["error"], fields["level"], fields["message"] = err.Error(), "error", i18n.Text("输入源处理失败。", "Failed to process source.")
 	}
 	if len(result.Warnings) > 0 {
 		fields["warnings"] = result.Warnings[:min(len(result.Warnings), 5)]

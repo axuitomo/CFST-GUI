@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,6 +13,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const legacyDesktopSchemaVersion = "cfst-gui-wails-v1"
@@ -44,6 +44,7 @@ type Host struct {
 type Options struct {
 	DefaultExportDir      string
 	InstallMode           func() string
+	OnConfigSaved         func(map[string]any)
 	OnEmitEvent           func(appcore.ProbeEvent)
 	OnQuitAfterUpdate     func()
 	StartupSources        []string
@@ -109,7 +110,13 @@ func NewHost(opts Options) *Host {
 	}, func() {
 		closeUpdateIdleConnections()
 	})
-	host.Core.SetConfigSavedHook(host.ReloadSchedulerFromSnapshot)
+	host.Core.SetConfigSavedHook(func(snapshot map[string]any) {
+		i18n.ApplySnapshotLanguage(snapshot)
+		host.ReloadSchedulerFromSnapshot(snapshot)
+		if opts.OnConfigSaved != nil {
+			opts.OnConfigSaved(snapshot)
+		}
+	})
 	host.Core.SetEventSink(appcore.EventSinkFunc(func(_ context.Context, event appcore.ProbeEvent) {
 		if opts.OnEmitEvent != nil {
 			opts.OnEmitEvent(event)
@@ -139,6 +146,9 @@ func (h *Host) installMode() string {
 // 托盘和调度器各自留在调用方，测试可以只跑这一段而不创建系统托盘。
 func (h *Host) PrepareRuntime(ctx context.Context) {
 	_, _ = appcore.RunStorageMigration(h.Core.StorageLayout(), time.Now())
+	if loaded, err := h.Core.LoadConfig(); err == nil {
+		i18n.ApplySnapshotLanguage(loaded.Snapshot)
+	}
 	h.Core.StartRuntimeCleanup(ctx)
 	h.Core.StartColoDictionaryWarmup()
 }
@@ -160,7 +170,7 @@ func (h *Host) GetHealth() HealthResult {
 }
 
 func (h *Host) GetAppInfo() appcore.CommandResult {
-	return appcore.NewCommandResult("APP_INFO_READY", appInfoPayloadFor(h.installMode()), "应用信息已读取。", true, nil, nil)
+	return appcore.NewCommandResult("APP_INFO_READY", appInfoPayloadFor(h.installMode()), i18n.Text("应用信息已读取。", "App info loaded."), true, nil, nil)
 }
 
 func (h *Host) CheckForUpdates(payload map[string]any) appcore.CommandResult {
@@ -173,16 +183,24 @@ func (h *Host) CheckForUpdates(payload map[string]any) appcore.CommandResult {
 		}, err.Error(), false, nil, nil)
 
 	}
-	message := "当前已是最新版本。"
+	message := i18n.Text("当前已是最新版本。", "You are already on the latest version.")
 	if info.UpdateAvailable {
 		if !info.PlatformSupported {
 			if info.InstallMode == "docker_compose" && strings.TrimSpace(info.DockerImage) != "" {
-				message = fmt.Sprintf("发现新版本 %s，但当前发行包未提供 %s 压缩包；请拉取 Docker 镜像（%s）或前往发行页查看。", info.LatestVersion, info.Platform, info.DockerImage)
+				message = i18n.Textf(
+					"发现新版本 %s，但当前发行包未提供 %s 压缩包；请拉取 Docker 镜像（%s）或前往发行页查看。",
+					"New version %s is available, but no %s archive is provided; pull the Docker image (%s) or check the release page.",
+					info.LatestVersion, info.Platform, info.DockerImage,
+				)
 			} else {
-				message = fmt.Sprintf("发现新版本 %s，但当前发行包暂无 %s 可安装资产；请前往发行页查看部署说明。", info.LatestVersion, info.Platform)
+				message = i18n.Textf(
+					"发现新版本 %s，但当前发行包暂无 %s 可安装资产；请前往发行页查看部署说明。",
+					"New version %s is available, but no installable asset is provided for %s; check the release page for deployment instructions.",
+					info.LatestVersion, info.Platform,
+				)
 			}
 		} else {
-			message = fmt.Sprintf("发现新版本 %s。", info.LatestVersion)
+			message = i18n.Textf("发现新版本 %s。", "New version %s is available.", info.LatestVersion)
 		}
 	}
 	return appcore.NewCommandResult("UPDATE_CHECK_OK", info, message, true, nil, nil)
@@ -194,7 +212,7 @@ func (h *Host) DownloadAndInstallUpdate(payload map[string]any) appcore.CommandR
 		return appcore.NewCommandResult("UPDATE_CHECK_FAILED", nil, err.Error(), false, nil, nil)
 	}
 	if !info.UpdateAvailable {
-		return appcore.NewCommandResult("UPDATE_NOT_AVAILABLE", info, "当前已是最新版本。", true, nil, nil)
+		return appcore.NewCommandResult("UPDATE_NOT_AVAILABLE", info, i18n.Text("当前已是最新版本。", "You are already on the latest version."), true, nil, nil)
 	}
 	result, err := downloadAndInstallUpdateWithProgress(
 		context.Background(),
@@ -210,9 +228,9 @@ func (h *Host) DownloadAndInstallUpdate(payload map[string]any) appcore.CommandR
 	if result.InstallStarted && h.options.OnQuitAfterUpdate != nil {
 		h.options.OnQuitAfterUpdate()
 	}
-	message := "更新包已下载并触发安装流程。"
+	message := i18n.Text("更新包已下载并触发安装流程。", "Update package downloaded and installation started.")
 	if !result.InstallStarted && strings.TrimSpace(result.NextAction) == "manual" {
-		message = "更新包已下载，请按当前平台的部署方式手动安装或替换。"
+		message = i18n.Text("更新包已下载，请按当前平台的部署方式手动安装或替换。", "Update package downloaded. Please install or replace manually for your platform.")
 	}
 	return appcore.NewCommandResult("UPDATE_INSTALL_READY", result, message, true, nil, nil)
 }
@@ -243,7 +261,7 @@ func (h *Host) OpenReleasePage() appcore.CommandResult {
 	}
 	return appcore.NewCommandResult("RELEASE_OPENED", map[string]any{
 		"release_url": ReleasePageURL,
-	}, "已打开发行页。", true, nil, nil)
+	}, i18n.Text("已打开发行页。", "Release page opened."), true, nil, nil)
 
 }
 

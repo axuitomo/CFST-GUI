@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/jsoncompat"
 )
 
@@ -13,7 +14,7 @@ import (
 var jsonEncodeFailureFallback = buildJSONEncodeFailure()
 
 func buildJSONEncodeFailure() string {
-	raw, err := json.Marshal(appcore.NewCommandResult("JSON_ENCODE_FAILED", nil, "JSON 编码失败", false, nil, nil))
+	raw, err := json.Marshal(appcore.NewCommandResult("JSON_ENCODE_FAILED", nil, i18n.Text("JSON 编码失败", "JSON encoding failed"), false, nil, nil))
 	if err != nil {
 		return `{}`
 	}

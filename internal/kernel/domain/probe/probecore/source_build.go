@@ -2,6 +2,7 @@ package probecore
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/sourceparse"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const SourceColoFilterPhaseStage2 = "stage2"
@@ -77,7 +79,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 	}
 	name := strings.TrimSpace(options.Name)
 	if name == "" {
-		name = "输入源"
+		name = i18n.Text("输入源", "Source")
 	}
 	ceiling := options.MaxPoolSize
 	if ceiling <= 0 {
@@ -92,7 +94,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		// 负值表示"不限量"，在池物化边界收敛为用户可配置的池上限。
 		limit = ceiling
 	} else if limit > ceiling {
-		limitWarnings = append(limitWarnings, fmt.Sprintf("输入源 %s 的候选上限 %d 超过池上限 %d，已按上限执行。", name, limit, ceiling))
+		limitWarnings = append(limitWarnings, i18n.Textf("输入源 %s 的候选上限 %d 超过池上限 %d，已按上限执行。", "Source %s candidate limit %d exceeds pool ceiling %d; capped at ceiling.", name, limit, ceiling))
 		limit = ceiling
 	}
 	mode := strings.TrimSpace(options.Mode)
@@ -109,20 +111,20 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 	if sourceColoFilter != "" {
 		resolvedColos, unmatched, err := colodict.ResolveTokensToColos(options.ColoDictionaryPaths, sourceColoFilter)
 		if err != nil {
-			phase := "预检查阶段"
+			phase := i18n.Text("预检查阶段", "Precheck stage")
 			if options.SourceColoFilterPhase == SourceColoFilterPhaseStage2 {
-				phase = "第二阶段"
+				phase = i18n.Text("第二阶段", "Stage 2")
 			}
-			return SourceBuildResult{}, fmt.Errorf("输入源 %s 设置了 COLO 筛选（%s），需要先更新/处理 COLO 词典：%w", name, phase, err)
+			return SourceBuildResult{}, fmt.Errorf("%s: %w", i18n.Textf("输入源 %s 设置了 COLO 筛选（%s），需要先更新/处理 COLO 词典", "Source %s has COLO filter (%s) set; please update/process the COLO dictionary first", name, phase), err)
 		}
 		sourceColos = sortedStringKeys(resolvedColos)
 		if len(unmatched) > 0 {
 			slices.Sort(unmatched)
-			phase := "预检查阶段"
+			phase := i18n.Text("预检查阶段", "Precheck stage")
 			if options.SourceColoFilterPhase == SourceColoFilterPhaseStage2 {
-				phase = "第二阶段"
+				phase = i18n.Text("第二阶段", "Stage 2")
 			}
-			sourceColoWarnings = append(sourceColoWarnings, fmt.Sprintf("输入源 %s 设置了 COLO 筛选（%s），但筛选词未匹配：%s。", name, phase, strings.Join(unmatched, ", ")))
+			sourceColoWarnings = append(sourceColoWarnings, i18n.Textf("输入源 %s 设置了 COLO 筛选（%s），但筛选词未匹配：%s。", "Source %s has COLO filter (%s) set, but terms did not match: %s.", name, phase, strings.Join(unmatched, ", ")))
 		}
 	}
 	if sourceColoFilter != "" && options.SourceColoFilterPhase != SourceColoFilterPhaseStage2 {
@@ -143,7 +145,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 	warnings = append(warnings, sourceColoWarnings...)
 	warnings = append(warnings, limitWarnings...)
 	if invalidCount > 0 {
-		warnings = append(warnings, fmt.Sprintf("输入源 %s 忽略了 %d 条无效 IP/CIDR/域名。", name, invalidCount))
+		warnings = append(warnings, i18n.Textf("输入源 %s 忽略了 %d 条无效 IP/CIDR/域名。", "Source %s ignored %d invalid IP/CIDR/domain entries.", name, invalidCount))
 	}
 	if len(normalizedTokens) == 0 {
 		if parsed.IsHTML {
@@ -153,7 +155,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 				ColoFilterActive: sourceColoActive,
 				ColoFilterColos:  sourceColos,
 				Warnings:         DedupeStrings(warnings),
-			}, fmt.Errorf("输入源 %s 返回了 HTML 网页且未检测到可用 IP/CIDR（页面可能需要脚本加载），请改用纯文本（.txt）或 API 链接", name)
+			}, errors.New(i18n.Textf("输入源 %s 返回了 HTML 网页且未检测到可用 IP/CIDR（页面可能需要脚本加载），请改用纯文本（.txt）或 API 链接", "Source %s returned an HTML page with no usable IP/CIDR entries (the page may require script loading); please use a plain text (.txt) or API link instead.", name))
 		}
 		return SourceBuildResult{
 			InvalidCount:     invalidCount,
@@ -167,7 +169,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 	if sourceColoFilter != "" {
 		if options.SourceColoFilterPhase != SourceColoFilterPhaseStage2 {
 			if len(sourceColos) == 0 && sourceColoMode != task.ColoFilterModeDeny {
-				warnings = append(warnings, fmt.Sprintf("输入源 %s 的 COLO 筛选没有匹配候选。", name))
+				warnings = append(warnings, i18n.Textf("输入源 %s 的 COLO 筛选没有匹配候选。", "No candidates matched the COLO filter for source %s.", name))
 				return SourceBuildResult{
 					InvalidCount:     invalidCount,
 					SourcePorts:      sourcePorts,
@@ -181,7 +183,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 				if colodict.HasCountryToken(sourceColoFilter) {
 					return SourceBuildResult{InvalidCount: invalidCount, SourcePorts: sourcePorts, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: warnings}, err
 				}
-				warnings = append(warnings, fmt.Sprintf("输入源 %s 的 COLO 预筛需要本地 COLO 词典，已保留原始候选：%v", name, err))
+				warnings = append(warnings, i18n.Textf("输入源 %s 的 COLO 预筛需要本地 COLO 词典，已保留原始候选：%v", "COLO precheck for source %s requires a local COLO dictionary; original candidates kept: %v", name, err))
 				coloFilter = nil
 			}
 			if err == nil && coloFilter != nil {
@@ -193,14 +195,14 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 					filteredTokens = append(filteredTokens, coloFilter.FilterToken(token)...)
 				}
 				if len(filteredTokens) == 0 {
-					warnings = append(warnings, fmt.Sprintf("输入源 %s 的 COLO 筛选没有匹配候选。", name))
+					warnings = append(warnings, i18n.Textf("输入源 %s 的 COLO 筛选没有匹配候选。", "No candidates matched the COLO filter for source %s.", name))
 					return SourceBuildResult{InvalidCount: invalidCount, SourcePorts: sourcePorts, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: DedupeStrings(warnings)}, nil
 				}
 				normalizedTokens = filteredTokens
-				warnings = append(warnings, fmt.Sprintf("输入源 %s 已按 COLO %s %s 预筛候选。", name, ColoModeLabel(sourceColoMode), sourceColoFilter))
+				warnings = append(warnings, i18n.Textf("输入源 %s 已按 COLO %s %s 预筛候选。", "Source %s pre-filtered candidates by COLO %s %s.", name, ColoModeLabel(sourceColoMode), sourceColoFilter))
 			}
 		} else {
-			warnings = append(warnings, fmt.Sprintf("输入源 %s 的 COLO %s %s 将在第二阶段起效。", name, ColoModeLabel(sourceColoMode), sourceColoFilter))
+			warnings = append(warnings, i18n.Textf("输入源 %s 的 COLO %s %s 将在第二阶段起效。", "COLO %s %s for source %s will take effect in stage 2.", ColoModeLabel(sourceColoMode), sourceColoFilter, name))
 		}
 	}
 
@@ -208,13 +210,13 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		entries, duplicateCount, truncated := buildPreviewEntriesPreservingCIDR(normalizedTokens, limit)
 		if parsed.Truncated {
 			if prefilterParseBudget > 0 {
-				warnings = append(warnings, fmt.Sprintf("输入源 %s 的 COLO 预筛解析达到预算 %d 条，剩余候选未解析；可调大 probe.source_pool_limit。", name, prefilterParseBudget))
+				warnings = append(warnings, i18n.Textf("输入源 %s 的 COLO 预筛解析达到预算 %d 条，剩余候选未解析；可调大 probe.source_pool_limit。", "COLO precheck parsing for source %s reached budget (%d); remaining candidates were not parsed (increase probe.source_pool_limit).", name, prefilterParseBudget))
 			} else {
-				warnings = append(warnings, fmt.Sprintf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", name, limit))
+				warnings = append(warnings, i18n.Textf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", "Source %s reached IP limit %d; candidate list truncated.", name, limit))
 			}
 		}
 		if truncated {
-			warnings = append(warnings, fmt.Sprintf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", name, limit))
+			warnings = append(warnings, i18n.Textf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", "Source %s reached IP limit %d; candidate list truncated.", name, limit))
 		}
 		sourcePorts = PrunePortsToEntries(sourcePorts, entries)
 		return SourceBuildResult{
@@ -230,7 +232,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 
 	if mode == "mcis" {
 		if options.MCISRunner == nil {
-			return SourceBuildResult{InvalidCount: invalidCount, SourcePorts: sourcePorts, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: warnings}, fmt.Errorf("输入源 %s 缺少 MICS 抽样执行器", name)
+			return SourceBuildResult{InvalidCount: invalidCount, SourcePorts: sourcePorts, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: warnings}, errors.New(i18n.Textf("输入源 %s 缺少 MICS 抽样执行器", "Source %s is missing an MCIS sampling runner", name))
 		}
 		candidates, mcisWarnings, err := options.MCISRunner(normalizedTokens, limit)
 		warnings = append(warnings, mcisWarnings...)
@@ -247,10 +249,10 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 			}
 		}
 		if len(entries) >= limit {
-			warnings = append(warnings, fmt.Sprintf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", name, limit))
+			warnings = append(warnings, i18n.Textf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", "Source %s reached IP limit %d; candidate list truncated.", name, limit))
 		}
 		if len(sourcePorts) > 0 {
-			warnings = append(warnings, fmt.Sprintf("输入源 %s 使用 MICS 抽样时暂不继承源端口，已回退全局测速端口。", name))
+			warnings = append(warnings, i18n.Textf("输入源 %s 使用 MICS 抽样时暂不继承源端口，已回退全局测速端口。", "Source %s does not inherit source ports when using MCIS sampling; falling back to global test port.", name))
 		}
 		return SourceBuildResult{Entries: entries, MCISCandidates: candidates, InvalidCount: invalidCount, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: DedupeStrings(warnings)}, nil
 	}
@@ -261,13 +263,13 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 	}
 	if parsed.Truncated {
 		if prefilterParseBudget > 0 {
-			warnings = append(warnings, fmt.Sprintf("输入源 %s 的 COLO 预筛解析达到预算 %d 条，剩余候选未解析；可调大 probe.source_pool_limit。", name, prefilterParseBudget))
+			warnings = append(warnings, i18n.Textf("输入源 %s 的 COLO 预筛解析达到预算 %d 条，剩余候选未解析；可调大 probe.source_pool_limit。", "COLO precheck parsing for source %s reached budget (%d); remaining candidates were not parsed (increase probe.source_pool_limit).", name, prefilterParseBudget))
 		} else {
-			warnings = append(warnings, fmt.Sprintf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", name, limit))
+			warnings = append(warnings, i18n.Textf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", "Source %s reached IP limit %d; candidate list truncated.", name, limit))
 		}
 	}
 	if builderTruncated {
-		warnings = append(warnings, fmt.Sprintf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", name, limit))
+		warnings = append(warnings, i18n.Textf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", "Source %s reached IP limit %d; candidate list truncated.", name, limit))
 	}
 	sourcePorts = PrunePortsToEntries(sourcePorts, entries)
 
@@ -395,9 +397,9 @@ func expandTraverseTokenContext(ctx context.Context, token string, limit int) ([
 
 func ColoModeLabel(mode string) string {
 	if task.NormalizeColoFilterMode(mode) == task.ColoFilterModeDeny {
-		return "黑名单"
+		return i18n.Text("黑名单", "Blacklist")
 	}
-	return "白名单"
+	return i18n.Text("白名单", "Whitelist")
 }
 
 func DedupeStrings(values []string) []string {

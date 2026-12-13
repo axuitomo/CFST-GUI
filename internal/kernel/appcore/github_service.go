@@ -16,6 +16,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/github/githubcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var GitHubAPIBaseURL = githubcore.APIBaseURL
@@ -36,7 +37,7 @@ func (s *Service) invokeGitHubTest(payloadJSON string) CommandResult {
 	}
 	return NewCommandResult("GITHUB_EXPORT_TEST_OK", map[string]any{
 		"branch": cfg.Branch, "owner": cfg.Owner, "repo": cfg.Repo,
-	}, "GitHub repository, branch, and Contents access verified.", true, nil, warnings)
+	}, i18n.Text("已验证 GitHub 仓库、分支及 Contents 权限。", "GitHub repository, branch, and Contents access verified."), true, nil, warnings)
 }
 
 func (s *Service) invokeResultsCSVExport(payloadJSON string) CommandResult {
@@ -69,7 +70,7 @@ func (s *Service) invokeResultsCSVExport(payloadJSON string) CommandResult {
 		}
 		targetPath = filepath.Join(targetDir, filepath.Base(fileName))
 	}
-	message := fmt.Sprintf("Exported %d probe results to CSV.", rowCount)
+	message := i18n.Textf("已导出 %d 条测速结果到 CSV。", "Exported %d probe results to CSV.", rowCount)
 	if targetURI != "" {
 		return NewCommandResult("RESULTS_CSV_EXPORT_OK", map[string]any{
 			"content_base64": base64.StdEncoding.EncodeToString(body), "file_name": fileName,
@@ -77,7 +78,7 @@ func (s *Service) invokeResultsCSVExport(payloadJSON string) CommandResult {
 		}, message, true, stringPtr(taskID), nil)
 	}
 	if targetPath == "" {
-		return NewCommandResult("RESULTS_CSV_EXPORT_INVALID", nil, "missing export target path", false, stringPtr(taskID), nil)
+		return NewCommandResult("RESULTS_CSV_EXPORT_INVALID", nil, i18n.Text("缺少导出目标路径", "missing export target path"), false, stringPtr(taskID), nil)
 	}
 	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return NewCommandResult("RESULTS_CSV_EXPORT_WRITE_FAILED", nil, err.Error(), false, stringPtr(taskID), nil)
@@ -108,7 +109,7 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 	if rawRows := firstNonNil(payload["results"], payload["rows"]); rawRows != nil {
 		rows := export.ProbeRowsFromAny(rawRows)
 		if len(rows) == 0 {
-			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, "no valid probe result rows to export", false, stringPtr(taskID), warnings)
+			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, i18n.Text("没有可导出的有效探测结果", "no valid probe result rows to export"), false, stringPtr(taskID), warnings)
 		}
 		config := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
 		probeCfg, _ := s.probeConfigFromSnapshot(config)
@@ -118,7 +119,7 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 		}
 		warnings = append(warnings, selection.Warnings...)
 		if len(selection.GitHubRows) == 0 {
-			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, "没有可导出的 GitHub 结果。", false, stringPtr(taskID), warnings)
+			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, i18n.Text("没有可导出的 GitHub 结果。", "No GitHub results to export."), false, stringPtr(taskID), warnings)
 		}
 		payload = cloneAnyMap(payload)
 		payload["results"] = selection.GitHubRows
@@ -150,7 +151,7 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 		"repo":         result.Repo,
 		"target_count": targetCount,
 		"written_rows": result.WrittenRows,
-	}, fmt.Sprintf("Exported %d probe results to GitHub.", rowCount), true, stringPtr(taskID), warnings)
+	}, i18n.Textf("已导出 %d 条探测结果到 GitHub。", "Exported %d probe results to GitHub.", rowCount), true, stringPtr(taskID), warnings)
 }
 
 func (s *Service) ExportProbeRowsToGitHub(ctx context.Context, snapshot map[string]any, taskID string, rows []probecore.ProbeRow) (githubcore.ExportResult, error) {
@@ -169,7 +170,7 @@ func (s *Service) githubExportBodyFromPayload(payload map[string]any, cfg github
 	if rawRows := firstNonNil(payload["results"], payload["rows"]); rawRows != nil {
 		rows := export.ProbeRowsFromAny(rawRows)
 		if len(rows) == 0 {
-			return nil, 0, errors.New("no valid probe result rows to export")
+			return nil, 0, errors.New(i18n.Text("没有可导出的有效探测结果", "no valid probe result rows to export"))
 		}
 		return export.EncodeProbeRowsForGitHub(rows, cfg)
 	}

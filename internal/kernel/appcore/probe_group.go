@@ -3,7 +3,6 @@ package appcore
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -58,7 +58,7 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 	}
 	if err != nil || source.ValidCount == 0 {
 		if err == nil {
-			err = errors.New("没有可用的 IP/CIDR/域名输入")
+			err = errors.New(i18n.Text("没有可用的 IP/CIDR/域名输入", "No valid IP/CIDR/domain inputs available"))
 		}
 		s.logProbeFailed(request.TaskID, "stage0_pool", started, nil, err, false, map[string]any{"debug_log_path": debugLogPath})
 		return contracts.ProbeRunResult{}, err
@@ -102,7 +102,7 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 	}
 	s.DebugLogger().Event("stage.complete", map[string]any{
 		"counts": debugStage0Counts(source, source.InvalidCount), "duration_ms": s.now().Sub(started).Milliseconds(),
-		"message": "IP 池生成完成。", "source": debugSourceSummary(source, request.SourceStatuses),
+		"message": i18n.Text("IP 池生成完成。", "IP pool built."), "source": debugSourceSummary(source, request.SourceStatuses),
 		"stage": "stage0_pool", "task_id": request.TaskID,
 	})
 	completedStages := []string{"stage0_pool"}
@@ -148,11 +148,11 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 	completedStages = append(completedStages, stageResult.CompletedStages...)
 	// worker panic 只写调试日志，关掉 debug 就完全无声；用 warning 把“结果为什么少了”说出来。
 	if panics := engine.WorkerPanicCount(); panics > 0 {
-		stageResult.Warnings = append(stageResult.Warnings, fmt.Sprintf("有 %d 个探测 worker 异常退出（程序内部错误），对应 IP 已按失败处理；结果可能少于候选数。重新运行并开启调试日志可看到具体 IP 与原因。", panics))
+		stageResult.Warnings = append(stageResult.Warnings, i18n.Textf("有 %d 个探测 worker 异常退出（程序内部错误），对应 IP 已按失败处理；结果可能少于候选数。重新运行并开启调试日志可看到具体 IP 与原因。", "%d probe worker(s) panicked (internal error); those IPs were marked failed so results may be fewer than candidates. Enable debug logging and re-run to inspect the affected IPs and causes.", panics))
 	}
 	// 启动自检没补上 COLO 词典时也说出来：否则结果里 COLO 全空，用户无从判断是网络还是程序问题。
 	if warning := s.ColoDictionaryWarning(); warning != "" {
-		stageResult.Warnings = append(stageResult.Warnings, warning+"；COLO 仍可从 trace 获取，结果里的 COLO 列可能为空。")
+		stageResult.Warnings = append(stageResult.Warnings, warning+i18n.Text("；COLO 仍可从 trace 获取，结果里的 COLO 列可能为空。", "; COLO can still be read from trace, and the COLO column in results may be empty."))
 	}
 	if err != nil {
 		failureStage := ""
@@ -176,7 +176,7 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 				if exportErr == nil {
 					outputFile = exported.OutputFile
 				} else {
-					resultWarnings = append(resultWarnings, fmt.Sprintf("提前导出结果失败：%v", exportErr))
+					resultWarnings = append(resultWarnings, i18n.Textf("提前导出结果失败：%v", "Early result export failed: %v", exportErr))
 				}
 			}
 			return contracts.ProbeRunResult{
@@ -224,7 +224,7 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 	}
 	s.DebugLogger().Event("probe.complete", map[string]any{
 		"counts":      map[string]any{"exported": len(result.Results), "failed": result.Summary.Failed, "passed": result.Summary.Passed, "total": result.Summary.Total},
-		"duration_ms": result.DurationMS, "message": "探测任务完成。", "output_file": result.OutputFile,
+		"duration_ms": result.DurationMS, "message": i18n.Text("探测任务完成。", "Probe task completed."), "output_file": result.OutputFile,
 		"completed_stages": completedStages, "task_id": request.TaskID, "warnings": result.Warnings,
 	})
 	return result, nil
@@ -236,14 +236,14 @@ func (s *Service) exportProbeResultsNoPause(ctx context.Context, cfg probecore.P
 		return probecore.WorkflowExportResult{}, nil
 	}
 	if err := os.MkdirAll(filepath.Dir(outputFile), 0o755); err != nil {
-		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("创建导出目录失败：%v", err)}}, nil
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("创建导出目录失败：%v", "Failed to create export directory: %v", err)}}, nil
 	}
 	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding, PortPolicy: cfg.CSVPortPolicy}
 	if err := writer.ExportContext(ctx, rows, nil); err != nil {
-		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("结果导出失败：%v", err)}}, nil
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("结果导出失败：%v", "Failed to export results: %v", err)}}, nil
 	}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.partial_export", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"target_path": outputFile, "written": len(rows)}, debugLogPath)})
-	s.DebugLogger().Event("probe.export", map[string]any{"counts": map[string]any{"written": len(rows)}, "message": "CSV 提前导出完成。", "target_path": outputFile, "task_id": taskID})
+	s.DebugLogger().Event("probe.export", map[string]any{"counts": map[string]any{"written": len(rows)}, "message": i18n.Text("CSV 提前导出完成。", "Early CSV export completed."), "target_path": outputFile, "task_id": taskID})
 	return probecore.WorkflowExportResult{OutputFile: outputFile}, nil
 }
 
@@ -257,20 +257,20 @@ func (s *Service) exportProbeResults(ctx context.Context, cfg probecore.ProbeCon
 		return probecore.WorkflowExportResult{}, nil
 	}
 	if err := os.MkdirAll(filepath.Dir(outputFile), 0o755); err != nil {
-		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("创建导出目录失败：%v", err)}}, nil
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("创建导出目录失败：%v", "Failed to create export directory: %v", err)}}, nil
 	}
 	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding, PortPolicy: cfg.CSVPortPolicy}
 	if err := writer.ExportContext(ctx, rows, func() { s.waitProbePaused(taskID, "export", "") }); err != nil {
 		if errors.Is(err, context.Canceled) {
 			return probecore.WorkflowExportResult{}, probecore.ErrProbeCanceled
 		}
-		return probecore.WorkflowExportResult{Warnings: []string{fmt.Sprintf("结果导出失败：%v", err)}}, nil
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("结果导出失败：%v", "Failed to export results: %v", err)}}, nil
 	}
 	if s.probeCancelled(ctx, taskID) {
 		return probecore.WorkflowExportResult{}, probecore.ErrProbeCanceled
 	}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.partial_export", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"target_path": outputFile, "written": len(rows)}, debugLogPath)})
-	s.DebugLogger().Event("probe.export", map[string]any{"counts": map[string]any{"written": len(rows)}, "message": "CSV 导出完成。", "target_path": outputFile, "task_id": taskID})
+	s.DebugLogger().Event("probe.export", map[string]any{"counts": map[string]any{"written": len(rows)}, "message": i18n.Text("CSV 导出完成。", "CSV export completed."), "target_path": outputFile, "task_id": taskID})
 	return probecore.WorkflowExportResult{OutputFile: outputFile}, nil
 }
 
@@ -389,7 +389,7 @@ func (s *Service) beforeProbeStage(engine *task.Engine, cfg probecore.ProbeConfi
 		}
 		s.emitProbeProgressWithURL(taskID, info.Stage, 0, 0, 0, info.Total, qualifiedTarget, activeURL)
 	}
-	s.DebugLogger().Event("stage.start", map[string]any{"counts": map[string]any{"input": info.Input, "total": info.Total}, "message": "开始探测阶段。", "stage": info.Stage, "task_id": taskID, "config": debugProbeConfigSummary(cfg)})
+	s.DebugLogger().Event("stage.start", map[string]any{"counts": map[string]any{"input": info.Input, "total": info.Total}, "message": i18n.Text("开始探测阶段。", "Probe stage started."), "stage": info.Stage, "task_id": taskID, "config": debugProbeConfigSummary(cfg)})
 }
 
 func (s *Service) afterProbeStage(engine *task.Engine, cfg probecore.ProbeConfig, taskID string, info probecore.StageInfo) {
@@ -401,7 +401,7 @@ func (s *Service) afterProbeStage(engine *task.Engine, cfg probecore.ProbeConfig
 		summaryCounts["processed"] = info.Processed
 		summaryCounts["skipped"] = info.Skipped
 	}
-	s.DebugLogger().Event("stage.complete", map[string]any{"counts": stageCounts, "duration_ms": info.DurationMS, "message": "探测阶段完成。", "stage": info.Stage, "task_id": taskID})
+	s.DebugLogger().Event("stage.complete", map[string]any{"counts": stageCounts, "duration_ms": info.DurationMS, "message": i18n.Text("探测阶段完成。", "Probe stage completed."), "stage": info.Stage, "task_id": taskID})
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.stage_summary", TaskID: taskID, Payload: map[string]any{
 		"counts":      summaryCounts,
 		"duration_ms": info.DurationMS,

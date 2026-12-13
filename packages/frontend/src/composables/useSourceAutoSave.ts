@@ -1,6 +1,7 @@
 // 输入源页自动保存编排（重构计划 §4.2）：合并保存、离开前保存、跳过日志去重。
 // 从 App.vue 原样迁出；persistConfig 与签名/基线经 deps 注入。
 import type { ToastTone } from "../lib/app/types";
+import { L } from "../lib/i18n";
 import { snapshotSignature } from "../lib/config/snapshotBuild";
 
 export interface SourceAutoSaveDeps {
@@ -174,7 +175,7 @@ export function useSourceAutoSave(deps: SourceAutoSaveDeps) {
 
       return true;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "输入源保存失败", "error");
+      showToast(error instanceof Error ? error.message : L("输入源保存失败", "Failed to save sources"), "error");
       return false;
     }
   }

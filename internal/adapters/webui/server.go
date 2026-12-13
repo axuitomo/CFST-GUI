@@ -21,6 +21,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/runtimecleanup"
 )
 
@@ -51,7 +52,7 @@ func runWebUI() error {
 	// 非回环地址上不接受“无令牌”运行：空令牌等同于关闭鉴权，一旦绑定 0.0.0.0
 	// 就等于把配置接口、文件接口和诊断接口全部开放给网络，因此直接拒绝启动。
 	if strings.TrimSpace(os.Getenv("CFST_WEBUI_TOKEN")) == "" && !webUIHostIsLoopback(addr) {
-		return fmt.Errorf("CFST_WEBUI_ADDR=%s 绑定非回环地址时必须设置 CFST_WEBUI_TOKEN（可用 openssl rand -hex 24 生成）", addr)
+		return errors.New(i18n.Textf("CFST_WEBUI_ADDR=%s 绑定非回环地址时必须设置 CFST_WEBUI_TOKEN（可用 openssl rand -hex 24 生成）", "CFST_WEBUI_TOKEN must be set when CFST_WEBUI_ADDR=%s binds to a non-loopback address (generate one with openssl rand -hex 24)", addr))
 	}
 
 	resources := host.RuntimeResources()
@@ -151,7 +152,7 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 			"diagnostics_enabled": runtimecleanup.DiagnosticsEnabled(),
 			"remote_enabled":      runtimecleanup.DiagnosticsRemoteEnabled(),
 			"token_required":      strings.TrimSpace(os.Getenv("CFST_WEBUI_TOKEN")) == "",
-		}, "运行时诊断默认只允许本机访问。", false, nil, nil)
+		}, i18n.Text("运行时诊断默认只允许本机访问。", "Runtime diagnostics are restricted to localhost by default."), false, nil, nil)
 		writeWebUIJSON(w, http.StatusOK, result)
 		return
 	}
@@ -229,7 +230,7 @@ func (a *App) webUIAuth(next http.Handler) http.Handler {
 		}
 		if subtle.ConstantTimeCompare([]byte(provided), []byte(token)) != 1 {
 			writeWebUIJSON(w, http.StatusUnauthorized, map[string]any{
-				"message": "WebUI 访问令牌无效或缺失。",
+				"message": i18n.Text("WebUI 访问令牌无效或缺失。", "Invalid or missing WebUI access token."),
 				"ok":      false,
 			})
 			return
@@ -299,7 +300,7 @@ func (a *App) handleWebUIPlatformCommand(w http.ResponseWriter, r *http.Request)
 		}
 		result = a.DownloadAndInstallUpdate(payload)
 	case "OpenReleasePage":
-		result = appcore.NewCommandResult("RELEASE_OPENED", map[string]any{"release_url": host.ReleasePageURL}, "已准备打开发行页。", true, nil, nil)
+		result = appcore.NewCommandResult("RELEASE_OPENED", map[string]any{"release_url": host.ReleasePageURL}, i18n.Text("已准备打开发行页。", "Ready to open release page."), true, nil, nil)
 	case "OpenLogDirectory":
 		result = a.OpenLogDirectory(payload)
 	default:
@@ -444,7 +445,7 @@ func (a *App) handleWebUIFileDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if info.IsDir() {
-		writeWebUIError(w, http.StatusBadRequest, errors.New("不能下载目录"))
+		writeWebUIError(w, http.StatusBadRequest, errors.New(i18n.Text("不能下载目录", "Cannot download a directory")))
 		return
 	}
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filepath.Base(target)))
@@ -454,7 +455,7 @@ func (a *App) handleWebUIFileDownload(w http.ResponseWriter, r *http.Request) {
 func openWebUIAllowedPath(rawPath string) (*os.File, string, error) {
 	roots := webUIAllowedRoots()
 	if len(roots) == 0 {
-		return nil, "", errors.New("未配置 WebUI 可访问目录")
+		return nil, "", errors.New(i18n.Text("未配置 WebUI 可访问目录", "No WebUI accessible directories configured"))
 	}
 	if strings.TrimSpace(rawPath) == "" {
 		rawPath = roots[0]
@@ -479,7 +480,7 @@ func openWebUIAllowedPath(rawPath string) (*os.File, string, error) {
 	if openErr != nil {
 		return nil, "", openErr
 	}
-	return nil, "", fmt.Errorf("路径不在 WebUI 允许访问范围内: %s", rawPath)
+	return nil, "", errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
 }
 
 func webUIAllowedRoots() []string {

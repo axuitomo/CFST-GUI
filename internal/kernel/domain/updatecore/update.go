@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const UpdateManifestName = "cfst-gui-update-manifest.json"
@@ -287,18 +289,18 @@ func leadingDigits(value string) string {
 func ValidateAssetFileName(name string) (string, error) {
 	trimmed := strings.TrimSpace(name)
 	if trimmed == "" || trimmed == "." || trimmed == ".." {
-		return "", errors.New("更新资产文件名无效")
+		return "", errors.New(i18n.Text("更新资产文件名无效", "Invalid update asset filename"))
 	}
 	if strings.ContainsAny(trimmed, "/\\:\x00") {
-		return "", fmt.Errorf("更新资产文件名包含非法路径字符: %q", trimmed)
+		return "", errors.New(i18n.Textf("更新资产文件名包含非法路径字符: %q", "Update asset filename contains invalid path characters: %q", trimmed))
 	}
 	for _, r := range trimmed {
 		if r < 0x20 || r == 0x7f {
-			return "", fmt.Errorf("更新资产文件名包含控制字符: %q", trimmed)
+			return "", errors.New(i18n.Textf("更新资产文件名包含控制字符: %q", "Update asset filename contains control characters: %q", trimmed))
 		}
 	}
 	if filepath.Base(trimmed) != trimmed || !filepath.IsLocal(trimmed) {
-		return "", fmt.Errorf("更新资产文件名不安全: %q", trimmed)
+		return "", errors.New(i18n.Textf("更新资产文件名不安全: %q", "Unsafe update asset filename: %q", trimmed))
 	}
 	return trimmed, nil
 }
@@ -310,12 +312,12 @@ func ParseSHA256Digest(raw string) (string, error) {
 	}
 	s = strings.ToLower(s)
 	if len(s) != 64 {
-		return "", errors.New("更新包缺少有效的 64 位 SHA256 校验值")
+		return "", errors.New(i18n.Text("更新包缺少有效的 64 位 SHA256 校验值", "Update package is missing a valid 64-character SHA256 checksum"))
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return "", errors.New("更新包 SHA256 校验值格式无效")
+			return "", errors.New(i18n.Text("更新包 SHA256 校验值格式无效", "Invalid update package SHA256 checksum format"))
 		}
 	}
 	return s, nil

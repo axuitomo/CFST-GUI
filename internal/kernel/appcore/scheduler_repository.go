@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/jsoncompat"
 )
 
@@ -34,7 +35,7 @@ func (s *Service) UpdateSchedulerStatus(mutate func(*SchedulerStatus) error) (Sc
 	}
 	if !existed {
 		status.ConfigSource = s.schedulerDefaults().ConfigSource
-		status.LastMessage = "定时任务未启用。"
+		status.LastMessage = i18n.Text("定时任务未启用。", "Scheduled task is disabled.")
 	}
 	if err := mutate(&status); err != nil {
 		return status, err

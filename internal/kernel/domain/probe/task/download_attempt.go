@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // 统一的请求报错调试输出
@@ -23,15 +24,15 @@ func (e *Engine) printDownloadDebugInfo(ip *net.IPAddr, err error, statusCode in
 	}
 	if url != finalURL { // 如果 URL 和最终地址不一致，说明有重定向，是该重定向后的地址引起的错误
 		if statusCode > 0 { // 如果状态码大于 0，说明是后续 HTTP 状态码引起的错误
-			e.debugRejectLogOnly(downloadDebugFields(ip, nil, statusCode, url, finalURL, "status_mismatch", "文件测速状态码不匹配，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, nil, statusCode, url, finalURL, "status_mismatch", i18n.Text("文件测速状态码不匹配，淘汰该 IP。", "File speed test status code mismatch; IP eliminated.")))
 		} else {
-			e.debugRejectLogOnly(downloadDebugFields(ip, err, statusCode, url, finalURL, "get_error", "文件测速请求失败，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, err, statusCode, url, finalURL, "get_error", i18n.Text("文件测速请求失败，淘汰该 IP。", "File speed test request failed; IP eliminated.")))
 		}
 	} else { // 如果 URL 和最终地址一致，说明没有重定向
 		if statusCode > 0 { // 如果状态码大于 0，说明是后续 HTTP 状态码引起的错误
-			e.debugRejectLogOnly(downloadDebugFields(ip, nil, statusCode, url, "", "status_mismatch", "文件测速状态码不匹配，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, nil, statusCode, url, "", "status_mismatch", i18n.Text("文件测速状态码不匹配，淘汰该 IP。", "File speed test status code mismatch; IP eliminated.")))
 		} else {
-			e.debugRejectLogOnly(downloadDebugFields(ip, err, statusCode, url, "", "get_error", "文件测速请求失败，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, err, statusCode, url, "", "get_error", i18n.Text("文件测速请求失败，淘汰该 IP。", "File speed test request failed; IP eliminated.")))
 		}
 	}
 }
@@ -64,20 +65,27 @@ func newEdgeRejection(stage, ip, reason string, ignored bool) (EdgeRejection, bo
 	return EdgeRejection{Stage: stage, IP: ip, Note: note, Reason: reason, Ignored: ignored}, true
 }
 
-// edgeRejectMessage 给界面日志流用的中文说明。
+// edgeRejectMessage 给界面日志流用的说明。
 func edgeRejectMessage(reason EdgeRejection) string {
-	scope := "文件测速"
+	scope := i18n.Text("文件测速", "File speed test")
 	switch reason.Stage {
 	case "stage1_tcp":
-		scope = "HTTPing 探测"
+		scope = i18n.Text("HTTPing 探测", "HTTPing probe")
 	case "stage2_trace":
-		scope = "追踪探测"
+		scope = i18n.Text("追踪探测", "Trace probe")
 	}
-	message := scope + "被 HTTP 403 拒绝"
 	if reason.Reason == downloadReasonEdgeRestricted {
-		message = scope + "被 Cloudflare 边缘 IP 限制拒绝（403 error code 1034）"
+		return i18n.Textf(
+			"%s被 Cloudflare 边缘 IP 限制拒绝（403 error code 1034），直接淘汰：不重试、不计入连续失败冷却。",
+			"%s rejected by Cloudflare edge IP restriction (403 error code 1034); eliminated directly without retry or failure cooldown.",
+			scope,
+		)
 	}
-	return message + "，直接淘汰：不重试、不计入连续失败冷却。"
+	return i18n.Textf(
+		"%s被 HTTP 403 拒绝，直接淘汰：不重试、不计入连续失败冷却。",
+		"%s rejected with HTTP 403; eliminated directly without retry or failure cooldown.",
+		scope,
+	)
 }
 
 // edgeRejectFields 是调试日志的 stage.reject 字段。
@@ -216,7 +224,7 @@ func (e *Engine) downloadHandlerAttemptForURLOnce(ip *net.IPAddr, attempt int, t
 			profile.Apply(req)
 			httpclient.ApplyNoCache(req)
 			if len(via) > 10 { // 限制最多重定向 10 次
-				e.debugRejectLogOnly(downloadDebugFields(ip, nil, 0, targetURL, req.URL.String(), "too_many_redirects", "文件测速重定向次数过多，淘汰该 IP。"))
+				e.debugRejectLogOnly(downloadDebugFields(ip, nil, 0, targetURL, req.URL.String(), "too_many_redirects", i18n.Text("文件测速重定向次数过多，淘汰该 IP。", "File speed test exceeded redirect limit; IP eliminated.")))
 				return http.ErrUseLastResponse
 			}
 			if req.Header.Get("Referer") == defaultURL { // 当使用默认下载测速地址时，重定向不携带 Referer
@@ -258,13 +266,13 @@ func (e *Engine) downloadHandlerAttemptForURLOnce(ip *net.IPAddr, attempt int, t
 			return res, nil
 		}
 		if contentErr := (downloadContentError{}); errors.As(probeErr, &contentErr) {
-			e.debugRejectLogOnly(downloadDebugFields(ip, nil, contentErr.statusCode, targetURL, lastRedirectURL.get(), contentErr.reason, "文件测速响应内容异常，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, nil, contentErr.statusCode, targetURL, lastRedirectURL.get(), contentErr.reason, i18n.Text("文件测速响应内容异常，淘汰该 IP。", "Unexpected file speed test response content; IP eliminated.")))
 			res := invalidDownloadResult(contentErr.reason, true)
 			res.url = targetURL
 			return res, nil
 		}
 		if requestErr := (downloadRequestCreateError{}); errors.As(probeErr, &requestErr) {
-			e.debugRejectLogOnly(downloadDebugFields(ip, requestErr.err, 0, targetURL, "", "request_create_failed", "文件测速请求创建失败，淘汰该 IP。"))
+			e.debugRejectLogOnly(downloadDebugFields(ip, requestErr.err, 0, targetURL, "", "request_create_failed", i18n.Text("文件测速请求创建失败，淘汰该 IP。", "Failed to create file speed test request; IP eliminated.")))
 			res := invalidDownloadResult("request_create_failed", false)
 			res.url = targetURL
 			return res, nil

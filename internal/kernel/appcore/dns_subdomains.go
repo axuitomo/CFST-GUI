@@ -3,11 +3,11 @@ package appcore
 import (
 	"context"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/dns"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // invokeDNSHEListSubdomains backs the settings subdomain picker: it reads the
@@ -24,29 +24,29 @@ func (s *Service) invokeDNSHEListSubdomains(payloadJSON string) CommandResult {
 	provider, ok := selectDNSProvider(providers, providerID)
 	if !ok {
 		if providerID != "" {
-			return NewCommandResult("DNS_PROVIDER_NOT_FOUND", nil, "没有找到该 DNS 平台，请先在设置页保存后再读取。", false, nil, nil)
+			return NewCommandResult("DNS_PROVIDER_NOT_FOUND", nil, i18n.Text("没有找到该 DNS 平台，请先在设置页保存后再读取。", "DNS provider not found; please save it in Settings first."), false, nil, nil)
 		}
 		raw := mapValue(firstNonNil(payload["dns_provider"], payload["dnsProvider"], payload["provider_config"], payload["providerConfig"]))
 		if len(raw) == 0 {
-			return NewCommandResult("DNS_PROVIDER_NOT_FOUND", nil, "缺少 DNSHE 平台配置。", false, nil, nil)
+			return NewCommandResult("DNS_PROVIDER_NOT_FOUND", nil, i18n.Text("缺少 DNSHE 平台配置。", "Missing DNSHE provider configuration."), false, nil, nil)
 		}
 		provider = dnsProviderConfigFromMap(DNSProviderDNSHE, raw, 1)
 	}
 	if provider.Provider != DNSProviderDNSHE {
-		return NewCommandResult("DNS_CONFIG_INVALID", nil, "只有 DNSHE 平台支持读取子域名列表。", false, nil, nil)
+		return NewCommandResult("DNS_CONFIG_INVALID", nil, i18n.Text("只有 DNSHE 平台支持读取子域名列表。", "Only DNSHE supports listing subdomains."), false, nil, nil)
 	}
 	if provider.APIKey == "" || dns.IsMaskedSecret(provider.APIKey) {
-		return NewCommandResult("DNS_CONFIG_INVALID", dnsProviderSelectionData(provider), "缺少完整 DNSHE API Key", false, nil, nil)
+		return NewCommandResult("DNS_CONFIG_INVALID", dnsProviderSelectionData(provider), i18n.Text("缺少完整 DNSHE API Key", "Missing complete DNSHE API Key"), false, nil, nil)
 	}
 	if provider.APISecret == "" || dns.IsMaskedSecret(provider.APISecret) {
-		return NewCommandResult("DNS_CONFIG_INVALID", dnsProviderSelectionData(provider), "缺少完整 DNSHE API Secret", false, nil, nil)
+		return NewCommandResult("DNS_CONFIG_INVALID", dnsProviderSelectionData(provider), i18n.Text("缺少完整 DNSHE API Secret", "Missing complete DNSHE API Secret"), false, nil, nil)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	items, err := s.newDNSHEClient(provider).ListSubdomains(ctx)
 	if err != nil {
-		return NewCommandResult(dnsheErrorCode(err), dnsProviderSelectionData(provider), "读取 DNSHE 子域名失败："+err.Error(), false, nil, nil)
+		return NewCommandResult(dnsheErrorCode(err), dnsProviderSelectionData(provider), i18n.Text("读取 DNSHE 子域名失败：", "Failed to list DNSHE subdomains: ")+err.Error(), false, nil, nil)
 	}
 	subdomains := make([]map[string]any, 0, len(items))
 	for _, item := range items {
@@ -70,5 +70,5 @@ func (s *Service) invokeDNSHEListSubdomains(payloadJSON string) CommandResult {
 		"provider":    provider.Provider,
 		"provider_id": provider.ID,
 		"subdomains":  subdomains,
-	}, "读取到 DNSHE 子域名 "+strconv.Itoa(len(subdomains))+" 个。", true, nil, nil)
+	}, i18n.Textf("读取到 DNSHE 子域名 %d 个。", "Listed %d DNSHE subdomain(s).", len(subdomains)), true, nil, nil)
 }

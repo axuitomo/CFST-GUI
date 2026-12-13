@@ -1,4 +1,5 @@
 import { isObject, toStringValue } from "../../bridge/values";
+import { L } from "../../i18n";
 
 // WEBUI_HEALTH_TIMEOUT_MS 是 /api/health 探测的上限：探测只在首个 WebUI 请求前发生，
 // 但没有上限时，「接受连接却不回包」的代理或负载均衡会让它永久挂起，界面停在加载中且
@@ -45,10 +46,10 @@ export async function ensureWebUIToken() {
   }
   let token = localStorage.getItem(WEBUI_TOKEN_STORAGE_KEY) || "";
   while (!token.trim()) {
-    const entered = tokenPromptHandler ? await tokenPromptHandler() : typeof window !== "undefined" && typeof window.prompt === "function" ? window.prompt("请输入 CFST WebUI 访问令牌") : null;
+    const entered = tokenPromptHandler ? await tokenPromptHandler() : typeof window !== "undefined" && typeof window.prompt === "function" ? window.prompt(L("请输入 CFST WebUI 访问令牌", "Enter CFST WebUI access token")) : null;
     token = entered || "";
     if (!token.trim()) {
-      throw new Error("缺少 WebUI 访问令牌。");
+      throw new Error(L("缺少 WebUI 访问令牌。", "Missing WebUI access token."));
     }
   }
   localStorage.setItem(WEBUI_TOKEN_STORAGE_KEY, token.trim());
@@ -79,7 +80,7 @@ export async function webUIFetch(path: string, init: RequestInit = {}, retry = t
     return webUIFetch(path, init, false);
   }
   if (!response.ok) {
-    let message = `WebUI 请求失败 (${response.status})`;
+    let message = L(`WebUI 请求失败 (${response.status})`, `WebUI request failed (${response.status})`);
     try {
       const body = await response.json();
       if (isObject(body) && body.message) {
@@ -96,7 +97,7 @@ export async function webUIFetch(path: string, init: RequestInit = {}, retry = t
 export async function webUIJSON<T>(response: Response): Promise<T> {
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.includes("application/json")) {
-    throw new Error("WebUI 返回了非 JSON 响应，请检查 API 地址和服务版本。");
+    throw new Error(L("WebUI 返回了非 JSON 响应，请检查 API 地址和服务版本。", "WebUI returned a non-JSON response; check API URL and server version."));
   }
   return (await response.json()) as T;
 }

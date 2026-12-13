@@ -14,6 +14,7 @@ import (
 
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -84,10 +85,7 @@ func EncodeProbeRowsCSVWithOptions(rows []probecore.ProbeRow, csvEncoding, portP
 	}
 	writer := csv.NewWriter(buffer)
 	sameColumn := utils.NormalizeCSVPortPolicy(portPolicy) == utils.CSVPortPolicySameColumn
-	header := []string{"IP 地址", "测速端口", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}
-	if sameColumn {
-		header = []string{"IP 地址", "已发送", "已接收", "丢包率", "TCP延迟(ms)", "平均速率(MB/s)", "最高速率(MB/s)", "地区码", "国家/地区", "追踪延迟(ms)", "备注"}
-	}
+	header := utils.CSVHeaders(portPolicy)
 	if err := writer.Write(header); err != nil {
 		return nil, err
 	}
@@ -150,7 +148,7 @@ func NormalizeGitHubExportFormat(value string) string {
 func EncodeProbeRowsForGitHub(rows []probecore.ProbeRow, cfg Config) ([]byte, int, error) {
 	rows = CompactProbeRows(rows)
 	if len(rows) == 0 {
-		return nil, 0, errors.New("没有可导出的有效测速结果行")
+		return nil, 0, errors.New(i18n.Text("没有可导出的有效测速结果行", "No valid speed test result rows to export"))
 	}
 	format := NormalizeGitHubExportFormat(cfg.Format)
 	if format == "txt" {

@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func RunMCISSearch(tokens []string, source contracts.Source, cfg probecore.ProbeConfig, limit int) ([]string, []string, error) {
@@ -61,7 +61,7 @@ func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []str
 	}
 	cidrs := normalizeMCISTokens(tokens)
 	if len(cidrs) == 0 {
-		return nil, nil, errors.New("MICS抽样没有可用的 CIDR/IP 输入")
+		return nil, nil, errors.New(i18n.Text("MICS抽样没有可用的 CIDR/IP 输入", "No valid CIDR/IP input available for MICS sampling"))
 	}
 
 	mcisCfg, impossible, err := buildMCISEngineConfigForSource(cfg, source, limit, cidrs, options.ColoDictionaryPaths)
@@ -69,7 +69,7 @@ func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []str
 		return nil, nil, err
 	}
 	if impossible {
-		return nil, []string{fmt.Sprintf("输入源 %s 的 MICS抽样 COLO 筛选条件交集为空，未抽取候选。", SourceName(source))}, nil
+		return nil, []string{i18n.Textf("输入源 %s 的 MICS抽样 COLO 筛选条件交集为空，未抽取候选。", "Source %s has an empty MICS sampling COLO filter intersection; no candidates sampled.", SourceName(source))}, nil
 	}
 	mcisCfg.OnProgress = options.OnProgress
 	mcisCfg.WaitPaused = options.WaitPaused
@@ -98,7 +98,7 @@ func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []str
 		return nil, warnings, parentErr
 	}
 	if response.TimedOut {
-		warnings = append(warnings, fmt.Sprintf("输入源 %s 的 MICS抽样达到超时上限，已提前结束并保留已完成结果（%d/%d）。", SourceName(source), response.Completed, response.Budget))
+		warnings = append(warnings, i18n.Textf("输入源 %s 的 MICS抽样达到超时上限，已提前结束并保留已完成结果（%d/%d）。", "Source %s MICS sampling reached the timeout limit and stopped early, keeping completed results (%d/%d).", SourceName(source), response.Completed, response.Budget))
 	}
 
 	candidates := make([]probecore.MCISCandidate, 0, minInt(limit, len(response.Top)))
@@ -117,7 +117,7 @@ func RunMCISSearchCandidatesContextWithOptions(ctx context.Context, tokens []str
 		}
 	}
 
-	warnings = append(warnings, fmt.Sprintf("输入源 %s 的 MICS抽样结果将复用已有延迟与 COLO，跳过重复 TCP 测速。", SourceName(source)))
+	warnings = append(warnings, i18n.Textf("输入源 %s 的 MICS抽样结果将复用已有延迟与 COLO，跳过重复 TCP 测速。", "Source %s MICS sampling results will reuse existing latency and COLO, skipping duplicate TCP probing.", SourceName(source)))
 	return candidates, probecore.DedupeStrings(warnings), nil
 }
 
@@ -137,7 +137,7 @@ func BuildMCISEngineConfigForCIDRs(cfg probecore.ProbeConfig, limit int, cidrs [
 
 func BuildMCISEngineConfigForCIDRsWithColoPaths(cfg probecore.ProbeConfig, limit int, cidrs []string, coloPaths colodict.Paths) (mcisengine.Config, error) {
 	mcisCfg := buildMCISEngineConfigBase(cfg, limit, cidrs)
-	colos, err := colodict.ResolveConfiguredColos(coloPaths, cfg.TraceCFColo, "MICS抽样全局 COLO 筛选")
+	colos, err := colodict.ResolveConfiguredColos(coloPaths, cfg.TraceCFColo, i18n.Text("MICS抽样全局 COLO 筛选", "MICS global COLO filter"))
 	if err != nil {
 		return mcisengine.Config{}, err
 	}
@@ -305,7 +305,7 @@ func BuildMCISProbeConfig(cfg probecore.ProbeConfig) (mcisprobe.Config, []string
 	if probeCfg.SNI == "" {
 		probeCfg.SNI = "cf.xiu2.xyz"
 		probeCfg.HostHeader = probeCfg.SNI
-		warnings = append(warnings, "MICS抽样未能从测速 URL 解析 Host，已回退到默认 Host。")
+		warnings = append(warnings, i18n.Text("MICS抽样未能从测速 URL 解析 Host，已回退到默认 Host。", "MICS sampling could not parse Host from the speedtest URL; fell back to default Host."))
 	}
 
 	return probeCfg, warnings

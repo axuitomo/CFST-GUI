@@ -1,5 +1,6 @@
 // 无状态输入源分享口令编解码：结构瘦身（短元组 + 省略默认值）+ deflate-raw 压缩 + Base64URL。
 import type { ColoFilterMode, SourceConfig, SourceIPMode } from "../bridge/types";
+import { L } from "../i18n";
 import type { SourceGroupIPMode } from "./groups";
 
 const SHARE_PREFIX = "CFST1:";
@@ -89,7 +90,7 @@ async function compressDeflateRaw(raw: Uint8Array): Promise<Uint8Array | null> {
 
 async function decompressDeflateRaw(compressed: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined") {
-    throw new Error("当前运行环境不支持解压压缩口令。");
+    throw new Error(L("当前运行环境不支持解压压缩口令。", "Current runtime does not support decompressing compressed share tokens."));
   }
   const stream = new DecompressionStream("deflate-raw");
   const readPromise = new Response(stream.readable).arrayBuffer();
@@ -120,7 +121,7 @@ export async function encodeSourceShareToken(payload: SourceSharePayload): Promi
   }
 
   if (compactSources.length === 0) {
-    throw new Error("当前没有可分享的有效输入源。");
+    throw new Error(L("当前没有可分享的有效输入源。", "No valid sources available to share."));
   }
 
   const compactGroup: CompactGroupTuple = [SHARE_VERSION, groupModeCode, groupColoFilter, groupColoModeCode, groupName, compactSources];
@@ -135,22 +136,22 @@ export async function encodeSourceShareToken(payload: SourceSharePayload): Promi
 export async function decodeSourceShareToken(token: string): Promise<DecodedSourceSharePayload> {
   const trimmed = (token || "").trim();
   if (!trimmed.startsWith(SHARE_PREFIX)) {
-    throw new Error("无效的分享口令：缺少 CFST1: 前缀。");
+    throw new Error(L("无效的分享口令：缺少 CFST1: 前缀。", "Invalid share token: missing CFST1: prefix."));
   }
   const body = trimmed.slice(SHARE_PREFIX.length);
   if (body.length < 2) {
-    throw new Error("分享口令内容不完整。");
+    throw new Error(L("分享口令内容不完整。", "Incomplete share token."));
   }
   const modeFlag = body[0];
   const encoded = body.slice(1);
   if (modeFlag !== "z" && modeFlag !== "r") {
-    throw new Error("分享口令格式不受支持。");
+    throw new Error(L("分享口令格式不受支持。", "Unsupported share token format."));
   }
   const bytes = base64UrlToBytes(encoded);
   const plainBytes = modeFlag === "z" ? await decompressDeflateRaw(bytes) : bytes;
   const parsed = JSON.parse(new TextDecoder().decode(plainBytes)) as unknown;
   if (!Array.isArray(parsed) || parsed.length < 6 || parsed[0] !== SHARE_VERSION) {
-    throw new Error("分享口令版本或结构无效。");
+    throw new Error(L("分享口令版本或结构无效。", "Invalid share token version or structure."));
   }
   const ipMode: SourceIPMode = parsed[1] === 1 ? "mcis" : "traverse";
   const coloFilter = typeof parsed[2] === "string" ? parsed[2].trim() : "";
@@ -169,7 +170,7 @@ export async function decodeSourceShareToken(token: string): Promise<DecodedSour
     if (!target) {
       continue;
     }
-    const name = typeof entry[2] === "string" && entry[2].trim() ? entry[2].trim() : `导入源 ${index + 1}`;
+    const name = typeof entry[2] === "string" && entry[2].trim() ? entry[2].trim() : L(`导入源 ${index + 1}`, `Imported Source ${index + 1}`);
     const flags = typeof entry[3] === "number" ? entry[3] : 1;
     const enabled = (flags & 1) !== 0;
     const itemColoMode: ColoFilterMode = (flags & 2) !== 0 ? "deny" : "allow";
@@ -193,7 +194,7 @@ export async function decodeSourceShareToken(token: string): Promise<DecodedSour
     });
   }
   if (sources.length === 0) {
-    throw new Error("分享口令中不包含有效输入源。");
+    throw new Error(L("分享口令中不包含有效输入源。", "Share token contains no valid sources."));
   }
   return { coloFilter, coloFilterMode, groupName, ipMode, sources };
 }

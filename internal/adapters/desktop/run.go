@@ -1,9 +1,13 @@
 package desktop
 
-import "github.com/axuitomo/CFST-GUI/internal/adapters/host"
+import (
+	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
+)
 
 // Run starts the desktop GUI shell after enforcing removed-CLI and profiling guards.
 func Run(args []string, resources host.Resources) {
+	i18n.EnableSystemAutoDetection()
 	stopProfile := host.StartCPUProfileFromEnv()
 	defer stopProfile()
 

@@ -3,6 +3,7 @@
 import { ref, type Ref } from "vue";
 
 import { formatUTCOffsetLabel, formatTimestampWithUTCOffset } from "../lib/app/time";
+import { L } from "../lib/i18n";
 import { shouldRefreshProgress } from "../lib/probe/mobileProgressRefresh";
 import type { ProcessTraceEntry } from "../lib/app/types";
 import { asCount, asRecord, asString } from "../lib/app/valueCoerce";
@@ -70,10 +71,10 @@ export function useAppTrace(deps: AppTraceDeps) {
   }
 
   function updateDownloadSpeedTrace(ip: string, colo: string, ts: string, options?: { port?: number; speedMbS?: number | null }) {
-    const baseIp = ip || "当前 IP";
+    const baseIp = ip || L("当前 IP", "Current IP");
     const traceKey = `${DOWNLOAD_SPEED_TRACE_PREFIX}${baseIp}`;
     const target = options?.port && options.port > 0 ? formatAddressWithPort(baseIp, options.port) : baseIp;
-    const speedLabel = typeof options?.speedMbS === "number" && Number.isFinite(options.speedMbS) ? `${options.speedMbS.toFixed(2)} MB/s` : "正在测速中";
+    const speedLabel = typeof options?.speedMbS === "number" && Number.isFinite(options.speedMbS) ? `${options.speedMbS.toFixed(2)} MB/s` : L("正在测速中", "Testing...");
     const detail = `${target}${colo ? `#${colo}` : ""} ${speedLabel}`;
     const entries = processTrace.value;
     const existingIndex = entries.findIndex((entry) => entry.key === traceKey);
@@ -85,7 +86,7 @@ export function useAppTrace(deps: AppTraceDeps) {
         id: existing.id,
         key: traceKey,
         stage: "stage3_get",
-        title: "文件测速实时速度",
+        title: L("文件测速实时速度", "Live Download Speed"),
         tone: "running",
         ts,
       };
@@ -97,7 +98,7 @@ export function useAppTrace(deps: AppTraceDeps) {
       id: processTraceId,
       key: traceKey,
       stage: "stage3_get",
-      title: "文件测速实时速度",
+      title: L("文件测速实时速度", "Live Download Speed"),
       tone: "running",
       ts,
     });
@@ -141,9 +142,9 @@ export function useAppTrace(deps: AppTraceDeps) {
     }
 
     pushProcessTrace({
-      detail: warnings.join("；"),
+      detail: warnings.join(L("；", "; ")),
       stage: "warning",
-      title: "任务提示",
+      title: L("任务提示", "Task Notice"),
       tone: "warning",
       ts,
     });
@@ -167,14 +168,14 @@ export function useAppTrace(deps: AppTraceDeps) {
     const parts = [];
 
     if (duplicateCount > 0) {
-      parts.push(`重复 ${duplicateCount}`);
+      parts.push(L("重复 {count}", "Duplicate {count}", { count: duplicateCount }));
     }
 
     if (invalidCount > 0) {
-      parts.push(`非法 ${invalidCount}`);
+      parts.push(L("非法 {count}", "Invalid {count}", { count: invalidCount }));
     }
 
-    return parts.join("，");
+    return parts.join(L("，", ", "));
   }
 
   function formatAppTimestamp(value: string, options?: Parameters<typeof formatTimestampWithUTCOffset>[2]) {

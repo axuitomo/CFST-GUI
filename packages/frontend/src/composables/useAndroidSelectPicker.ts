@@ -3,6 +3,7 @@
 // 避免 WebView2 深色模式与高 DPI 下原生 <select> 弹出菜单样式割裂。
 import { reactive } from "vue";
 import { computeAndroidViewportState, shouldScrollFocusedControl, type AndroidViewportBaseline, type AndroidViewportState } from "../lib/app/androidViewport";
+import { L } from "../lib/i18n";
 import { closePopover, openPopover } from "./usePopoverLayer";
 
 export interface AndroidSelectOption {
@@ -21,7 +22,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   const androidSelectPicker = reactive({
     open: false,
     options: [] as AndroidSelectOption[],
-    title: "选择",
+    title: L("选择", "Select"),
     value: "",
   });
   const desktopSelectPicker = reactive({
@@ -29,7 +30,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     open: false,
     options: [] as AndroidSelectOption[],
     popoverId: DESKTOP_SELECT_POPOVER_ID,
-    title: "选择",
+    title: L("选择", "Select"),
     value: "",
   });
 
@@ -149,7 +150,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   function selectTitle(selectElement: HTMLSelectElement) {
     const labelElement = selectElement.closest("label") ?? selectElement.labels?.[0] ?? null;
     const labelText = labelElement?.querySelector(".ui-label")?.textContent || (labelElement && !labelElement.contains(selectElement) ? labelElement.textContent : "") || "";
-    return labelText.trim() || selectElement.getAttribute("aria-label") || selectElement.name || "选择";
+    return labelText.trim() || selectElement.getAttribute("aria-label") || selectElement.name || L("选择", "Select");
   }
 
   function closeAndroidSelectPicker() {

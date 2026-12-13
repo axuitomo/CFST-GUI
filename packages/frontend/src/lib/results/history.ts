@@ -3,6 +3,7 @@
 // 桌面/WebUI/Android 因此共用同一份;这里只保留展示逻辑与旧版 localStorage 的迁移读取。
 import { importResultHistory } from "../bridge";
 import type { CommandResult, ProbeResult, ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, ResultHistoryMergeResult, ResultHistoryRecord } from "../bridge";
+import { L } from "../i18n";
 import { coloCountryCode, countryName } from "./coloCountry";
 
 export type { ResultHistoryRecord };
@@ -26,6 +27,17 @@ export const RESULT_TIME_RANGE_OPTIONS: Array<{ label: string; value: ResultTime
   { label: "近 30 天", value: "30d" },
   { label: "全部 30 天", value: "all" },
 ];
+
+export function resultTimeRangeOptions(): Array<{ label: string; value: ResultTimeRange }> {
+  return [
+    { label: L("本次结果", "Current Run"), value: "current" },
+    { label: L("近 1 天", "Last 1 Day"), value: "1d" },
+    { label: L("近 7 天", "Last 7 Days"), value: "7d" },
+    { label: L("近 15 天", "Last 15 Days"), value: "15d" },
+    { label: L("近 30 天", "Last 30 Days"), value: "30d" },
+    { label: L("全部 30 天", "All 30 Days"), value: "all" },
+  ];
+}
 
 export interface ResultDisplayRow extends ProbeResult {
   /** 所选周期内同一去重键(IP 或 IP:Port)的测速次数。 */
@@ -284,7 +296,7 @@ function buildCountryOptions(rows: ResultDisplayRow[]): ResultCountryOption[] {
   return [...counts.entries()]
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
     .map(([code, count]) => ({
-      label: `${code === UNKNOWN_COUNTRY_FILTER ? "未知地区" : countryName(code)} (${count})`,
+      label: `${code === UNKNOWN_COUNTRY_FILTER ? L("未知地区", "Unknown") : countryName(code)} (${count})`,
       value: code,
     }));
 }

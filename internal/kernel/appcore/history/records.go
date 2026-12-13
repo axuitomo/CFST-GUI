@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -17,8 +18,11 @@ const (
 	MaxImportRecords = MaxRecords * 2
 	MaxFileBytes     = contracts.MaxTaskResultsBytes
 	SchemaVersion    = "cfst-gui-result-history-v1"
-	QuarantineHint   = "历史文件无法读取"
 )
+
+func QuarantineHint() string {
+	return i18n.Text("历史文件无法读取", "History file cannot be read")
+}
 
 type Record struct {
 	Address         string   `json:"address"`

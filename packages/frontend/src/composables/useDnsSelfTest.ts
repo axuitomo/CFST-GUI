@@ -4,6 +4,7 @@ import { runDnsSelfTest, testDoH, type DnsSelfTestProviderOption, type DnsSelfTe
 import { dnsProviderPlatformLabel } from "../lib/dns/providerForm";
 import type { DnsProviderForm, SettingsForm } from "../lib/config/settingsForm";
 import { asBoolean, asCount, asRecord, asString } from "../lib/app/valueCoerce";
+import { L } from "../lib/i18n";
 import type { ToastTone } from "../lib/app/types";
 import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../lib/config/snapshotBuild";
 
@@ -71,7 +72,7 @@ export function useDnsSelfTest(deps: DnsSelfTestDeps) {
     }
     const provider = enabledDNSProviders().find((entry) => entry.id === payload.providerId);
     if (!provider) {
-      showToast("请先在设置页添加并启用 DNS 推送平台", "error");
+      showToast(L("请先在设置页添加并启用 DNS 推送平台", "Please add and enable a DNS provider in Settings first"), "error");
       return;
     }
     const platformLabel = dnsProviderPlatformLabel(provider.provider);
@@ -91,30 +92,30 @@ export function useDnsSelfTest(deps: DnsSelfTestDeps) {
       pushWarningTrace(probeWarnings.value);
 
       if (!result.ok) {
-        const detail = result.message || `${platformLabel} 自检未通过。`;
+        const detail = result.message || L("{platform} 自检未通过。", "{platform} self-test failed.", { platform: platformLabel });
         setStatus({
           detail,
-          title: `${platformLabel} 自检失败`,
+          title: L("{platform} 自检失败", "{platform} Self-Test Failed", { platform: platformLabel }),
           tone: "failed",
         });
-        pushActivity(`${platformLabel} 自检失败`, detail);
-        showToast(`${platformLabel} 自检失败`, "error");
+        pushActivity(L("{platform} 自检失败", "{platform} Self-Test Failed", { platform: platformLabel }), detail);
+        showToast(L("{platform} 自检失败", "{platform} self-test failed", { platform: platformLabel }), "error");
         return;
       }
 
-      const detail = result.message || `${platformLabel} 自检通过。`;
+      const detail = result.message || L("{platform} 自检通过。", "{platform} self-test passed.", { platform: platformLabel });
       setStatus({
         detail,
-        title: normalized.skipped > 0 ? `${platformLabel} 自检部分通过` : `${platformLabel} 自检通过`,
+        title: normalized.skipped > 0 ? L("{platform} 自检部分通过", "{platform} Self-Test Partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} Self-Test Passed", { platform: platformLabel }),
         tone: "completed",
       });
-      pushActivity(normalized.skipped > 0 ? `${platformLabel} 自检部分通过` : `${platformLabel} 自检通过`, detail);
-      showToast(normalized.skipped > 0 ? `${platformLabel} 自检部分通过` : `${platformLabel} 自检通过`, "success");
+      pushActivity(normalized.skipped > 0 ? L("{platform} 自检部分通过", "{platform} Self-Test Partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} Self-Test Passed", { platform: platformLabel }), detail);
+      showToast(normalized.skipped > 0 ? L("{platform} 自检部分通过", "{platform} self-test partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} self-test passed", { platform: platformLabel }), "success");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "DNS 自检失败";
-      setStatus({ detail: message, title: `${platformLabel} 自检失败`, tone: "failed" });
-      pushActivity(`${platformLabel} 自检失败`, message);
-      showToast(`${platformLabel} 自检失败`, "error");
+      const message = error instanceof Error ? error.message : L("DNS 自检失败", "DNS self-test failed");
+      setStatus({ detail: message, title: L("{platform} 自检失败", "{platform} Self-Test Failed", { platform: platformLabel }), tone: "failed" });
+      pushActivity(L("{platform} 自检失败", "{platform} Self-Test Failed", { platform: platformLabel }), message);
+      showToast(L("{platform} 自检失败", "{platform} self-test failed", { platform: platformLabel }), "error");
     } finally {
       dnsSelfTesting.value = false;
     }
@@ -148,19 +149,19 @@ export function useDnsSelfTest(deps: DnsSelfTestDeps) {
       appendLog("bridge.doh_test", result);
       const warnings = (result.warnings || []).join(" ");
       dohTestResult.value = {
-        message: [result.message || (result.ok ? "DoH 可用。" : "DoH 测试失败。"), warnings].filter(Boolean).join(" "),
+        message: [result.message || (result.ok ? L("DoH 可用。", "DoH is reachable.") : L("DoH 测试失败。", "DoH test failed.")), warnings].filter(Boolean).join(" "),
         ok: result.ok,
       };
       if (!result.ok) {
-        setStatus({ detail: result.message || "DoH 端点没有返回有效答案。", title: "DoH 测试失败", tone: "failed" });
-        pushActivity("DoH 测试失败", result.message || "DoH 端点没有返回有效答案。");
-        showToast("DoH 测试失败", "error");
+        setStatus({ detail: result.message || L("DoH 端点没有返回有效答案。", "DoH endpoint returned no valid answers."), title: L("DoH 测试失败", "DoH Test Failed"), tone: "failed" });
+        pushActivity(L("DoH 测试失败", "DoH Test Failed"), result.message || L("DoH 端点没有返回有效答案。", "DoH endpoint returned no valid answers."));
+        showToast(L("DoH 测试失败", "DoH test failed"), "error");
         return;
       }
-      pushActivity("DoH 测试通过", result.message || "DoH 端点可用。");
-      showToast("DoH 测试通过", "info");
+      pushActivity(L("DoH 测试通过", "DoH Test Passed"), result.message || L("DoH 端点可用。", "DoH endpoint is reachable."));
+      showToast(L("DoH 测试通过", "DoH test passed"), "info");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "DoH 测试失败";
+      const message = error instanceof Error ? error.message : L("DoH 测试失败", "DoH test failed");
       dohTestResult.value = { message, ok: false };
       showToast(message, "error");
     } finally {

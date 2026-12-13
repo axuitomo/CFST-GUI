@@ -9,6 +9,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func NewService() *Service {
@@ -45,6 +46,9 @@ func NewService() *Service {
 		},
 	})
 	service.core.SetArchiveStorageStateProvider(func() any { return service.storageStatus() })
+	service.core.SetConfigSavedHook(func(snapshot map[string]any) {
+		i18n.ApplySnapshotLanguage(snapshot)
+	})
 	return service
 }
 
@@ -59,6 +63,7 @@ func (s *Service) SetEventSink(sink EventSink) {
 
 func (s *Service) Init(baseDir string) (resultJSON string) {
 	defer s.recoverServicePanic(&resultJSON, "init")
+	i18n.EnableSystemAutoDetection()
 	baseDir = strings.TrimSpace(baseDir)
 	if baseDir == "" {
 		baseDir = defaultBaseDir()
@@ -77,12 +82,15 @@ func (s *Service) Init(baseDir string) (resultJSON string) {
 		SourceProfilesFile: "source-profiles.json",
 	})
 	s.core.SetColoPaths(s.coloDictionaryPaths())
+	if loaded, err := s.core.LoadConfig(); err == nil {
+		i18n.ApplySnapshotLanguage(loaded.Snapshot)
+	}
 	s.core.StartRuntimeCleanup(context.Background())
 	s.core.StartColoDictionaryWarmup()
 	s.trace("init", map[string]any{"base_dir": baseDir, "config_path": s.configPath()})
 	return encodeCommand(appcore.NewCommandResult("MOBILE_INIT_OK", map[string]any{
 		"base_dir": baseDir, "config_path": s.configPath(),
-	}, "Android mobile API 已初始化。", true, nil, nil))
+	}, i18n.Text("Android mobile API 已初始化。", "Android mobile API initialized."), true, nil, nil))
 }
 
 func (s *Service) basePath() string {

@@ -2,19 +2,19 @@ package appcore
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const sourcePreviewTimeout = 12 * time.Second
 
 func (s *Service) inspectSource(request contracts.SourcePreviewRequest, fetch bool) CommandResult {
 	if !sources.HasSourceInput(request.Source) {
-		return NewCommandResult("SOURCE_INPUT_EMPTY", nil, "输入源缺少可读取的内容。", false, nil, nil)
+		return NewCommandResult("SOURCE_INPUT_EMPTY", nil, i18n.Text("输入源缺少可读取的内容。", "Source has no readable input."), false, nil, nil)
 	}
 
 	s.mu.RLock()
@@ -38,7 +38,7 @@ func (s *Service) inspectSource(request contracts.SourcePreviewRequest, fetch bo
 	persist := fetch || request.PersistState
 	if persist {
 		if err := s.PersistSourceStatuses([]contracts.SourceStatus{result.Status}); err != nil {
-			warnings = append(warnings, fmt.Sprintf("更新输入源状态失败：%v", err))
+			warnings = append(warnings, i18n.Textf("更新输入源状态失败：%v", "Failed to update source statuses: %v", err))
 		}
 	}
 
@@ -50,9 +50,9 @@ func (s *Service) inspectSource(request contracts.SourcePreviewRequest, fetch bo
 	if len(previewEntries) > previewLimit {
 		previewEntries = previewEntries[:previewLimit]
 	}
-	action := "预览"
+	action := i18n.Text("预览", "Preview")
 	if persist {
-		action = "抓取"
+		action = i18n.Text("抓取", "Fetch")
 	}
 
 	return NewCommandResult("SOURCE_PREVIEW_READY", map[string]any{
@@ -66,5 +66,5 @@ func (s *Service) inspectSource(request contracts.SourcePreviewRequest, fetch bo
 			"name":          sources.SourceName(request.Source),
 			"total_count":   len(result.Entries),
 		},
-	}, fmt.Sprintf("%s已完成，可预览 %d 条候选。", action, len(previewEntries)), true, nil, warnings)
+	}, i18n.Textf("%s已完成，可预览 %d 条候选。", "%s completed; %d candidate(s) ready to preview.", action, len(previewEntries)), true, nil, warnings)
 }

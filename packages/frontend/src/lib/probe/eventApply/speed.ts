@@ -1,5 +1,6 @@
 // 测速与边缘拒绝事件处理器（stage3 采样、403/1034 观察）。
 import { asBoolean, asCount, asNumber, asString } from "../../app/valueCoerce";
+import { L } from "../../i18n";
 import { downloadSpeedRowTtlMs, upsertDownloadSpeedRow } from "../../results/downloadSpeedRows";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
@@ -11,7 +12,7 @@ export function handleSpeed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps): 
   finishTaskAction("resume");
   taskSessionState.value = "active_runtime";
   task.stage = asString(event.payload.stage) || "stage3_get";
-  const ip = asString(event.payload.ip).trim() || "当前 IP";
+  const ip = asString(event.payload.ip).trim() || L("当前 IP", "Current IP");
   const currentSpeed = asNumber(event.payload.current_speed_mb_s, 0);
   const averageSpeed = asNumber(event.payload.average_speed_mb_s, 0);
   const currentReadyValue = event.payload.current_ready ?? event.payload.currentReady;
@@ -90,9 +91,9 @@ export function handleEdgeRejected(ctx: ProbeEventContext, deps: ProbeEventApply
     const note = asString(item.note).trim() || "403";
     const rejectedIp = asString(item.ip).trim();
     pushProcessTrace({
-      detail: asString(item.message).trim() || `${rejectedIp || "当前 IP"} 被边缘拒绝（${note}）。`,
+      detail: asString(item.message).trim() || L(`{ip} 被边缘拒绝（{note}）。`, `{ip} rejected by edge ({note}).`, { ip: rejectedIp || L("当前 IP", "Current IP"), note }),
       stage: asString(item.stage).trim() || "stage3_get",
-      title: note === "1034" ? "边缘 IP 受限 1034" : "HTTP 403 拒绝",
+      title: note === "1034" ? L("边缘 IP 受限 1034", "Edge IP Restricted (1034)") : L("HTTP 403 拒绝", "HTTP 403 Rejected"),
       tone: "warning",
       ts: event.ts,
     });
@@ -111,9 +112,13 @@ export function handleUrlRotated(ctx: ProbeEventContext, deps: ProbeEventApplyDe
     }
   }
   pushProcessTrace({
-    detail: asString(event.payload.message).trim() || (fromURL && toURL ? `文件测速遇到 429 限流，测速地址已从 ${fromURL} 轮换为 ${toURL}。` : `文件测速遇到 429 限流，已轮换测速地址为 ${toURL || "下一个地址"}。`),
+    detail:
+      asString(event.payload.message).trim() ||
+      (fromURL && toURL
+        ? L(`文件测速遇到 429 限流，测速地址已从 ${fromURL} 轮换为 ${toURL}。`, `Download test hit 429 rate limit; rotated URL from ${fromURL} to ${toURL}.`)
+        : L(`文件测速遇到 429 限流，已轮换测速地址为 ${toURL || "下一个地址"}。`, `Download test hit 429 rate limit; rotated URL to ${toURL || "next URL"}.`)),
     stage: asString(event.payload.stage).trim() || "stage3_get",
-    title: "测速地址轮换",
+    title: L("测速地址轮换", "Download URL Rotated"),
     tone: "warning",
     ts: event.ts,
   });

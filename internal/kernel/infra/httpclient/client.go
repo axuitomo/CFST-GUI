@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
 	"golang.org/x/net/http/httpproxy"
@@ -548,7 +548,7 @@ func resolveH3UDPAddr(ctx context.Context, target string, opts Options) (*net.UD
 		return nil, err
 	}
 	if opts.BlockLinkLocal && IsDisallowedEndpointHost(host) {
-		return nil, fmt.Errorf("拒绝访问受限或链路本地地址：%s", host)
+		return nil, errors.New(i18n.Textf("拒绝访问受限或链路本地地址：%s", "Access to restricted or link-local address rejected: %s", host))
 	}
 	port, err := net.LookupPort("udp", portStr)
 	if err != nil {
@@ -558,7 +558,7 @@ func resolveH3UDPAddr(ctx context.Context, target string, opts Options) (*net.UD
 		unmapped := parsed.WithZone("").Unmap()
 		ip := net.IP(unmapped.AsSlice())
 		if opts.BlockLinkLocal && IsDisallowedEndpointIP(ip) {
-			return nil, fmt.Errorf("拒绝访问受限或链路本地地址：%s", host)
+			return nil, errors.New(i18n.Textf("拒绝访问受限或链路本地地址：%s", "Access to restricted or link-local address rejected: %s", host))
 		}
 		return &net.UDPAddr{IP: ip, Port: port, Zone: parsed.Zone()}, nil
 	}
@@ -575,7 +575,7 @@ func resolveH3UDPAddr(ctx context.Context, target string, opts Options) (*net.UD
 	}
 	for _, addr := range addrs {
 		if opts.BlockLinkLocal && IsDisallowedEndpointIP(addr.IP) {
-			return nil, fmt.Errorf("拒绝访问受限或链路本地地址：%s", addr.IP.String())
+			return nil, errors.New(i18n.Textf("拒绝访问受限或链路本地地址：%s", "Access to restricted or link-local address rejected: %s", addr.IP.String()))
 		}
 	}
 	return &net.UDPAddr{IP: addrs[0].IP, Port: port, Zone: addrs[0].Zone}, nil

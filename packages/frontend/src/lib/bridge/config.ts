@@ -16,6 +16,6 @@ export {
   MAX_SOURCE_POOL_LIMIT,
   MIN_PROBE_PING_TIMES,
 } from "./config/defaults";
-export { isMaskedTokenValue, normalizeColoFilterMode, normalizeFileTestURL, normalizeFileTestURLList, normalizeSourceColoFilterPhase, normalizeTraceColoMode } from "./config/scalars";
+export { isMaskedTokenValue, normalizeColoFilterMode, normalizeFileTestURL, normalizeFileTestURLList, normalizeLanguageMode, normalizeSourceColoFilterPhase, normalizeTraceColoMode } from "./config/scalars";
 export { normalizeSourceConfig, normalizeSourceProfileStore } from "./config/sources";
 export { normalizeConfigSnapshot, normalizeSourceProfileUpdatePayload } from "./config/snapshot";

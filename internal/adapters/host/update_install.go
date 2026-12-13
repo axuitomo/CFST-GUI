@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func startInstallStrategy(mode, downloadedPath string) (string, error) {
@@ -26,7 +28,7 @@ func startInstallStrategy(mode, downloadedPath string) (string, error) {
 	case "docker_compose":
 		return "manual", nil
 	case "android_apk":
-		return "manual", errors.New("Android APK 安装必须由 Android 原生插件触发")
+		return "manual", errors.New(i18n.Text("Android APK 安装必须由 Android 原生插件触发", "Android APK installation must be triggered by the Android native plugin"))
 	default:
 		return "manual", OpenPathDetached(downloadedPath)
 	}

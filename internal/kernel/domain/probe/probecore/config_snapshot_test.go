@@ -58,6 +58,9 @@ func TestDefaultConfigSnapshotPlatformOptions(t *testing.T) {
 		t.Fatalf("desktop scheduler config_source = %#v, want %q", got, DefaultSchedulerConfigSource)
 	}
 	desktopUI := testConfigMap(t, desktop["ui"])
+	if got := desktopUI["language"]; got != DefaultLanguageMode {
+		t.Fatalf("desktop language = %#v, want %q", got, DefaultLanguageMode)
+	}
 	if got := desktopUI["theme_mode"]; got != DefaultThemeMode {
 		t.Fatalf("desktop theme_mode = %#v, want %q", got, DefaultThemeMode)
 	}
@@ -75,6 +78,9 @@ func TestDefaultConfigSnapshotPlatformOptions(t *testing.T) {
 		t.Fatalf("mobile default unexpectedly contains scheduler config_source")
 	}
 	mobileUI := testConfigMap(t, mobile["ui"])
+	if got := mobileUI["language"]; got != DefaultLanguageMode {
+		t.Fatalf("mobile language = %#v, want %q", got, DefaultLanguageMode)
+	}
 	if _, ok := mobileUI["theme_mode"]; ok {
 		t.Fatalf("mobile default unexpectedly contains theme_mode")
 	}

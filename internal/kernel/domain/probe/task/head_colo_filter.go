@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type SourceColoFilter struct {
@@ -182,7 +183,7 @@ func (e *Engine) lookupColoFromDictionary(ip *net.IPAddr) string {
 		e.debugEvent("stage.detail", map[string]any{
 			"error":   err.Error(),
 			"ip":      ip.String(),
-			"message": "COLO 词典兜底不可用。",
+			"message": i18n.Text("COLO 词典兜底不可用。", "COLO dictionary fallback unavailable."),
 			"reason":  "colo_dictionary_unavailable",
 			"stage":   "stage2_trace",
 			"trace": map[string]any{

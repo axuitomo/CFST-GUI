@@ -3,6 +3,8 @@ package appcore
 import (
 	"strings"
 	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type DraftSaveRequest struct {
@@ -79,7 +81,7 @@ func (s *Service) invokeDraft(command, payloadJSON string) CommandResult {
 		if _, err := decodeCommandPayload[struct{}](payloadJSON); err != nil {
 			return NewCommandResult("COMMAND_PAYLOAD_INVALID", nil, err.Error(), false, nil, nil)
 		}
-		return NewCommandResult("DRAFT_READY", s.DraftStatus().Payload(), "草稿状态已读取。", true, nil, nil)
+		return NewCommandResult("DRAFT_READY", s.DraftStatus().Payload(), i18n.Text("草稿状态已读取。", "Draft status loaded."), true, nil, nil)
 	case "draft.save":
 		request, err := decodeCommandPayload[DraftSaveRequest](payloadJSON)
 		if err != nil {
@@ -87,12 +89,12 @@ func (s *Service) invokeDraft(command, payloadJSON string) CommandResult {
 		}
 		snapshot := request.Snapshot()
 		if len(snapshot) == 0 {
-			return NewCommandResult("DRAFT_INVALID", nil, "缺少 config_snapshot。", false, nil, nil)
+			return NewCommandResult("DRAFT_INVALID", nil, i18n.Text("缺少 config_snapshot。", "Missing config_snapshot."), false, nil, nil)
 		}
 		if _, err := s.SaveDraft(snapshot); err != nil {
 			return NewCommandResult("DRAFT_WRITE_FAILED", nil, err.Error(), false, nil, nil)
 		}
-		return NewCommandResult("DRAFT_SAVE_OK", s.DraftStatus().Payload(), "草稿已保存。", true, nil, nil)
+		return NewCommandResult("DRAFT_SAVE_OK", s.DraftStatus().Payload(), i18n.Text("草稿已保存。", "Draft saved."), true, nil, nil)
 	case "draft.discard":
 		if _, err := decodeCommandPayload[struct{}](payloadJSON); err != nil {
 			return NewCommandResult("COMMAND_PAYLOAD_INVALID", nil, err.Error(), false, nil, nil)
@@ -100,8 +102,8 @@ func (s *Service) invokeDraft(command, payloadJSON string) CommandResult {
 		if err := s.DiscardDraft(); err != nil {
 			return NewCommandResult("DRAFT_DISCARD_FAILED", s.DraftStatus().Payload(), err.Error(), false, nil, nil)
 		}
-		return NewCommandResult("DRAFT_DISCARDED", s.DraftStatus().Payload(), "草稿已丢弃。", true, nil, nil)
+		return NewCommandResult("DRAFT_DISCARDED", s.DraftStatus().Payload(), i18n.Text("草稿已丢弃。", "Draft discarded."), true, nil, nil)
 	default:
-		return NewCommandResult("COMMAND_UNKNOWN", nil, "unknown command: "+strings.TrimSpace(command), false, nil, nil)
+		return NewCommandResult("COMMAND_UNKNOWN", nil, i18n.Textf("未知命令：%s", "unknown command: %s", strings.TrimSpace(command)), false, nil, nil)
 	}
 }

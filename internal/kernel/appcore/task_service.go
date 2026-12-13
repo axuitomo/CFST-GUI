@@ -12,6 +12,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/probe"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/taskstate"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 // ProbeControlRequest is the transport-independent request for probe lifecycle
@@ -41,7 +42,7 @@ func (s *Service) acquireRuntimeProbeSlot(taskID string) (context.Context, bool,
 func (s *Service) runProbeWithRunner(taskID string, runner ProbeRunner) (result any, err error) {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
-		return nil, NewProbeTaskError("PROBE_TASK_ID_REQUIRED", "task id is required")
+		return nil, NewProbeTaskError("PROBE_TASK_ID_REQUIRED", i18n.Text("需要 task_id", "task id is required"))
 	}
 	ctx, ok, current := s.acquireRuntimeProbeSlot(taskID)
 	if !ok {
@@ -52,7 +53,7 @@ func (s *Service) runProbeWithRunner(taskID string, runner ProbeRunner) (result 
 	defer s.runtime.Clear(taskID)
 	_ = s.writeTaskSnapshot(taskstate.BuildAcceptedTaskSnapshot(taskID, s.now()))
 	if runner == nil {
-		return nil, NewProbeTaskError("PROBE_RUNNER_REQUIRED", "probe runner is required")
+		return nil, NewProbeTaskError("PROBE_RUNNER_REQUIRED", i18n.Text("缺少探测执行器", "probe runner is required"))
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -65,11 +66,11 @@ func (s *Service) runProbeWithRunner(taskID string, runner ProbeRunner) (result 
 func (s *Service) startProbeWithRunner(taskID string, runner ProbeRunner) CommandResult {
 	taskID = strings.TrimSpace(taskID)
 	if taskID == "" {
-		return NewCommandResult("PROBE_TASK_ID_REQUIRED", nil, "task id is required", false, nil, nil)
+		return NewCommandResult("PROBE_TASK_ID_REQUIRED", nil, i18n.Text("需要 task_id", "task id is required"), false, nil, nil)
 	}
 	ctx, ok, current := s.acquireRuntimeProbeSlot(taskID)
 	if !ok {
-		return NewCommandResult("PROBE_ALREADY_RUNNING", nil, "probe task already running", false, stringPtr(current), nil)
+		return NewCommandResult("PROBE_ALREADY_RUNNING", nil, i18n.Text("已有测速任务正在运行", "probe task already running"), false, stringPtr(current), nil)
 	}
 	s.resetProbeEventState(taskID)
 	_ = s.writeTaskSnapshot(taskstate.BuildAcceptedTaskSnapshot(taskID, s.now()))
@@ -78,7 +79,7 @@ func (s *Service) startProbeWithRunner(taskID string, runner ProbeRunner) Comman
 		defer s.runtime.Clear(taskID)
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				payload := map[string]any{"message": "probe runner panic", "recoverable": false}
+				payload := map[string]any{"message": i18n.Text("探测执行器异常退出", "probe runner panic"), "recoverable": false}
 				if value, ok := recovered.(error); ok {
 					payload["error"] = value.Error()
 				} else {
@@ -88,7 +89,7 @@ func (s *Service) startProbeWithRunner(taskID string, runner ProbeRunner) Comman
 			}
 		}()
 		if runner == nil {
-			payload := map[string]any{"message": "probe runner is required", "recoverable": false}
+			payload := map[string]any{"message": i18n.Text("缺少探测执行器", "probe runner is required"), "recoverable": false}
 			_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.failed", TaskID: taskID, Payload: payload})
 			return
 		}
@@ -102,7 +103,7 @@ func (s *Service) startProbeWithRunner(taskID string, runner ProbeRunner) Comman
 		"export_path":     "",
 		"source_statuses": []contracts.SourceStatus{},
 		"task_id":         taskID,
-	}, "probe task accepted", true, stringPtr(taskID), nil)
+	}, i18n.Text("测速任务已接收", "probe task accepted"), true, stringPtr(taskID), nil)
 }
 
 type ProbeTaskError struct {
@@ -240,11 +241,11 @@ func (s *Service) PauseProbe(request ProbeControlRequest) CommandResult {
 	transition := s.runtime.Pause(strings.TrimSpace(request.TaskID))
 	taskID := transition.TaskID
 	if transition.Unavailable {
-		return NewCommandResult("PROBE_PAUSE_UNAVAILABLE", nil, "no pausable probe task is running", false, stringPtr(taskID), nil)
+		return NewCommandResult("PROBE_PAUSE_UNAVAILABLE", nil, i18n.Text("没有可暂停的测速任务", "no pausable probe task is running"), false, stringPtr(taskID), nil)
 	}
-	payload := map[string]any{"reason": "暂停请求", "recoverable": true}
+	payload := map[string]any{"reason": i18n.Text("暂停请求", "Pause requested"), "recoverable": true}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cooling", TaskID: taskID, Payload: payload})
-	return NewCommandResult("PROBE_PAUSE_REQUESTED", nil, "probe pause requested", true, stringPtr(taskID), nil)
+	return NewCommandResult("PROBE_PAUSE_REQUESTED", nil, i18n.Text("已请求暂停测速", "probe pause requested"), true, stringPtr(taskID), nil)
 }
 
 func (s *Service) CancelProbe(request ProbeControlRequest) CommandResult {
@@ -253,28 +254,28 @@ func (s *Service) CancelProbe(request ProbeControlRequest) CommandResult {
 	if transition.Unavailable {
 		state := s.runtime.State()
 		if state.CurrentTaskID == "" && taskID != "" && s.runtime.QueueCancel(taskID) {
-			return NewCommandResult("PROBE_CANCEL_REQUESTED", nil, "probe cancel queued", true, stringPtr(taskID), nil)
+			return NewCommandResult("PROBE_CANCEL_REQUESTED", nil, i18n.Text("已排队等待终止测速", "probe cancel queued"), true, stringPtr(taskID), nil)
 		}
-		return NewCommandResult("PROBE_CANCEL_UNAVAILABLE", nil, "no cancellable probe task is running", false, stringPtr(taskID), nil)
+		return NewCommandResult("PROBE_CANCEL_UNAVAILABLE", nil, i18n.Text("没有可终止的测速任务", "no cancellable probe task is running"), false, stringPtr(taskID), nil)
 	}
-	payload := map[string]any{"reason": "取消请求", "recoverable": false}
+	payload := map[string]any{"reason": i18n.Text("取消请求", "Stop requested"), "recoverable": false}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cooling", TaskID: taskID, Payload: payload})
 	if transition.WasPaused {
 		s.mu.RLock()
 		timeout := s.options.CancelTimeout
 		s.mu.RUnlock()
 		if !s.runtime.WaitStopped(taskID, timeout) {
-			return NewCommandResult("PROBE_CANCEL_PENDING", nil, "probe cancellation is pending", false, stringPtr(taskID), nil)
+			return NewCommandResult("PROBE_CANCEL_PENDING", nil, i18n.Text("测速终止正在处理中", "probe cancellation is pending"), false, stringPtr(taskID), nil)
 		}
 	}
-	return NewCommandResult("PROBE_CANCEL_REQUESTED", nil, "probe cancellation requested", true, stringPtr(taskID), nil)
+	return NewCommandResult("PROBE_CANCEL_REQUESTED", nil, i18n.Text("已请求终止测速", "probe cancellation requested"), true, stringPtr(taskID), nil)
 }
 
 func (s *Service) ResumeProbe(request ProbeControlRequest) CommandResult {
 	transition := s.runtime.Resume(strings.TrimSpace(request.TaskID))
 	taskID := transition.TaskID
 	if transition.Unavailable {
-		return NewCommandResult("PROBE_RESUME_UNAVAILABLE", nil, "no paused probe task is available", false, stringPtr(taskID), nil)
+		return NewCommandResult("PROBE_RESUME_UNAVAILABLE", nil, i18n.Text("没有可恢复的暂停任务", "no paused probe task is available"), false, stringPtr(taskID), nil)
 	}
 	snapshot, ok, _ := s.taskStoreSnapshot(taskID)
 	if !ok || strings.TrimSpace(snapshot.TaskID) == "" {
@@ -292,9 +293,9 @@ func (s *Service) ResumeProbe(request ProbeControlRequest) CommandResult {
 		}
 	}
 	_ = s.writeTaskSnapshot(snapshot)
-	payload := map[string]any{"message": "probe resumed", "current_stage": snapshot.CurrentStage, "stage": snapshot.CurrentStage}
+	payload := map[string]any{"message": i18n.Text("测速任务已恢复。", "Probe task resumed."), "current_stage": snapshot.CurrentStage, "stage": snapshot.CurrentStage}
 	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.resumed", TaskID: taskID, Payload: payload})
-	return NewCommandResult("PROBE_RESUME_REQUESTED", nil, "probe resume requested", true, stringPtr(taskID), nil)
+	return NewCommandResult("PROBE_RESUME_REQUESTED", nil, i18n.Text("已请求恢复测速", "probe resume requested"), true, stringPtr(taskID), nil)
 }
 
 func (s *Service) GetTask(request TaskQueryRequest) CommandResult {
@@ -312,9 +313,9 @@ func (s *Service) GetTask(request TaskQueryRequest) CommandResult {
 		return NewCommandResult("TASK_SNAPSHOT_LOAD_FAILED", nil, err.Error(), false, stringPtr(taskID), nil)
 	}
 	if !ok {
-		return NewCommandResult("TASK_NOT_FOUND", nil, "task not found", false, stringPtr(taskID), nil)
+		return NewCommandResult("TASK_NOT_FOUND", nil, i18n.Text("未找到任务", "task not found"), false, stringPtr(taskID), nil)
 	}
-	return NewCommandResult("TASK_SNAPSHOT", snapshot, "task snapshot loaded", true, stringPtr(taskID), nil)
+	return NewCommandResult("TASK_SNAPSHOT", snapshot, i18n.Text("已读取任务快照", "task snapshot loaded"), true, stringPtr(taskID), nil)
 }
 
 func (s *Service) ListTasks(request TaskQueryRequest) CommandResult {
@@ -329,7 +330,7 @@ func (s *Service) ListTasks(request TaskQueryRequest) CommandResult {
 	store := s.taskStore
 	s.mu.RUnlock()
 	if store == nil {
-		return NewCommandResult("TASK_SNAPSHOT_LIST", map[string]any{"count": 0, "items": []TaskSnapshot{}}, "task history loaded", true, nil, nil)
+		return NewCommandResult("TASK_SNAPSHOT_LIST", map[string]any{"count": 0, "items": []TaskSnapshot{}}, i18n.Text("已读取任务历史", "task history loaded"), true, nil, nil)
 	}
 	candidates, err := store.ListSnapshots(limit)
 	if err != nil {
@@ -349,7 +350,7 @@ func (s *Service) ListTasks(request TaskQueryRequest) CommandResult {
 	if len(items) > limit {
 		items = items[:limit]
 	}
-	return NewCommandResult("TASK_SNAPSHOT_LIST", map[string]any{"count": len(items), "items": items}, "task history loaded", true, nil, nil)
+	return NewCommandResult("TASK_SNAPSHOT_LIST", map[string]any{"count": len(items), "items": items}, i18n.Text("已读取任务历史", "task history loaded"), true, nil, nil)
 }
 
 func (s *Service) ListTaskResults(taskID string) ([]contracts.ProbeResultRow, error) {
@@ -455,7 +456,7 @@ func (s *Service) InvokeTaskResults(payloadJSON string) CommandResult {
 		"source_kind": page.SourceKind,
 		"source_path": page.SourcePath,
 		"total_count": page.TotalCount,
-	}, "已从结果文件读取当前结果。", true, stringPtr(taskID), nil)
+	}, i18n.Text("已从结果文件读取当前结果。", "Loaded current results from result file."), true, stringPtr(taskID), nil)
 }
 
 func (s *Service) PersistProbeResults(taskID string, rows []probecore.ProbeRow) error {

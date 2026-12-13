@@ -3,7 +3,6 @@ package colodict
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/netip"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/github/githubdownload"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -242,7 +242,11 @@ func Process(options UpdateOptions) (UpdateResult, error) {
 	raw, err := os.ReadFile(options.Paths.Geofeed)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return UpdateResult{}, fmt.Errorf("GEOFEED 文件不存在：%s，请先更新词典", options.Paths.Geofeed)
+			return UpdateResult{}, errors.New(i18n.Textf(
+				"GEOFEED 文件不存在：%s，请先更新词典",
+				"GEOFEED file does not exist: %s. Please update the dictionary first.",
+				options.Paths.Geofeed,
+			))
 		}
 		return UpdateResult{}, err
 	}
@@ -253,7 +257,10 @@ func Process(options UpdateOptions) (UpdateResult, error) {
 
 	coloEntries, unmatched, warnings := buildColoEntriesFromLocalSources(entries, options.Paths)
 	if len(coloEntries) == 0 {
-		return UpdateResult{}, errors.New("GEOFEED 未能映射出任何 COLO 记录")
+		return UpdateResult{}, errors.New(i18n.Text(
+			"GEOFEED 未能映射出任何 COLO 记录",
+			"GEOFEED did not map to any COLO records.",
+		))
 	}
 	coloIPv4Entries, coloIPv6Entries := splitColoEntriesByAddressFamily(coloEntries)
 	if err := writeColoEntries(options.Paths.Colo, coloEntries); err != nil {

@@ -1,5 +1,6 @@
 <script setup vapor lang="ts">
-import { REGION_CODE_PRESETS } from "../../lib/results/regionPresets";
+import { L } from "../../lib/i18n";
+import { regionCodePresets } from "../../lib/results/regionPresets";
 
 const emit = defineEmits<{
   (event: "select", codes: readonly string[]): void;
@@ -7,8 +8,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="预置地区码">
-    <button v-for="preset in REGION_CODE_PRESETS" :key="preset.label" type="button" class="ui-region-chip" :title="preset.codes.join(', ')" @click="emit('select', preset.codes)">+ {{ preset.label }}</button>
+  <div class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="L('预置地区码', 'Region presets')">
+    <button v-for="preset in regionCodePresets()" :key="preset.label" type="button" class="ui-region-chip" :title="preset.codes.join(', ')" @click="emit('select', preset.codes)">+ {{ preset.label }}</button>
   </div>
 </template>
 

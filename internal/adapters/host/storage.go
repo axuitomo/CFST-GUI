@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -175,7 +176,7 @@ func resolveStorageState() storageStatus {
 	}
 	health := checkStorageHealthForPath(currentDir, false)
 	if legacyMigrationError != "" {
-		health.Message = "旧储存目录迁移失败：" + legacyMigrationError
+		health.Message = i18n.Text("旧储存目录迁移失败：", "Legacy storage migration failed: ") + legacyMigrationError
 	}
 	return storageStatus{
 		BootstrapPath:                   bootstrapPath,
@@ -279,7 +280,7 @@ func checkStorageHealthForPath(path string, portable bool) storageHealth {
 		PortableMode: portable,
 	}
 	if path == "" {
-		health.Message = "应用数据目录为空。"
+		health.Message = i18n.Text("应用数据目录为空。", "Application data directory is empty.")
 		return health
 	}
 	info, statErr := os.Stat(path)
@@ -294,7 +295,7 @@ func checkStorageHealthForPath(path string, portable bool) storageHealth {
 		return health
 	}
 	if !health.IsDir {
-		health.Message = "目标路径不是目录。"
+		health.Message = i18n.Text("目标路径不是目录。", "Target path is not a directory.")
 		return health
 	}
 	if err := os.MkdirAll(path, 0o755); err != nil {
@@ -309,7 +310,7 @@ func checkStorageHealthForPath(path string, portable bool) storageHealth {
 	_ = os.Remove(probePath)
 	health.Exists = true
 	health.Writable = true
-	health.Message = "应用数据目录可用。"
+	health.Message = i18n.Text("应用数据目录可用。", "Application data directory is ready.")
 	if free, ok := storageFreeBytes(path); ok {
 		health.FreeBytes = free
 	}

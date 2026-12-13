@@ -1,6 +1,10 @@
 package utils
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
+)
 
 // COLO（Cloudflare 机场码）到国家/地区中文名。与前端 frontend/src/lib/coloCountry.ts
 // 的 COLO_COUNTRY_CODES + COUNTRY_NAMES 是同一份口径，改一处要同步另一处。
@@ -197,9 +201,91 @@ var coloCountryNames = map[string]string{
 	"ZRH": "瑞士",
 }
 
-// ColoCountryName 返回地区码对应的国家/地区中文名；未知或空地区码返回 N/A。
+var countryNamesEN = map[string]string{
+	"阿联酋":    "UAE",
+	"阿根廷":    "Argentina",
+	"奥地利":    "Austria",
+	"澳大利亚":   "Australia",
+	"孟加拉国":   "Bangladesh",
+	"比利时":    "Belgium",
+	"保加利亚":   "Bulgaria",
+	"巴西":     "Brazil",
+	"加拿大":    "Canada",
+	"瑞士":     "Switzerland",
+	"智利":     "Chile",
+	"中国":     "China",
+	"哥伦比亚":   "Colombia",
+	"哥斯达黎加":  "Costa Rica",
+	"库拉索":    "Curacao",
+	"塞浦路斯":   "Cyprus",
+	"捷克":     "Czechia",
+	"德国":     "Germany",
+	"厄瓜多尔":   "Ecuador",
+	"埃及":     "Egypt",
+	"西班牙":    "Spain",
+	"芬兰":     "Finland",
+	"法国":     "France",
+	"英国":     "UK",
+	"希腊":     "Greece",
+	"危地马拉":   "Guatemala",
+	"中国香港":   "Hong Kong",
+	"克罗地亚":   "Croatia",
+	"匈牙利":    "Hungary",
+	"印度尼西亚":  "Indonesia",
+	"爱尔兰":    "Ireland",
+	"以色列":    "Israel",
+	"印度":     "India",
+	"冰岛":     "Iceland",
+	"意大利":    "Italy",
+	"日本":     "Japan",
+	"肯尼亚":    "Kenya",
+	"韩国":     "South Korea",
+	"黎巴嫩":    "Lebanon",
+	"卢森堡":    "Luxembourg",
+	"摩洛哥":    "Morocco",
+	"缅甸":     "Myanmar",
+	"中国澳门":   "Macau",
+	"墨西哥":    "Mexico",
+	"马来西亚":   "Malaysia",
+	"尼日利亚":   "Nigeria",
+	"荷兰":     "Netherlands",
+	"挪威":     "Norway",
+	"尼泊尔":    "Nepal",
+	"新西兰":    "New Zealand",
+	"巴拿马":    "Panama",
+	"秘鲁":     "Peru",
+	"菲律宾":    "Philippines",
+	"巴基斯坦":   "Pakistan",
+	"波兰":     "Poland",
+	"波多黎各":   "Puerto Rico",
+	"葡萄牙":    "Portugal",
+	"卡塔尔":    "Qatar",
+	"罗马尼亚":   "Romania",
+	"塞尔维亚":   "Serbia",
+	"俄罗斯":    "Russia",
+	"沙特阿拉伯":  "Saudi Arabia",
+	"瑞典":     "Sweden",
+	"新加坡":    "Singapore",
+	"泰国":     "Thailand",
+	"土耳其":    "Turkey",
+	"中国台湾":   "Taiwan",
+	"乌克兰":    "Ukraine",
+	"美国":     "United States",
+	"乌拉圭":    "Uruguay",
+	"乌兹别克斯坦": "Uzbekistan",
+	"越南":     "Vietnam",
+	"南非":     "South Africa",
+	"津巴布韦":   "Zimbabwe",
+}
+
+// ColoCountryName 返回地区码对应的国家/地区名称；未知或空地区码返回 N/A。
 func ColoCountryName(colo string) string {
 	if name := coloCountryNames[strings.ToUpper(strings.TrimSpace(colo))]; name != "" {
+		if i18n.IsEnglish() {
+			if en := countryNamesEN[name]; en != "" {
+				return en
+			}
+		}
 		return name
 	}
 	return "N/A"

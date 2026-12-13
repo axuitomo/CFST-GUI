@@ -7,6 +7,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/alidnscore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var aliyunDNSProviderModule = dnsProviderModule{
@@ -53,13 +54,13 @@ var aliyunDNSProviderModule = dnsProviderModule{
 
 func aliyunConfigProblem(provider DNSProviderConfig) string {
 	if provider.APIKey == "" || dns.IsMaskedSecret(provider.APIKey) {
-		return "缺少完整阿里云 AccessKey ID"
+		return i18n.Text("缺少完整阿里云 AccessKey ID", "Missing complete Aliyun AccessKey ID")
 	}
 	if provider.APISecret == "" || dns.IsMaskedSecret(provider.APISecret) {
-		return "缺少完整阿里云 AccessKey Secret"
+		return i18n.Text("缺少完整阿里云 AccessKey Secret", "Missing complete Aliyun AccessKey Secret")
 	}
 	if provider.RecordName == "" && !hasUsableRoutingTarget(provider.Routing) {
-		return "缺少阿里云 DNS 记录名称（完整域名）"
+		return i18n.Text("缺少阿里云 DNS 记录名称（完整域名）", "Missing Aliyun DNS record name (FQDN)")
 	}
 	return ""
 }

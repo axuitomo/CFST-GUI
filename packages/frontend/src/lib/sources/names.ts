@@ -1,5 +1,6 @@
 // 名称规则参考 https://bestcf.pages.dev/ 的「优选域名 BestDomain (#yxym)」「优选IP BestIP (#yxip)」「优选网站 (#yxwz)」清单。
 // 优先按主站路径、查询参数与细分变体精确匹配，再回退到通用来源特征，避免短 token 抢占具体条目。
+import { isEnglish, L } from "../i18n";
 
 interface ParsedSourceUrl {
   raw: string;
@@ -14,7 +15,7 @@ interface ParsedSourceUrl {
 }
 
 interface SourceNameRule {
-  name: string;
+  name: string | (() => string);
   tokens?: string[];
   segments?: string[];
   allowAllMini?: boolean;
@@ -25,54 +26,74 @@ interface SourceNameRule {
 }
 
 const REGION_CODES = new Set(["hk", "sg", "jp", "kr", "us", "tw", "de", "uk", "gb", "ca", "fr", "nl", "au"]);
-const ISP_LABELS: Record<string, string> = { all: "三网", ct: "电信", cu: "联通", cmcc: "移动" };
-const WARP_LEVEL_LABELS: Record<string, string> = {
-  all: "通用段",
-  p0: "核心段",
-  p1: "P1",
-  p2: "P2",
-  p3: "P3",
-  "198": "One",
-  "197": "GW MASQUE",
-  "193": "GW WG",
-  "192": "旧版主段",
-};
-const SUB_HOST_NAMES: Record<string, string> = {
-  "sub.cmliussss.net": "CM 订阅",
-  "sub.mia.xx.kg": "Mia 订阅",
-  "google.sosorg.nyc.mn": "天诚 1 订阅",
-  "baidu.sosorg.nyc.mn": "天诚 2 订阅",
-  "owo.o00o.ooo": "MoistR 订阅",
-  "loli.sub.us.ci": "洛璃 订阅",
-  "sub.us.ci": "洛璃 订阅",
-  "sub.lzjbaby.com": "LZJ 订阅",
-  "sub.xdu.qzz.io": "辣椒炒肉少放辣 订阅",
-  "sub.995677.xyz": "S5公益 订阅",
-  "sub.ais.sld.tw": "青云志 订阅",
-  "sub.eooce.xx.kg": "老王 订阅",
-  "sub.keaeye.icu": "文烨 订阅",
-  "sub.mot.cloudns.biz": "Kristi 订阅",
-  "zrf.zrf.me": "周润发 订阅",
-  "sub.danfeng.eu.org": "DanFeng 订阅",
-};
+
+function ispLabel(isp: string): string {
+  const labels: Record<string, [string, string]> = {
+    all: ["三网", "All ISP"],
+    ct: ["电信", "Telecom"],
+    cu: ["联通", "Unicom"],
+    cmcc: ["移动", "Mobile"],
+  };
+  const pair = labels[isp];
+  return pair ? L(pair[0], pair[1]) : "";
+}
+
+function warpLevelLabel(level: string): string {
+  const labels: Record<string, [string, string]> = {
+    all: ["通用段", "General"],
+    p0: ["核心段", "Core"],
+    p1: ["P1", "P1"],
+    p2: ["P2", "P2"],
+    p3: ["P3", "P3"],
+    "198": ["One", "One"],
+    "197": ["GW MASQUE", "GW MASQUE"],
+    "193": ["GW WG", "GW WG"],
+    "192": ["旧版主段", "Legacy"],
+  };
+  const pair = labels[level];
+  return pair ? L(pair[0], pair[1]) : "";
+}
+
+function subHostName(hostname: string): string {
+  const labels: Record<string, [string, string]> = {
+    "sub.cmliussss.net": ["CM 订阅", "CM Sub"],
+    "sub.mia.xx.kg": ["Mia 订阅", "Mia Sub"],
+    "google.sosorg.nyc.mn": ["天诚 1 订阅", "Tiancheng 1 Sub"],
+    "baidu.sosorg.nyc.mn": ["天诚 2 订阅", "Tiancheng 2 Sub"],
+    "owo.o00o.ooo": ["MoistR 订阅", "MoistR Sub"],
+    "loli.sub.us.ci": ["洛璃 订阅", "LuoLi Sub"],
+    "sub.us.ci": ["洛璃 订阅", "LuoLi Sub"],
+    "sub.lzjbaby.com": ["LZJ 订阅", "LZJ Sub"],
+    "sub.xdu.qzz.io": ["辣椒炒肉少放辣 订阅", "Lajiao Sub"],
+    "sub.995677.xyz": ["S5公益 订阅", "S5 Public Sub"],
+    "sub.ais.sld.tw": ["青云志 订阅", "Qingyunzhi Sub"],
+    "sub.eooce.xx.kg": ["老王 订阅", "LaoWang Sub"],
+    "sub.keaeye.icu": ["文烨 订阅", "Wenye Sub"],
+    "sub.mot.cloudns.biz": ["Kristi 订阅", "Kristi Sub"],
+    "zrf.zrf.me": ["周润发 订阅", "ZRF Sub"],
+    "sub.danfeng.eu.org": ["DanFeng 订阅", "DanFeng Sub"],
+  };
+  const pair = labels[hostname];
+  return pair ? L(pair[0], pair[1]) : "";
+}
 
 const SOURCE_NAME_RULES: SourceNameRule[] = [
-  { name: "ZhiXuan 备用", tokens: ["164746"] },
+  { name: () => L("ZhiXuan 备用", "ZhiXuan Backup"), tokens: ["164746"] },
   { name: "ZhiXuan", tokens: ["zhixuanwang", "zhixuan"] },
   { name: "CM API", tokens: ["addressesapi.090227"] },
   { name: "CM 3", tokens: ["workervless2sub"] },
   { name: "CM 1", tokens: ["/cmliu/"] },
-  { name: "天诚 5", tokens: ["soso.sryze"] },
-  { name: "天诚 4", tokens: ["gshtwy"] },
+  { name: () => L("天诚 5", "Tiancheng 5"), tokens: ["soso.sryze"] },
+  { name: () => L("天诚 4", "Tiancheng 4"), tokens: ["gshtwy"] },
   { name: "WeTest", tokens: ["wetest"], ipv6Only: true },
   { name: "UOUIN", tokens: ["uouin"] },
   { name: "Mia", tokens: ["xinyitang"] },
   { name: "LZJ", tokens: ["/lzj/"] },
   { name: "CFYes", tokens: ["cfyes"], allowIpVersion: true },
   { name: "HostMonit", tokens: ["hostmonit"] },
-  { name: "天诚 3", tokens: ["tiancheng3"], allowAllMini: true },
-  { name: "天诚 2", tokens: ["tiancheng2"], allowAllMini: true, allowRegion: true },
-  { name: "天诚 1", tokens: ["tiancheng"], allowAllMini: true, allowRegion: true },
+  { name: () => L("天诚 3", "Tiancheng 3"), tokens: ["tiancheng3"], allowAllMini: true },
+  { name: () => L("天诚 2", "Tiancheng 2"), tokens: ["tiancheng2"], allowAllMini: true, allowRegion: true },
+  { name: () => L("天诚 1", "Tiancheng 1"), tokens: ["tiancheng"], allowAllMini: true, allowRegion: true },
   { name: "vvHan", tokens: ["vvhan"], allowIpVersion: true },
   { name: "MingYu", tokens: ["ymyuuu", "mingyu"], allowIpVersion: true },
   { name: "Yuanxiawan", tokens: ["yuanxiawan"] },
@@ -177,8 +198,8 @@ function detectIpVersionSuffix(parts: ParsedSourceUrl): string {
 function detectRuleSuffix(parts: ParsedSourceUrl, rule: SourceNameRule): string {
   const stem = lastStem(parts);
   if (rule.allowAllMini) {
-    if (stem === "all") return "全量";
-    if (stem === "mini") return "迷你";
+    if (stem === "all") return L("全量", "All");
+    if (stem === "mini") return L("迷你", "Mini");
   }
   if (rule.allowRegion && REGION_CODES.has(stem)) return stem.toUpperCase();
   if (rule.allowTop) {
@@ -195,28 +216,28 @@ function detectSpecialSourceName(parts: ParsedSourceUrl): string {
   const stem = lastStem(parts);
 
   if (parts.protocol === "sub:") {
-    const cleanRemark = parts.hash.replace(/^天诚(\d+)$/, "天诚 $1").trim();
-    return cleanRemark || SUB_HOST_NAMES[hostname] || "";
+    const cleanRemark = isEnglish.value ? parts.hash.replace(/^天诚(\d+)$/, "Tiancheng $1").trim() : parts.hash.replace(/^天诚(\d+)$/, "天诚 $1").trim();
+    return cleanRemark || subHostName(hostname) || "";
   }
   if (isBestCfHost(hostname) && pathParts[0] === "domain") {
     if (pathParts[1] === "ygkkk") return "YGKKK";
     if (pathParts[1] === "qms") return "QMS";
-    if (pathParts[1] === "ircf") return "IRCF 域名";
-    if (stem === "all") return "精选域名 全量";
-    if (stem === "mini") return "精选域名 迷你";
-    if (stem === "domain-asia" || stem === "asia") return "精选域名 亚洲";
-    return "精选域名";
+    if (pathParts[1] === "ircf") return L("IRCF 域名", "IRCF Domain");
+    if (stem === "all") return L("精选域名 全量", "BestDomain All");
+    if (stem === "mini") return L("精选域名 迷你", "BestDomain Mini");
+    if (stem === "domain-asia" || stem === "asia") return L("精选域名 亚洲", "BestDomain Asia");
+    return L("精选域名", "BestDomain");
   }
-  if (pathParts[0] === "random-region" && pathParts[1]) return `按地区随机 ${pathParts[1].toUpperCase()}`;
+  if (pathParts[0] === "random-region" && pathParts[1]) return L("按地区随机 {region}", "Random {region}", { region: pathParts[1].toUpperCase() });
   if (isBestCfHost(hostname) && pathParts[0] === "warp") {
-    if (stem === "warp-mini-443") return "WARP 迷你 443";
-    if (stem === "warp-mini-8443") return "WARP 迷你 8443";
-    if (stem === "warp-mini") return "WARP 迷你";
+    if (stem === "warp-mini-443") return L("WARP 迷你 443", "WARP Mini 443");
+    if (stem === "warp-mini-8443") return L("WARP 迷你 8443", "WARP Mini 8443");
+    if (stem === "warp-mini") return L("WARP 迷你", "WARP Mini");
     if (stem === "warp-ipv6" || stem.includes("ipv6")) return "WARP IPv6";
     return "WARP";
   }
   if (hostname.includes("warp-masque-bestip")) {
-    const label = WARP_LEVEL_LABELS[queryParam(parts, "level")] || "";
+    const label = warpLevelLabel(queryParam(parts, "level"));
     const port = queryParam(parts, "port");
     return joinName(label ? `WARP ${label}` : "WARP", /^\d+$/.test(port) ? port : "");
   }
@@ -225,15 +246,15 @@ function detectSpecialSourceName(parts: ParsedSourceUrl): string {
     if (topMatch) return joinName(`VPS789 TOP${topMatch[1]}`, topMatch[2]);
     return "VPS789";
   }
-  if (isHostOrSubdomain(hostname, "wetest.vip")) return "微测";
-  if (isHostOrSubdomain(hostname, "uouin.com")) return "麒麟";
+  if (isHostOrSubdomain(hostname, "wetest.vip")) return L("微测", "WeTest");
+  if (isHostOrSubdomain(hostname, "uouin.com")) return L("麒麟", "Qilin");
   if (hasAnyToken(parts, ["gslege"])) {
-    if (stem === "cfxyz") return "Gslege 测速";
+    if (stem === "cfxyz") return L("Gslege 测速", "Gslege Speedtest");
     return joinName("Gslege", REGION_CODES.has(stem) ? stem.toUpperCase() : "");
   }
-  if (hasAnyToken(parts, ["junzhen"])) return stem === "best_ips_bj" ? "MJZ 电信" : stem === "best_ips" ? "MJZ 联通" : "MJZ";
-  if (hasAnyToken(parts, ["/svip-s/"])) return stem === "best_ips" ? "SS 移动" : "SS";
-  if (hasAnyToken(parts, ["love-ztm"])) return stem === "ubest_ips" ? "LZ 联通" : stem === "best_ips" ? "LZ 电信" : "LZ";
+  if (hasAnyToken(parts, ["junzhen"])) return stem === "best_ips_bj" ? L("MJZ 电信", "MJZ Telecom") : stem === "best_ips" ? L("MJZ 联通", "MJZ Unicom") : "MJZ";
+  if (hasAnyToken(parts, ["/svip-s/"])) return stem === "best_ips" ? L("SS 移动", "SS Mobile") : "SS";
+  if (hasAnyToken(parts, ["love-ztm"])) return stem === "ubest_ips" ? L("LZ 联通", "LZ Unicom") : stem === "best_ips" ? L("LZ 电信", "LZ Telecom") : "LZ";
   if (hasAnyToken(parts, ["cloudflarespeedtest"])) return stem === "ip" || stem === "ipv4" ? "CloudflareSpeedTest IPv4" : stem === "ipv6" ? "CloudflareSpeedTest IPv6" : "CloudflareSpeedTest";
   return "";
 }
@@ -244,11 +265,14 @@ function detectStructuredSourceName(parts: ParsedSourceUrl): string {
 
   for (const rule of SOURCE_NAME_RULES) {
     const matched = (rule.tokens && hasAnyToken(parts, rule.tokens)) || (rule.segments && rule.segments.some((segment) => parts.segments.includes(segment)));
-    if (matched) return joinName(rule.name, detectRuleSuffix(parts, rule));
+    if (matched) {
+      const baseName = typeof rule.name === "function" ? rule.name() : rule.name;
+      return joinName(baseName, detectRuleSuffix(parts, rule));
+    }
   }
 
   if (hasAnyToken(parts, ["090227"])) {
-    return joinName("CM", ISP_LABELS[queryParam(parts, "isp")] || "");
+    return joinName("CM", ispLabel(queryParam(parts, "isp")));
   }
   return "";
 }
@@ -292,5 +316,5 @@ export function detectSourceNameFromUrl(value: string): string {
 
 export function isDefaultSourceName(value: string): boolean {
   const trimmed = value.trim();
-  return trimmed === "" || /^(?:输入源|导入源)\s*\d+$/.test(trimmed);
+  return trimmed === "" || /^(?:输入源|导入源|Source|Imported Source)\s*\d+$/i.test(trimmed);
 }

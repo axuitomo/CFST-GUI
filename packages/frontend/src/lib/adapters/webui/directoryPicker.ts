@@ -1,3 +1,4 @@
+import { L } from "../../i18n";
 import "./directoryPicker.css";
 
 export interface WebUIFileEntry {
@@ -28,7 +29,7 @@ export async function browseWebUIDirectory(startPath: string, title: string, fet
 
   const header = document.createElement("div");
   header.className = "cfst-dir-picker__header";
-  header.textContent = title || "选择服务端目录";
+  header.textContent = title || L("选择服务端目录", "Select Server Directory");
 
   const pathRow = document.createElement("div");
   pathRow.className = "cfst-dir-picker__path-row";
@@ -36,7 +37,7 @@ export async function browseWebUIDirectory(startPath: string, title: string, fet
   input.className = "cfst-dir-picker__input";
   const goButton = document.createElement("button");
   goButton.className = "cfst-dir-picker__go";
-  goButton.textContent = "打开";
+  goButton.textContent = L("打开", "Open");
   pathRow.append(input, goButton);
 
   const roots = document.createElement("div");
@@ -49,15 +50,15 @@ export async function browseWebUIDirectory(startPath: string, title: string, fet
   actionRow.className = "cfst-dir-picker__actions";
   const parentButton = document.createElement("button");
   parentButton.className = "cfst-dir-picker__secondary";
-  parentButton.textContent = "上一级";
+  parentButton.textContent = L("上一级", "Up");
   const spacer = document.createElement("span");
   spacer.className = "cfst-dir-picker__spacer";
   const cancelButton = document.createElement("button");
   cancelButton.className = "cfst-dir-picker__secondary";
-  cancelButton.textContent = "取消";
+  cancelButton.textContent = L("取消", "Cancel");
   const chooseButton = document.createElement("button");
   chooseButton.className = "cfst-dir-picker__choose";
-  chooseButton.textContent = "选择当前目录";
+  chooseButton.textContent = L("选择当前目录", "Select Directory");
   actionRow.append(parentButton, spacer, cancelButton, chooseButton);
 
   panel.append(header, pathRow, roots, list, actionRow);
@@ -67,7 +68,7 @@ export async function browseWebUIDirectory(startPath: string, title: string, fet
   let currentPath = startPath || "";
 
   const render = async (path: string) => {
-    list.textContent = "正在读取目录...";
+    list.textContent = L("正在读取目录...", "Loading directory...");
     const data = await fetchList(path);
     currentPath = data.path;
     input.value = currentPath;
@@ -95,7 +96,7 @@ export async function browseWebUIDirectory(startPath: string, title: string, fet
       list.appendChild(row);
     });
     if (data.entries.length === 0) {
-      list.textContent = "目录为空。";
+      list.textContent = L("目录为空。", "Directory is empty.");
     }
   };
 
@@ -112,7 +113,7 @@ export async function browseWebUIDirectory(startPath: string, title: string, fet
     cancelButton.onclick = () => close(null);
     chooseButton.onclick = () => close(input.value || currentPath);
     void render(currentPath).catch((error) => {
-      list.textContent = error instanceof Error ? error.message : "读取目录失败。";
+      list.textContent = error instanceof Error ? error.message : L("读取目录失败。", "Failed to read directory.");
     });
   });
 }

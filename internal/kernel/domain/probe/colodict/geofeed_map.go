@@ -1,10 +1,11 @@
 package colodict
 
 import (
-	"fmt"
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func buildColoEntriesFromLocalSources(entries []GeofeedEntry, paths Paths) ([]ColoEntry, int, []string) {
@@ -19,17 +20,17 @@ func buildColoEntriesFromLocalSources(entries []GeofeedEntry, paths Paths) ([]Co
 			return coloEntries, unmatched, nil
 		}
 		if parseLocationErr != nil {
-			warnings = append(warnings, fmt.Sprintf("本地 COLO locations 解析失败，已使用内置映射降级：%v", parseLocationErr))
+			warnings = append(warnings, i18n.Textf("本地 COLO locations 解析失败，已使用内置映射降级：%v", "Failed to parse local COLO locations; falling back to built-in mapping: %v", parseLocationErr))
 		}
 		if parseCountryErr != nil {
-			warnings = append(warnings, fmt.Sprintf("本地 country 数据解析失败，已使用内置映射降级：%v", parseCountryErr))
+			warnings = append(warnings, i18n.Textf("本地 country 数据解析失败，已使用内置映射降级：%v", "Failed to parse local country data; falling back to built-in mapping: %v", parseCountryErr))
 		}
 	} else {
 		if locationErr != nil {
-			warnings = append(warnings, fmt.Sprintf("本地 COLO locations 不可用，已使用内置映射降级：%v", locationErr))
+			warnings = append(warnings, i18n.Textf("本地 COLO locations 不可用，已使用内置映射降级：%v", "Local COLO locations unavailable; falling back to built-in mapping: %v", locationErr))
 		}
 		if countryErr != nil {
-			warnings = append(warnings, fmt.Sprintf("本地 country 数据不可用，已使用内置映射降级：%v", countryErr))
+			warnings = append(warnings, i18n.Textf("本地 country 数据不可用，已使用内置映射降级：%v", "Local country data unavailable; falling back to built-in mapping: %v", countryErr))
 		}
 	}
 	coloEntries, unmatched := BuildColoEntries(entries)

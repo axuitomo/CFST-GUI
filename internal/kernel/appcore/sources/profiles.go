@@ -12,6 +12,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/jsoncompat"
 )
 
@@ -47,7 +48,7 @@ func ApplySchedulerSourceProfileAction(store contracts.SourceProfileStore, sourc
 		if store.Items[index].ID != RecentRunSourceProfileID {
 			continue
 		}
-		store.Items[index].Name = RecentRunSourceProfileName
+		store.Items[index].Name = i18n.Text(RecentRunSourceProfileName, "Recent Run Sources")
 		store.Items[index].Sources = CloneSources(sources)
 		store.Items[index].ColoFilter = coloFilter
 		store.Items[index].ColoFilterMode = coloFilterMode
@@ -61,7 +62,7 @@ func ApplySchedulerSourceProfileAction(store contracts.SourceProfileStore, sourc
 	store.Items = append(store.Items, contracts.SourceProfileItem{
 		CreatedAt:      timestamp,
 		ID:             RecentRunSourceProfileID,
-		Name:           RecentRunSourceProfileName,
+		Name:           i18n.Text(RecentRunSourceProfileName, "Recent Run Sources"),
 		IPMode:         SourceGroupIPMode("", sources),
 		ColoFilter:     coloFilter,
 		ColoFilterMode: coloFilterMode,
@@ -129,7 +130,7 @@ func BlankSourceProfileStore(now string, schemaVersion string) contracts.SourceP
 			{
 				CreatedAt:      now,
 				ID:             DefaultSourceProfileID,
-				Name:           "默认输入源",
+				Name:           i18n.Text("默认输入源", "Default Sources"),
 				IPMode:         "traverse",
 				ColoFilterMode: task.ColoFilterModeAllow,
 				Sources:        []contracts.Source{},
@@ -152,7 +153,7 @@ func BuiltinDefaultSourceProfiles(now string, ipMode ...string) []contracts.Sour
 		{
 			CreatedAt:      now,
 			ID:             DefaultV4SourceProfileID,
-			Name:           DefaultV4SourceProfileName,
+			Name:           i18n.Text(DefaultV4SourceProfileName, "Default Group V4"),
 			IPMode:         mode,
 			ColoFilterMode: task.ColoFilterModeAllow,
 			Sources: []contracts.Source{
@@ -172,7 +173,7 @@ func BuiltinDefaultSourceProfiles(now string, ipMode ...string) []contracts.Sour
 		{
 			CreatedAt:      now,
 			ID:             DefaultV6SourceProfileID,
-			Name:           DefaultV6SourceProfileName,
+			Name:           i18n.Text(DefaultV6SourceProfileName, "Default Group V6"),
 			IPMode:         mode,
 			ColoFilterMode: task.ColoFilterModeAllow,
 			Sources: []contracts.Source{
@@ -210,10 +211,10 @@ func EnsureDefaultSourceProfiles(store *contracts.SourceProfileStore, now string
 	hasV6 := false
 	for _, item := range store.Items {
 		name := strings.TrimSpace(item.Name)
-		if item.ID == DefaultV4SourceProfileID || name == DefaultV4SourceProfileName {
+		if item.ID == DefaultV4SourceProfileID || name == DefaultV4SourceProfileName || name == "Default Group V4" {
 			hasV4 = true
 		}
-		if item.ID == DefaultV6SourceProfileID || name == DefaultV6SourceProfileName {
+		if item.ID == DefaultV6SourceProfileID || name == DefaultV6SourceProfileName || name == "Default Group V6" {
 			hasV6 = true
 		}
 	}
@@ -245,7 +246,7 @@ func DefaultSourceProfileStoreFromSnapshot(snapshot map[string]any, defaultSnaps
 		Items: []contracts.SourceProfileItem{
 			{
 				ID:             DefaultSourceProfileID,
-				Name:           "默认输入源",
+				Name:           i18n.Text("默认输入源", "Default Sources"),
 				IPMode:         SourceGroupIPMode(SourceGroupModeFromSnapshot(snapshot), sources),
 				ColoFilter:     coloFilter,
 				ColoFilterMode: coloFilterMode,
@@ -292,7 +293,7 @@ func NormalizeSourceProfileStoreForSave(store contracts.SourceProfileStore, sche
 			}
 		}
 		if strings.TrimSpace(store.Items[index].Name) == "" {
-			store.Items[index].Name = fmt.Sprintf("输入组 %d", index+1)
+			store.Items[index].Name = i18n.Textf("输入组 %d", "Group %d", index+1)
 		}
 		if store.Items[index].Sources == nil {
 			store.Items[index].Sources = []contracts.Source{}
@@ -343,7 +344,7 @@ func IsBlankSourceProfilePlaceholder(store contracts.SourceProfileStore, default
 		return false
 	}
 	item := store.Items[0]
-	return item.ID == defaultProfileID && item.Name == "默认输入源" && len(item.Sources) == 0
+	return item.ID == defaultProfileID && (item.Name == "默认输入源" || item.Name == "Default Sources") && len(item.Sources) == 0
 }
 
 func SourceProfileStoreFromAny(value any) contracts.SourceProfileStore {

@@ -13,6 +13,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/updatecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -130,7 +131,7 @@ func updateInfoFromReleaseWithInstallMode(release githubRelease, installMode str
 
 func doOfficialMetadataRequest(ctx context.Context, rawURL, accept string) (*http.Response, context.CancelFunc, error) {
 	if !updatecore.IsOfficialMetadataURL(rawURL) {
-		return nil, nil, fmt.Errorf("拒绝非官方更新元数据地址: %s", rawURL)
+		return nil, nil, errors.New(i18n.Textf("拒绝非官方更新元数据地址: %s", "Rejected unofficial update metadata URL: %s", rawURL))
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, updateMetadataTimeout)
 	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, rawURL, nil)
@@ -150,10 +151,10 @@ func doOfficialMetadataRequest(ctx context.Context, rawURL, accept string) (*htt
 		Transport: transport,
 		CheckRedirect: func(nextReq *http.Request, via []*http.Request) error {
 			if len(via) >= 10 {
-				return errors.New("更新元数据重定向次数过多")
+				return errors.New(i18n.Text("更新元数据重定向次数过多", "Too many update metadata redirects"))
 			}
 			if !updatecore.IsOfficialMetadataURL(nextReq.URL.String()) {
-				return fmt.Errorf("拒绝重定向到非官方更新地址: %s", nextReq.URL.String())
+				return errors.New(i18n.Textf("拒绝重定向到非官方更新地址: %s", "Rejected redirect to unofficial update URL: %s", nextReq.URL.String()))
 			}
 			return nil
 		},
@@ -174,14 +175,14 @@ func fetchLatestGitHubRelease(ctx context.Context) (githubRelease, error) {
 	defer cancel()
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return githubRelease{}, fmt.Errorf("GitHub Releases 返回状态 %s", res.Status)
+		return githubRelease{}, errors.New(i18n.Textf("GitHub Releases 返回状态 %s", "GitHub Releases returned status %s", res.Status))
 	}
 	var release githubRelease
 	if err := json.NewDecoder(res.Body).Decode(&release); err != nil {
 		return githubRelease{}, err
 	}
 	if strings.TrimSpace(release.TagName) == "" {
-		return githubRelease{}, errors.New("GitHub Release 缺少 tag_name")
+		return githubRelease{}, errors.New(i18n.Text("GitHub Release 缺少 tag_name", "GitHub Release is missing tag_name"))
 	}
 	if release.HTMLURL == "" {
 		release.HTMLURL = releasePageURL
@@ -219,7 +220,7 @@ func selectReleaseAssetWithInstallMode(ctx context.Context, release githubReleas
 				selected.DownloadURL = latestAssetDownloadURL(selected.Name)
 			}
 			if !updatecore.IsOfficialMetadataURL(selected.DownloadURL) {
-				return updateManifestAsset{}, fmt.Errorf("更新包下载地址不受信任: %s", selected.DownloadURL)
+				return updateManifestAsset{}, errors.New(i18n.Textf("更新包下载地址不受信任: %s", "Untrusted update package download URL: %s", selected.DownloadURL))
 			}
 			sha256Hex, err := updatecore.ParseSHA256Digest(selected.SHA256)
 			if err != nil {
@@ -228,12 +229,12 @@ func selectReleaseAssetWithInstallMode(ctx context.Context, release githubReleas
 				}
 			}
 			if err != nil {
-				return updateManifestAsset{}, fmt.Errorf("更新资产 %s 缺少有效的官方 SHA256 校验值: %w", selected.Name, err)
+				return updateManifestAsset{}, fmt.Errorf("%s: %w", i18n.Textf("更新资产 %s 缺少有效的官方 SHA256 校验值", "Update asset %s is missing a valid official SHA256 checksum", selected.Name), err)
 			}
 			selected.SHA256 = sha256Hex
 			return selected, nil
 		}
-		return updateManifestAsset{}, fmt.Errorf("更新 manifest 没有匹配当前平台 %s/%s 的资产", runtime.GOOS, runtime.GOARCH)
+		return updateManifestAsset{}, errors.New(i18n.Textf("更新 manifest 没有匹配当前平台 %s/%s 的资产", "Update manifest has no matching asset for platform %s/%s", runtime.GOOS, runtime.GOARCH))
 	}
 
 	rawName := defaultReleaseAssetName(runtime.GOOS, runtime.GOARCH)
@@ -250,13 +251,13 @@ func selectReleaseAssetWithInstallMode(ctx context.Context, release githubReleas
 		downloadURL = latestAssetDownloadURL(name)
 	}
 	if !updatecore.IsOfficialMetadataURL(downloadURL) {
-		return updateManifestAsset{}, fmt.Errorf("更新包下载地址不受信任: %s", downloadURL)
+		return updateManifestAsset{}, errors.New(i18n.Textf("更新包下载地址不受信任: %s", "Untrusted update package download URL: %s", downloadURL))
 	}
 	sha256Hex := ""
 	if strings.TrimSpace(asset.Digest) != "" {
 		sha256Hex, err = updatecore.ParseSHA256Digest(asset.Digest)
 		if err != nil {
-			return updateManifestAsset{}, fmt.Errorf("更新资产 %s 缺少有效的官方 SHA256 校验值: %w", name, err)
+			return updateManifestAsset{}, fmt.Errorf("%s: %w", i18n.Textf("更新资产 %s 缺少有效的官方 SHA256 校验值", "Update asset %s is missing a valid official SHA256 checksum", name), err)
 		}
 	}
 	return updateManifestAsset{
@@ -278,7 +279,7 @@ func fetchUpdateManifest(ctx context.Context, manifestURL string) (updateManifes
 	defer cancel()
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return updateManifest{}, fmt.Errorf("更新 manifest 返回状态 %s (%s)", res.Status, manifestURL)
+		return updateManifest{}, errors.New(i18n.Textf("更新 manifest 返回状态 %s (%s)", "Update manifest returned status %s (%s)", res.Status, manifestURL))
 	}
 	var manifest updateManifest
 	if err := json.NewDecoder(res.Body).Decode(&manifest); err != nil {

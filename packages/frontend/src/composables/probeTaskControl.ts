@@ -1,6 +1,7 @@
 // 任务控制动作（暂停 / 终止 / 继续 / 重启前清理暂停任务）。
 import type { ComputedRef, Ref } from "vue";
 import { resumeProbe, stopProbe, type TaskTone } from "../lib/bridge";
+import { L } from "../lib/i18n";
 import { requestConfirm } from "./useAppDialog";
 import type { TaskActionKind } from "../lib/app/labels";
 import type { ViewName } from "../lib/app/types";
@@ -51,21 +52,21 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       if (!result.ok) {
         finishTaskAction("pause");
         setStatus({
-          detail: result.message || "暂停失败。",
-          title: "暂停失败",
+          detail: result.message || L("暂停失败。", "Failed to pause."),
+          title: L("暂停失败", "Pause Failed"),
           tone: "failed",
         });
-        showToast("暂停失败", "error");
+        showToast(L("暂停失败", "Pause failed"), "error");
         return;
       }
 
       setStatus({
-        detail: result.message || "已请求暂停，等待 cooling 事件确认。",
-        title: "暂停请求已发送",
+        detail: result.message || L("已请求暂停，等待 cooling 事件确认。", "Pause requested, waiting for cooling event confirmation."),
+        title: L("暂停请求已发送", "Pause Requested"),
         tone: "running",
       });
-      pushActivity("请求暂停", result.message || "已向桌面端发送暂停请求。");
-      showToast("已请求暂停", "info");
+      pushActivity(L("请求暂停", "Pause Requested"), result.message || L("已向桌面端发送暂停请求。", "Sent pause request to backend."));
+      showToast(L("已请求暂停", "Pause requested"), "info");
     } finally {
       if (status.tone === "failed") {
         finishTaskAction("pause");
@@ -79,10 +80,10 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       return;
     }
     const confirmed = await requestConfirm({
-      cancelText: "继续测速",
-      confirmText: "停止测速",
-      message: "确定要停止这次测速吗？已经得到的结果会保留，但未完成的项目不会继续测速。",
-      title: "停止测速",
+      cancelText: L("继续测速", "Keep Running"),
+      confirmText: L("停止测速", "Stop Probe"),
+      message: L("确定要停止这次测速吗？已经得到的结果会保留，但未完成的项目不会继续测速。", "Stop this probe task? Existing results will be kept, and remaining items will not be tested."),
+      title: L("停止测速", "Stop Probe"),
       tone: "warning",
     });
     if (!confirmed) {
@@ -103,25 +104,25 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       if (!result.ok && !pending) {
         finishTaskAction("cancel");
         setStatus({
-          detail: result.message || "终止任务失败。",
-          title: "终止失败",
+          detail: result.message || L("终止任务失败。", "Failed to cancel task."),
+          title: L("终止失败", "Cancel Failed"),
           tone: "failed",
         });
-        showToast("终止任务失败", "error");
+        showToast(L("终止任务失败", "Failed to cancel task"), "error");
         return;
       }
 
       setStatus({
-        detail: result.message || "终止请求已发送，正在等待任务退出。",
-        title: "正在终止任务",
+        detail: result.message || L("终止请求已发送，正在等待任务退出。", "Cancel requested, waiting for task to exit."),
+        title: L("正在终止任务", "Cancelling Task"),
         tone: "warning",
       });
-      pushActivity("请求终止", result.message || "终止请求已发送，正在等待任务退出。");
-      showToast("已请求终止任务", "info");
+      pushActivity(L("请求终止", "Cancel Requested"), result.message || L("终止请求已发送，正在等待任务退出。", "Cancel requested, waiting for task to exit."));
+      showToast(L("已请求终止任务", "Cancel requested"), "info");
     } catch (error) {
       finishTaskAction("cancel");
-      const message = error instanceof Error ? error.message : "终止任务失败。";
-      setStatus({ detail: message, title: "终止失败", tone: "failed" });
+      const message = error instanceof Error ? error.message : L("终止任务失败。", "Failed to cancel task.");
+      setStatus({ detail: message, title: L("终止失败", "Cancel Failed"), tone: "failed" });
       showToast(message, "error");
     } finally {
       loading.value = false;
@@ -150,11 +151,11 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       if (!result.ok) {
         finishTaskAction("cancel");
         setStatus({
-          detail: result.message || "终止暂停任务失败。",
-          title: "终止失败",
+          detail: result.message || L("终止暂停任务失败。", "Failed to stop paused task."),
+          title: L("终止失败", "Cancel Failed"),
           tone: "failed",
         });
-        showToast("终止暂停任务失败", "error");
+        showToast(L("终止暂停任务失败", "Failed to stop paused task"), "error");
         return false;
       }
 
@@ -162,22 +163,22 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       if (task.active || ["active_runtime", "paused_runtime"].includes(activeTaskSessionState.value)) {
         finishTaskAction("cancel");
         setStatus({
-          detail: "终止请求已发送，但旧任务尚未完全退出，请稍后重试。",
-          title: "等待旧任务退出",
+          detail: L("终止请求已发送，但旧任务尚未完全退出，请稍后重试。", "Cancel requested, but the previous task is still exiting. Please retry shortly."),
+          title: L("等待旧任务退出", "Waiting for Task Exit"),
           tone: "warning",
         });
-        pushActivity("终止等待中", "旧任务仍在退出流程中，本次重启已取消。");
-        showToast("旧任务仍在退出，请稍后重试", "info");
+        pushActivity(L("终止等待中", "Waiting for Exit"), L("旧任务仍在退出流程中，本次重启已取消。", "Previous task is still exiting; restart cancelled."));
+        showToast(L("旧任务仍在退出，请稍后重试", "Previous task is still exiting, retry shortly"), "info");
         return false;
       }
 
       finishTaskAction("cancel");
       setStatus({
         detail: result.message || reason,
-        title: "已终止暂停任务",
+        title: L("已终止暂停任务", "Paused Task Stopped"),
         tone: "warning",
       });
-      pushActivity("已终止暂停任务", result.message || reason);
+      pushActivity(L("已终止暂停任务", "Paused Task Stopped"), result.message || reason);
       return true;
     } finally {
       loading.value = false;
@@ -196,12 +197,12 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
 
     if (hasDetachedTaskSnapshot.value) {
       setStatus({
-        detail: "当前只恢复了历史快照和结果文件，原生运行时会话已经结束，不能直接继续，请重新启动任务。",
-        title: "无法继续历史快照",
+        detail: L("当前只恢复了历史快照和结果文件，原生运行时会话已经结束，不能直接继续，请重新启动任务。", "Only a historical snapshot and results were restored; the runtime session has ended. Start a new task instead."),
+        title: L("无法继续历史快照", "Cannot Resume Snapshot"),
         tone: "warning",
       });
-      pushActivity("继续被阻止", "仅恢复了历史结果，当前没有可继续的运行时会话。");
-      showToast("历史快照不能直接继续", "info");
+      pushActivity(L("继续被阻止", "Resume Blocked"), L("仅恢复了历史结果，当前没有可继续的运行时会话。", "Only historical results were restored; no active runtime session."));
+      showToast(L("历史快照不能直接继续", "Historical snapshots cannot be resumed"), "info");
       void navigateTo("results");
       return;
     }
@@ -219,23 +220,23 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       if (!result.ok) {
         finishTaskAction("resume");
         setStatus({
-          detail: result.message || "继续失败。",
-          title: "继续失败",
+          detail: result.message || L("继续失败。", "Failed to resume."),
+          title: L("继续失败", "Resume Failed"),
           tone: "failed",
         });
-        showToast("继续失败", "error");
+        showToast(L("继续失败", "Resume failed"), "error");
         return;
       }
 
       setStatus({
-        detail: result.message || "已请求继续，等待新的 progress 事件。",
-        title: "继续请求已发送",
+        detail: result.message || L("已请求继续，等待新的 progress 事件。", "Resume requested, waiting for progress updates."),
+        title: L("继续请求已发送", "Resume Requested"),
         tone: "running",
       });
       taskSessionState.value = "active_runtime";
       task.active = true;
-      pushActivity("请求继续", result.message || "已向桌面端发送继续请求。");
-      showToast("已请求继续", "info");
+      pushActivity(L("请求继续", "Resume Requested"), result.message || L("已向桌面端发送继续请求。", "Sent resume request to backend."));
+      showToast(L("已请求继续", "Resume requested"), "info");
       await reconcileTaskData(task.taskId);
     } finally {
       if (status.tone === "failed") {

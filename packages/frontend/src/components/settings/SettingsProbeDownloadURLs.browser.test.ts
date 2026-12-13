@@ -1,17 +1,27 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { createVaporApp, nextTick, reactive, vaporInteropPlugin } from "vue";
 import SettingsProbeDownloadURLs from "./SettingsProbeDownloadURLs.vue";
 import { createDefaultSettingsForm } from "../../lib/config/settingsForm";
+import { applyLanguagePreference, setSystemLocaleForTest } from "../../lib/i18n";
 import "../../styles.css";
 
 let unmount: (() => void) | undefined;
 const host = document.createElement("div");
 document.body.append(host);
 
+beforeEach(() => {
+  localStorage.clear();
+  applyLanguagePreference("auto");
+  setSystemLocaleForTest("zh-CN");
+});
+
 afterEach(() => {
   unmount?.();
   host.replaceChildren();
+  localStorage.clear();
+  applyLanguagePreference("auto");
+  setSystemLocaleForTest(null);
 });
 
 test("reorders keyed DOM elements cleanly without bouncing back across repeated clicks", async () => {

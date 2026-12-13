@@ -3,7 +3,7 @@
     - text: CFST-GUI
     - button "折叠侧边栏":
       - img
-    - navigation "Desktop sections":
+    - navigation "桌面导航":
       - button "任务看板":
         - img
         - paragraph: 任务看板
@@ -47,7 +47,7 @@
     - heading "外观与自动主题" [level=3]:
       - img
       - text: ""
-    - text: 时间自动 · UTC+08:00
+    - text: /时间自动 · UTC\+\d+:\d+/
     - img
   - group:
     - heading "COLO 词典" [level=3]:
@@ -164,4 +164,15 @@
       - img
       - text: ""
     - text: 调试日志关闭
+    - img
+  - heading "关于 查看说明" [level=3]:
+    - text: ""
+    - button "查看说明":
+      - img
+  - group:
+    - heading "关于 CFST-GUI" [level=3]:
+      - img
+      - text: ""
+    - paragraph: 版本 test · GPL-3.0-only
+    - text: GPL-3.0-only
     - img

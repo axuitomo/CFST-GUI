@@ -2,15 +2,17 @@ package sources
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type SourceContentResult struct {
@@ -73,11 +75,11 @@ func SourceName(source contracts.Source) string {
 	}
 	switch SourceKind(source) {
 	case "file":
-		return "本地文件来源"
+		return i18n.Text("本地文件来源", "Local File Source")
 	case "inline":
-		return "手动输入来源"
+		return i18n.Text("手动输入来源", "Inline Input Source")
 	default:
-		return "远程来源"
+		return i18n.Text("远程来源", "Remote Source")
 	}
 }
 
@@ -137,7 +139,7 @@ func ProcessSource(
 	if err != nil {
 		// 失败只改状态文本：last_fetched_at/count 表示最后一次成功读取，
 		// 失败时覆盖会让一次网络抖动抹掉历史可用信息。
-		status.StatusText = fmt.Sprintf("最近读取失败 · %s", err.Error())
+		status.StatusText = i18n.Textf("最近读取失败 · %s", "Last load failed · %s", err.Error())
 		return SourceProcessResult{Status: status}, err
 	}
 
@@ -148,7 +150,7 @@ func ProcessSource(
 	invalidCount := buildResult.InvalidCount
 	warnings = append(content.Warnings, warnings...)
 	if err != nil {
-		status.StatusText = fmt.Sprintf("最近读取失败 · %s", err.Error())
+		status.StatusText = i18n.Textf("最近读取失败 · %s", "Last load failed · %s", err.Error())
 		return SourceProcessResult{
 			InvalidCount:     invalidCount,
 			ColoFilterActive: buildResult.ColoFilterActive,
@@ -158,16 +160,16 @@ func ProcessSource(
 		}, err
 	}
 
-	action := "载入"
+	action := i18n.Text("载入", "load")
 	if SourceKind(source) == "url" {
-		action = "抓取"
+		action = i18n.Text("抓取", "fetch")
 	}
 	status.LastFetchedAt = now.Format(time.RFC3339)
 	status.LastFetchedCount = len(entries)
 	if len(entries) > 0 {
-		status.StatusText = fmt.Sprintf("最近%s成功 · %s · %d 条", action, now.Format("2006/1/2 15:04:05"), len(entries))
+		status.StatusText = i18n.Textf("最近%s成功 · %s · %d 条", "Last %s succeeded · %s · %d items", action, now.Format("2006/1/2 15:04:05"), len(entries))
 	} else {
-		status.StatusText = fmt.Sprintf("最近%s完成 · %s · 0 条", action, now.Format("2006/1/2 15:04:05"))
+		status.StatusText = i18n.Textf("最近%s完成 · %s · 0 条", "Last %s finished · %s · 0 items", action, now.Format("2006/1/2 15:04:05"))
 	}
 
 	return SourceProcessResult{
@@ -228,9 +230,9 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 					return
 				}
 				outcomes[index].result = SourceProcessResult{
-					Status: contracts.SourceStatus{ID: strings.TrimSpace(source.ID), StatusText: fmt.Sprintf("读取异常中断 · %v", recovered)},
+					Status: contracts.SourceStatus{ID: strings.TrimSpace(source.ID), StatusText: i18n.Textf("读取异常中断 · %v", "Load aborted abnormally · %v", recovered)},
 				}
-				outcomes[index].err = fmt.Errorf("输入源读取异常：%v", recovered)
+				outcomes[index].err = errors.New(i18n.Textf("输入源读取异常：%v", "Source load panic: %v", recovered))
 			}()
 			outcomes[index].result, outcomes[index].err = options.ProcessSource(source)
 		})
@@ -272,7 +274,7 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 		}
 		name := strings.TrimSpace(SourceName(source))
 		if name == "" {
-			name = fmt.Sprintf("输入源 %d", index+1)
+			name = i18n.Textf("输入源 %d", "Source %d", index+1)
 		}
 
 		outcome := outcomes[index]
@@ -284,7 +286,7 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 				StatusText:       strings.TrimSpace(source.StatusText),
 			}
 			if status.StatusText == "" {
-				status.StatusText = "已停用，启动任务时不会读取该输入源。"
+				status.StatusText = i18n.Text("已停用，启动任务时不会读取该输入源。", "Disabled; this source will not be loaded when starting a task.")
 			}
 			statuses = append(statuses, status)
 			continue
@@ -299,7 +301,7 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 			}
 			statuses = append(statuses, result.Status)
 			invalidCount += result.InvalidCount
-			message := fmt.Sprintf("输入源 %s 读取失败：%v", name, err)
+			message := i18n.Textf("输入源 %s 读取失败：%v", "Source %s failed to load: %v", name, err)
 			warnings = append(warnings, message)
 			if isMissingColoFileError(err) {
 				fatalErrors = append(fatalErrors, message)
@@ -337,7 +339,7 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 	}
 	if attempted > 0 && failed == attempted && len(fatalErrors) == 0 {
 		// 输入源跟随系统代理读取，全部失败时给出这条线索，省得只看到若干网络错误。
-		warnings = append(warnings, "所有启用的输入源都读取失败：输入源读取跟随系统代理（未配置时回退 HTTP_PROXY/HTTPS_PROXY 等环境变量），请检查网络、系统代理与来源可达性。")
+		warnings = append(warnings, i18n.Text("所有启用的输入源都读取失败：输入源读取跟随系统代理（未配置时回退 HTTP_PROXY/HTTPS_PROXY 等环境变量），请检查网络、系统代理与来源可达性。", "All enabled sources failed to load: source loading follows the system proxy (falling back to HTTP_PROXY/HTTPS_PROXY when unset). Check your network, system proxy, and source reachability."))
 	}
 
 	return PreparedSources{
@@ -355,7 +357,14 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 }
 
 func isMissingColoFileError(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "COLO 文件不存在")
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, colodict.ErrColoFileNotFound) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "COLO 文件不存在") || strings.Contains(msg, "COLO file does not exist") || strings.Contains(msg, "COLO file not found")
 }
 
 func dedupeSourceStrings(values []string) []string {

@@ -1,5 +1,5 @@
 import type { CloudflareRoutingRuleSnapshot, DNSProviderSnapshot } from "./dns";
-import type { CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, TelegramRecipientMode, ThemeMode, TraceColoMode } from "./enums";
+import type { AppLanguage, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, TelegramRecipientMode, ThemeMode, TraceColoMode } from "./enums";
 import type { ProbeNumericTriple, ProbeStageLimits, ProbeThresholds, ProbeTimeouts } from "./probe";
 import type { SourceConfig } from "./sources";
 import type { UploadNotification } from "./task";
@@ -227,6 +227,7 @@ export interface ConfigSnapshot {
     auto_check_updates: boolean;
     auto_detect_source_name: boolean;
     hide_dns_view: boolean;
+    language: AppLanguage;
     settings_mode: "basic" | "advanced";
     skipped_update_version: string;
     theme_dark_start: string;

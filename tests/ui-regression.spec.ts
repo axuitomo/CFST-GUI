@@ -303,7 +303,7 @@ test("mounts only one shell while resizing across the desktop breakpoint", async
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator(".theme-shell")).toHaveCount(1);
     await expect(
-      page.locator(width >= 1024 ? "nav[aria-label='Desktop sections']" : "nav.theme-nav"),
+      page.locator(width >= 1024 ? "nav[aria-label='桌面导航']" : "nav.theme-nav"),
     ).toBeVisible();
     await expect(page.locator(".dashboard-workbench")).toHaveCount(1);
     await expect(page.getByRole("navigation").getByRole("button")).toHaveCount(5);

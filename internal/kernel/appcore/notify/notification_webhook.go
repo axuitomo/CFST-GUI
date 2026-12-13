@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type WebhookNotificationConfig struct {
@@ -102,22 +103,22 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 		}
 	}
 	type target struct {
-		name, endpoint string
-		payload        any
+		kind, name, endpoint string
+		payload              any
 	}
 	targets := make([]target, 0)
 	for _, endpoint := range cfg.URLs {
-		targets = append(targets, target{"Generic", endpoint, payload})
+		targets = append(targets, target{"generic", "Generic", endpoint, payload})
 	}
 	for _, endpoint := range cfg.WeComURLs {
-		targets = append(targets, target{"企业微信", endpoint, map[string]any{"msgtype": "text", "text": map[string]string{"content": text}}})
+		targets = append(targets, target{"wecom", i18n.Text("企业微信", "WeCom"), endpoint, map[string]any{"msgtype": "text", "text": map[string]string{"content": text}}})
 	}
 	if cfg.DingTalkURL != "" {
 		endpoint := cfg.DingTalkURL
 		if cfg.DingTalkSecret != "" {
 			parsed, err := url.Parse(endpoint)
 			if err != nil {
-				return errors.New("钉钉 Webhook 地址无效")
+				return errors.New(i18n.Text("钉钉 Webhook 地址无效", "Invalid DingTalk Webhook URL."))
 			}
 			timestamp := fmt.Sprintf("%d", time.Now().UnixMilli())
 			mac := hmac.New(sha256.New, []byte(cfg.DingTalkSecret))
@@ -128,7 +129,7 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 			parsed.RawQuery = query.Encode()
 			endpoint = parsed.String()
 		}
-		targets = append(targets, target{"钉钉", endpoint, map[string]any{"msgtype": "text", "text": map[string]string{"content": text}}})
+		targets = append(targets, target{"dingtalk", i18n.Text("钉钉", "DingTalk"), endpoint, map[string]any{"msgtype": "text", "text": map[string]string{"content": text}}})
 	}
 	failures := make([]string, 0)
 	for index, item := range targets {
@@ -143,7 +144,7 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, parsed.String(), bytes.NewReader(body))
 		if err != nil {
-			failures = append(failures, fmt.Sprintf("%s target %d: 请求构造失败", item.name, index+1))
+			failures = append(failures, i18n.Textf("%s target %d: 请求构造失败", "%s target %d: failed to create request", item.name, index+1))
 			continue
 		}
 		req.Header.Set("Content-Type", "application/json")
@@ -163,12 +164,12 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 		res.Body.Close()
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
 			failures = append(failures, fmt.Sprintf("%s target %d: HTTP %d", item.name, index+1, res.StatusCode))
-		} else if (item.name == "钉钉" || item.name == "企业微信") && decodeErr == nil && response.ErrCode != 0 {
+		} else if (item.kind == "dingtalk" || item.kind == "wecom") && decodeErr == nil && response.ErrCode != 0 {
 			failures = append(failures, fmt.Sprintf("%s target %d: errcode %d", item.name, index+1, response.ErrCode))
 		}
 	}
 	if len(failures) > 0 {
-		return errors.New(strings.Join(failures, "；"))
+		return errors.New(strings.Join(failures, i18n.Text("；", "; ")))
 	}
 	return nil
 }
@@ -189,7 +190,7 @@ func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, 
 		return err
 	}
 	if token.ErrCode != 0 || token.AccessToken == "" {
-		return fmt.Errorf("企业微信 token 失败：%d", token.ErrCode)
+		return errors.New(i18n.Textf("企业微信 token 失败：%d", "WeCom token request failed: %d", token.ErrCode))
 	}
 	for _, mobile := range cfg.WeComMobiles {
 		mobileBody, err := json.Marshal(map[string]string{"mobile": mobile})
@@ -209,7 +210,7 @@ func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, 
 		_ = json.NewDecoder(io.LimitReader(lookupRes.Body, 4096)).Decode(&user)
 		lookupRes.Body.Close()
 		if err != nil || user.ErrCode != 0 || user.UserID == "" {
-			return fmt.Errorf("企业微信手机号无对应成员：%s", mobile)
+			return errors.New(i18n.Textf("企业微信手机号无对应成员：%s", "No WeCom member found for mobile: %s", mobile))
 		}
 		body, _ := json.Marshal(map[string]any{"touser": user.UserID, "msgtype": "text", "agentid": cfg.WeComAgentID, "text": map[string]string{"content": text}})
 		send, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token="+url.QueryEscape(token.AccessToken), bytes.NewReader(body))
@@ -220,7 +221,7 @@ func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, 
 		}
 		sendRes.Body.Close()
 		if sendRes.StatusCode < 200 || sendRes.StatusCode >= 300 {
-			return fmt.Errorf("企业微信消息发送失败：HTTP %d", sendRes.StatusCode)
+			return errors.New(i18n.Textf("企业微信消息发送失败：HTTP %d", "Failed to send WeCom message: HTTP %d", sendRes.StatusCode))
 		}
 	}
 	return nil

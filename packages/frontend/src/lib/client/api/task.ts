@@ -2,16 +2,17 @@ import { commandResult } from "../../bridge/command";
 import { normalizeProbeRows, normalizeResultFilePayload } from "../../bridge/normalize";
 import type { ProbeResult, ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, ProbeRunResultPayload, ResultHistoryMergeResult, ResultHistoryPage, ResultHistoryRecord, TaskResultPage, TaskSnapshot, TaskSnapshotList } from "../../bridge/types";
 import { toInteger, toStringValue } from "../../bridge/values";
+import { L } from "../../i18n";
 import { invokeCore } from "../invoke";
 
-const PROBE_ALREADY_RUNNING_MESSAGE = "当前已有探测任务运行或暂停，请完成后再启动新任务。";
+const PROBE_ALREADY_RUNNING_MESSAGES = ["当前已有探测任务运行或暂停，请完成后再启动新任务。", "A probe task is already running or paused"];
 
 function nextTaskId() {
   return `cfst-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 }
 
 function probeStartFailureCode(message: string, code = "") {
-  if (code === "PROBE_ALREADY_RUNNING" || message.includes(PROBE_ALREADY_RUNNING_MESSAGE)) {
+  if (code === "PROBE_ALREADY_RUNNING" || PROBE_ALREADY_RUNNING_MESSAGES.some((item) => message.includes(item))) {
     return "PROBE_ALREADY_RUNNING";
   }
   return "PROBE_FAILED";
@@ -27,13 +28,13 @@ export async function startProbe(payload: Record<string, unknown>) {
     };
     const desktopResult = await invokeCore<ProbeRunResultPayload>("probe.start", requestPayload);
     return commandResult(desktopResult.code || "PROBE_ACCEPTED", desktopResult.data, {
-      message: desktopResult.message || "桌面探测任务已提交。",
+      message: desktopResult.message || L("桌面探测任务已提交。", "Probe task submitted."),
       ok: desktopResult.ok,
       taskId: desktopResult.task_id || taskId,
       warnings: desktopResult.warnings,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : toStringValue(error) || "探测任务执行失败。";
+    const message = error instanceof Error ? error.message : toStringValue(error) || L("探测任务执行失败。", "Probe task failed.");
     return commandResult(probeStartFailureCode(message), null, {
       message,
       ok: false,

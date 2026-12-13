@@ -3,6 +3,7 @@
 import { ref, type Ref } from "vue";
 import { currentBridgeMode, exportConfigArchive, exportDebugLog, exportDiagnosticPackage, importConfigArchive, normalizeConfigSnapshot, openLogDirectory, openPath, selectPath, type PathSelectionPayload, type StorageStatus, type TaskTone } from "../lib/bridge";
 import { asRecord, asString } from "../lib/app/valueCoerce";
+import { L } from "../lib/i18n";
 import { requestConfirm } from "./useAppDialog";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ToastTone, ViewName } from "../lib/app/types";
@@ -57,7 +58,7 @@ export function useFileExport(deps: FileExportDeps) {
       appendLog("bridge.select_log_export_target", result);
       const data = asRecord(result.data) as PathSelectionPayload;
       if (!result.ok) {
-        showToast(result.message || "选择日志导出目录失败", "error");
+        showToast(result.message || L("选择日志导出目录失败", "Failed to choose log export directory"), "error");
         return null;
       }
       if (data.canceled) {
@@ -65,13 +66,13 @@ export function useFileExport(deps: FileExportDeps) {
       }
       const targetUri = asString(data.target_uri || data.uri || data.androidExportUri).trim();
       if (!targetUri) {
-        showToast("未获取到日志导出目录", "error");
+        showToast(L("未获取到日志导出目录", "No log export directory selected"), "error");
         return null;
       }
       androidLogExportTargetUri.value = targetUri;
       return targetUri;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "选择日志导出目录失败", "error");
+      showToast(error instanceof Error ? error.message : L("选择日志导出目录失败", "Failed to choose log export directory"), "error");
       return null;
     }
   }
@@ -86,12 +87,12 @@ export function useFileExport(deps: FileExportDeps) {
       const result = await selectPath({
         current_path: source.path,
         mode: "source_file",
-        title: "选择输入源文件",
+        title: L("选择输入源文件", "Select Source File"),
       });
       appendLog("bridge.select_source_file", result);
       const data = asRecord(result.data) as PathSelectionPayload;
       if (!result.ok) {
-        showToast(result.message || "选择输入源文件失败", "error");
+        showToast(result.message || L("选择输入源文件失败", "Failed to select source file"), "error");
         return;
       }
       if (data.canceled) {
@@ -101,25 +102,25 @@ export function useFileExport(deps: FileExportDeps) {
       const uploadedContent = asString(data.content).trim();
       const path = selectedPathValue(data);
       if (!path && !uploadedContent) {
-        showToast("未获取到文件路径", "error");
+        showToast(L("未获取到文件路径", "No file path returned"), "error");
         return;
       }
       if (uploadedContent) {
         source.kind = "inline";
         source.content = uploadedContent;
         source.path = "";
-        source.status_text = `已读取文件：${asString(data.display_name || data.file_name).trim() || "浏览器文件"}`;
-        showToast("已读取输入源文件", "success");
+        source.status_text = L("已读取文件：{name}", "Loaded file: {name}", { name: asString(data.display_name || data.file_name).trim() || L("浏览器文件", "Browser file") });
+        showToast(L("已读取输入源文件", "Source file loaded"), "success");
         return;
       }
       source.kind = "file";
       source.path = path;
       if (data.display_name) {
-        source.status_text = `已选择文件：${data.display_name}`;
+        source.status_text = L("已选择文件：{name}", "Selected file: {name}", { name: data.display_name });
       }
-      showToast("已选择输入源文件", "success");
+      showToast(L("已选择输入源文件", "Source file selected"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "选择输入源文件失败", "error");
+      showToast(error instanceof Error ? error.message : L("选择输入源文件失败", "Failed to select source file"), "error");
     }
   }
 
@@ -129,12 +130,12 @@ export function useFileExport(deps: FileExportDeps) {
         current_path: settings.exportTargetUri.trim() || settings.exportTargetDir,
         default_file_name: settings.exportFileName.trim() || "result.csv",
         mode: "export_target",
-        title: isAndroidApp() ? "选择 Android SAF 导出目录" : "选择导出目录",
+        title: isAndroidApp() ? L("选择 Android SAF 导出目录", "Select Android SAF Export Directory") : L("选择导出目录", "Select Export Directory"),
       });
       appendLog("bridge.select_export_target", result);
       const data = asRecord(result.data) as PathSelectionPayload;
       if (!result.ok) {
-        showToast(result.message || "选择导出位置失败", "error");
+        showToast(result.message || L("选择导出位置失败", "Failed to select export location"), "error");
         return;
       }
       if (data.canceled) {
@@ -145,13 +146,13 @@ export function useFileExport(deps: FileExportDeps) {
       if (targetUri) {
         settings.exportTargetUri = targetUri;
         settings.exportTargetDir = "";
-        showToast("已选择 Android SAF 导出目录", "success");
+        showToast(L("已选择 Android SAF 导出目录", "Android SAF export directory selected"), "success");
         return;
       }
 
       const selected = selectedPathValue(data);
       if (!selected) {
-        showToast("未获取到导出位置", "error");
+        showToast(L("未获取到导出位置", "No export location selected"), "error");
         return;
       }
       settings.exportTargetDir = asString(data.directory || data.path || selected).trim();
@@ -159,9 +160,9 @@ export function useFileExport(deps: FileExportDeps) {
         settings.exportFileName = data.file_name;
       }
       settings.exportTargetUri = "";
-      showToast("已选择导出位置", "success");
+      showToast(L("已选择导出位置", "Export location selected"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "选择导出位置失败", "error");
+      showToast(error instanceof Error ? error.message : L("选择导出位置失败", "Failed to select export location"), "error");
     }
   }
 
@@ -170,12 +171,12 @@ export function useFileExport(deps: FileExportDeps) {
       const result = await selectPath({
         current_path: configPath.value,
         mode: "config_archive_import",
-        title: "加载配置压缩包",
+        title: L("加载配置压缩包", "Load Config Archive"),
       });
       appendLog("bridge.import_config", result);
       const data = asRecord(result.data) as PathSelectionPayload;
       if (!result.ok) {
-        showToast(result.message || "导入配置失败", "error");
+        showToast(result.message || L("导入配置失败", "Failed to import configuration"), "error");
         return;
       }
       if (data.canceled) {
@@ -190,19 +191,19 @@ export function useFileExport(deps: FileExportDeps) {
       });
       appendLog("bridge.import_config_archive", imported);
       if (!imported.ok) {
-        showToast(imported.message || "导入配置失败", "error");
+        showToast(imported.message || L("导入配置失败", "Failed to import configuration"), "error");
         return;
       }
       applyImportedConfigData(imported.data);
       applyNavigation("settings");
-      showToast(imported.message || "配置已导入，原配置已备份", "success");
+      showToast(imported.message || L("配置已导入，原配置已备份", "Configuration imported; previous config backed up"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "导入配置失败", "error");
+      showToast(error instanceof Error ? error.message : L("导入配置失败", "Failed to import configuration"), "error");
     }
   }
 
   async function exportCurrentDebugLog() {
-    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfip-log.txt", "选择日志导出目录") : currentBridgeMode() === "webui" ? "browser-download:cfip-log.txt" : "";
+    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfip-log.txt", L("选择日志导出目录", "Select Log Export Directory")) : currentBridgeMode() === "webui" ? "browser-download:cfip-log.txt" : "";
     if (isAndroidApp() && !targetUri) {
       return;
     }
@@ -213,24 +214,24 @@ export function useFileExport(deps: FileExportDeps) {
       });
       appendLog("bridge.export_debug_log", result);
       if (!result.ok) {
-        showToast(result.message || "调试日志导出失败", "error");
+        showToast(result.message || L("调试日志导出失败", "Failed to export debug log"), "error");
         return;
       }
       const data = asRecord(result.data);
       const target = asString(data.path || data.target_uri || data.targetUri || data.file_name || data.fileName).trim();
       setStatus({
-        detail: target ? `调试日志已导出到 ${target}。` : result.message || "调试日志已导出。",
-        title: "调试日志已导出",
+        detail: target ? L("调试日志已导出到 {target}。", "Debug log exported to {target}.", { target }) : result.message || L("调试日志已导出。", "Debug log exported."),
+        title: L("调试日志已导出", "Debug Log Exported"),
         tone: "completed",
       });
-      showToast(result.message || "调试日志已导出", "success");
+      showToast(result.message || L("调试日志已导出", "Debug log exported"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "调试日志导出失败", "error");
+      showToast(error instanceof Error ? error.message : L("调试日志导出失败", "Failed to export debug log"), "error");
     }
   }
 
   async function exportCurrentDiagnosticPackage() {
-    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfst-diagnostics.zip", "选择诊断包导出目录") : currentBridgeMode() === "webui" ? "browser-download:cfst-diagnostics.zip" : "";
+    const targetUri = isAndroidApp() ? await selectAndroidLogExportTarget("cfst-diagnostics.zip", L("选择诊断包导出目录", "Select Diagnostic Package Directory")) : currentBridgeMode() === "webui" ? "browser-download:cfst-diagnostics.zip" : "";
     if (isAndroidApp() && !targetUri) {
       return;
     }
@@ -241,19 +242,19 @@ export function useFileExport(deps: FileExportDeps) {
       });
       appendLog("bridge.export_diagnostic_package", result);
       if (!result.ok) {
-        showToast(result.message || "诊断包导出失败", "error");
+        showToast(result.message || L("诊断包导出失败", "Failed to export diagnostic package"), "error");
         return;
       }
       const data = asRecord(result.data);
       const target = asString(data.path || data.target_uri || data.targetUri || data.file_name || data.fileName).trim();
       setStatus({
-        detail: target ? `诊断包已导出到 ${target}。` : result.message || "诊断包已导出。",
-        title: "诊断包已导出",
+        detail: target ? L("诊断包已导出到 {target}。", "Diagnostic package exported to {target}.", { target }) : result.message || L("诊断包已导出。", "Diagnostic package exported."),
+        title: L("诊断包已导出", "Diagnostic Package Exported"),
         tone: "completed",
       });
-      showToast(result.message || "诊断包已导出", "success");
+      showToast(result.message || L("诊断包已导出", "Diagnostic package exported"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "诊断包导出失败", "error");
+      showToast(error instanceof Error ? error.message : L("诊断包导出失败", "Failed to export diagnostic package"), "error");
     }
   }
 
@@ -261,19 +262,19 @@ export function useFileExport(deps: FileExportDeps) {
     if (isAndroidApp()) {
       const targetUri = androidLogExportTargetUri.value;
       if (!targetUri) {
-        showToast("请先导出调试日志或诊断包以定位日志目录。", "info");
+        showToast(L("请先导出调试日志或诊断包以定位日志目录。", "Export a debug log or diagnostic package first to locate the directory."), "info");
         return;
       }
       try {
         await openPath(targetUri);
         setStatus({
-          detail: `Android 日志导出目录：${targetUri}`,
-          title: "日志导出目录",
+          detail: L("Android 日志导出目录：{target}", "Android log export directory: {target}", { target: targetUri }),
+          title: L("日志导出目录", "Log Export Directory"),
           tone: "completed",
         });
-        showToast("已打开 Android 日志导出目录", "success");
+        showToast(L("已打开 Android 日志导出目录", "Opened Android log export directory"), "success");
       } catch (error) {
-        showToast(error instanceof Error ? error.message : "打开导出目录失败", "error");
+        showToast(error instanceof Error ? error.message : L("打开导出目录失败", "Failed to open export directory"), "error");
       }
       return;
     }
@@ -285,26 +286,26 @@ export function useFileExport(deps: FileExportDeps) {
       const data = asRecord(result.data);
       const target = asString(data.path || data.directory).trim();
       if (!result.ok) {
-        showToast(result.message || "打开日志目录失败", "error");
+        showToast(result.message || L("打开日志目录失败", "Failed to open log directory"), "error");
         return;
       }
       setStatus({
-        detail: target ? `${result.message || "日志目录已定位。"} ${target}` : result.message || "日志目录已定位。",
-        title: "日志目录",
+        detail: target ? `${result.message || L("日志目录已定位。", "Log directory located.")} ${target}` : result.message || L("日志目录已定位。", "Log directory located."),
+        title: L("日志目录", "Log Directory"),
         tone: "completed",
       });
-      showToast(result.message || (target ? `日志目录：${target}` : "日志目录已定位"), "success");
+      showToast(result.message || (target ? L("日志目录：{target}", "Log directory: {target}", { target }) : L("日志目录已定位", "Log directory located")), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "打开日志目录失败", "error");
+      showToast(error instanceof Error ? error.message : L("打开日志目录失败", "Failed to open log directory"), "error");
     }
   }
 
   async function exportConfigToFile() {
     const confirmed = await requestConfirm({
-      cancelText: "取消",
-      confirmText: "继续导出",
-      message: "导出的配置压缩包包含完整 Cloudflare Token 和 WebDAV 凭据。请确认目标位置可信。",
-      title: "导出配置压缩包",
+      cancelText: L("取消", "Cancel"),
+      confirmText: L("继续导出", "Continue Export"),
+      message: L("导出的配置压缩包包含完整 Cloudflare Token 和 WebDAV 凭据。请确认目标位置可信。", "The exported config archive includes full API tokens and WebDAV credentials. Ensure the destination is trusted."),
+      title: L("导出配置压缩包", "Export Config Archive"),
       tone: "warning",
     });
     if (!confirmed) {
@@ -315,7 +316,7 @@ export function useFileExport(deps: FileExportDeps) {
         current_path: storageStatus.value?.current_dir || configPath.value,
         default_file_name: `cfst-gui-config-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.zip`,
         mode: "config_archive_export",
-        title: "导出配置压缩包",
+        title: L("导出配置压缩包", "Export Config Archive"),
       });
       appendLog("bridge.select_config_archive_export", result);
       const data = asRecord(result.data) as PathSelectionPayload;
@@ -331,12 +332,12 @@ export function useFileExport(deps: FileExportDeps) {
       });
       appendLog("bridge.export_config_archive", exported);
       if (!exported.ok) {
-        showToast(exported.message || "配置导出失败", "error");
+        showToast(exported.message || L("配置导出失败", "Failed to export configuration"), "error");
         return;
       }
-      showToast("配置压缩包已导出", "success");
+      showToast(L("配置压缩包已导出", "Config archive exported"), "success");
     } catch (error) {
-      showToast(error instanceof Error ? error.message : "配置导出失败", "error");
+      showToast(error instanceof Error ? error.message : L("配置导出失败", "Failed to export configuration"), "error");
     }
   }
 

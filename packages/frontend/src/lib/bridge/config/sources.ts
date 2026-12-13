@@ -1,6 +1,7 @@
 // 输入源与输入组（source profile）的归一化。
 import { toBoolean, toInteger, toObjectRecord, toStringValue, toUnknownArray } from "../values";
-import { resolveSourceGroupIPMode } from "../../sources/groups";
+import { localizeBuiltinSourceProfileName, resolveSourceGroupIPMode } from "../../sources/groups";
+import { L } from "../../i18n";
 import type { ColoFilterMode, SourceConfig, SourceProfileItem, SourceProfileStore } from "../types";
 import { normalizeColoFilterMode, normalizeSourceIPMode, normalizeSourceKind } from "./scalars";
 
@@ -19,7 +20,7 @@ export function normalizeSourceConfig(input: unknown, index: number): SourceConf
     kind: normalizeSourceKind(source.kind ?? source.type),
     last_fetched_at: toStringValue(source.last_fetched_at ?? source.lastFetchedAt),
     last_fetched_count: Math.max(0, toInteger(source.last_fetched_count ?? source.lastFetchedCount, 0)),
-    name: toStringValue(source.name) || `输入源 ${index + 1}`,
+    name: toStringValue(source.name) || L(`输入源 ${index + 1}`, `Source ${index + 1}`),
     path: toStringValue(source.path),
     status_text: toStringValue(source.status_text ?? source.statusText),
     url: toStringValue(source.url),
@@ -48,12 +49,15 @@ function normalizeSourceProfileItem(input: unknown, index: number): SourceProfil
     sources = sources.map((entry) => ({ ...entry, colo_filter: coloFilter, colo_filter_mode: coloFilterMode as ColoFilterMode }));
   }
 
+  const id = toStringValue(source.id) || `source-profile-${index + 1}`;
+  const localizedName = localizeBuiltinSourceProfileName(id, toStringValue(source.name));
+
   return {
     colo_filter: coloFilter,
     colo_filter_mode: coloFilterMode,
     created_at: toStringValue(source.created_at ?? source.createdAt),
-    id: toStringValue(source.id) || `source-profile-${index + 1}`,
-    name: toStringValue(source.name) || `输入组 ${index + 1}`,
+    id,
+    name: localizedName || L(`输入组 ${index + 1}`, `Group ${index + 1}`),
     ip_mode: ipMode,
     sources: sources.map((entry) => (ipMode ? { ...entry, ip_mode: ipMode } : entry)),
     updated_at: toStringValue(source.updated_at ?? source.updatedAt),

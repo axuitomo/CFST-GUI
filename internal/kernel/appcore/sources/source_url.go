@@ -2,17 +2,17 @@ package sources
 
 import (
 	"errors"
-	"fmt"
 	"net/url"
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func NormalizeSourceURLInput(rawURL string) (string, error) {
 	value := probecore.NormalizeProbeURLInput(rawURL)
 	if value == "" {
-		return "", errors.New("缺少远程 URL")
+		return "", errors.New(i18n.Text("缺少远程 URL", "Missing remote URL"))
 	}
 	if strings.HasPrefix(value, "//") {
 		value = "https:" + value
@@ -24,10 +24,10 @@ func NormalizeSourceURLInput(rawURL string) (string, error) {
 		return "", err
 	}
 	if parsed.Scheme == "" || parsed.Host == "" {
-		return "", errors.New("远程 URL 必须包含有效主机")
+		return "", errors.New(i18n.Text("远程 URL 必须包含有效主机", "Remote URL must include a valid host"))
 	}
 	if !strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https") {
-		return "", fmt.Errorf("远程 URL 仅支持 http/https：%s", parsed.Scheme)
+		return "", errors.New(i18n.Textf("远程 URL 仅支持 http/https：%s", "Remote URL only supports http/https: %s", parsed.Scheme))
 	}
 	parsed.Scheme = strings.ToLower(parsed.Scheme)
 	return parsed.String(), nil

@@ -2,7 +2,8 @@
 // 从 App.vue 原样迁出；输入组档案签名经 deps 注入（useSourceProfiles 后接线）。
 import { computed, reactive, ref, watch } from "vue";
 import { consumeDroppedSources, previewSource, type ColoFilterMode, type SourceIPMode, type SourceKind, type SourcePreviewPayload } from "../lib/bridge";
-import { duplicateSourceUrlIds, duplicateSourceUrlIssue, sourceInputIssue, sourcePreviewKey, type SourceGroupIPMode } from "../lib/sources/groups";
+import { duplicateSourceUrlIds, duplicateSourceUrlIssueText, sourceInputIssue, sourcePreviewKey, type SourceGroupIPMode } from "../lib/sources/groups";
+import { L } from "../lib/i18n";
 import { detectSourceNameFromUrl, isDefaultSourceName } from "../lib/sources/names";
 import { asCount, asRecord, asString } from "../lib/app/valueCoerce";
 import { buildConfigSnapshot as buildConfigSnapshotFrom, snapshotSignature } from "../lib/config/snapshotBuild";
@@ -101,7 +102,7 @@ export function useSources(deps: SourcesDeps) {
 
   function createSourceDraft(kind: SourceKind): SourceDraft {
     sourceSeed.value += 1;
-    const defaultName = `输入源 ${sourceSeed.value}`;
+    const defaultName = L("输入源 {n}", "Source {n}", { n: sourceSeed.value });
     const id = `source-${Date.now()}-${sourceSeed.value}`;
     defaultSourceNames.set(id, defaultName);
     lastObservedSourceMeta.set(id, { kind, url: "" });
@@ -140,7 +141,7 @@ export function useSources(deps: SourcesDeps) {
       added += 1;
     }
     if (added > 0) {
-      showToast(`已把 ${added} 个拖放文件加入输入源，保存配置后生效。`, "success");
+      showToast(L("已把 {count} 个拖放文件加入输入源，保存配置后生效。", "Added {count} dropped file(s) to Sources; save config to apply.", { count: added }), "success");
     }
   }
 
@@ -166,7 +167,7 @@ export function useSources(deps: SourcesDeps) {
     lastObservedSourceMeta.set(source.id, { kind: source.kind, url: source.url });
     const trimmedName = source.name.trim();
     if (isDefaultSourceName(trimmedName)) {
-      defaultSourceNames.set(source.id, trimmedName || `输入源 ${index + 1}`);
+      defaultSourceNames.set(source.id, trimmedName || L("输入源 {n}", "Source {n}", { n: index + 1 }));
       return;
     }
     if (source.kind === "url") {
@@ -195,7 +196,7 @@ export function useSources(deps: SourcesDeps) {
       if (trimmed) {
         defaultSourceNames.set(sourceId, trimmed);
       } else if (!defaultSourceNames.has(sourceId)) {
-        defaultSourceNames.set(sourceId, `输入源 ${index + 1}`);
+        defaultSourceNames.set(sourceId, L("输入源 {n}", "Source {n}", { n: index + 1 }));
       }
       return;
     }
@@ -221,7 +222,7 @@ export function useSources(deps: SourcesDeps) {
         return detected;
       }
     }
-    return source.name.trim() || `输入源 ${index + 1}`;
+    return source.name.trim() || L("输入源 {n}", "Source {n}", { n: index + 1 });
   }
 
   function applyDetectedSourceName(sourceId: string, options: { showDuplicateToast?: boolean } = {}) {
@@ -237,12 +238,12 @@ export function useSources(deps: SourcesDeps) {
 
     // 链接失焦即“添加/修改完成”的时刻：此刻提示重复，比等到保存被阻止更直接。
     if (options.showDuplicateToast !== false && duplicateSourceIds.value.has(sourceId)) {
-      showToast(duplicateSourceUrlIssue, "error");
+      showToast(duplicateSourceUrlIssueText(), "error");
     }
 
     if (source.kind !== "url") {
       if (!manualSourceNameIds.has(sourceId) && autoDetectedNames.has(sourceId) && source.name.trim() === autoDetectedNames.get(sourceId)) {
-        source.name = defaultSourceNames.get(sourceId) || `输入源 ${index + 1}`;
+        source.name = defaultSourceNames.get(sourceId) || L("输入源 {n}", "Source {n}", { n: index + 1 });
         autoDetectedNames.delete(sourceId);
       }
       return;
@@ -255,7 +256,7 @@ export function useSources(deps: SourcesDeps) {
     const trimmedUrl = source.url.trim();
     if (!trimmedUrl) {
       if (autoDetectedNames.has(sourceId) && source.name.trim() === autoDetectedNames.get(sourceId)) {
-        source.name = defaultSourceNames.get(sourceId) || `输入源 ${index + 1}`;
+        source.name = defaultSourceNames.get(sourceId) || L("输入源 {n}", "Source {n}", { n: index + 1 });
         autoDetectedNames.delete(sourceId);
       }
       return;
@@ -331,9 +332,9 @@ export function useSources(deps: SourcesDeps) {
     delete sourceRequestStates[sourceId];
     delete sourcePreviewErrors[sourceId];
 
-    showToast(`已删除“${removedSource.name || "未命名输入源"}”`, "info", {
+    showToast(L("已删除“{name}”", 'Removed "{name}"', { name: removedSource.name || L("未命名输入源", "Untitled source") }), "info", {
       action: {
-        label: "撤销",
+        label: L("撤销", "Undo"),
         onClick: () => {
           if (sources.value.some((item) => item.id === removedSource.id)) {
             return;
@@ -415,7 +416,7 @@ export function useSources(deps: SourcesDeps) {
     const entries = Array.isArray(data.preview_entries) ? data.preview_entries.map((entry) => asString(entry).trim()).filter(Boolean) : [];
 
     sourcePreviewStates[sourceId] = {
-      action: asString(summaryRecord.action || "预览"),
+      action: asString(summaryRecord.action || L("预览", "Preview")),
       entries,
       invalidCount: asCount(summaryRecord.invalid_count, 0),
       portSummary: Object.keys(asRecord(data.port_summary)).length > 0 ? asRecord(data.port_summary) : null,
@@ -433,7 +434,7 @@ export function useSources(deps: SourcesDeps) {
     const sourceIndex = sources.value.findIndex((entry) => entry.id === sourceId);
     const source = sources.value[sourceIndex];
     if (!source) return;
-    const issue = sourceInputIssue(source) || (duplicateSourceIds.value.has(sourceId) ? duplicateSourceUrlIssue : "");
+    const issue = sourceInputIssue(source) || (duplicateSourceIds.value.has(sourceId) ? duplicateSourceUrlIssueText() : "");
     if (issue) {
       sourcePreviewErrors[sourceId] = issue;
       return;
@@ -464,18 +465,18 @@ export function useSources(deps: SourcesDeps) {
           source: { ...payloadSource, content: source.content.trim(), name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
         }),
         new Promise<never>((_, reject) => {
-          timeoutId = setTimeout(() => reject(new Error("输入源检查与预览超时（15 秒），请稍后重试。")), SOURCE_PREVIEW_TIMEOUT_MS);
+          timeoutId = setTimeout(() => reject(new Error(L("输入源检查与预览超时（15 秒），请稍后重试。", "Source preview timed out after 15s. Please try again."))), SOURCE_PREVIEW_TIMEOUT_MS);
         }),
       ]);
       appendLog("bridge.source_preview", result);
       if (!isCurrent()) return;
       if (!result.ok) {
-        sourcePreviewErrors[sourceId] = result.message || "读取来源失败。";
+        sourcePreviewErrors[sourceId] = result.message || L("读取来源失败。", "Failed to load source.");
         return;
       }
       applySourcePreview(sourceId, asRecord(result.data as SourcePreviewPayload | null), result.warnings || []);
     } catch (error) {
-      if (isCurrent()) sourcePreviewErrors[sourceId] = error instanceof Error ? error.message : "读取来源失败。";
+      if (isCurrent()) sourcePreviewErrors[sourceId] = error instanceof Error ? error.message : L("读取来源失败。", "Failed to load source.");
     } finally {
       if (timeoutId !== undefined) {
         clearTimeout(timeoutId);

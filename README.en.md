@@ -1,8 +1,8 @@
 # CFST-GUI — Cross-Platform Cloudflare CDN IP Speed Test & DNS Auto-Update GUI
 
-[![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261205-f36f45?style=flat-square)](https://wails.io/)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
+[![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-TG%20Group-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/CFSTGUI)
 
@@ -68,88 +68,6 @@ Complete usage, deployment, and interface documentation lives in [`docs/`](docs/
 | Upload filtering and automatic push rules | [docs/integration/upload-design.md](docs/integration/upload-design.md) |
 | Version changelog | [CHANGELOG.md](CHANGELOG.md) |
 | Release notes for every past version | [docs/release-notes/README.md](docs/release-notes/README.md) |
-
-## Quick Start
-
-### Requirements
-
-Go 1.27.5, Node.js 26.12.1 + pnpm 12.16.1, and the Wails v3 CLI. The daily primary environment is PowerShell 7; cross-platform `.sh` scripts run through the `bash.exe` shipped with Git for Windows, so WSL is not required. Linux and macOS targets still need the matching platform toolchain.
-
-```powershell
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
-pnpm install
-```
-
-### Development
-
-```powershell
-wails3 dev                                                              # start Vite and open the native Wails window with frontend HMR
-wails3 generate bindings -d packages/frontend/bindings ./apps/desktop   # generate Wails bridge code when bindings are missing
-pnpm --dir packages/frontend build; go run ./apps/desktop               # run standalone desktop binary embedding current frontend output
-pnpm --dir packages/frontend build; go run ./apps/webui                 # run standalone WebUI server embedding current frontend output
-bash scripts/dev/open-dev.sh webui                                      # browser form at http://127.0.0.1:34115
-bash scripts/build/build-android-mobile.sh                              # generate web assets and mobileapi.aar
-```
-
-`packages/frontend/dist` is a build output and is not committed (only a `.gitkeep` is kept so `//go:embed` compiles); any binary that runs or ships must build the frontend first. A missing build fails fast and asks for `pnpm --dir packages/frontend build` instead of falling back to an old UI. Startup logs print the frontend source in use: `proxying live Vite dev server` means live Vite source, `serving embedded dist snapshot` means the snapshot embedded in the binary.
-
-The WebView2 user data directory is fixed at `%LOCALAPPDATA%\CFST-GUI\webview2` (kept out of the roaming profile to avoid syncing browser caches). Troubleshooting for development port conflicts, orphaned Vite processes, the single-instance lock, and the tray is in [deployment and build](docs/guide/deployment.md#本地开发); Android on-device debugging is in the [mobile documentation](docs/mobile/android-mobile.md#android-studio-真机调试).
-
-### Building a Release
-
-```powershell
-$env:CFST_ANDROID_KEYSTORE = 'C:\path\to\release.jks'   # also needs KEYSTORE_PASSWORD
-$env:CFST_ANDROID_KEY_ALIAS = '...'                     # and KEY_PASSWORD
-bash scripts/build/build-release.sh                     # all by default
-bash scripts/build/build-release.sh windows             # or build a single target
-```
-
-Available targets: `windows`, `linux`, `linux-amd64`, `linux-arm64`, `macos`, `darwin-amd64`, `darwin-arm64`, `android`, `ios`, `manifest`. The default `all` requires Windows amd64, Linux amd64/arm64, macOS amd64/arm64, Android arm64, and iOS arm64 and fails if any artifact is missing; a comma-separated `CFST_RELEASE_TARGETS` (for example `windows,android`) narrows the local build set. macOS and iOS targets require a macOS host/runner.
-
-Release artifacts (`build/artifacts/release/`): the Windows installer `cfst-gui-windows-amd64.exe` (Simplified Chinese UI, checks the WebView2 Runtime before installing, and shows GPL-3.0 plus third-party notices at the bottom) and the portable build `-portable.exe`; macOS app bundles `cfst-gui-darwin-{amd64,arm64}.app.zip`; the Linux WebUI bundle `cfst-gui-linux-{amd64,arm64}.tar.gz`; the Android build `cfst-gui-android-arm64-v8a-release.apk`; the unsigned iOS package `cfst-gui-ios-arm64.ipa`; and `cfst-gui-update-manifest.json`. The GitHub Actions pipeline lives in `.github/workflows/release.yml`, triggered by `v*` tags, pushes to the `test` branch, or manually, and publishes Windows, macOS, Android, iOS, and the manifest. Signing certificates, Windows SDK SignTool, Docker/GHCR, and other release details are in [deployment and build](docs/guide/deployment.md).
-
-## Repository Layout
-
-```text
-apps/
-├── desktop/       Desktop main entrypoint (wires buildassets + frontendassets into internal/adapters/desktop)
-├── webui/         WebUI server entrypoint (wires frontendassets into internal/adapters/webui)
-├── android/       Android native project (Kotlin/Gradle + bridge/{mobileapi,sqlitegate,tools.go})
-├── ios/           iOS native project (Capacitor 9 Swift/Xcode + CfstPlugin.swift)
-├── installer/     Windows installer source (install actions, safety checks, custom UI)
-└── probe-worker/  Cloudflare Worker probe helper service
-packages/
-└── frontend/      Vue frontend shared across desktop, WebUI, and Android (src/lib/bridge.ts facade + domain modules + bridge/ + client/ + adapters/{desktop,webui,android})
-internal/
-├── adapters/      L4 adapters (shared host + desktop Wails shell + webui HTTP/SSE shell)
-├── kernel/        Backend shared kernel (appcore orchestration & sub-packages + domain/* capabilities + infra/* foundations)
-└── contracttest/  Cross-platform contract tests (desktop, webui, and mobileapi adapter parity)
-build/             Shared icons/embed assets (assets*.go), unified config.yml, windows/ installer manifest, and local artifacts (not committed)
-scripts/           Build (build/), quality gates (checks/), developer helpers (dev/), and shared functions (lib/)
-docs/              guide/ user guides, dev/ developer docs, integration/ integrations, mobile/ mobile, reference/ interface reference, release-notes/ version history, plan/ maintenance records
-tests/             Playwright end-to-end cases, layout geometry assertions, and ARIA snapshots
-devtools/          CDP debugging scripts (committed) and third-party runtime libraries plus browser profiles (not committed)
-```
-
-The Go module path is `github.com/axuitomo/CFST-GUI`. Build artifacts all live under `build/artifacts/`; `cfst-results/` holds date-archived result CSVs and is not a build artifact; `devtools/profiles/` contains sensitive login data and is ignored.
-
-## Common Development Commands
-
-```powershell
-& .\scripts\checks\ci-local.ps1          # one-shot local quality gate
-& .\scripts\checks\check.ps1              # Go tests + frontend unit tests/typecheck/build
-pnpm check:fast                           # second-level loop: minimal check set for changed areas
-& .\scripts\checks\lint.ps1               # go vet, golangci-lint, shellcheck, actionlint, zizmor, Oxlint, rumdl, ktfmt/ktlint/detekt
-bash scripts/dev/format.sh                # formatting
-& .\scripts\dev\audit.ps1                 # dependency verification and security audit
-& .\scripts\checks\verify-generated.ps1   # Wails/frontend generated-file consistency
-bash scripts/checks/changed-check.sh      # check only the current changes
-bash scripts/checks/doctor.sh             # diagnose the development environment
-bash scripts/checks/check-android.sh      # Android debug build, 16 KB page alignment, and APK manifest checks
-bash scripts/checks/release-preflight.sh <version>   # pre-release checks
-```
-
-Helper scripts are read-only or dry-run by default; scripts that change files or the environment require explicit flags (such as `--apply`, `--force`). The complete command list and the prerequisites of `check.ps1` and `verify-generated.ps1` are in [docs/dev/commands.md](docs/dev/commands.md) and [`scripts/`](scripts/).
 
 ## Config and Data
 

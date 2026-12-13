@@ -1,8 +1,9 @@
 // 探测任务域编排（重构计划 §4.2）：状态与派生能力在这里装配；
 // 启动动作见 probeTaskLaunch，暂停/终止/继续见 probeTaskControl。
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type { TaskSnapshot, TaskTone } from "../lib/bridge";
 import { taskActionLabel, taskToneLabel, type TaskActionKind } from "../lib/app/labels";
+import { currentLocale, L } from "../lib/i18n";
 import { asBoolean, asCount, asString } from "../lib/app/valueCoerce";
 import { createProbeTaskControl } from "./probeTaskControl";
 import { createProbeTaskLaunch } from "./probeTaskLaunch";
@@ -35,9 +36,22 @@ export function useProbeTask(deps: ProbeTaskDeps) {
   const taskSnapshot = ref<TaskSnapshot | null>(null);
   const taskSessionState = ref("idle");
   const status = reactive({
-    detail: "先读取配置，再决定启动探测任务或读取 DNS 记录。",
-    title: "就绪",
+    detail: L("先读取配置，再决定启动探测任务或读取 DNS 记录。", "Load your configuration, then start a probe task or read DNS records."),
+    title: L("就绪", "Ready"),
     tone: "idle" as TaskTone,
+  });
+  watch(currentLocale, () => {
+    if (task.active || status.tone !== "idle") {
+      return;
+    }
+    if (status.title === "就绪" || status.title === "Ready") {
+      status.title = L("就绪", "Ready");
+    } else if (status.title === "配置已加载" || status.title === "Configuration Loaded") {
+      status.title = L("配置已加载", "Configuration Loaded");
+    }
+    if (status.detail === "先读取配置，再决定启动探测任务或读取 DNS 记录。" || status.detail === "Load your configuration, then start a probe task or read DNS records.") {
+      status.detail = L("先读取配置，再决定启动探测任务或读取 DNS 记录。", "Load your configuration, then start a probe task or read DNS records.");
+    }
   });
   const summary = reactive({
     accepted: 0,
@@ -135,25 +149,23 @@ export function useProbeTask(deps: ProbeTaskDeps) {
     taskActionState.taskId = "";
   }
 
-  const ACTIVE_PROBE_MESSAGE = "当前已有探测任务运行或暂停，请完成后再启动新任务。";
-
   function notifyActiveProbeBlocked(title: string) {
-    pushActivity(title, ACTIVE_PROBE_MESSAGE);
-    showToast("已有任务运行中", "error");
+    pushActivity(title, L("当前已有探测任务运行或暂停，请完成后再启动新任务。", "A probe task is already running or paused. Wait for it to finish before starting a new one."));
+    showToast(L("已有任务运行中", "A task is already running"), "error");
     void navigateTo("dashboard");
   }
 
   function notifyTaskActionBlocked(kind: TaskActionKind) {
     const actionLabel = taskActionLabel(kind);
-    const blockingLabel = taskActionState.kind ? taskActionLabel(taskActionState.kind as TaskActionKind) : "任务";
-    const detail = `${blockingLabel}操作仍在处理中，请等待当前请求完成后再${actionLabel}任务。`;
+    const blockingLabel = taskActionState.kind ? taskActionLabel(taskActionState.kind as TaskActionKind) : L("任务", "Task");
+    const detail = L("{blocking}操作仍在处理中，请等待当前请求完成后再{action}任务。", "{blocking} is still in progress. Wait before trying to {action} the task.", { blocking: blockingLabel, action: actionLabel });
     setStatus({
       detail,
-      title: `${actionLabel}被拦截`,
+      title: L("{action}被拦截", "{action} Blocked", { action: actionLabel }),
       tone: "warning",
     });
-    pushActivity(`${actionLabel}被拦截`, detail);
-    showToast(`请勿重复${actionLabel}`, "info");
+    pushActivity(L("{action}被拦截", "{action} Blocked", { action: actionLabel }), detail);
+    showToast(L("请勿重复{action}", "Do not repeat {action}", { action: actionLabel }), "info");
     void navigateTo("dashboard");
   }
 

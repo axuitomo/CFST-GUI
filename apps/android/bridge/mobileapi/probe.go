@@ -2,11 +2,11 @@ package mobileapi
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -26,14 +26,14 @@ func (s *Service) recordAndroidExportResult(payload map[string]any) appcore.Comm
 	}
 	if ok {
 		if message == "" {
-			message = "Android 系统导出文件已写入。"
+			message = i18n.Text("Android 系统导出文件已写入。", "Android export file written.")
 		}
 		eventPayload["message"] = message
 		s.emit(taskID, "probe.export_completed", eventPayload)
 		return appcore.NewCommandResult("ANDROID_EXPORT_OK", eventPayload, message, true, &taskID, nil)
 	}
 	if message == "" {
-		message = "Android 系统导出文件失败。"
+		message = i18n.Text("Android 系统导出文件失败。", "Failed to write Android export file.")
 	}
 	eventPayload["message"] = message
 	eventPayload["recoverable"] = true
@@ -70,7 +70,7 @@ func (s *Service) deliverProbeEvent(event appcore.ProbeEvent) {
 		if recovered := recover(); recovered != nil {
 			_ = utils.AppendErrorLog(s.errorLogPath(), "mobile.probe_event_emit_failed", map[string]any{
 				"event":   event.Event,
-				"message": fmt.Sprintf("移动端探测事件发送失败：%v", recovered),
+				"message": i18n.Textf("移动端探测事件发送失败：%v", "Failed to emit mobile probe event: %v", recovered),
 				"task_id": event.TaskID,
 			})
 		}

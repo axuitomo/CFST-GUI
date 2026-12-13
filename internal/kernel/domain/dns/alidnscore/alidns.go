@@ -22,6 +22,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var APIBaseURL = "https://alidns.aliyuncs.com/"
@@ -77,7 +78,7 @@ type apiError struct {
 func (e *apiError) Error() string {
 	message := strings.TrimSpace(e.Message)
 	if message == "" {
-		message = "阿里云 DNS API 返回失败"
+		message = i18n.Text("阿里云 DNS API 返回失败", "Aliyun DNS API returned an error")
 	}
 	if code := strings.TrimSpace(e.Code); code != "" {
 		return message + " (" + code + ")"
@@ -178,7 +179,7 @@ func (c *Client) ListZones(ctx context.Context) ([]Zone, error) {
 func (c *Client) ResolveZone(ctx context.Context, fullName string) (Zone, error) {
 	fullName = normalizeDomain(fullName)
 	if fullName == "" {
-		return Zone{}, errors.New("缺少阿里云 DNS 域名")
+		return Zone{}, errors.New(i18n.Text("缺少阿里云 DNS 域名", "Missing Aliyun DNS domain name"))
 	}
 	zones, err := c.ListZones(ctx)
 	if err != nil {
@@ -190,7 +191,7 @@ func (c *Client) ResolveZone(ctx context.Context, fullName string) (Zone, error)
 	}
 	name, ok := dnspush.MatchZone(names, fullName)
 	if !ok {
-		return Zone{}, fmt.Errorf("阿里云账号下找不到与 %s 匹配的域名，请先在云解析 DNS 中添加该域名", fullName)
+		return Zone{}, errors.New(i18n.Textf("阿里云账号下找不到与 %s 匹配的域名，请先在云解析 DNS 中添加该域名", "No domain matching %s was found in the Aliyun account; add it in Alibaba Cloud DNS first", fullName))
 	}
 	return Zone{Name: name}, nil
 }
@@ -238,7 +239,7 @@ func (c *Client) CreateRecord(ctx context.Context, zone Zone, record dnspush.Rec
 
 func (c *Client) UpdateRecord(ctx context.Context, zone Zone, record dnspush.Record) (dnspush.Record, error) {
 	if strings.TrimSpace(record.ID) == "" {
-		return dnspush.Record{}, errors.New("缺少阿里云 DNS 记录 ID")
+		return dnspush.Record{}, errors.New(i18n.Text("缺少阿里云 DNS 记录 ID", "Missing Aliyun DNS record ID"))
 	}
 	var response recordIDResponse
 	err := c.do(ctx, "UpdateDomainRecord", map[string]string{
@@ -258,7 +259,7 @@ func (c *Client) UpdateRecord(ctx context.Context, zone Zone, record dnspush.Rec
 
 func (c *Client) DeleteRecord(ctx context.Context, _ Zone, record dnspush.Record) error {
 	if strings.TrimSpace(record.ID) == "" {
-		return errors.New("缺少阿里云 DNS 记录 ID")
+		return errors.New(i18n.Text("缺少阿里云 DNS 记录 ID", "Missing Aliyun DNS record ID"))
 	}
 	var response recordIDResponse
 	return c.do(ctx, "DeleteDomainRecord", map[string]string{"RecordId": strings.TrimSpace(record.ID)}, &response)
@@ -298,7 +299,7 @@ func Push(ctx context.Context, client *Client, cfg Config, ipsRaw string) (dnspu
 	}
 	recordsAfter, listErr := client.ListRecords(ctx, zone)
 	if listErr != nil {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("推送完成但刷新 DNS 记录失败：%v", listErr))
+		result.Warnings = append(result.Warnings, i18n.Textf("推送完成但刷新 DNS 记录失败：%v", "Push completed, but refreshing DNS records failed: %v", listErr))
 	} else {
 		result.RecordsAfter = recordsAfter
 	}
@@ -466,7 +467,7 @@ func (c *Client) do(ctx context.Context, action string, params map[string]string
 		return err
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("阿里云 DNS API 返回状态 %s：%w", response.Status, parseFailure(raw))
+		return fmt.Errorf("%s: %w", i18n.Textf("阿里云 DNS API 返回状态 %s", "Aliyun DNS API returned status %s", response.Status), parseFailure(raw))
 	}
 	if len(raw) == 0 {
 		return nil

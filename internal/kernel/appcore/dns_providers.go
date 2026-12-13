@@ -10,6 +10,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspodcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -165,7 +166,11 @@ func dnsProviderDisplayName(provider DNSProviderConfig) string {
 }
 
 func dnsProviderPlatformName(provider string) string {
-	return dnsProviderModuleOrDefault(provider).label
+	module := dnsProviderModuleOrDefault(provider)
+	if module.kind == DNSProviderAliyun {
+		return i18n.Text("阿里云 DNS", "Aliyun DNS")
+	}
+	return module.label
 }
 
 // dnsProviderSnapshot returns a snapshot whose legacy cloudflare block describes

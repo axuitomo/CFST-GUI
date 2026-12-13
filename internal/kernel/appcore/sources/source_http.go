@@ -3,7 +3,7 @@ package sources
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -15,6 +15,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type SourceHTTPClientOptions struct {
@@ -115,7 +116,7 @@ func FetchSourceURLContext(ctx context.Context, targetURL string, cfg probecore.
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		_ = res.Body.Close()
-		return "", res.StatusCode, fmt.Errorf("远程来源返回状态 %s", res.Status)
+		return "", res.StatusCode, errors.New(i18n.Textf("远程来源返回状态 %s", "Remote source returned status %s", res.Status))
 	}
 	limited := io.LimitReader(res.Body, contracts.MaxSourceHTTPBodyBytes+1)
 	raw, readErr := io.ReadAll(limited)
@@ -124,7 +125,7 @@ func FetchSourceURLContext(ctx context.Context, targetURL string, cfg probecore.
 		return "", 0, readErr
 	}
 	if int64(len(raw)) > contracts.MaxSourceHTTPBodyBytes {
-		return "", res.StatusCode, fmt.Errorf("远程来源超过 %d 字节上限", contracts.MaxSourceHTTPBodyBytes)
+		return "", res.StatusCode, errors.New(i18n.Textf("远程来源超过 %d 字节上限", "Remote source exceeds %d-byte limit", contracts.MaxSourceHTTPBodyBytes))
 	}
 	return string(raw), res.StatusCode, nil
 }

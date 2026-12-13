@@ -8,6 +8,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -411,75 +412,75 @@ func SchedulerCompletionMessage(prefix, dnsStatus, githubStatus string) string {
 	case "completed":
 		switch dnsStatus {
 		case "completed":
-			return base + "定时测速、DNS 推送与 GitHub 导出流程已完成。"
+			return base + i18n.Text("定时测速、DNS 推送与 GitHub 导出流程已完成。", "Scheduled speed test, DNS push, and GitHub export completed.")
 		case "half_success":
-			return base + "定时测速与 GitHub 导出流程已完成，DNS 推送半成功。"
+			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送半成功。", "Scheduled speed test and GitHub export completed; DNS push partially succeeded.")
 		case "partial":
-			return base + "定时测速与 GitHub 导出流程已完成，DNS 推送部分完成。"
+			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送部分完成。", "Scheduled speed test and GitHub export completed; DNS push partially completed.")
 		case "failed":
-			return base + "定时测速与 GitHub 导出流程已完成，DNS 推送失败。"
+			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送失败。", "Scheduled speed test and GitHub export completed; DNS push failed.")
 		case "skipped":
-			return base + "定时测速与 GitHub 导出流程已完成，DNS 推送已跳过。"
+			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送已跳过。", "Scheduled speed test and GitHub export completed; DNS push skipped.")
 		default:
-			return base + "定时测速与 GitHub 导出流程已完成。"
+			return base + i18n.Text("定时测速与 GitHub 导出流程已完成。", "Scheduled speed test and GitHub export completed.")
 		}
 	case "half_success":
 		switch dnsStatus {
 		case "completed":
-			return base + "定时测速与 DNS 推送流程已完成，GitHub 导出半成功。"
+			return base + i18n.Text("定时测速与 DNS 推送流程已完成，GitHub 导出半成功。", "Scheduled speed test and DNS push completed; GitHub export partially succeeded.")
 		case "half_success":
-			return base + "定时测速已完成，DNS 推送与 GitHub 导出半成功。"
+			return base + i18n.Text("定时测速已完成，DNS 推送与 GitHub 导出半成功。", "Scheduled speed test completed; DNS push and GitHub export partially succeeded.")
 		case "partial":
-			return base + "定时测速已完成，DNS 推送部分完成，GitHub 导出半成功。"
+			return base + i18n.Text("定时测速已完成，DNS 推送部分完成，GitHub 导出半成功。", "Scheduled speed test completed; DNS push partially completed and GitHub export partially succeeded.")
 		case "failed":
-			return base + "定时测速已完成，DNS 推送失败，GitHub 导出半成功。"
+			return base + i18n.Text("定时测速已完成，DNS 推送失败，GitHub 导出半成功。", "Scheduled speed test completed; DNS push failed and GitHub export partially succeeded.")
 		case "skipped":
-			return base + "定时测速已完成，DNS 推送已跳过，GitHub 导出半成功。"
+			return base + i18n.Text("定时测速已完成，DNS 推送已跳过，GitHub 导出半成功。", "Scheduled speed test completed; DNS push skipped and GitHub export partially succeeded.")
 		default:
-			return base + "定时测速已完成，GitHub 导出半成功。"
+			return base + i18n.Text("定时测速已完成，GitHub 导出半成功。", "Scheduled speed test completed; GitHub export partially succeeded.")
 		}
 	case "failed":
 		switch dnsStatus {
 		case "completed":
-			return base + "定时测速与 DNS 推送流程已完成，GitHub 导出失败。"
+			return base + i18n.Text("定时测速与 DNS 推送流程已完成，GitHub 导出失败。", "Scheduled speed test and DNS push completed; GitHub export failed.")
 		case "half_success":
-			return base + "定时测速流程已完成，DNS 推送半成功，GitHub 导出失败。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送半成功，GitHub 导出失败。", "Scheduled speed test completed; DNS push partially succeeded and GitHub export failed.")
 		case "partial":
-			return base + "定时测速流程已完成，DNS 推送部分完成，GitHub 导出失败。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送部分完成，GitHub 导出失败。", "Scheduled speed test completed; DNS push partially completed and GitHub export failed.")
 		case "failed":
-			return base + "定时测速流程已完成，DNS 推送与 GitHub 导出失败。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送与 GitHub 导出失败。", "Scheduled speed test completed; DNS push and GitHub export failed.")
 		case "skipped":
-			return base + "定时测速流程已完成，DNS 推送已跳过，GitHub 导出失败。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送已跳过，GitHub 导出失败。", "Scheduled speed test completed; DNS push skipped and GitHub export failed.")
 		default:
-			return base + "定时测速流程已完成，GitHub 导出失败。"
+			return base + i18n.Text("定时测速流程已完成，GitHub 导出失败。", "Scheduled speed test completed; GitHub export failed.")
 		}
 	case "skipped":
 		switch dnsStatus {
 		case "completed":
-			return base + "定时测速与 DNS 推送流程已完成，GitHub 导出已跳过。"
+			return base + i18n.Text("定时测速与 DNS 推送流程已完成，GitHub 导出已跳过。", "Scheduled speed test and DNS push completed; GitHub export skipped.")
 		case "half_success":
-			return base + "定时测速流程已完成，DNS 推送半成功，GitHub 导出已跳过。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送半成功，GitHub 导出已跳过。", "Scheduled speed test completed; DNS push partially succeeded and GitHub export skipped.")
 		case "partial":
-			return base + "定时测速流程已完成，DNS 推送部分完成，GitHub 导出已跳过。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送部分完成，GitHub 导出已跳过。", "Scheduled speed test completed; DNS push partially completed and GitHub export skipped.")
 		case "failed":
-			return base + "定时测速流程已完成，DNS 推送失败，GitHub 导出已跳过。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送失败，GitHub 导出已跳过。", "Scheduled speed test completed; DNS push failed and GitHub export skipped.")
 		case "skipped":
-			return base + "定时测速流程已完成，DNS 推送与 GitHub 导出已跳过。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送与 GitHub 导出已跳过。", "Scheduled speed test completed; DNS push and GitHub export skipped.")
 		default:
-			return base + "定时测速流程已完成，GitHub 导出已跳过。"
+			return base + i18n.Text("定时测速流程已完成，GitHub 导出已跳过。", "Scheduled speed test completed; GitHub export skipped.")
 		}
 	default:
 		switch dnsStatus {
 		case "completed":
-			return base + "定时测速与 DNS 推送流程已完成。"
+			return base + i18n.Text("定时测速与 DNS 推送流程已完成。", "Scheduled speed test and DNS push completed.")
 		case "half_success":
-			return base + "定时测速流程已完成，DNS 推送半成功。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送半成功。", "Scheduled speed test completed; DNS push partially succeeded.")
 		case "partial":
-			return base + "定时测速流程已完成，DNS 推送部分完成。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送部分完成。", "Scheduled speed test completed; DNS push partially completed.")
 		case "failed":
-			return base + "定时测速流程已完成，DNS 推送失败。"
+			return base + i18n.Text("定时测速流程已完成，DNS 推送失败。", "Scheduled speed test completed; DNS push failed.")
 		default:
-			return base + "定时测速流程已完成。"
+			return base + i18n.Text("定时测速流程已完成。", "Scheduled speed test completed.")
 		}
 	}
 }

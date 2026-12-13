@@ -16,6 +16,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/github/githubdownload"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/updatecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type UpdateDownloadProgress struct {
@@ -41,7 +42,7 @@ func downloadAndInstallUpdateWithProgress(ctx context.Context, info UpdateInfo, 
 		return result, err
 	}
 	if !updatecore.IsOfficialMetadataURL(info.DownloadURL) {
-		return result, fmt.Errorf("拒绝非官方更新包下载地址: %s", info.DownloadURL)
+		return result, errors.New(i18n.Textf("拒绝非官方更新包下载地址: %s", "Rejected unofficial update package download URL: %s", info.DownloadURL))
 	}
 	downloadDir = strings.TrimSpace(downloadDir)
 	if downloadDir == "" {
@@ -54,7 +55,7 @@ func downloadAndInstallUpdateWithProgress(ctx context.Context, info UpdateInfo, 
 	targetPath := filepath.Join(cleanDownloadDir, safeName)
 	relPath, err := filepath.Rel(cleanDownloadDir, targetPath)
 	if err != nil || !filepath.IsLocal(relPath) {
-		return result, fmt.Errorf("更新包目标路径越界: %s", info.AssetName)
+		return result, errors.New(i18n.Textf("更新包目标路径越界: %s", "Update package target path escapes directory: %s", info.AssetName))
 	}
 	if err := downloadFileWithProgress(ctx, info.DownloadURL, targetPath, normalizedSHA, onProgress); err != nil {
 		return result, err
@@ -82,12 +83,12 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 		return err
 	}
 	if !updatecore.IsOfficialMetadataURL(sourceURL) {
-		return fmt.Errorf("拒绝非官方更新包下载地址: %s", sourceURL)
+		return errors.New(i18n.Textf("拒绝非官方更新包下载地址: %s", "Rejected unofficial update package download URL: %s", sourceURL))
 	}
 	expectedSHA256 = normalizedSHA
 	candidates := githubdownload.Candidates(sourceURL)
 	if len(candidates) == 0 {
-		return errors.New("缺少更新包下载地址")
+		return errors.New(i18n.Text("缺少更新包下载地址", "Missing update package download URL"))
 	}
 	tracker := &updateProgressTracker{onProgress: onProgress}
 	tracker.emit(0, 0, true)
@@ -206,7 +207,7 @@ func downloadCandidateFile(ctx context.Context, candidate, tempPath, expectedSHA
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return fmt.Errorf("%s: 下载更新包返回状态 %s", candidate, res.Status)
+		return errors.New(i18n.Textf("%s: 下载更新包返回状态 %s", "%s: update package download returned status %s", candidate, res.Status))
 	}
 	output, err := os.Create(tempPath)
 	if err != nil {
@@ -277,7 +278,7 @@ func verifySHA256(path, expected string) error {
 	}
 	actual := hex.EncodeToString(hash.Sum(nil))
 	if actual != expected {
-		return fmt.Errorf("SHA256 校验失败：期望 %s，实际 %s", expected, actual)
+		return errors.New(i18n.Textf("SHA256 校验失败：期望 %s，实际 %s", "SHA256 verification failed: expected %s, got %s", expected, actual))
 	}
 	return nil
 }

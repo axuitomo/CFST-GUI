@@ -9,6 +9,8 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func ParseGeofeed(raw []byte) ([]GeofeedEntry, int, error) {
@@ -85,7 +87,7 @@ func ParseLocations(raw []byte) ([]LocationEntry, error) {
 		})
 	}
 	if len(entries) == 0 {
-		return nil, errors.New("COLO locations 未包含可用记录")
+		return nil, errors.New(i18n.Text("COLO locations 未包含可用记录", "COLO locations contains no usable records."))
 	}
 	return entries, nil
 }
@@ -105,7 +107,7 @@ func ParseCountries(raw []byte) (map[string]string, error) {
 		result[code] = name
 	}
 	if len(result) == 0 {
-		return nil, errors.New("country 数据未包含可用记录")
+		return nil, errors.New(i18n.Text("country 数据未包含可用记录", "Country data contains no usable records."))
 	}
 	return result, nil
 }

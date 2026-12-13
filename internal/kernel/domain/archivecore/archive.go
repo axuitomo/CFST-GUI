@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 const (
@@ -77,7 +79,7 @@ func ParseConfigArchive(raw []byte) (map[string]any, error) {
 	}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
-		return nil, fmt.Errorf("配置文件内容为空")
+		return nil, errors.New(i18n.Text("配置文件内容为空", "Configuration file content is empty"))
 	}
 	if bytes.HasPrefix(trimmed, []byte("{")) {
 		return ParseConfigArchiveJSON(trimmed)
@@ -98,7 +100,7 @@ func ParseConfigArchive(raw []byte) (map[string]any, error) {
 	if fallback != nil {
 		return readArchiveJSONFile(fallback)
 	}
-	return nil, fmt.Errorf("配置压缩包缺少 %s", ConfigArchiveEntryName)
+	return nil, errors.New(i18n.Textf("配置压缩包缺少 %s", "Configuration archive is missing %s", ConfigArchiveEntryName))
 }
 
 func ParseConfigArchiveJSON(raw []byte) (map[string]any, error) {
@@ -132,12 +134,12 @@ func ArchivePayloadBytes(payload map[string]any, options ...PayloadOptions) ([]b
 	}
 	if targetPath := strings.TrimSpace(configvalue.String(configvalue.FirstNonNil(payload["path"], payload["target_path"], payload["targetPath"], payload["source_path"], payload["sourcePath"]), "")); targetPath != "" {
 		if !allowPathRead || strings.HasPrefix(targetPath, "content://") {
-			return nil, "", fmt.Errorf("缺少配置压缩包内容或路径")
+			return nil, "", errors.New(i18n.Text("缺少配置压缩包内容或路径", "Missing configuration archive content or path"))
 		}
 		raw, err := readFileLimited(targetPath, MaxConfigArchiveBytes)
 		return raw, filepath.Base(targetPath), err
 	}
-	return nil, "", fmt.Errorf("缺少配置压缩包内容或路径")
+	return nil, "", errors.New(i18n.Text("缺少配置压缩包内容或路径", "Missing configuration archive content or path"))
 }
 
 func ParseWebDAVConfig(raw map[string]any) (WebDAVConfig, error) {
@@ -156,7 +158,7 @@ func ParseWebDAVConfig(raw map[string]any) (WebDAVConfig, error) {
 		cfg.TimeoutSeconds = DefaultWebDAVTimeoutSeconds
 	}
 	if cfg.ServerURL == "" {
-		return WebDAVConfig{}, fmt.Errorf("缺少 WebDAV 地址")
+		return WebDAVConfig{}, errors.New(i18n.Text("缺少 WebDAV 地址", "Missing WebDAV server URL"))
 	}
 	if err := validateWebDAVRemotePath(cfg.RemotePath); err != nil {
 		return WebDAVConfig{}, err
@@ -170,7 +172,7 @@ func WebDAVTargetURL(cfg WebDAVConfig) (string, error) {
 	}
 	base, err := httpclient.ValidateEndpointURL(cfg.ServerURL, true)
 	if err != nil {
-		return "", fmt.Errorf("WebDAV 地址无效：%w", err)
+		return "", fmt.Errorf("%s: %w", i18n.Text("WebDAV 地址无效", "Invalid WebDAV URL"), err)
 	}
 	if !strings.HasSuffix(base.Path, "/") {
 		base.Path += "/"
@@ -203,7 +205,7 @@ func WebDAVRequest(ctx context.Context, cfg WebDAVConfig, method, targetURL stri
 	}
 	parsedURL, err := httpclient.ValidateEndpointURL(targetURL, true)
 	if err != nil {
-		return 0, nil, fmt.Errorf("WebDAV 地址无效：%w", err)
+		return 0, nil, fmt.Errorf("%s: %w", i18n.Text("WebDAV 地址无效", "Invalid WebDAV URL"), err)
 	}
 	timeout := time.Duration(cfg.TimeoutSeconds) * time.Second
 	client := webDAVHTTPClient(timeout)
@@ -252,26 +254,26 @@ func SetWebDAVTimestamp(snapshot map[string]any, key string, value string) map[s
 }
 
 func SensitiveArchiveWarnings() []string {
-	return []string{"配置压缩包包含完整 Cloudflare Token 和 WebDAV 凭据，请只保存到可信位置。"}
+	return []string{i18n.Text("配置压缩包包含完整 Cloudflare Token 和 WebDAV 凭据，请只保存到可信位置。", "The configuration archive contains full Cloudflare tokens and WebDAV credentials; save it only to a trusted location.")}
 }
 
 func validateWebDAVRemotePath(remotePath string) error {
 	remotePath = strings.TrimSpace(remotePath)
 	for _, r := range remotePath {
 		if r < 0x20 || r == 0x7f {
-			return fmt.Errorf("WebDAV 远端路径不能包含控制字符")
+			return errors.New(i18n.Text("WebDAV 远端路径不能包含控制字符", "WebDAV remote path cannot contain control characters"))
 		}
 	}
 	parsed, err := url.Parse(remotePath)
 	if err != nil {
-		return fmt.Errorf("WebDAV 远端路径无效：%w", err)
+		return fmt.Errorf("%s: %w", i18n.Text("WebDAV 远端路径无效", "Invalid WebDAV remote path"), err)
 	}
 	if parsed.Scheme != "" || parsed.Host != "" {
-		return fmt.Errorf("WebDAV 远端路径必须是相对路径，不能填写完整 URL")
+		return errors.New(i18n.Text("WebDAV 远端路径必须是相对路径，不能填写完整 URL", "WebDAV remote path must be a relative path, not a full URL"))
 	}
 	for _, segment := range strings.Split(strings.ReplaceAll(remotePath, "\\", "/"), "/") {
 		if segment == ".." {
-			return fmt.Errorf("WebDAV 远端路径不能包含上级目录跳转")
+			return errors.New(i18n.Text("WebDAV 远端路径不能包含上级目录跳转", "WebDAV remote path cannot contain parent directory traversal"))
 		}
 	}
 	return nil

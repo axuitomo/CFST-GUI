@@ -1,5 +1,6 @@
 // 结果落盘与系统导出事件处理器（partial / export_completed / export_failed）。
 import { asCount, asString } from "../../app/valueCoerce";
+import { L } from "../../i18n";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handlePartialExport(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -21,9 +22,9 @@ export function handlePartialExport(ctx: ProbeEventContext, deps: ProbeEventAppl
     updatedAt: event.ts,
   });
   pushProcessTrace({
-    detail: task.exportPath ? `已写出 ${summary.exported} 条结果到 ${task.exportPath}。` : `已整理 ${summary.exported} 条结果。`,
+    detail: task.exportPath ? L(`已写出 ${summary.exported} 条结果到 ${task.exportPath}。`, `Wrote ${summary.exported} result(s) to ${task.exportPath}.`) : L(`已整理 ${summary.exported} 条结果。`, `Prepared ${summary.exported} result(s).`),
     stage: "export",
-    title: "结果已落盘",
+    title: L("结果已落盘", "Results Saved"),
     tone: "success",
     ts: event.ts,
   });
@@ -51,13 +52,13 @@ export function handleExportCompleted(ctx: ProbeEventContext, deps: ProbeEventAp
     updatedAt: event.ts,
   });
   pushProcessTrace({
-    detail: task.exportPath ? `Android 系统导出已写出 ${summary.exported} 条结果到 ${task.exportPath}。` : `Android 系统导出已写出 ${summary.exported} 条结果。`,
+    detail: task.exportPath ? L(`Android 系统导出已写出 ${summary.exported} 条结果到 ${task.exportPath}。`, `Android system export wrote ${summary.exported} result(s) to ${task.exportPath}.`) : L(`Android 系统导出已写出 ${summary.exported} 条结果。`, `Android system export wrote ${summary.exported} result(s).`),
     stage: "export",
-    title: "系统导出完成",
+    title: L("系统导出完成", "System Export Completed"),
     tone: "success",
     ts: event.ts,
   });
-  showToast("Android 系统导出完成", "success");
+  showToast(L("Android 系统导出完成", "Android system export completed"), "success");
 }
 
 export function handleExportFailed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -66,7 +67,7 @@ export function handleExportFailed(ctx: ProbeEventContext, deps: ProbeEventApply
   finishTaskAction();
   taskSessionState.value = "idle";
   task.active = false;
-  const exportFailureMessage = asString(event.payload.message || nextTaskState.detail).trim() || "Android 系统导出失败。";
+  const exportFailureMessage = asString(event.payload.message || nextTaskState.detail).trim() || L("Android 系统导出失败。", "Android system export failed.");
   updateHistory({
     debugLogPath: eventDebugLogPath,
     debugLogTarget: eventDebugLogTarget,
@@ -75,14 +76,14 @@ export function handleExportFailed(ctx: ProbeEventContext, deps: ProbeEventApply
     failureSummary: "",
     targetPath: task.exportPath,
     taskId: task.taskId,
-    title: "系统导出失败",
+    title: L("系统导出失败", "System Export Failed"),
     tone: "warning",
     updatedAt: event.ts,
   });
   pushProcessTrace({
     detail: exportFailureMessage,
     stage: "export",
-    title: "系统导出失败",
+    title: L("系统导出失败", "System Export Failed"),
     tone: "warning",
     ts: event.ts,
   });

@@ -7,6 +7,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspodcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var dnspodDNSProviderModule = dnsProviderModule{
@@ -53,13 +54,13 @@ var dnspodDNSProviderModule = dnsProviderModule{
 
 func dnspodConfigProblem(provider DNSProviderConfig) string {
 	if provider.APIKey == "" || dns.IsMaskedSecret(provider.APIKey) {
-		return "缺少完整 DNSPod SecretId"
+		return i18n.Text("缺少完整 DNSPod SecretId", "Missing complete DNSPod SecretId")
 	}
 	if provider.APISecret == "" || dns.IsMaskedSecret(provider.APISecret) {
-		return "缺少完整 DNSPod SecretKey"
+		return i18n.Text("缺少完整 DNSPod SecretKey", "Missing complete DNSPod SecretKey")
 	}
 	if provider.RecordName == "" && !hasUsableRoutingTarget(provider.Routing) {
-		return "缺少 DNSPod 记录名称（完整域名）"
+		return i18n.Text("缺少 DNSPod 记录名称（完整域名）", "Missing DNSPod record name (FQDN)")
 	}
 	return ""
 }

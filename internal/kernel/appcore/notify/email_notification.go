@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 type EmailNotificationConfig struct {
@@ -45,9 +47,9 @@ func SendEmailUploadNotification(ctx context.Context, snapshot map[string]any, n
 		return nil
 	}
 	if cfg.Host == "" || cfg.From == "" || len(cfg.To) == 0 {
-		return errors.New("邮件通知配置不完整")
+		return errors.New(i18n.Text("邮件通知配置不完整", "Email notification configuration is incomplete."))
 	}
-	subject := "CFST 上传结论：" + UploadNotificationStatusLabel(notification.Status)
+	subject := i18n.Text("CFST 上传结论：", "CFST Upload Result: ") + UploadNotificationStatusLabel(notification.Status)
 	return sendEmailNotification(ctx, cfg, emailNotificationMessage(cfg, subject, UploadNotificationText(notification)))
 }
 

@@ -2,6 +2,8 @@ package host
 
 import (
 	"os"
+
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 var version = "2.2.8"
@@ -15,7 +17,10 @@ func HandleRemovedCLI(args []string) []string {
 	if dropped := DroppedSourceFiles(args); len(dropped) > 0 {
 		return dropped
 	}
-	refuseRemovedCLI("CFST-GUI 已移除 CLI 模式，请启动图形界面，或使用 Linux WebUI 与 Android 应用。")
+	refuseRemovedCLI(i18n.Text(
+		"CFST-GUI 已移除 CLI 模式，请启动图形界面，或使用 Linux WebUI 与 Android 应用。",
+		"CFST-GUI has removed CLI mode. Please launch the GUI, or use Linux WebUI or the Android app.",
+	))
 	os.Exit(2)
 	return nil
 }

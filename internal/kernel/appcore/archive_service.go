@@ -15,6 +15,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/archivecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func (s *Service) invokeArchiveExport(payloadJSON string) CommandResult {
@@ -43,13 +44,13 @@ func (s *Service) invokeArchiveExport(payloadJSON string) CommandResult {
 		}
 		data["file_name"] = filepath.Base(targetPath)
 		data["path"] = targetPath
-		return NewCommandResult("CONFIG_ARCHIVE_EXPORT_OK", data, "配置压缩包已导出。", true, nil, archivecore.SensitiveArchiveWarnings())
+		return NewCommandResult("CONFIG_ARCHIVE_EXPORT_OK", data, i18n.Text("配置压缩包已导出。", "Configuration archive exported."), true, nil, archivecore.SensitiveArchiveWarnings())
 	}
 	data["content_base64"] = base64.StdEncoding.EncodeToString(raw)
 	if targetURI != "" {
 		data["target_uri"] = targetURI
 	}
-	return NewCommandResult("CONFIG_ARCHIVE_EXPORT_OK", data, "配置压缩包已准备发布。", true, nil, archivecore.SensitiveArchiveWarnings())
+	return NewCommandResult("CONFIG_ARCHIVE_EXPORT_OK", data, i18n.Text("配置压缩包已准备发布。", "Configuration archive ready for export."), true, nil, archivecore.SensitiveArchiveWarnings())
 }
 
 func (s *Service) invokeArchiveImport(payloadJSON, successMessage string) CommandResult {
@@ -112,7 +113,7 @@ func (s *Service) importConfigArchive(payload map[string]any, successMessage str
 	layout := s.StorageLayout()
 	rollbackStates, err := fileio.CaptureFileStates(layout.ConfigPath(), layout.SourceProfilesPath())
 	if err != nil {
-		return NewCommandResult("CONFIG_ARCHIVE_IMPORT_WRITE_FAILED", nil, "准备导入回滚状态失败："+err.Error(), false, nil, nil)
+		return NewCommandResult("CONFIG_ARCHIVE_IMPORT_WRITE_FAILED", nil, i18n.Text("准备导入回滚状态失败：", "Failed to prepare import rollback state: ")+err.Error(), false, nil, nil)
 	}
 	if err := s.writeArchiveConfig(snapshot); err != nil {
 		return archiveImportRollbackFailure("CONFIG_ARCHIVE_IMPORT_WRITE_FAILED", err, rollbackStates)
@@ -144,11 +145,11 @@ func (s *Service) invokeWebDAVTest(payloadJSON string) CommandResult {
 		return NewCommandResult("WEBDAV_TEST_FAILED", nil, err.Error(), false, nil, nil)
 	}
 	if (status < 200 || status >= 400) && status != http.StatusNotFound {
-		return NewCommandResult("WEBDAV_TEST_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage("WebDAV 测试失败", status, body), false, nil, nil)
+		return NewCommandResult("WEBDAV_TEST_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage(i18n.Text("WebDAV 测试失败", "WebDAV test failed"), status, body), false, nil, nil)
 	}
-	message := "WebDAV 连接可用。"
+	message := i18n.Text("WebDAV 连接可用。", "WebDAV connection is available.")
 	if status == http.StatusNotFound {
-		message = "WebDAV 连接可用，远端配置包尚不存在。"
+		message = i18n.Text("WebDAV 连接可用，远端配置包尚不存在。", "WebDAV connection is available; remote archive does not exist yet.")
 	}
 	return NewCommandResult("WEBDAV_TEST_OK", map[string]any{"remote_path": cfg.RemotePath, "status": status, "target_url": targetURL}, message, true, nil, nil)
 }
@@ -176,12 +177,12 @@ func (s *Service) invokeWebDAVBackup(payloadJSON string) CommandResult {
 		return NewCommandResult("WEBDAV_BACKUP_FAILED", nil, err.Error(), false, nil, nil)
 	}
 	if status < 200 || status >= 300 {
-		return NewCommandResult("WEBDAV_BACKUP_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage("WebDAV 备份失败", status, body), false, nil, nil)
+		return NewCommandResult("WEBDAV_BACKUP_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage(i18n.Text("WebDAV 备份失败", "WebDAV backup failed"), status, body), false, nil, nil)
 	}
 	if _, err := s.SaveConfig(snapshot); err != nil {
 		return NewCommandResult("WEBDAV_BACKUP_STATE_SAVE_FAILED", nil, err.Error(), false, nil, archivecore.SensitiveArchiveWarnings())
 	}
-	return NewCommandResult("WEBDAV_BACKUP_OK", map[string]any{"remote_path": cfg.RemotePath, "status": status, "target_url": targetURL}, "配置压缩包已备份到 WebDAV。", true, nil, archivecore.SensitiveArchiveWarnings())
+	return NewCommandResult("WEBDAV_BACKUP_OK", map[string]any{"remote_path": cfg.RemotePath, "status": status, "target_url": targetURL}, i18n.Text("配置压缩包已备份到 WebDAV。", "Configuration archive backed up to WebDAV."), true, nil, archivecore.SensitiveArchiveWarnings())
 }
 
 func (s *Service) invokeWebDAVRestore(payloadJSON string) CommandResult {
@@ -198,11 +199,11 @@ func (s *Service) invokeWebDAVRestore(payloadJSON string) CommandResult {
 		return NewCommandResult("WEBDAV_RESTORE_FAILED", nil, err.Error(), false, nil, nil)
 	}
 	if status < 200 || status >= 300 {
-		return NewCommandResult("WEBDAV_RESTORE_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage("WebDAV 还原失败", status, body), false, nil, nil)
+		return NewCommandResult("WEBDAV_RESTORE_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage(i18n.Text("WebDAV 还原失败", "WebDAV restore failed"), status, body), false, nil, nil)
 	}
 	payload["content_base64"] = base64.StdEncoding.EncodeToString(body)
 	payload["restored_at"] = s.now().Format(timeRFC3339)
-	result = s.importConfigArchive(payload, "已从 WebDAV 还原配置压缩包。")
+	result = s.importConfigArchive(payload, i18n.Text("已从 WebDAV 还原配置压缩包。", "Configuration archive restored from WebDAV."))
 	if result.OK {
 		data := mapValue(result.Data)
 		data["remote_path"] = cfg.RemotePath
@@ -339,7 +340,7 @@ func archiveExportFileName(payload map[string]any, targetURI string) string {
 
 func archiveImportRollbackFailure(code string, err error, states []fileio.FileState) CommandResult {
 	if rollbackErr := fileio.RestoreFileStates(states); rollbackErr != nil {
-		return NewCommandResult(code, nil, err.Error()+"；回滚失败："+rollbackErr.Error(), false, nil, nil)
+		return NewCommandResult(code, nil, i18n.Textf("%s；回滚失败：%s", "%s; rollback failed: %s", err.Error(), rollbackErr.Error()), false, nil, nil)
 	}
 	return NewCommandResult(code, nil, err.Error(), false, nil, nil)
 }
