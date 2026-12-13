@@ -31,6 +31,11 @@ const postPushSummaryLabel = computed(() => {
   return L("未启用", "Disabled");
 });
 
+const exportTargetPlaceholder = computed(() => {
+  if (props.settings.exportTargetUri.trim()) return props.settings.exportTargetUri.trim();
+  return L("默认", "Default");
+});
+
 const exportTargetDisplay = computed(() => {
   if (props.settings.exportTargetUri.trim()) return L("Android SAF 导出目录：{uri}", "Android SAF Export Directory: {uri}", { uri: props.settings.exportTargetUri.trim() });
   if (props.settings.exportTargetDir.trim()) return L("当前导出目录：{dir}", "Current Export Directory: {dir}", { dir: props.settings.exportTargetDir.trim() });
@@ -69,7 +74,7 @@ const exportTargetDisplay = computed(() => {
           <label class="md:col-span-2">
             <span class="ui-label">{{ L("导出目录", "Export Directory") }}</span>
             <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-3">
-              <input v-model="settings.exportTargetDir" type="text" class="ui-field" />
+              <input v-model="settings.exportTargetDir" :placeholder="exportTargetPlaceholder" type="text" class="ui-field" />
               <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-export-target')">
                 <PhFolderOpen size="18" />
                 {{ L("选择目录", "Browse") }}

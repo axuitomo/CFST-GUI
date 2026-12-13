@@ -124,18 +124,6 @@ function cycleCountryFormat() {
   countryFormat.value = countryFormat.value === "name" ? "code" : "name";
 }
 
-function formatMeasuredAt(timestamp?: number) {
-  return typeof timestamp === "number" && Number.isFinite(timestamp) ? formatTimestampLabel(new Date(timestamp).toISOString(), { includeSeconds: false }) : "-";
-}
-
-function resultRowNote(row: ResultDisplayRow) {
-  const parts = [formatMeasuredAt(row.measured_at)];
-  if ((row.batch_count ?? 1) > 1) {
-    parts.push(L("所选周期测速 {count} 次", "{count} tests in period", { count: row.batch_count ?? 1 }));
-  }
-  return parts.join(" · ");
-}
-
 function optionLabel<T extends string>(options: Array<{ label: string; value: T }>, value: T) {
   return options.find((option) => option.value === value)?.label || value;
 }
@@ -169,16 +157,54 @@ function updateCloudflareTopN(event: Event) {
   emit("update-cloudflare-push-settings", { topN: numberInputValue(event) });
 }
 
-function resultToneClass(stageStatus: string) {
+function resultStatusDotClass(stageStatus: string) {
   if (stageStatus.includes("failed")) {
-    return "bg-rose-50 text-rose-700";
+    return "bg-rose-500";
   }
 
   if (stageStatus.includes("passed") || stageStatus === "completed") {
-    return "bg-emerald-50 text-emerald-700";
+    return "bg-emerald-500";
   }
 
-  return "bg-slate-100 text-slate-600";
+  return "bg-slate-400";
+}
+
+function hasMetricValue(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function formatMetricNumber(value: number | null | undefined) {
+  return hasMetricValue(value) ? value.toFixed(2) : "-";
+}
+
+function mobileSpeedToneClass(row: ResultDisplayRow) {
+  if (!hasMetricValue(row.download_mbps)) {
+    return "text-slate-400";
+  }
+
+  if (row.stage_status.includes("failed")) {
+    return "text-rose-500";
+  }
+
+  return "text-cf";
+}
+
+function mobileMetaText(row: ResultDisplayRow) {
+  const parts: string[] = [];
+  if (row.colo) {
+    const country = formatColoCountry(row.colo, countryFormat.value);
+    parts.push(country && country !== "-" ? `${row.colo} · ${country}` : row.colo);
+  }
+  if (row.note?.trim()) {
+    parts.push(row.note.trim());
+  }
+  if (typeof row.test_port === "number" && Number.isFinite(row.test_port) && row.test_port > 0) {
+    parts.push(String(row.test_port));
+  }
+  if (parts.length === 0) {
+    return resultStageStatusLabel(row.stage_status);
+  }
+  return parts.join(" · ");
 }
 
 function resultStageStatusLabel(stageStatus: string) {
@@ -306,7 +332,7 @@ function measureDesktopTable() {
   }
 }
 
-const MOBILE_ROW_HEIGHT_FALLBACK = 336;
+const MOBILE_ROW_HEIGHT_FALLBACK = 204;
 const MOBILE_CARD_GAP = 12;
 const MOBILE_WINDOW_BASE_ROWS = 12;
 const MOBILE_OVERSCAN = 6;
@@ -620,7 +646,7 @@ watch(
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("IP 地址", "IP Address") }}</th>
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("输入源端口", "Source Port") }}</th>
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("实际测速端口", "Test Port") }}</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("阶段状态", "Stage Status") }}</th>
+              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("地区", "Region") }}</th>
               <!-- 列头里嵌了显示格式切换按钮:aria-label 让列头的可访问名只保留「国家/地区」,
                    否则按钮文案会被并进列头名称,读屏时整行表头都读成「国家/地区 切换国家/地区显示格式」。 -->
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold" :aria-label="L('国家/地区', 'Country/Region')">
@@ -643,17 +669,17 @@ watch(
               <td colspan="11" :style="{ borderWidth: 0, height: `${desktopWindow.topSpacer}px`, padding: 0 }"></td>
             </tr>
             <tr v-for="(row, index) in visibleDesktopRows" :key="resultRowKey(row, desktopWindow.start + index)" class="desktop-data-row">
-              <td class="max-w-[11rem] px-4 py-3 font-mono text-xs text-slate-700">
+              <td class="max-w-[12rem] px-4 py-3 font-mono text-sm tabular-nums text-slate-700">
                 <span class="block truncate">{{ row.address }}</span>
-                <span class="mt-0.5 block truncate font-sans text-[11px] text-slate-400" :title="resultRowNote(row)">{{ resultRowNote(row) }}</span>
+                <span v-if="(row.batch_count ?? 1) > 1" class="mt-0.5 block truncate font-sans text-[11px] text-slate-400">{{ L("所选周期测速 {count} 次", "{count} tests in period", { count: row.batch_count ?? 1 }) }}</span>
               </td>
-              <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">{{ formatPort(row.source_port) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">{{ formatPort(row.test_port) }}</td>
-              <td class="whitespace-nowrap px-4 py-3">
-                <span :class="resultToneClass(row.stage_status)" class="ui-pill">
-                  {{ resultStageStatusLabel(row.stage_status) }}
+              <td class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.source_port) }}</td>
+              <td class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.test_port) }}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-slate-600">
+                <span class="inline-flex items-center gap-1.5">
+                  <span v-if="row.stage_status.includes('failed')" class="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" :title="resultStageStatusLabel(row.stage_status)"></span>
+                  <span>{{ row.colo || (row.stage_status.includes("failed") ? resultStageStatusLabel(row.stage_status) : "-") }}</span>
                 </span>
-                <span v-if="row.colo" class="ml-2 text-xs text-slate-400">{{ row.colo }}</span>
                 <span v-if="row.note" class="ui-pill ui-pill-subtle ml-2">{{ row.note }}</span>
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatColoCountry(row.colo, countryFormat) }}</td>
@@ -805,49 +831,69 @@ watch(
       <div ref="mobileScrollContainer" :class="isMobileVirtualized ? 'max-h-[68vh] overflow-y-auto' : ''" @scroll="onMobileScroll">
         <div :style="isMobileVirtualized ? { height: `${mobileTotalHeight}px`, position: 'relative' } : undefined">
           <div :style="isMobileVirtualized ? { transform: `translateY(${mobileWindowOffset}px)` } : undefined" class="space-y-3">
-            <article v-for="item in visibleMobileRows" :key="resultRowKey(item.row, item.index)" class="ui-card p-4">
+            <article v-for="item in visibleMobileRows" :key="resultRowKey(item.row, item.index)" class="ui-card px-4 pt-3.5 pb-2.5">
               <div class="flex items-start justify-between gap-3">
-                <div class="overflow-safe">
-                  <p class="truncate font-mono text-base font-semibold text-slate-800">{{ item.row.address }}</p>
-                  <div class="mt-2 flex flex-wrap items-center gap-2">
-                    <span :class="resultToneClass(item.row.stage_status)" class="ui-pill">
-                      {{ resultStageStatusLabel(item.row.stage_status) }}
-                    </span>
-                    <span v-if="item.row.colo" class="ui-pill ui-pill-subtle">{{ item.row.colo }} · {{ formatColoCountry(item.row.colo, countryFormat) }}</span>
-                    <span v-if="item.row.note" class="ui-pill ui-pill-subtle">{{ item.row.note }}</span>
-                    <span class="ui-pill ui-pill-subtle">{{ L("源端口 {port}", "Source {port}", { port: formatPort(item.row.source_port) }) }}</span>
-                    <span class="ui-pill ui-pill-subtle">{{ L("测速端口 {port}", "Test {port}", { port: formatPort(item.row.test_port) }) }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate font-mono text-base font-semibold tracking-tight tabular-nums text-slate-800">{{ item.row.address }}</p>
+                  <div class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+                    <span :class="resultStatusDotClass(item.row.stage_status)" class="h-1.5 w-1.5 shrink-0 rounded-full" :title="resultStageStatusLabel(item.row.stage_status)" aria-hidden="true"></span>
+                    <span class="sr-only">{{ resultStageStatusLabel(item.row.stage_status) }}</span>
+                    <span class="truncate font-mono">{{ mobileMetaText(item.row) }}</span>
                   </div>
                 </div>
-                <button type="button" class="ui-button ui-button-ghost shrink-0 px-3 py-2 text-xs" @click="$emit('copy-address', formatResultCopyTarget(item.row, copyFormat))">
-                  <PhCopy size="14" />
-                  {{ L("复制", "Copy") }}
-                </button>
-              </div>
-
-              <div class="mt-4 grid grid-cols-2 gap-2 text-xs text-slate-500 sm:grid-cols-4">
-                <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p>TCP</p>
-                  <strong class="mt-1 block text-sm text-slate-800">{{ formatMetric(item.row.tcp_latency_ms) }}</strong>
-                </div>
-                <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p>{{ L("追踪", "Trace") }}</p>
-                  <strong class="mt-1 block text-sm text-slate-800">{{ formatMetric(item.row.trace_latency_ms) }}</strong>
-                </div>
-                <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p>{{ L("平均速率", "Avg Speed") }}</p>
-                  <strong class="mt-1 block text-sm text-slate-800">{{ formatSpeed(item.row.download_mbps) }}</strong>
-                </div>
-                <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <p>{{ L("最高速率", "Max Speed") }}</p>
-                  <strong class="mt-1 block text-sm text-slate-800">{{ formatSpeed(item.row.max_download_mbps) }}</strong>
+                <div class="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    :title="L('复制', 'Copy')"
+                    :aria-label="L('复制', 'Copy')"
+                    @click="$emit('copy-address', formatResultCopyTarget(item.row, copyFormat))"
+                  >
+                    <PhCopy size="15" />
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-45"
+                    :disabled="loading || !canRerunTask"
+                    :title="L('单条重测', 'Rerun Single IP')"
+                    :aria-label="L('单条重测', 'Rerun Single IP')"
+                    @click="$emit('rerun-address', item.row.address)"
+                  >
+                    <PhRocketLaunch size="15" />
+                  </button>
                 </div>
               </div>
 
-              <button type="button" class="ui-button ui-button-secondary mt-4 h-11 w-full" :disabled="loading || !canRerunTask" @click="$emit('rerun-address', item.row.address)">
-                <PhRocketLaunch size="16" />
-                {{ L("单条重测", "Rerun Single IP") }}
-              </button>
+              <div class="mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-4">
+                <div class="min-w-0 border-r border-b border-slate-100 py-2.5 pr-3 sm:border-b-0">
+                  <p class="text-[11px] font-medium text-slate-400">TCP</p>
+                  <p class="mt-1 flex items-baseline font-mono tabular-nums">
+                    <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.tcp_latency_ms) }}</strong>
+                    <span v-if="hasMetricValue(item.row.tcp_latency_ms)" class="ml-1 text-[11px] font-medium text-slate-400">ms</span>
+                  </p>
+                </div>
+                <div class="min-w-0 border-b border-slate-100 py-2.5 pl-3 sm:border-r sm:border-b-0 sm:px-3">
+                  <p class="text-[11px] font-medium text-slate-400">{{ L("追踪", "Trace") }}</p>
+                  <p class="mt-1 flex items-baseline font-mono tabular-nums">
+                    <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.trace_latency_ms) }}</strong>
+                    <span v-if="hasMetricValue(item.row.trace_latency_ms)" class="ml-1 text-[11px] font-medium text-slate-400">ms</span>
+                  </p>
+                </div>
+                <div class="min-w-0 border-r border-slate-100 py-2.5 pr-3 sm:px-3">
+                  <p class="text-[11px] font-medium text-slate-400">{{ L("平均速率", "Avg Speed") }}</p>
+                  <p class="mt-1 flex items-baseline font-mono tabular-nums">
+                    <strong :class="mobileSpeedToneClass(item.row)" class="text-lg leading-none font-bold tracking-tight">{{ formatMetricNumber(item.row.download_mbps) }}</strong>
+                    <span v-if="hasMetricValue(item.row.download_mbps)" class="ml-1 text-[11px] font-medium text-slate-400">MB/s</span>
+                  </p>
+                </div>
+                <div class="min-w-0 py-2.5 pl-3">
+                  <p class="text-[11px] font-medium text-slate-400">{{ L("最高速率", "Max Speed") }}</p>
+                  <p class="mt-1 flex items-baseline font-mono tabular-nums">
+                    <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.max_download_mbps) }}</strong>
+                    <span v-if="hasMetricValue(item.row.max_download_mbps)" class="ml-1 text-[11px] font-medium text-slate-400">MB/s</span>
+                  </p>
+                </div>
+              </div>
             </article>
           </div>
         </div>
