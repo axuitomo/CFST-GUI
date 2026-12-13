@@ -61,7 +61,10 @@ func (s *Service) SetEventSink(sink EventSink) {
 	}))
 }
 
-func (s *Service) Init(baseDir string) (resultJSON string) {
+// Initialize configures the mobile runtime root directory.
+// Named Initialize rather than Init because gomobile maps Init to Objective-C's
+// init: selector, which Clang ARC rejects unless it returns instancetype/id.
+func (s *Service) Initialize(baseDir string) (resultJSON string) {
 	defer s.recoverServicePanic(&resultJSON, "init")
 	i18n.EnableSystemAutoDetection()
 	baseDir = strings.TrimSpace(baseDir)

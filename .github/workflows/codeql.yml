@@ -121,6 +121,7 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
 
       # Android's Gradle project lives under apps/android and needs the generated AAR.
+      # Note: apps/android/build.gradle uses Kotlin 2.5.0; CodeQL currently supports < 2.4.30 (tracked until CodeQL updates).
       - name: Build Android project for CodeQL
         if: matrix.build-mode == 'manual'
         shell: bash

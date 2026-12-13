@@ -54,7 +54,7 @@
 | `ShowMainWindow()`、`HideMainWindow()`、`QuitApplication()` | 桌面窗口/托盘生命周期辅助；WebUI 适配器返回不可用提示 |
 | `OpenPath()`、`OpenLogDirectory()`、`SelectPath()` | 桌面或 WebUI 平台文件交互 |
 
-gomobile 的 `mobileapi.Service` 只公开 `Init`、`SetEventSink` 和 `Invoke`。旧逐方法业务桥接不再保留 API 别名。
+gomobile 的 `mobileapi.Service` 只公开 `Initialize`、`SetEventSink` 和 `Invoke`。旧逐方法业务桥接不再保留 API 别名。
 
 ### 1.4 `SourcePreviewRequest`
 

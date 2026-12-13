@@ -40,7 +40,7 @@ func TestServiceInitAndCoreInvokeUsePrivateStorage(t *testing.T) {
 	seedReadyColoDictionaryForTest(t, baseDir)
 	service := NewService()
 
-	initialized := decodeCommandForTest(t, service.Init(baseDir))
+	initialized := decodeCommandForTest(t, service.Initialize(baseDir))
 	if !initialized.OK || initialized.Code != "MOBILE_INIT_OK" {
 		t.Fatalf("Init = %#v", initialized)
 	}
@@ -62,7 +62,7 @@ func TestServiceStorageSetRemainsPrivateDirectoryNoop(t *testing.T) {
 	baseDir := t.TempDir()
 	seedReadyColoDictionaryForTest(t, baseDir)
 	service := NewService()
-	decodeCommandForTest(t, service.Init(baseDir))
+	decodeCommandForTest(t, service.Initialize(baseDir))
 
 	result := decodeCommandForTest(t, service.Invoke("storage.set", `{"storage_uri":"content://tree/documents"}`))
 	if !result.OK || result.Code != "STORAGE_SET_DEPRECATED" {
@@ -78,7 +78,7 @@ func TestServiceRecordExportPublishesAndroidPlatformEvent(t *testing.T) {
 	baseDir := t.TempDir()
 	seedReadyColoDictionaryForTest(t, baseDir)
 	service := NewService()
-	decodeCommandForTest(t, service.Init(baseDir))
+	decodeCommandForTest(t, service.Initialize(baseDir))
 	sink := &recordingEventSink{}
 	service.SetEventSink(sink)
 

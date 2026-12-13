@@ -462,7 +462,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         stateLock.unlock()
 
         if !alreadyInit || forceInit {
-            let response = Self.normalizeJSON(svc.init_(runtimeDir.path))
+            let response = Self.normalizeJSON(svc.initialize(runtimeDir.path))
             let obj = decodeJSONObject(response)
             if (obj["ok"] as? Bool) != true {
                 let message = (obj["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)

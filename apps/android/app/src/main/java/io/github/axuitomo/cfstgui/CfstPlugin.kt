@@ -194,7 +194,7 @@ class CfstPlugin : Plugin() {
                         call.resolve(
                             AndroidStorageDirectory.commandForDeprecatedChange(context) { runtimeDir
                                 ->
-                                service.init(runtimeDir)
+                                service.initialize(runtimeDir)
                             },
                         )
                     } catch (error: Exception) {
@@ -757,7 +757,7 @@ class CfstPlugin : Plugin() {
     private fun initializeServiceFromStorage(): String {
         val bootstrap = AndroidStorageState.readStorageBootstrap(context)
         val runtimeDir = AndroidStorageState.resolveRuntimeDirectory(context, bootstrap)
-        return service.init(runtimeDir)
+        return service.initialize(runtimeDir)
     }
 
     private fun androidRuntimeStatusPayload(): JSObject {

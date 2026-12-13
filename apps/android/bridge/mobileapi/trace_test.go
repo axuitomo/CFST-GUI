@@ -11,7 +11,7 @@ func TestTraceSinkWritesBridgeDebugLog(t *testing.T) {
 	service := NewService()
 	baseDir := t.TempDir()
 	seedReadyColoDictionaryForTest(t, baseDir)
-	if got := service.Init(baseDir); !strings.Contains(got, `"code":"MOBILE_INIT_OK"`) {
+	if got := service.Initialize(baseDir); !strings.Contains(got, `"code":"MOBILE_INIT_OK"`) {
 		t.Fatalf("unexpected init result: %s", got)
 	}
 	service.Invoke("task.get", `{"limit":1}`)

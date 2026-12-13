@@ -15,7 +15,7 @@
 | 跨端应用核心（L3） | `internal/kernel/appcore` | 唯一有状态 `Service`，持有配置仓库、`ProbeRuntime`、任务存储、调度状态和事件发布器，并按内部子包组织三端共享业务。 |
 | 领域能力（L2） | `internal/kernel/domain/...`（`config`、`probe/{probecore,task,mcis,colodict}`、`dns/{alidnscore,cloudflarecore,dnshecore,dnspodcore,dnspush,doh}`、`archivecore`、`github/{githubcore,githubdownload}`、`sourceparse`、`updatecore`） | 可测试、可复用、无 UI/平台依赖的业务领域能力与实例化探测引擎；仅供本仓库内部使用，不作为公共 API。 |
 | 基础设施（L1） | `internal/kernel/infra/{fileio,httpcfg,httpclient,jsoncompat,runtimecleanup,sqliteprobe,utils}` | 纯技术底座（原子文件 IO、HTTP/TLS、代理、JSON 兼容解码、运行时清理、SQLite 驱动验证、CSV/脱敏/调试日志/精度工具），零业务语义。 |
-| Android Go bridge | `apps/android/bridge/{mobileapi,sqlitegate}` | gomobile 薄传输外壳，只公开 `NewService`、`Init`、`SetEventSink` 和 `Invoke`，并持有一个 `appcore.Service`。 |
+| Android Go bridge | `apps/android/bridge/{mobileapi,sqlitegate}` | gomobile 薄传输外壳，只公开 `NewService`、`Initialize`、`SetEventSink` 和 `Invoke`，并持有一个 `appcore.Service`。 |
 | Android 原生壳 | `apps/android` | Capacitor、Kotlin Plugin、前台服务、权限、SAF 文件访问和 Gradle 工程。 |
 | 前端 | `packages/frontend/src` | Vue UI、协议契约与编解码（`src/lib/bridge/*`）、平台无关客户端（`src/lib/client/*`）与显式三端适配器（`src/lib/adapters/{desktop,webui,android}`）。 |
 

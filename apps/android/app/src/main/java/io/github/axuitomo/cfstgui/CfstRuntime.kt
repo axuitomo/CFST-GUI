@@ -42,7 +42,7 @@ object CfstRuntime {
         synchronized(lock) {
             val current = service()
             current.setEventSink(bridgeSink)
-            initializeRuntimeChecked { current.init(runtimeDir) }
+            initializeRuntimeChecked { current.initialize(runtimeDir) }
         }
     }
 

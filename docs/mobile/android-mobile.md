@@ -148,7 +148,7 @@ bash scripts/checks/android-doctor.sh --device-smoke \
 - Wails bridge 存在时优先走桌面端 `window.go.app.App`，并兼容旧生成物的 `window.go.main.App`。
 - Android native 环境且无 Wails bridge 时走 Capacitor `Cfst` plugin。
 
-Android plugin 位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/CfstPlugin.kt`。gomobile 生成的 `mobileapi.Service` 只公开 `Init`、`SetEventSink` 和 `Invoke`；Kotlin 对共享业务统一转发 `Invoke(command, payloadJSON)`，只分流前台服务、WorkManager、SAF、权限、电池设置和更新安装等 Android 系统能力。probe 事件通过 `probe:event` 回传给前端。
+Android plugin 位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/CfstPlugin.kt`。gomobile 生成的 `mobileapi.Service` 只公开 `Initialize`、`SetEventSink` 和 `Invoke`；Kotlin 对共享业务统一转发 `Invoke(command, payloadJSON)`，只分流前台服务、WorkManager、SAF、权限、电池设置和更新安装等 Android 系统能力。probe 事件通过 `probe:event` 回传给前端。
 
 当前 Android 长任务执行链路已经调整为：
 

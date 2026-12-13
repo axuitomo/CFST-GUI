@@ -38,7 +38,7 @@
 | `internal/kernel/appcore/taskstate/task_snapshot.go`、`task_history.go` | 三端共享的任务状态归并、历史快照读取与排序 |
 | `packages/frontend/src/lib/bridge.ts`、`packages/frontend/src/lib/adapters/` | 三端统一桥接门面与显式平台适配器（desktop / webui / android） |
 | `packages/frontend/src/App.vue`、`packages/frontend/src/composables/useProbeTask.ts` | 页面副作用编排，以及独立的任务状态和操作可用性管理 |
-| `apps/android/bridge/mobileapi/` | Android gomobile 薄适配器，公开 `Init`、`SetEventSink` 和 `Invoke` |
+| `apps/android/bridge/mobileapi/` | Android gomobile 薄适配器，公开 `Initialize`、`SetEventSink` 和 `Invoke` |
 | `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/CfstPlugin.kt` | Capacitor `Cfst` plugin，转发前端调用到 gomobile |
 | `internal/kernel/domain/probe/task/` | 实例化 `Engine` 及 CFST TCP、追踪、文件测速核心逻辑 |
 | `internal/kernel/infra/utils/` | CSV 导出、调试日志、进度工具 |

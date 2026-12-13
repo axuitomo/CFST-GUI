@@ -14,7 +14,7 @@ func TestBridgeTraceOnlyRecordsMetadata(t *testing.T) {
 	service := NewService()
 	baseDir := t.TempDir()
 	seedReadyColoDictionaryForTest(t, baseDir)
-	if result := decodeCommandForTest(t, service.Init(baseDir)); !result.OK {
+	if result := decodeCommandForTest(t, service.Initialize(baseDir)); !result.OK {
 		t.Fatalf("Init = %#v", result)
 	}
 	path := filepath.Join(baseDir, "logs", "bridge-debug.log")

@@ -50,7 +50,7 @@ func TestInitWarmsColoDictionary(t *testing.T) {
 	writeColoGeofeedForTest(t, filepath.Join(baseDir, colodict.GeofeedFileName))
 
 	service := NewService()
-	decodeCommandForTest(t, service.Init(baseDir))
+	decodeCommandForTest(t, service.Initialize(baseDir))
 
 	paths := colodict.DefaultPaths(baseDir)
 	deadline := time.Now().Add(10 * time.Second)
@@ -78,8 +78,8 @@ func TestInitWarmsColoDictionaryAfterStorageChange(t *testing.T) {
 
 	service := NewService()
 	// 第一次 Init 是“打开应用”，第二次是运行中换数据目录（旧版存储迁移路径）。
-	decodeCommandForTest(t, service.Init(rootA))
-	decodeCommandForTest(t, service.Init(rootB))
+	decodeCommandForTest(t, service.Initialize(rootA))
+	decodeCommandForTest(t, service.Initialize(rootB))
 
 	paths := colodict.DefaultPaths(rootB)
 	deadline := time.Now().Add(10 * time.Second)
