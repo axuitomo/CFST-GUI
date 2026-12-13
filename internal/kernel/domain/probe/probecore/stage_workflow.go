@@ -32,6 +32,7 @@ type StageWorkflowRequest struct {
 	Config         StageWorkflowConfig
 	ConfigWarnings []string
 	DebugWarnings  []string
+	SourceDomains  map[string]string
 	SourcePorts    map[string]int
 	Source         SourceSummary
 	TaskContext    TaskContext
@@ -154,7 +155,8 @@ func RunProbeStages(req StageWorkflowRequest, adapter StageWorkflowAdapter) (Sta
 		if resultData[index].TestPort <= 0 && req.Config.TCPPort > 0 {
 			resultData[index].TestPort = req.Config.TCPPort
 		}
-		rows = append(rows, ConvertProbeRow(resultData[index], sourcePortForIP(req.SourcePorts, resultData[index].IP.String()), resultData[index].TestPort))
+		ip := resultData[index].IP.String()
+		rows = append(rows, ConvertProbeRowWithSource(resultData[index], sourcePortForIP(req.SourcePorts, ip), sourceDomainForIP(req.SourceDomains, ip), resultData[index].TestPort))
 	}
 
 	taskContext := req.TaskContext
@@ -312,7 +314,8 @@ func cancelledDownloadStageResult(req StageWorkflowRequest, warnings []string, c
 		if resultData[index].TestPort <= 0 && req.Config.TCPPort > 0 {
 			resultData[index].TestPort = req.Config.TCPPort
 		}
-		rows = append(rows, ConvertProbeRow(resultData[index], sourcePortForIP(req.SourcePorts, resultData[index].IP.String()), resultData[index].TestPort))
+		ip := resultData[index].IP.String()
+		rows = append(rows, ConvertProbeRowWithSource(resultData[index], sourcePortForIP(req.SourcePorts, ip), sourceDomainForIP(req.SourceDomains, ip), resultData[index].TestPort))
 	}
 	taskContext := req.TaskContext
 	if taskContext.PortPolicy == "" {

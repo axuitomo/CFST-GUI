@@ -236,3 +236,55 @@ test("ResultToolbar collapses copy options into a popover and emits format updat
     speedSource: "avg",
   });
 });
+
+test("ResultToolbar collapses display columns into a popover with sourceDomain hidden by default", async () => {
+  setSystemLocaleForTest("zh-CN");
+  localStorage.clear();
+  const onUpdateDisplayColumns = vi.fn();
+  const app = createVaporApp(ResultToolbar, {
+    csvExporting: false,
+    exportDisabled: true,
+    mergeDuplicateIps: true,
+    resultCountryFilter: "",
+    resultCountryFilterOptions: [],
+    resultIpFilter: "all",
+    resultIpFilterOptions: [{ label: "全部", value: "all" }],
+    resultOrder: "desc",
+    resultRows: [{ address: "203.0.113.10", colo: "TPE", download_mbps: 12.5, max_download_mbps: 24.68, source_domain: "edge.example.com", test_port: 443 }],
+    resultSortBy: "download",
+    resultSortOptions: [{ label: "平均速率", value: "download" }],
+    resultTimeRange: "current",
+    resultsLoading: false,
+    "onUpdate-display-columns": () => onUpdateDisplayColumns,
+  }).use(vaporInteropPlugin);
+  app.mount(host);
+  unmount = () => app.unmount();
+
+  const trigger = page.getByRole("button", { name: "列表显示" });
+  await expect.element(trigger).toBeVisible();
+  await expect.element(trigger).toHaveTextContent("列表显示8/9");
+  await expect.element(page.getByRole("checkbox", { name: "域名来源" })).not.toBeInTheDocument();
+
+  await trigger.click();
+  const domainCheckbox = page.getByRole("checkbox", { name: "域名来源" });
+  const sourcePortCheckbox = page.getByRole("checkbox", { name: "输入源端口" });
+  const tcpCheckbox = page.getByRole("checkbox", { name: "TCP" });
+
+  await expect.element(domainCheckbox).not.toBeChecked();
+  await expect.element(sourcePortCheckbox).toBeChecked();
+  await expect.element(tcpCheckbox).toBeChecked();
+
+  await domainCheckbox.click();
+  await tcpCheckbox.click();
+  await expect.element(trigger).toHaveTextContent("列表显示8/9");
+  expect(onUpdateDisplayColumns).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      sourceDomain: true,
+      tcp: false,
+    }),
+  );
+
+  await page.getByRole("button", { name: "恢复默认" }).click();
+  await expect.element(domainCheckbox).not.toBeChecked();
+  await expect.element(tcpCheckbox).toBeChecked();
+});

@@ -22,12 +22,13 @@ type WorkflowSource struct {
 }
 
 type WorkflowRunRequest struct {
-	Config      WorkflowConfig
-	Groups      []PortGroup
-	SourcePorts map[string]int
-	Source      WorkflowSource
-	TaskContext TaskContext
-	TaskID      string
+	Config        WorkflowConfig
+	Groups        []PortGroup
+	SourceDomains map[string]string
+	SourcePorts   map[string]int
+	Source        WorkflowSource
+	TaskContext   TaskContext
+	TaskID        string
 }
 
 type WorkflowGroupRequest struct {
@@ -165,7 +166,8 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 				if groupResult.FailureStage == StageDownload {
 					for _, item := range groupResult.RawResults {
 						combinedRaw = append(combinedRaw, item)
-						combinedRows = append(combinedRows, ConvertProbeRow(item, sourcePortForIP(req.SourcePorts, item.IP.String()), group.Port))
+						ip := item.IP.String()
+						combinedRows = append(combinedRows, ConvertProbeRowWithSource(item, sourcePortForIP(req.SourcePorts, ip), sourceDomainForIP(req.SourceDomains, ip), group.Port))
 					}
 					if groupResult.Summary.Total > 0 {
 						summaryTotal += groupResult.Summary.Total
@@ -237,7 +239,8 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 		}
 		for _, item := range groupResult.RawResults {
 			combinedRaw = append(combinedRaw, item)
-			combinedRows = append(combinedRows, ConvertProbeRow(item, sourcePortForIP(req.SourcePorts, item.IP.String()), group.Port))
+			ip := item.IP.String()
+			combinedRows = append(combinedRows, ConvertProbeRowWithSource(item, sourcePortForIP(req.SourcePorts, ip), sourceDomainForIP(req.SourceDomains, ip), group.Port))
 		}
 	}
 
@@ -337,7 +340,8 @@ func workflowResultFromGroup(req WorkflowRunRequest, groupReq WorkflowGroupReque
 	if len(rows) == 0 && len(groupResult.RawResults) > 0 {
 		rows = make([]ProbeRow, 0, len(groupResult.RawResults))
 		for _, item := range groupResult.RawResults {
-			rows = append(rows, ConvertProbeRow(item, sourcePortForIP(req.SourcePorts, item.IP.String()), groupReq.Group.Port))
+			ip := item.IP.String()
+			rows = append(rows, ConvertProbeRowWithSource(item, sourcePortForIP(req.SourcePorts, ip), sourceDomainForIP(req.SourceDomains, ip), groupReq.Group.Port))
 		}
 	}
 	source := groupResult.Source
@@ -386,4 +390,11 @@ func sourcePortForIP(sourcePorts map[string]int, ip string) int {
 		return 0
 	}
 	return sourcePorts[strings.TrimSpace(ip)]
+}
+
+func sourceDomainForIP(sourceDomains map[string]string, ip string) string {
+	if len(sourceDomains) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(sourceDomains[strings.TrimSpace(ip)])
 }

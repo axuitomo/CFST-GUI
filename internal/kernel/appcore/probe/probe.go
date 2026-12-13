@@ -100,6 +100,7 @@ func probeResultRowFromCSVRecord(record []string, header map[string]int) (contra
 		StageStatus:     "completed",
 		MaxDownloadMbps: maxDownloadSpeed,
 		Note:            stringPtrOrNil(strings.TrimSpace(csvField(record, header, "备注", "Note", "note"))),
+		SourceDomain:    stringPtrOrNil(strings.TrimSpace(csvField(record, header, "域名来源", "Domain Source", "source_domain", "sourceDomain"))),
 		SourcePort:      csvIntPtr(csvField(record, header, "输入源端口", "Source Port", "source_port", "sourcePort")),
 		TCPLatencyMS:    csvFloatPtr(csvField(record, header, "TCP延迟(ms)", "平均延迟", "TCP Latency (ms)", "delayMs", "tcp_latency_ms")),
 		TestPort:        testPort,
@@ -296,6 +297,9 @@ func ResultRowsToProbeRows(rows []contracts.ProbeResultRow) []probecore.ProbeRow
 		if row.MaxDownloadMbps != nil {
 			item.MaxDownloadSpeedMB = *row.MaxDownloadMbps
 		}
+		if row.SourceDomain != nil {
+			item.SourceDomain = strings.TrimSpace(*row.SourceDomain)
+		}
 		if row.SourcePort != nil {
 			item.SourcePort = *row.SourcePort
 		}
@@ -351,6 +355,10 @@ func ProbeRowsToResultRows(rows []probecore.ProbeRow) []contracts.ProbeResultRow
 		if row.SourcePort > 0 {
 			value := row.SourcePort
 			result.SourcePort = &value
+		}
+		if domain := strings.TrimSpace(row.SourceDomain); domain != "" {
+			value := domain
+			result.SourceDomain = &value
 		}
 		if row.TestPort > 0 {
 			value := row.TestPort

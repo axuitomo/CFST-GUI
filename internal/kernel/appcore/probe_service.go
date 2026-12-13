@@ -216,7 +216,7 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 func (s *Service) runProbePortGroups(ctx context.Context, cfg probecore.ProbeConfig, configWarnings []string, taskContext probecore.TaskContext, prepared sources.PreparedSources, summary probecore.SourceSummary, taskID string, groups []probecore.PortGroup) (contracts.ProbeRunResult, error) {
 	workflow, err := probecore.RunProbeWorkflow(probecore.WorkflowRunRequest{
 		Config: probecore.WorkflowConfig{DownloadSpeedMetric: cfg.DownloadSpeedMetric, PrintNum: cfg.PrintNum, TCPPort: cfg.TCPPort},
-		Groups: groups, SourcePorts: prepared.SourcePorts,
+		Groups: groups, SourceDomains: prepared.SourceDomains, SourcePorts: prepared.SourcePorts,
 		Source:      probecore.WorkflowSource{Summary: summary, Text: prepared.Text, Warnings: prepared.Warnings},
 		TaskContext: taskContext, TaskID: taskID,
 	}, probecore.WorkflowAdapter{
@@ -240,6 +240,7 @@ func (s *Service) runProbePortGroups(ctx context.Context, cfg probecore.ProbeCon
 				Config: groupCfg, ConfigWarnings: configWarnings, DisableDebugLog: request.DisableDebugLog,
 				DisableExport: request.DisableExport, SourceColoFilters: prepared.SourceColoFilters,
 				MCISCandidates: prepared.MCISCandidates,
+				SourceDomains:  prepared.SourceDomains,
 				SourcePorts:    prepared.SourcePorts, SourceStatuses: prepared.SourceStatuses,
 				Source: request.Source, SourceText: request.SourceText, TaskContext: request.TaskContext, TaskID: taskID,
 			})

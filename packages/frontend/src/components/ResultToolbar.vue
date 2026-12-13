@@ -5,7 +5,9 @@ import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy } from ".
 import { copyTextToClipboard } from "../lib/app/clipboard";
 import { L } from "../lib/i18n";
 import { buildCopyQueue, normalizeCopyCount, normalizeCopyFormatOptions, readResultCopySettings, RESULT_COPY_CUSTOM_MAX, resultCopyTopOptions, saveResultCopySettings, type ResultCopyFormatOptions, type ResultCopyRow, type ResultCopySettings, type ResultCopyTopMode } from "../lib/results/copy";
+import { normalizeResultDisplayColumns, readResultDisplayColumns, saveResultDisplayColumns, type ResultDisplayColumns } from "../lib/results/columns";
 import { resultTimeRangeOptions, type ResultCountryOption, type ResultTimeRange } from "../lib/results/history";
+import ResultColumnsMenu from "./ResultColumnsMenu.vue";
 import ResultCopyOptionsMenu from "./ResultCopyOptionsMenu.vue";
 
 // 结果页工具栏：窄屏四行（数据源 / IP+国家 / 排序+导出 / 复制与复制选项），桌面（lg+）两行（数据源+筛选 / 排序+复制+导出）。控件不带上行标签，
@@ -14,6 +16,7 @@ import ResultCopyOptionsMenu from "./ResultCopyOptionsMenu.vue";
 const props = withDefaults(
   defineProps<{
     csvExporting: boolean;
+    displayColumns?: Partial<ResultDisplayColumns> | null;
     exportDisabled: boolean;
     mergeDuplicateIps: boolean;
     resultCountryFilter: string;
@@ -30,6 +33,7 @@ const props = withDefaults(
   }>(),
   {
     copyFormat: null,
+    displayColumns: null,
   },
 );
 
@@ -38,6 +42,7 @@ const emit = defineEmits<{
   (event: "refresh"): void;
   (event: "update-copy-format", value: ResultCopyFormatOptions): void;
   (event: "update-country-filter", value: string): void;
+  (event: "update-display-columns", value: ResultDisplayColumns): void;
   (event: "update-ip-filter", filter: ProbeResultIPFilter): void;
   (event: "update-merge-duplicates", value: boolean): void;
   (event: "update-order", order: ProbeResultOrder): void;
@@ -71,6 +76,7 @@ const storedCopySettings = readResultCopySettings();
 const copyTopMode = ref<ResultCopyTopMode>(storedCopySettings.mode);
 const copyCustomCount = ref(storedCopySettings.customCount);
 const copyFormatState = ref<ResultCopyFormatOptions>(normalizeCopyFormatOptions(props.copyFormat ?? storedCopySettings));
+const displayColumnsState = ref<ResultDisplayColumns>(normalizeResultDisplayColumns(props.displayColumns ?? readResultDisplayColumns()));
 
 watch(
   () => props.copyFormat,
@@ -86,6 +92,33 @@ watch(
   },
   { deep: true },
 );
+
+watch(
+  () => props.displayColumns,
+  (value) => {
+    if (!value) {
+      return;
+    }
+    const next = normalizeResultDisplayColumns(value);
+    const current = displayColumnsState.value;
+    if (
+      next.sourceDomain !== current.sourceDomain ||
+      next.sourcePort !== current.sourcePort ||
+      next.testPort !== current.testPort ||
+      next.colo !== current.colo ||
+      next.country !== current.country ||
+      next.tcp !== current.tcp ||
+      next.trace !== current.trace ||
+      next.avgSpeed !== current.avgSpeed ||
+      next.maxSpeed !== current.maxSpeed
+    ) {
+      displayColumnsState.value = next;
+    }
+  },
+  { deep: true },
+);
+
+watch(displayColumnsState, (columns) => saveResultDisplayColumns(columns), { deep: true });
 
 const copySettings = computed<ResultCopySettings>(() => ({
   customCount: normalizeCopyCount(copyCustomCount.value),
@@ -181,6 +214,11 @@ function updateCopyFormat(next: ResultCopyFormatOptions) {
   emit("update-copy-format", next);
 }
 
+function updateDisplayColumns(next: ResultDisplayColumns) {
+  displayColumnsState.value = next;
+  emit("update-display-columns", next);
+}
+
 function toggleOrder() {
   emit("update-order", props.resultOrder === "asc" ? "desc" : "asc");
 }
@@ -244,6 +282,7 @@ function toggleOrder() {
           </button>
           <PhCaretDown class="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 text-[var(--text-secondary)]" size="12" />
         </div>
+        <ResultColumnsMenu :display-columns="displayColumnsState" @update:display-columns="updateDisplayColumns" />
         <button type="button" class="ui-button ui-button-secondary h-9 shrink-0 justify-center gap-1.5 overflow-hidden px-2.5 py-0 whitespace-nowrap lg:hidden" :disabled="exportDisabled" @click="emit('export-csv')">
           <PhFileCsv size="14" />
           {{ csvExporting ? L("导出中", "Exporting") : L("导出 CSV", "Export CSV") }}

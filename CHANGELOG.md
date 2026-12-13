@@ -2,7 +2,16 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
-## [Unreleased]
+## [2.3.0] - 2026-12-13
+
+本版新增全端中英双语国际化、macOS（`darwin-amd64` / `darwin-arm64`）与 iOS（未签名 `.ipa`）发布构建、设置「关于」页面与结果「复制选项」弹窗，全面修复金丝雀运维全链路隐患及 MCIS / 下载并发稳健性，同步完成 GitHub Actions 安全加固、CodeQL / Dependabot 漏洞修复与 Android / 前端工具链对齐升级。
+
+### 新增
+
+- **全端中英双语国际化（i18n）与系统语言自动检测**：Go 后端新增 `internal/kernel/infra/i18n`（覆盖 `appcore`、`domain`、`desktop`/`webui`/`host` 适配器与 `mobileapi` 桥接响应/事件/日志），前端新增 `packages/frontend/src/lib/i18n` 并在「常规设置」提供语言切换（支持跟随系统自动识别、即时生效与 `tests/i18n-locale.spec.ts` 验证）。
+- **macOS 与 iOS（未签名 IPA）跨端构建与发布流水线**：新增 `apps/ios` Capacitor iOS 工程与 `CfstPlugin.swift` 原生桥接、`build/darwin/icons.icns` 与 `scripts/build/templates/darwin/Info.plist`，在 `scripts/build/build-release.sh`、`updatecore` 与 `.github/workflows/release.yml` 集成 `darwin-amd64` / `darwin-arm64`（支持签名公证与 ad-hoc 回退）及 `ios-arm64` 未签名 `.ipa` 产物构建与发布清单生成。
+- **设置「关于」页面与结果「复制选项」弹窗**：新增 `SettingsAboutDomain.vue` 与 `aboutMetadata.ts`（展示应用版本、当前平台、构建技术栈摘要、社区入口以及 `LICENSE` / `THIRD-PARTY-NOTICES.md` 关键词检索查看）；`ResultsView.vue` 与 `lib/results/copy.ts` 新增「复制选项」弹窗，支持自定义复制格式与端口/COLO 组合复制。
+- **结果页「列表显示」列开关与 DNS `域名来源` 追踪**：`ResultToolbar.vue` 新增可折叠的「列表显示」弹窗（`ResultColumnsMenu.vue` 与 `lib/results/columns.ts`，通过 `localStorage` 持久化 9 项字段显隐，`域名来源` 默认隐藏、其余 8 项默认显示）；`sourceparse`、`probecore` 与 `appcore` 仅对通过 DNS 解析得到的 IP 透传并持久化 `source_domain`（平铺 IP 热路径保持零额外分配），开启后桌面端于 `IP 地址` 左侧展示「域名来源」列、移动端于卡片 `TPE` 左侧展示来源域名。
 
 ### 安全
 
@@ -13,6 +22,9 @@
 ### 修复
 
 - **修复输入源静默自动保存后状态停留在「保存中…」及 WebUI E2E 回归**：`packages/frontend/src/composables/useSourceAutoSave.ts` 新增 `markSaved` / `markError` 回调并由 `packages/frontend/src/App.vue` 接入，当 `updateActiveSourceProfileQuietly` 已完成保存并同步基线而跳过冗余 `config.save` 时正确推进保存状态（补充 `useSourceAutoSave.test.ts` 单测）；同步更新 `tests/sources-workflow.spec.ts` 中空输入组并发竞态与保存状态流转用例拦截 `source_profiles.update_current`，修复 `WebUI smoke test` 失败。
+- **修复金丝雀运维全链路隐患与 MCIS / 下载并发稳健性**：`internal/kernel/appcore/canary_ops_service.go` 拆分 DNS 读写与探测超时上下文、新增 `acquireCanaryProbeLock` 防止金丝雀与主探测互斥撞车、按巡检级别独立更新 `lastRun` 与状态重臂、修复 DNS 读取全失败与 2 级失败状态判定并动态计算 2 级超时；`internal/kernel/domain/probe/mcis/engine/engine.go` 补齐暂停等待、非零默认随机种子、`worker` panic 恢复与完成计数；`internal/kernel/domain/probe/task/download_helpers.go` 与 `download_workers.go` 修复主备测速地址去重顺序并在分片 worker 内增加 panic 恢复。
+- **修复 iOS / Android 原生桥接与发布预检基线**：`apps/android/bridge/mobileapi/service.go` 将 `Init` 重命名为 `Initialize`（同步更新 `CfstPlugin.swift` / `CfstPlugin.kt` / `CfstRuntime.kt`）避免 Objective-C `init:` ARC 编译冲突，`apps/ios/App/App.xcodeproj/project.pbxproj` 链接 `-lresolv` 修复 `gomobile` 静态库符号缺失；对齐 `.github/workflows/release.yml` 的 `gomobile` 版本，在 `.github/workflows/codeql.yml` 与 `apps/android/build.gradle` 标注 CodeQL Kotlin 上限，并同步 `scripts/checks/release-preflight.sh` 的 Android/Capacitor 版本断言。
+- **优化前端结果页、导出目录占位符及设置交互**：`packages/frontend/src/views/ResultsView.vue` 将桌面端「阶段状态」列精简为「地区」列与状态指示点，重构移动端结果卡片为紧凑操作图标按钮与四格指标布局（同步更新 `tests/__aria__/desktop-results.aria.yml`）；`packages/frontend/src/components/settings/SettingsAutomationDomain.vue` 为导出目录输入框补充 `exportTargetPlaceholder` 占位提示；`SettingsDnsProvidersSection.vue`、`SettingsNotifyDomain.vue`、`SettingsProbeDownloadURLs.vue`、`SettingsCanaryOpsSection.vue`、`SourceGroupControls.vue` 与 `useAndroidSelectPicker.ts` 同步优化表单校验与标签定位。
 
 ### 变更
 

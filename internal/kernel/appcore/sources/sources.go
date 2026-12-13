@@ -25,6 +25,7 @@ type SourceProcessResult struct {
 	MCISCandidates   []probecore.MCISCandidate
 	InvalidCount     int
 	DuplicateCount   int
+	SourceDomains    map[string]string
 	SourcePorts      map[string]int
 	ColoFilter       string
 	ColoFilterActive bool
@@ -42,6 +43,7 @@ type PreparedSources struct {
 	InvalidCount      int
 	DuplicateCount    int
 	MCISCandidates    map[string]probecore.MCISCandidate
+	SourceDomains     map[string]string
 	SourcePorts       map[string]int
 	SourceColoFilters task.SourceColoFilterMap
 	SourceStatuses    []contracts.SourceStatus
@@ -145,6 +147,7 @@ func ProcessSource(
 
 	buildResult, err := buildEntries(content.Raw, source, cfg)
 	entries := buildResult.Entries
+	sourceDomains := buildResult.SourceDomains
 	sourcePorts := buildResult.SourcePorts
 	warnings := buildResult.Warnings
 	invalidCount := buildResult.InvalidCount
@@ -177,6 +180,7 @@ func ProcessSource(
 		MCISCandidates:   append([]probecore.MCISCandidate(nil), buildResult.MCISCandidates...),
 		InvalidCount:     invalidCount,
 		DuplicateCount:   buildResult.DuplicateCount,
+		SourceDomains:    sourceDomains,
 		SourcePorts:      sourcePorts,
 		ColoFilter:       strings.TrimSpace(source.ColoFilter),
 		ColoFilterActive: buildResult.ColoFilterActive,
@@ -261,6 +265,7 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 	invalidCount := 0
 	// 单源内部重复在候选池里被静默丢弃，这里把它带出来，聚合后才能报"过滤"条数。
 	duplicateCount := 0
+	sourceDomains := make(map[string]string)
 	sourcePorts := make(map[string]int)
 	mcisCandidates := make(map[string]probecore.MCISCandidate)
 	var sourceColoFilters task.SourceColoFilterMap
@@ -313,8 +318,13 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 		warnings = append(warnings, result.Warnings...)
 		invalidCount += result.InvalidCount
 		duplicateCount += result.DuplicateCount
-		// 候选池保留最先出现的候选，端口也必须跟着那一条走，否则被过滤掉的
-		// 重复条目仍能改写保留下来的候选的测速端口。
+		// 候选池保留最先出现的候选，端口与域名来源也必须跟着那一条走，否则被过滤掉的
+		// 重复条目仍能改写保留下来的候选的测速端口或域名来源。
+		for token, domain := range result.SourceDomains {
+			if _, exists := sourceDomains[token]; !exists && strings.TrimSpace(domain) != "" {
+				sourceDomains[token] = strings.TrimSpace(domain)
+			}
+		}
 		for token, port := range result.SourcePorts {
 			if _, exists := sourcePorts[token]; !exists {
 				sourcePorts[token] = port
@@ -349,6 +359,7 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 		InvalidCount:      invalidCount,
 		DuplicateCount:    duplicateCount,
 		MCISCandidates:    mcisCandidates,
+		SourceDomains:     probecore.CloneStringMap(sourceDomains),
 		SourcePorts:       probecore.CloneStringIntMap(sourcePorts),
 		SourceColoFilters: sourceColoFilters,
 		SourceStatuses:    statuses,

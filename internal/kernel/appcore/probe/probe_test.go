@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 )
 
 func TestReadProbeResultRowsFromCSVHandlesBOMHeader(t *testing.T) {
@@ -115,6 +116,26 @@ func TestPaginateProbeResultRowsReturnsCopyWindow(t *testing.T) {
 	paged[0].Address = "changed"
 	if rows[1].Address != "2.2.2.2" {
 		t.Fatalf("source row changed to %q, want copy window", rows[1].Address)
+	}
+}
+
+func TestProbeRowsRoundTripPreservesSourceDomain(t *testing.T) {
+	rows := ProbeRowsToResultRows([]probecore.ProbeRow{
+		{IP: "203.0.113.10", Colo: "TPE", DelayMS: 12.5, DownloadSpeedMB: 42.1, MaxDownloadSpeedMB: 50.0, SourceDomain: "edge.example.com", SourcePort: 8443, TestPort: 443},
+		{IP: "1.1.1.1", Colo: "HKG", DelayMS: 10.0, DownloadSpeedMB: 30.0, MaxDownloadSpeedMB: 35.0, TestPort: 443},
+	})
+	if len(rows) != 2 {
+		t.Fatalf("len(rows) = %d, want 2", len(rows))
+	}
+	if rows[0].SourceDomain == nil || *rows[0].SourceDomain != "edge.example.com" {
+		t.Fatalf("rows[0].SourceDomain = %#v, want edge.example.com", rows[0].SourceDomain)
+	}
+	if rows[1].SourceDomain != nil {
+		t.Fatalf("rows[1].SourceDomain = %#v, want nil for literal IP", rows[1].SourceDomain)
+	}
+	roundTrip := ResultRowsToProbeRows(rows)
+	if roundTrip[0].SourceDomain != "edge.example.com" || roundTrip[1].SourceDomain != "" {
+		t.Fatalf("roundTrip = %#v, want edge.example.com and empty", roundTrip)
 	}
 }
 

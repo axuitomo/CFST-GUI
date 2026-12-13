@@ -497,7 +497,7 @@ func TestResultHistoryRecordJSONMatchesFrontendContract(t *testing.T) {
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"address", "batch_id", "colo", "download_mbps", "max_download_mbps", "source_port", "stage_status", "tcp_latency_ms", "test_port", "timestamp", "trace_latency_ms"}
+	want := []string{"address", "batch_id", "colo", "download_mbps", "max_download_mbps", "source_domain", "source_port", "stage_status", "tcp_latency_ms", "test_port", "timestamp", "trace_latency_ms"}
 	for key := range decoded {
 		if !slices.Contains(want, key) {
 			t.Fatalf("未登记的历史字段 %q", key)

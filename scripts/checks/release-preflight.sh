@@ -183,11 +183,11 @@ bash "$ROOT_DIR/scripts/checks/check-android-fileprovider-resources.sh"
 check_contains "$ANDROID_DIR/app/build.gradle" "? \"$version\"" "Android default versionName"
 check_contains "$ROOT_DIR/internal/adapters/host/cli.go" "var version = \"$version\"" "runtime default version"
 check_contains "$ROOT_DIR/apps/installer/main.go" "var version = \"$version\"" "installer default version"
-check_contains "$ANDROID_DIR/build.gradle" "com.android.tools.build:gradle:9.5.1" "Android Gradle plugin 9.5.1"
-check_contains "$ROOT_DIR/scripts/build/patch-android-gradle-warnings.mjs" 'CFST_ANDROID_GRADLE_PLUGIN_VERSION || "9.5.1"' "Capacitor generated Gradle patch AGP 9.5.1"
+check_contains "$ANDROID_DIR/build.gradle" "com.android.tools.build:gradle:9.5.3" "Android Gradle plugin 9.5.3"
+check_contains "$ROOT_DIR/scripts/build/patch-android-gradle-warnings.mjs" 'CFST_ANDROID_GRADLE_PLUGIN_VERSION || "9.5.3"' "Capacitor generated Gradle patch AGP 9.5.3"
 check_contains "$ANDROID_DIR/build.gradle" "JavaVersion.VERSION_25" "Android JDK 25 requirement"
 check_contains "$ANDROID_DIR/build.gradle" "ext.androidJavaBytecodeVersion = JavaVersion.VERSION_25" "Android Java 25 bytecode target"
-check_contains "$ANDROID_DIR/build.gradle" "org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21" "Android Kotlin Gradle plugin 2.4.21"
+check_contains "$ANDROID_DIR/build.gradle" "org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0" "Android Kotlin Gradle plugin 2.5.0"
 if grep -Fq -- "apply plugin: 'org.jetbrains.kotlin.android'" "$ANDROID_DIR/app/build.gradle"; then
   fail "Android AGP 9 built-in Kotlin should not apply org.jetbrains.kotlin.android in app/build.gradle"
 else
@@ -198,13 +198,13 @@ if grep -Fq -- "JvmTarget.JVM_25" "$ANDROID_DIR/app/build.gradle"; then
 else
   ok "Android AGP 9 built-in Kotlin follows Java compile target"
 fi
-check_contains "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties" "gradle-9.9.1-bin.zip" "Android Gradle wrapper 9.9.1"
+check_contains "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties" "gradle-9.9.3-bin.zip" "Android Gradle wrapper 9.9.3"
 check_contains "$ANDROID_DIR/gradle.properties" "org.gradle.parallel=true" "Android Gradle parallel builds"
 check_contains "$ANDROID_DIR/gradle.properties" "org.gradle.caching=true" "Android Gradle build cache"
 check_contains "$ANDROID_DIR/gradle.properties" "org.gradle.configuration-cache=true" "Android Gradle configuration cache"
 check_contains "$ANDROID_DIR/gradle.properties" "org.gradle.configuration-cache.problems=warn" "Android Gradle configuration cache warning mode"
 if grep -Fq -- "android.suppressUnsupportedCompileSdk" "$ANDROID_DIR/gradle.properties"; then
-  fail "Android compile SDK 37 should not need AGP warning suppression under AGP 9.5.1"
+  fail "Android compile SDK 37 should not need AGP warning suppression under AGP 9.5.3"
 else
   ok "Android compile SDK 37 without AGP warning suppression"
 fi
@@ -238,16 +238,18 @@ check_contains "$ROOT_DIR/scripts/checks/check-android-device-smoke.sh" "POST_NO
 check_contains "$ANDROID_DIR/variables.gradle" "compileSdkVersion = 37" "Android compile SDK 37"
 check_contains "$ANDROID_DIR/variables.gradle" "targetSdkVersion = 37" "Android target SDK 37"
 check_contains "$ANDROID_DIR/variables.gradle" "androidxActivityVersion = '1.13.0'" "AndroidX Activity 1.13.0"
-check_contains "$ANDROID_DIR/variables.gradle" "androidxCoreVersion = '1.19.0'" "AndroidX Core 1.19.0"
-check_contains "$ANDROID_DIR/variables.gradle" "androidxFragmentVersion = '1.8.9'" "AndroidX Fragment 1.8.9"
-check_contains "$ANDROID_DIR/variables.gradle" "androidxWebkitVersion = '1.16.0'" "AndroidX WebKit 1.16.0"
-check_contains "$ANDROID_DIR/variables.gradle" "cordovaAndroidVersion = '15.0.0'" "Cordova Android 15 baseline"
-check_contains "$ROOT_DIR/packages/frontend/package.json" "\"@capacitor/core\": \"^8.6.2\"" "Capacitor core 8.6.2"
-check_contains "$ROOT_DIR/packages/frontend/package.json" "\"@capacitor/android\": \"^8.6.2\"" "Capacitor Android 8.6.2"
-check_contains "$ROOT_DIR/packages/frontend/package.json" "\"@capacitor/cli\": \"^8.6.2\"" "Capacitor CLI 8.6.2"
-check_contains "$ROOT_DIR/pnpm-lock.yaml" "@capacitor/android@8.6.2" "Capacitor Android 8.6.2 lock entry"
-check_contains "$ROOT_DIR/pnpm-lock.yaml" "@capacitor/cli@8.6.2" "Capacitor CLI 8.6.2 lock entry"
-check_contains "$ROOT_DIR/pnpm-lock.yaml" "@capacitor/core@8.6.2" "Capacitor core 8.6.2 lock entry"
+check_contains "$ANDROID_DIR/variables.gradle" "androidxCoreVersion = '1.19.1'" "AndroidX Core 1.19.1"
+check_contains "$ANDROID_DIR/variables.gradle" "androidxFragmentVersion = '1.9.1'" "AndroidX Fragment 1.9.1"
+check_contains "$ANDROID_DIR/variables.gradle" "androidxWebkitVersion = '1.18.0'" "AndroidX WebKit 1.18.0"
+check_contains "$ANDROID_DIR/variables.gradle" "cordovaAndroidVersion = '15.1.0'" "Cordova Android 15.1 baseline"
+check_contains "$ROOT_DIR/packages/frontend/package.json" "\"@capacitor/core\": \"^9.1.0\"" "Capacitor core 9.1.0"
+check_contains "$ROOT_DIR/packages/frontend/package.json" "\"@capacitor/android\": \"^9.1.1\"" "Capacitor Android 9.1.1"
+check_contains "$ROOT_DIR/packages/frontend/package.json" "\"@capacitor/cli\": \"^9.1.1\"" "Capacitor CLI 9.1.1"
+check_contains "$ROOT_DIR/packages/frontend/package.json" "\"@capacitor/ios\": \"^9.2.0\"" "Capacitor iOS 9.2.0"
+check_contains "$ROOT_DIR/pnpm-lock.yaml" "@capacitor/android@9.1.1" "Capacitor Android 9.1.1 lock entry"
+check_contains "$ROOT_DIR/pnpm-lock.yaml" "@capacitor/cli@9.1.1" "Capacitor CLI 9.1.1 lock entry"
+check_contains "$ROOT_DIR/pnpm-lock.yaml" "@capacitor/core@9.1.0" "Capacitor core 9.1.0 lock entry"
+check_contains "$ROOT_DIR/pnpm-lock.yaml" "@capacitor/ios@9.2.0" "Capacitor iOS 9.2.0 lock entry"
 
 if ((allow_dirty == 0)); then
   if [[ -n "$(git -C "$ROOT_DIR" status --porcelain)" ]]; then

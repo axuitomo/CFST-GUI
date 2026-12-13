@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -270,5 +272,36 @@ func TestBuildSourceEntriesRejectsEmptyHTMLWebpage(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "HTML 网页") {
 		t.Fatalf("err = %v, want HTML webpage rejection error", err)
+	}
+}
+
+type sourceBuildTestResolver func(context.Context, string) ([]net.IPAddr, error)
+
+func (fn sourceBuildTestResolver) LookupIPAddr(ctx context.Context, host string) ([]net.IPAddr, error) {
+	return fn(ctx, host)
+}
+
+func TestBuildSourceEntriesPreservesSourceDomainsOnlyForDomains(t *testing.T) {
+	resolver := sourceBuildTestResolver(func(_ context.Context, host string) ([]net.IPAddr, error) {
+		switch host {
+		case "edge.example.com":
+			return []net.IPAddr{{IP: net.ParseIP("203.0.113.10")}, {IP: net.ParseIP("203.0.113.11")}}, nil
+		default:
+			return nil, errors.New("unexpected host " + host)
+		}
+	})
+	result, err := BuildSourceEntries(SourceBuildOptions{
+		Raw:      "1.1.1.1\nedge.example.com:8443",
+		Name:     "Mixed",
+		Mode:     "traverse",
+		Limit:    2,
+		Resolver: resolver,
+	})
+	if err != nil {
+		t.Fatalf("BuildSourceEntries returned error: %v", err)
+	}
+	wantDomains := map[string]string{"203.0.113.10": "edge.example.com"}
+	if !reflect.DeepEqual(result.SourceDomains, wantDomains) {
+		t.Fatalf("SourceDomains = %#v, want %#v", result.SourceDomains, wantDomains)
 	}
 }

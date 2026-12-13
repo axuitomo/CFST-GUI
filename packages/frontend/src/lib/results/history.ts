@@ -149,12 +149,14 @@ function normalizeRecord(value: unknown): ResultHistoryRecord | null {
   if (!address || timestamp === null) {
     return null;
   }
+  const sourceDomain = typeof record.source_domain === "string" ? record.source_domain.trim() : "";
   return {
     address,
     batch_id: typeof record.batch_id === "string" ? record.batch_id : "",
     colo: typeof record.colo === "string" ? record.colo.trim().toUpperCase() : "",
     download_mbps: finiteOrNull(record.download_mbps),
     max_download_mbps: finiteOrNull(record.max_download_mbps),
+    source_domain: sourceDomain || null,
     source_port: portOrNull(record.source_port),
     stage_status: typeof record.stage_status === "string" && record.stage_status.trim() ? record.stage_status : "completed",
     tcp_latency_ms: finiteOrNull(record.tcp_latency_ms),
@@ -198,6 +200,7 @@ function recordToRow(record: ResultHistoryRecord): ResultDisplayRow {
     export_status: "",
     max_download_mbps: record.max_download_mbps,
     note: null,
+    source_domain: record.source_domain?.trim() || null,
     source_port: record.source_port,
     stage_status: record.stage_status,
     tcp_latency_ms: record.tcp_latency_ms,

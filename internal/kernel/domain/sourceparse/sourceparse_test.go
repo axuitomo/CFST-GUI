@@ -429,3 +429,39 @@ func TestParseHTMLSPAWithoutIPsMarksIsHTMLWithEmptyValid(t *testing.T) {
 		t.Fatalf("valid=%#v invalid=%#v, want both empty", result.Valid, result.Invalid)
 	}
 }
+
+func TestParseRecordsSourceDomainsOnlyForResolvedDomains(t *testing.T) {
+	resolver := resolverFunc(func(_ context.Context, host string) ([]net.IPAddr, error) {
+		switch host {
+		case "edge.example.com":
+			return []net.IPAddr{{IP: net.ParseIP("203.0.113.10")}, {IP: net.ParseIP("2001:db8::10")}}, nil
+		case "backup.example.com":
+			return []net.IPAddr{{IP: net.ParseIP("203.0.113.10")}, {IP: net.ParseIP("203.0.113.20")}}, nil
+		default:
+			return nil, errors.New("unexpected host " + host)
+		}
+	})
+
+	plainOnly := Parse("1.1.1.1\n104.16.0.0/24\n", Options{Resolver: resolver})
+	if plainOnly.SourceDomains != nil {
+		t.Fatalf("plainOnly.SourceDomains = %#v, want nil for IP/CIDR-only input", plainOnly.SourceDomains)
+	}
+
+	mixed := Parse(strings.Join([]string{
+		"1.1.1.1:443",
+		"edge.example.com:8443",
+		"backup.example.com",
+	}, "\n"), Options{Resolver: resolver})
+
+	wantDomains := map[string]string{
+		"203.0.113.10": "edge.example.com",
+		"2001:db8::10": "edge.example.com",
+		"203.0.113.20": "backup.example.com",
+	}
+	if !reflect.DeepEqual(mixed.SourceDomains, wantDomains) {
+		t.Fatalf("SourceDomains = %#v, want %#v", mixed.SourceDomains, wantDomains)
+	}
+	if _, exists := mixed.SourceDomains["1.1.1.1"]; exists {
+		t.Fatalf("literal IP 1.1.1.1 must not have SourceDomains entry: %#v", mixed.SourceDomains)
+	}
+}

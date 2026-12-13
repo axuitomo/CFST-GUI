@@ -215,6 +215,41 @@ func CloneStringIntMap(values map[string]int) map[string]int {
 	return cloned
 }
 
+func CloneStringMap(values map[string]string) map[string]string {
+	if len(values) == 0 {
+		return nil
+	}
+	cloned := make(map[string]string, len(values))
+	for key, value := range values {
+		cloned[key] = value
+	}
+	return cloned
+}
+
+func PruneStringMapToEntries(values map[string]string, entries []string) map[string]string {
+	if len(values) == 0 {
+		return nil
+	}
+	allowed := make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		entry = strings.TrimSpace(entry)
+		if entry != "" {
+			allowed[entry] = struct{}{}
+		}
+	}
+	pruned := make(map[string]string, len(values))
+	for token, value := range values {
+		value = strings.TrimSpace(value)
+		if _, ok := allowed[token]; ok && value != "" {
+			pruned[token] = value
+		}
+	}
+	if len(pruned) == 0 {
+		return nil
+	}
+	return pruned
+}
+
 func PrunePortsToEntries(sourcePorts map[string]int, entries []string) map[string]int {
 	if len(sourcePorts) == 0 {
 		return nil

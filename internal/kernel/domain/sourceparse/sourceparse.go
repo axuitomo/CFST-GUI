@@ -56,6 +56,7 @@ type Result struct {
 	CandidateCount int
 	Invalid        []string
 	Ports          map[string]int
+	SourceDomains  map[string]string
 	RawLineCount   int
 	Valid          []string
 	Warnings       []string
@@ -109,7 +110,7 @@ func Parse(raw string, opts Options) Result {
 			break
 		}
 
-		lineValid, lineInvalid, linePorts, lineWarnings, candidateCount := parseLine(line, &state, result)
+		lineValid, lineInvalid, linePorts, lineDomains, lineWarnings, candidateCount := parseLine(line, &state, result)
 		result.CandidateCount += candidateCount
 		result.Valid = append(result.Valid, lineValid...)
 		result.Invalid = append(result.Invalid, lineInvalid...)
@@ -120,6 +121,16 @@ func Parse(raw string, opts Options) Result {
 			}
 			for token, port := range linePorts {
 				result.Ports[token] = port
+			}
+		}
+		if len(lineDomains) > 0 {
+			if result.SourceDomains == nil {
+				result.SourceDomains = make(map[string]string)
+			}
+			for ip, domain := range lineDomains {
+				if _, exists := result.SourceDomains[ip]; !exists {
+					result.SourceDomains[ip] = domain
+				}
 			}
 		}
 	}
@@ -234,11 +245,12 @@ func cleanLine(line string) string {
 	return strings.TrimSpace(line)
 }
 
-func parseLine(line string, state *parseState, result Result) ([]string, []string, map[string]int, []string, int) {
+func parseLine(line string, state *parseState, result Result) ([]string, []string, map[string]int, map[string]string, []string, int) {
 	valid := make([]string, 0)
 	invalid := make([]string, 0)
 	// ports 只在行内真的带端口时才建：make(map) 一定会分配，平铺 IP 列表下这是每行一次的纯浪费。
 	var ports map[string]int
+	var domains map[string]string
 	warnings := make([]string, 0)
 	candidateCount := 0
 
@@ -267,16 +279,16 @@ func parseLine(line string, state *parseState, result Result) ([]string, []strin
 		validIPCount++
 	}
 	if validIPCount > 0 {
-		return valid, invalid, ports, warnings, candidateCount
+		return valid, invalid, ports, nil, warnings, candidateCount
 	}
 	// HTML 页面正文里的标题/脚本文案不应按域名解析或记作非法 IP 噪声。
 	if state.isHTML {
-		return valid, invalid, ports, warnings, candidateCount
+		return valid, invalid, ports, nil, warnings, candidateCount
 	}
 
 	domainCandidates := domainCandidates(line)
 	if len(domainCandidates) == 0 {
-		return nil, []string{line}, nil, warnings, 1
+		return nil, []string{line}, nil, nil, warnings, 1
 	}
 	for _, candidate := range domainCandidates {
 		if _, exists := invalidIPLike[candidate]; exists {
@@ -299,6 +311,12 @@ func parseLine(line string, state *parseState, result Result) ([]string, []strin
 				break
 			}
 			valid = append(valid, ip)
+			if domains == nil {
+				domains = make(map[string]string, len(ips))
+			}
+			if _, exists := domains[ip]; !exists {
+				domains[ip] = domain
+			}
 			if sourcePort > 0 {
 				if ports == nil {
 					ports = make(map[string]int, len(ips))
@@ -312,7 +330,7 @@ func parseLine(line string, state *parseState, result Result) ([]string, []strin
 		}
 	}
 
-	return valid, invalid, ports, warnings, candidateCount
+	return valid, invalid, ports, domains, warnings, candidateCount
 }
 
 func extractLinePort(line string) (string, int, string) {

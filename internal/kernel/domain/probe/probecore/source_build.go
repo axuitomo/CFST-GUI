@@ -63,6 +63,7 @@ type SourceBuildResult struct {
 	MCISCandidates   []MCISCandidate
 	InvalidCount     int
 	DuplicateCount   int
+	SourceDomains    map[string]string
 	SourcePorts      map[string]int
 	ColoFilterActive bool
 	ColoFilterColos  []string
@@ -139,6 +140,7 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		return SourceBuildResult{}, err
 	}
 	normalizedTokens := append([]string(nil), parsed.Valid...)
+	sourceDomains := CloneStringMap(parsed.SourceDomains)
 	sourcePorts := CloneStringIntMap(parsed.Ports)
 	invalidCount := len(parsed.Invalid)
 	warnings := append([]string(nil), parsed.Warnings...)
@@ -218,11 +220,13 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		if truncated {
 			warnings = append(warnings, i18n.Textf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", "Source %s reached IP limit %d; candidate list truncated.", name, limit))
 		}
+		sourceDomains = PruneStringMapToEntries(sourceDomains, entries)
 		sourcePorts = PrunePortsToEntries(sourcePorts, entries)
 		return SourceBuildResult{
 			Entries:          entries,
 			InvalidCount:     invalidCount,
 			DuplicateCount:   duplicateCount,
+			SourceDomains:    sourceDomains,
 			SourcePorts:      sourcePorts,
 			ColoFilterActive: sourceColoActive,
 			ColoFilterColos:  sourceColos,
@@ -254,7 +258,8 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 		if len(sourcePorts) > 0 {
 			warnings = append(warnings, i18n.Textf("输入源 %s 使用 MICS 抽样时暂不继承源端口，已回退全局测速端口。", "Source %s does not inherit source ports when using MCIS sampling; falling back to global test port.", name))
 		}
-		return SourceBuildResult{Entries: entries, MCISCandidates: candidates, InvalidCount: invalidCount, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: DedupeStrings(warnings)}, nil
+		sourceDomains = PruneStringMapToEntries(sourceDomains, entries)
+		return SourceBuildResult{Entries: entries, MCISCandidates: candidates, InvalidCount: invalidCount, SourceDomains: sourceDomains, ColoFilterActive: sourceColoActive, ColoFilterColos: sourceColos, Warnings: DedupeStrings(warnings)}, nil
 	}
 
 	entries, duplicateCount, builderTruncated, err := buildTraverseEntriesContext(ctx, normalizedTokens, limit)
@@ -271,12 +276,14 @@ func BuildSourceEntries(options SourceBuildOptions) (SourceBuildResult, error) {
 	if builderTruncated {
 		warnings = append(warnings, i18n.Textf("输入源 %s 达到 IP 上限 %d，已截断候选列表。", "Source %s reached IP limit %d; candidate list truncated.", name, limit))
 	}
+	sourceDomains = PruneStringMapToEntries(sourceDomains, entries)
 	sourcePorts = PrunePortsToEntries(sourcePorts, entries)
 
 	return SourceBuildResult{
 		Entries:          entries,
 		InvalidCount:     invalidCount,
 		DuplicateCount:   duplicateCount,
+		SourceDomains:    sourceDomains,
 		SourcePorts:      sourcePorts,
 		ColoFilterActive: sourceColoActive,
 		ColoFilterColos:  sourceColos,

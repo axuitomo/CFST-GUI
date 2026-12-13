@@ -30,6 +30,7 @@ type ProbeRow struct {
 	Note               string  `json:"note,omitempty"`
 	Received           int     `json:"received"`
 	Sended             int     `json:"sended"`
+	SourceDomain       string  `json:"source_domain,omitempty"`
 	SourcePort         int     `json:"source_port,omitempty"`
 	TestPort           int     `json:"test_port"`
 	TraceDelayMS       float64 `json:"traceDelayMs"`
@@ -47,6 +48,10 @@ type ProbeSummary struct {
 }
 
 func ConvertProbeRow(item utils.CloudflareIPData, sourcePort int, testPort int) ProbeRow {
+	return ConvertProbeRowWithSource(item, sourcePort, "", testPort)
+}
+
+func ConvertProbeRowWithSource(item utils.CloudflareIPData, sourcePort int, sourceDomain string, testPort int) ProbeRow {
 	lossRate := 0.0
 	if item.Sended > 0 {
 		lossRate = float64(item.Sended-item.Received) / float64(item.Sended)
@@ -65,6 +70,7 @@ func ConvertProbeRow(item utils.CloudflareIPData, sourcePort int, testPort int) 
 		Note:               item.Note,
 		Received:           item.Received,
 		Sended:             item.Sended,
+		SourceDomain:       strings.TrimSpace(sourceDomain),
 		SourcePort:         sourcePort,
 		TestPort:           testPort,
 		TraceDelayMS:       utils.DurationMilliseconds(item.HeadDelay),

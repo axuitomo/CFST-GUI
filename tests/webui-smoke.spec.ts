@@ -618,3 +618,105 @@ test("applies collapsed copy options to both batch copy and row copy", async ({ 
     "1.1.1.1#HKG-中国香港-18.25MB/s",
   ]);
 });
+
+test("toggles result display columns and shows DNS-resolved source domain left of IP on desktop and left of TPE on mobile", async ({ page }) => {
+  const snapshot = {
+    completed_at: "2026-04-12T10:00:10Z",
+    current_stage: "stage3_get",
+    progress: { failed: 0, passed: 2, processed: 2, stage: "stage3_get", total: 2 },
+    started_at: "2026-04-12T10:00:00Z",
+    status: "completed",
+    task_context: { current_test_port: 443, global_tcp_port: 443, port_policy: "fixed_global", source_port_values: [] },
+    task_id: "task-columns-1",
+    updated_at: "2026-04-12T10:00:10Z",
+  };
+  await page.route("**/api/command/task.list", async (route) => {
+    await route.fulfill({
+      json: { code: "TEST_OK", data: { items: [snapshot] }, message: "", ok: true, schema_version: schemaVersion, task_id: snapshot.task_id, warnings: [] },
+    });
+  });
+  await page.route("**/api/command/task.get", async (route) => {
+    await route.fulfill({
+      json: { code: "TEST_OK", data: snapshot, message: "", ok: true, schema_version: schemaVersion, task_id: snapshot.task_id, warnings: [] },
+    });
+  });
+  await page.route("**/api/command/task.results", async (route) => {
+    await route.fulfill({
+      json: {
+        code: "TEST_OK",
+        data: {
+          count: 2,
+          results: [
+            {
+              address: "203.0.113.10",
+              colo: "TPE",
+              download_mbps: 25.5,
+              export_status: "exported",
+              max_download_mbps: 31.2,
+              source_domain: "edge.example.com",
+              source_port: null,
+              stage_status: "completed",
+              tcp_latency_ms: 14.0,
+              test_port: 443,
+              trace_latency_ms: 26.0,
+            },
+            {
+              address: "1.1.1.1",
+              colo: "TPE",
+              download_mbps: 18.25,
+              export_status: "exported",
+              max_download_mbps: 22.0,
+              source_domain: null,
+              source_port: null,
+              stage_status: "completed",
+              tcp_latency_ms: 16.0,
+              test_port: 443,
+              trace_latency_ms: 28.0,
+            },
+          ],
+          total_count: 2,
+        },
+        message: "",
+        ok: true,
+        schema_version: schemaVersion,
+        task_id: snapshot.task_id,
+        warnings: [],
+      },
+    });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "当前结果", exact: true }).click();
+  await expect(page.locator("tbody tr.desktop-data-row")).toHaveCount(2);
+
+  // 默认隐藏域名来源
+  await expect(page.locator("thead th", { hasText: "域名来源" })).toHaveCount(0);
+  await page.getByRole("button", { name: "列表显示" }).click();
+  await page.getByRole("checkbox", { name: "域名来源" }).check();
+
+  // 桌面端「域名来源」在「IP 地址」左侧
+  const headers = await page.locator("thead th").allInnerTexts();
+  expect(headers.findIndex((text) => text.includes("域名来源"))).toBe(0);
+  expect(headers.findIndex((text) => text.includes("IP 地址"))).toBe(1);
+  await expect(page.locator("tbody tr.desktop-data-row").nth(0).locator("td").nth(0)).toHaveText("edge.example.com");
+  await expect(page.locator("tbody tr.desktop-data-row").nth(1).locator("td").nth(0)).toHaveText("-");
+
+  // 关闭 TCP 列并检查
+  await page.getByRole("checkbox", { name: "TCP" }).uncheck();
+  await expect(page.locator("thead th", { hasText: "TCP" })).toHaveCount(0);
+
+  // 恢复默认后切到手机端验证（域名来源默认隐藏；开启后仅域名解析行在 TPE 左侧显示）
+  await page.getByRole("button", { name: "恢复默认" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cards = page.locator("article.ui-card").filter({ has: page.locator("p.font-mono") });
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText("TPE · 中国台湾 · 443");
+  await expect(cards.nth(0)).not.toContainText("edge.example.com");
+
+  await page.getByRole("button", { name: "列表显示" }).click();
+  await page.getByRole("checkbox", { name: "域名来源" }).check();
+  await expect(cards.nth(0)).toContainText("edge.example.com · TPE · 中国台湾 · 443");
+  await expect(cards.nth(1)).toContainText("TPE · 中国台湾 · 443");
+  await expect(cards.nth(1)).not.toContainText("edge.example.com");
+});

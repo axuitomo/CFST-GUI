@@ -118,6 +118,7 @@ type ProbeResultRow struct {
 	LastErrorCode   *string  `json:"last_error_code"`
 	MaxDownloadMbps *float64 `json:"max_download_mbps"`
 	Note            *string  `json:"note"`
+	SourceDomain    *string  `json:"source_domain,omitempty"`
 	SourcePort      *int     `json:"source_port"`
 	StageStatus     string   `json:"stage_status"`
 	TCPLatencyMS    *float64 `json:"tcp_latency_ms"`

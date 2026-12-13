@@ -4,6 +4,7 @@ import { PhArrowsClockwise, PhCloud, PhCopy, PhFileCsv, PhGlobeHemisphereWest, P
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, TaskSnapshot } from "../lib/bridge";
 import { formatColoCountry, readColoCountryFormat, saveColoCountryFormat, type ColoCountryFormat } from "../lib/results/coloCountry";
 import ResultToolbar from "../components/ResultToolbar.vue";
+import { readResultDisplayColumns, saveResultDisplayColumns, visibleResultDisplayColumnCount, type ResultDisplayColumns } from "../lib/results/columns";
 import { formatResultCopyTarget, normalizeCopyFormatOptions, readResultCopySettings, type ResultCopyFormatOptions } from "../lib/results/copy";
 import { type ResultCountryOption, type ResultDisplayRow, type ResultTimeRange } from "../lib/results/history";
 import { computeTableWindow } from "../lib/results/tableViewport";
@@ -117,6 +118,72 @@ const countryFormatOptions = computed<Array<{ label: string; value: ColoCountryF
 const countryFormat = ref<ColoCountryFormat>(readColoCountryFormat());
 watch(countryFormat, (value) => saveColoCountryFormat(value));
 const copyFormat = ref<ResultCopyFormatOptions>(normalizeCopyFormatOptions(readResultCopySettings()));
+const displayColumns = ref<ResultDisplayColumns>(readResultDisplayColumns());
+watch(displayColumns, (value) => saveResultDisplayColumns(value), { deep: true });
+const visibleDesktopColumnCount = computed(() => 2 + visibleResultDisplayColumnCount(displayColumns.value));
+
+type MobileMetricKey = "tcp" | "trace" | "avgSpeed" | "maxSpeed";
+const visibleMobileMetrics = computed<MobileMetricKey[]>(() => {
+  const keys: MobileMetricKey[] = [];
+  if (displayColumns.value.tcp) {
+    keys.push("tcp");
+  }
+  if (displayColumns.value.trace) {
+    keys.push("trace");
+  }
+  if (displayColumns.value.avgSpeed) {
+    keys.push("avgSpeed");
+  }
+  if (displayColumns.value.maxSpeed) {
+    keys.push("maxSpeed");
+  }
+  return keys;
+});
+
+const mobileMetricGridClass = computed(() => {
+  const count = visibleMobileMetrics.value.length;
+  if (count <= 1) {
+    return "mt-3 grid grid-cols-1 border-t border-slate-100";
+  }
+  if (count === 2) {
+    return "mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-2";
+  }
+  if (count === 3) {
+    return "mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-3";
+  }
+  return "mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-4";
+});
+
+function mobileMetricCellClass(key: MobileMetricKey) {
+  const metrics = visibleMobileMetrics.value;
+  const idx = metrics.indexOf(key);
+  const total = metrics.length;
+  if (idx < 0 || total <= 1) {
+    return "min-w-0 py-2.5";
+  }
+  const classes = ["min-w-0 py-2.5"];
+  if (idx % 2 === 0 && idx + 1 < total) {
+    classes.push("border-r border-slate-100 pr-3");
+  } else if (idx % 2 === 1) {
+    classes.push("pl-3");
+  }
+  if (total > 2 && idx < 2) {
+    classes.push("border-b border-slate-100 sm:border-b-0");
+  }
+  if (idx < total - 1) {
+    classes.push("sm:border-r sm:border-slate-100");
+  } else {
+    classes.push("sm:border-r-0");
+  }
+  if (idx === 0) {
+    classes.push("sm:pl-0 sm:pr-3");
+  } else if (idx === total - 1) {
+    classes.push("sm:pl-3 sm:pr-0");
+  } else {
+    classes.push("sm:px-3");
+  }
+  return classes.join(" ");
+}
 
 const countryFormatLabel = computed(() => optionLabel(countryFormatOptions.value, countryFormat.value));
 const countryFormatHint = computed(() => L("切换国家/地区显示格式（当前：{format}）", "Switch country/region display format (current: {format})", { format: countryFormatLabel.value }));
@@ -191,14 +258,25 @@ function mobileSpeedToneClass(row: ResultDisplayRow) {
 
 function mobileMetaText(row: ResultDisplayRow) {
   const parts: string[] = [];
-  if (row.colo) {
-    const country = formatColoCountry(row.colo, countryFormat.value);
-    parts.push(country && country !== "-" ? `${row.colo} · ${country}` : row.colo);
+  if (displayColumns.value.sourceDomain && row.source_domain?.trim()) {
+    parts.push(row.source_domain.trim());
+  }
+  const coloPart = displayColumns.value.colo && row.colo ? row.colo : "";
+  const countryPart = displayColumns.value.country && row.colo ? formatColoCountry(row.colo, countryFormat.value) : "";
+  if (coloPart && countryPart && countryPart !== "-") {
+    parts.push(`${coloPart} · ${countryPart}`);
+  } else if (coloPart) {
+    parts.push(coloPart);
+  } else if (countryPart && countryPart !== "-") {
+    parts.push(countryPart);
   }
   if (row.note?.trim()) {
     parts.push(row.note.trim());
   }
-  if (typeof row.test_port === "number" && Number.isFinite(row.test_port) && row.test_port > 0) {
+  if (displayColumns.value.sourcePort && typeof row.source_port === "number" && Number.isFinite(row.source_port) && row.source_port > 0) {
+    parts.push(L("源 {port}", "Src {port}", { port: row.source_port }));
+  }
+  if (displayColumns.value.testPort && typeof row.test_port === "number" && Number.isFinite(row.test_port) && row.test_port > 0) {
     parts.push(String(row.test_port));
   }
   if (parts.length === 0) {
@@ -427,7 +505,7 @@ onBeforeUnmount(() => {
 });
 
 watch(
-  () => [props.platform, props.resultRows.length, isDesktopVirtualized.value, isMobileVirtualized.value] as const,
+  () => [props.platform, props.resultRows.length, isDesktopVirtualized.value, isMobileVirtualized.value, visibleDesktopColumnCount.value, visibleMobileMetrics.value.length] as const,
   async () => {
     await nextTick();
     if (props.platform === "desktop") {
@@ -549,6 +627,7 @@ watch(
         <ResultToolbar
           :copy-format="copyFormat"
           :csv-exporting="csvExporting"
+          :display-columns="displayColumns"
           :export-disabled="resultActionDisabled"
           :merge-duplicate-ips="mergeDuplicateIps"
           :result-country-filter="resultCountryFilter"
@@ -565,6 +644,7 @@ watch(
           @refresh="$emit('refresh-results')"
           @update-copy-format="copyFormat = $event"
           @update-country-filter="$emit('update-country-filter', $event)"
+          @update-display-columns="displayColumns = $event"
           @update-ip-filter="$emit('update-ip-filter', $event)"
           @update-merge-duplicates="$emit('update-merge-duplicates', $event)"
           @update-order="$emit('update-order', $event)"
@@ -643,13 +723,14 @@ watch(
         <table class="desktop-data-table desktop-results-table text-sm">
           <thead class="sticky top-0 z-10 text-left text-slate-500">
             <tr>
+              <th v-if="displayColumns.sourceDomain" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("域名来源", "Domain Source") }}</th>
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("IP 地址", "IP Address") }}</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("输入源端口", "Source Port") }}</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("实际测速端口", "Test Port") }}</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("地区", "Region") }}</th>
+              <th v-if="displayColumns.sourcePort" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("输入源端口", "Source Port") }}</th>
+              <th v-if="displayColumns.testPort" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("实际测速端口", "Test Port") }}</th>
+              <th v-if="displayColumns.colo" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("地区", "Region") }}</th>
               <!-- 列头里嵌了显示格式切换按钮:aria-label 让列头的可访问名只保留「国家/地区」,
                    否则按钮文案会被并进列头名称,读屏时整行表头都读成「国家/地区 切换国家/地区显示格式」。 -->
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold" :aria-label="L('国家/地区', 'Country/Region')">
+              <th v-if="displayColumns.country" class="whitespace-nowrap px-4 py-2.5 font-semibold" :aria-label="L('国家/地区', 'Country/Region')">
                 <span class="inline-flex items-center gap-1">
                   {{ L("国家/地区", "Country/Region") }}
                   <button type="button" class="rounded text-slate-400 transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
@@ -657,36 +738,39 @@ watch(
                   </button>
                 </span>
               </th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">TCP</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("追踪", "Trace") }}</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("平均速率", "Avg Speed") }}</th>
-              <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("最高速率", "Max Speed") }}</th>
+              <th v-if="displayColumns.tcp" class="whitespace-nowrap px-4 py-2.5 font-semibold">TCP</th>
+              <th v-if="displayColumns.trace" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("追踪", "Trace") }}</th>
+              <th v-if="displayColumns.avgSpeed" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("平均速率", "Avg Speed") }}</th>
+              <th v-if="displayColumns.maxSpeed" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("最高速率", "Max Speed") }}</th>
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("操作", "Actions") }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="desktopWindow.topSpacer > 0" aria-hidden="true">
-              <td colspan="11" :style="{ borderWidth: 0, height: `${desktopWindow.topSpacer}px`, padding: 0 }"></td>
+              <td :colspan="visibleDesktopColumnCount" :style="{ borderWidth: 0, height: `${desktopWindow.topSpacer}px`, padding: 0 }"></td>
             </tr>
             <tr v-for="(row, index) in visibleDesktopRows" :key="resultRowKey(row, desktopWindow.start + index)" class="desktop-data-row">
+              <td v-if="displayColumns.sourceDomain" class="max-w-[12rem] px-4 py-3 font-mono text-sm text-slate-600">
+                <span class="block truncate" :title="row.source_domain || undefined">{{ row.source_domain || "-" }}</span>
+              </td>
               <td class="max-w-[12rem] px-4 py-3 font-mono text-sm tabular-nums text-slate-700">
                 <span class="block truncate">{{ row.address }}</span>
                 <span v-if="(row.batch_count ?? 1) > 1" class="mt-0.5 block truncate font-sans text-[11px] text-slate-400">{{ L("所选周期测速 {count} 次", "{count} tests in period", { count: row.batch_count ?? 1 }) }}</span>
               </td>
-              <td class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.source_port) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.test_port) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-slate-600">
+              <td v-if="displayColumns.sourcePort" class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.source_port) }}</td>
+              <td v-if="displayColumns.testPort" class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.test_port) }}</td>
+              <td v-if="displayColumns.colo" class="whitespace-nowrap px-4 py-3 text-slate-600">
                 <span class="inline-flex items-center gap-1.5">
                   <span v-if="row.stage_status.includes('failed')" class="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" :title="resultStageStatusLabel(row.stage_status)"></span>
                   <span>{{ row.colo || (row.stage_status.includes("failed") ? resultStageStatusLabel(row.stage_status) : "-") }}</span>
                 </span>
                 <span v-if="row.note" class="ui-pill ui-pill-subtle ml-2">{{ row.note }}</span>
               </td>
-              <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatColoCountry(row.colo, countryFormat) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatMetric(row.tcp_latency_ms) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatMetric(row.trace_latency_ms) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.download_mbps) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.max_download_mbps) }}</td>
+              <td v-if="displayColumns.country" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatColoCountry(row.colo, countryFormat) }}</td>
+              <td v-if="displayColumns.tcp" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatMetric(row.tcp_latency_ms) }}</td>
+              <td v-if="displayColumns.trace" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatMetric(row.trace_latency_ms) }}</td>
+              <td v-if="displayColumns.avgSpeed" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.download_mbps) }}</td>
+              <td v-if="displayColumns.maxSpeed" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.max_download_mbps) }}</td>
               <td class="px-4 py-3">
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
                   <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5 text-xs" @click="$emit('copy-address', formatResultCopyTarget(row, copyFormat))">
@@ -701,10 +785,10 @@ watch(
               </td>
             </tr>
             <tr v-if="desktopWindow.bottomSpacer > 0" aria-hidden="true">
-              <td colspan="11" :style="{ borderWidth: 0, height: `${desktopWindow.bottomSpacer}px`, padding: 0 }"></td>
+              <td :colspan="visibleDesktopColumnCount" :style="{ borderWidth: 0, height: `${desktopWindow.bottomSpacer}px`, padding: 0 }"></td>
             </tr>
             <tr v-if="resultRows.length === 0">
-              <td colspan="11" class="px-4 py-8 text-center text-sm text-slate-400">
+              <td :colspan="visibleDesktopColumnCount" class="px-4 py-8 text-center text-sm text-slate-400">
                 <p>{{ L("还没有测速结果。", "No probe results yet.") }}</p>
                 <p class="mt-1">{{ L("先添加输入源，再回到任务看板点击“{action}”。", 'Add an input source first, then return to Dashboard and click "{action}".', { action: startActionLabel }) }}</p>
                 <button type="button" class="ui-button ui-button-primary mt-3 px-4 py-2" @click="emit('go-sources')">{{ L("去添加输入源", "Add Input Source") }}</button>
@@ -794,6 +878,7 @@ watch(
       <ResultToolbar
         :copy-format="copyFormat"
         :csv-exporting="csvExporting"
+        :display-columns="displayColumns"
         :export-disabled="resultActionDisabled"
         :merge-duplicate-ips="mergeDuplicateIps"
         :result-country-filter="resultCountryFilter"
@@ -810,6 +895,7 @@ watch(
         @refresh="$emit('refresh-results')"
         @update-copy-format="copyFormat = $event"
         @update-country-filter="$emit('update-country-filter', $event)"
+        @update-display-columns="displayColumns = $event"
         @update-ip-filter="$emit('update-ip-filter', $event)"
         @update-merge-duplicates="$emit('update-merge-duplicates', $event)"
         @update-order="$emit('update-order', $event)"
@@ -864,29 +950,29 @@ watch(
                 </div>
               </div>
 
-              <div class="mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-4">
-                <div class="min-w-0 border-r border-b border-slate-100 py-2.5 pr-3 sm:border-b-0">
+              <div v-if="visibleMobileMetrics.length > 0" :class="mobileMetricGridClass">
+                <div v-if="displayColumns.tcp" :class="mobileMetricCellClass('tcp')">
                   <p class="text-[11px] font-medium text-slate-400">TCP</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
                     <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.tcp_latency_ms) }}</strong>
                     <span v-if="hasMetricValue(item.row.tcp_latency_ms)" class="ml-1 text-[11px] font-medium text-slate-400">ms</span>
                   </p>
                 </div>
-                <div class="min-w-0 border-b border-slate-100 py-2.5 pl-3 sm:border-r sm:border-b-0 sm:px-3">
+                <div v-if="displayColumns.trace" :class="mobileMetricCellClass('trace')">
                   <p class="text-[11px] font-medium text-slate-400">{{ L("追踪", "Trace") }}</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
                     <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.trace_latency_ms) }}</strong>
                     <span v-if="hasMetricValue(item.row.trace_latency_ms)" class="ml-1 text-[11px] font-medium text-slate-400">ms</span>
                   </p>
                 </div>
-                <div class="min-w-0 border-r border-slate-100 py-2.5 pr-3 sm:px-3">
+                <div v-if="displayColumns.avgSpeed" :class="mobileMetricCellClass('avgSpeed')">
                   <p class="text-[11px] font-medium text-slate-400">{{ L("平均速率", "Avg Speed") }}</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
                     <strong :class="mobileSpeedToneClass(item.row)" class="text-lg leading-none font-bold tracking-tight">{{ formatMetricNumber(item.row.download_mbps) }}</strong>
                     <span v-if="hasMetricValue(item.row.download_mbps)" class="ml-1 text-[11px] font-medium text-slate-400">MB/s</span>
                   </p>
                 </div>
-                <div class="min-w-0 py-2.5 pl-3">
+                <div v-if="displayColumns.maxSpeed" :class="mobileMetricCellClass('maxSpeed')">
                   <p class="text-[11px] font-medium text-slate-400">{{ L("最高速率", "Max Speed") }}</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
                     <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.max_download_mbps) }}</strong>

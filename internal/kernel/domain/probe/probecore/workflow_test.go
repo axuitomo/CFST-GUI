@@ -186,3 +186,41 @@ func TestRunProbeWorkflowMultiGroupCanceledExportsPartialStage3(t *testing.T) {
 		t.Fatalf("result = %#v, want 2 merged rows in FailureStage=%q", result, StageDownload)
 	}
 }
+
+func TestRunProbeWorkflowPropagatesSourceDomains(t *testing.T) {
+	result, err := RunProbeWorkflow(WorkflowRunRequest{
+		Config: WorkflowConfig{TCPPort: 443},
+		Groups: []PortGroup{{Port: 443, IPs: []string{"203.0.113.10", "1.1.1.1"}}},
+		SourceDomains: map[string]string{
+			"203.0.113.10": "edge.example.com",
+		},
+		Source: WorkflowSource{
+			Summary: SourceSummary{Valid: []string{"203.0.113.10", "1.1.1.1"}, ValidCount: 2},
+			Text:    "203.0.113.10\n1.1.1.1",
+		},
+		TaskContext: TaskContext{GlobalTCPPort: 443, PortPolicy: PortPolicyFixedGlobal},
+		TaskID:      "task-source-domain",
+	}, WorkflowAdapter{
+		RunGroup: func(req WorkflowGroupRequest) (WorkflowGroupResult, error) {
+			return WorkflowGroupResult{
+				RawResults: []utils.CloudflareIPData{
+					probeCoreTestData("203.0.113.10", time.Millisecond, 15),
+					probeCoreTestData("1.1.1.1", time.Millisecond, 12),
+				},
+				Summary: ProbeSummary{Total: 2, Passed: 2},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunProbeWorkflow() error = %v", err)
+	}
+	if len(result.Results) != 2 {
+		t.Fatalf("len(Results) = %d, want 2", len(result.Results))
+	}
+	if result.Results[0].SourceDomain != "edge.example.com" {
+		t.Fatalf("Results[0].SourceDomain = %q, want edge.example.com", result.Results[0].SourceDomain)
+	}
+	if result.Results[1].SourceDomain != "" {
+		t.Fatalf("Results[1].SourceDomain = %q, want empty for literal IP", result.Results[1].SourceDomain)
+	}
+}

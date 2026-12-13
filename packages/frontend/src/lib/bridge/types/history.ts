@@ -6,6 +6,7 @@ export interface ResultHistoryRecord {
   colo: string;
   download_mbps: number | null;
   max_download_mbps: number | null;
+  source_domain?: string | null;
   source_port: number | null;
   stage_status: string;
   tcp_latency_ms: number | null;

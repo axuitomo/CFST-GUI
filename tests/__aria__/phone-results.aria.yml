@@ -37,6 +37,10 @@
     - button "降序（点击切到升序）":
       - img
     - img
+    - button "列表显示":
+      - img
+      - text: 列表显示 8/9
+      - img
     - button "导出 CSV" [disabled]:
       - img
       - text: ""

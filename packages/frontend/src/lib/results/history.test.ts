@@ -298,4 +298,21 @@ describe("resultHistory", () => {
 
     expect(display.rows).toHaveLength(2);
   });
+
+  it("保留域名来源 source_domain 通过历史与迁移管道", () => {
+    seedLegacy([{ address: "203.0.113.10", source_domain: " edge.example.com " }, { address: "1.1.1.1" }]);
+    const migrated = readLegacyResultHistory();
+    expect(migrated[0].source_domain).toBe("edge.example.com");
+    expect(migrated[1].source_domain).toBeNull();
+
+    const display = buildResultDisplay(
+      displayOptions({
+        currentRows: [row("203.0.113.20", { source_domain: "backup.example.com", tcp_latency_ms: 12 })],
+        historyRecords: [record("203.0.113.10", { source_domain: "edge.example.com", tcp_latency_ms: 15, timestamp: NOW - HOUR })],
+        range: "7d",
+      }),
+    );
+    expect(display.rows.find((entry) => entry.address === "203.0.113.10")?.source_domain).toBe("edge.example.com");
+    expect(display.rows.find((entry) => entry.address === "203.0.113.20")?.source_domain).toBe("backup.example.com");
+  });
 });

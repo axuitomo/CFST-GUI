@@ -30,6 +30,7 @@ type Record struct {
 	Colo            string   `json:"colo"`
 	DownloadMbps    *float64 `json:"download_mbps"`
 	MaxDownloadMbps *float64 `json:"max_download_mbps"`
+	SourceDomain    *string  `json:"source_domain"`
 	SourcePort      *int     `json:"source_port"`
 	StageStatus     string   `json:"stage_status"`
 	TCPLatencyMS    *float64 `json:"tcp_latency_ms"`
@@ -110,6 +111,7 @@ func SameRecord(left, right Record) bool {
 		left.Colo == right.Colo &&
 		sameOptionalFloat(left.DownloadMbps, right.DownloadMbps) &&
 		sameOptionalFloat(left.MaxDownloadMbps, right.MaxDownloadMbps) &&
+		optionalStringValue(left.SourceDomain) == optionalStringValue(right.SourceDomain) &&
 		optionalPortValue(left.SourcePort) == optionalPortValue(right.SourcePort) &&
 		left.StageStatus == right.StageStatus &&
 		sameOptionalFloat(left.TCPLatencyMS, right.TCPLatencyMS) &&
@@ -132,6 +134,7 @@ func NormalizeRecord(record Record) (Record, bool) {
 		Colo:            strings.ToUpper(strings.TrimSpace(record.Colo)),
 		DownloadMbps:    optionalFiniteFloat(record.DownloadMbps),
 		MaxDownloadMbps: optionalFiniteFloat(record.MaxDownloadMbps),
+		SourceDomain:    optionalTrimmedString(record.SourceDomain),
 		SourcePort:      optionalPositivePort(record.SourcePort),
 		StageStatus:     stageStatus,
 		TCPLatencyMS:    optionalFiniteFloat(record.TCPLatencyMS),
@@ -150,6 +153,7 @@ func RecordsFromRows(batchID string, at int64, rows []contracts.ProbeResultRow) 
 			Colo:            optionalStringValue(row.Colo),
 			DownloadMbps:    row.DownloadMbps,
 			MaxDownloadMbps: row.MaxDownloadMbps,
+			SourceDomain:    optionalTrimmedString(row.SourceDomain),
 			SourcePort:      row.SourcePort,
 			StageStatus:     row.StageStatus,
 			TCPLatencyMS:    row.TCPLatencyMS,
@@ -189,6 +193,17 @@ func optionalStringValue(value *string) string {
 		return ""
 	}
 	return *value
+}
+
+func optionalTrimmedString(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
 }
 
 func sameOptionalFloat(left, right *float64) bool {

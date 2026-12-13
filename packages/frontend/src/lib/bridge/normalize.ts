@@ -331,6 +331,7 @@ export function normalizeProbeRows(rows: unknown): ProbeResult[] {
     const maxDownloadMbps = toOptionalNumber(source.maxDownloadSpeedMb ?? source.max_download_speed_mb ?? source.max_download_mbps ?? source.maxDownloadMbps);
     const normalizedDownloadMbps = downloadMbps !== null && downloadMbps >= 0 ? downloadMbps : null;
     const normalizedMaxDownloadMbps = maxDownloadMbps !== null && maxDownloadMbps >= 0 ? maxDownloadMbps : normalizedDownloadMbps;
+    const sourceDomain = toStringValue(source.source_domain ?? source.sourceDomain).trim();
     const sourcePort = toOptionalInteger(source.source_port ?? source.sourcePort);
     const testPort = toOptionalInteger(source.test_port ?? source.testPort);
 
@@ -342,6 +343,7 @@ export function normalizeProbeRows(rows: unknown): ProbeResult[] {
       last_error_code: toStringValue(source.last_error_code ?? source.lastErrorCode) || null,
       max_download_mbps: normalizedMaxDownloadMbps,
       note: toStringValue(source.note) || null,
+      source_domain: sourceDomain || null,
       source_port: sourcePort !== null && sourcePort > 0 ? sourcePort : null,
       stage_status: toStringValue(source.stage_status ?? source.stageStatus) || "completed",
       tcp_latency_ms: delayMs > 0 ? delayMs : null,

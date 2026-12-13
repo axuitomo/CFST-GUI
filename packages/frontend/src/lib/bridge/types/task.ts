@@ -79,6 +79,7 @@ export interface ProbeResult {
   last_error_code?: string | null;
   max_download_mbps?: number | null;
   note?: string | null;
+  source_domain?: string | null;
   source_port?: number | null;
   stage_status: string;
   tcp_latency_ms?: number | null;

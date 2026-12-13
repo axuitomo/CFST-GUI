@@ -28,6 +28,7 @@ type probeGroupRequest struct {
 	DisableExport     bool
 	MCISCandidates    map[string]probecore.MCISCandidate
 	SourceColoFilters task.SourceColoFilterMap
+	SourceDomains     map[string]string
 	SourcePorts       map[string]int
 	SourceStatuses    []contracts.SourceStatus
 	SourceText        string
@@ -112,7 +113,7 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 			DownloadSpeedMetric: cfg.DownloadSpeedMetric, PrintNum: cfg.PrintNum,
 			Stage2Limit: cfg.HeadTestCount, Stage3Limit: cfg.Stage3Limit, TCPPort: cfg.TCPPort,
 		},
-		ConfigWarnings: warnings, DebugWarnings: debugWarnings, SourcePorts: request.SourcePorts,
+		ConfigWarnings: warnings, DebugWarnings: debugWarnings, SourceDomains: request.SourceDomains, SourcePorts: request.SourcePorts,
 		Source: source, TaskContext: request.TaskContext,
 	}, probecore.StageWorkflowAdapter{
 		ConfigureProgress: func(info probecore.StageInfo) {
