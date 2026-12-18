@@ -11,6 +11,7 @@
 - **修复 CI 回归（WebUI E2E 与安装器测试）及 CodeQL URL 子串告警**：`tests/ui-regression.spec.ts` 的「keeps an explicit theme…」用例在 `page.reload()` 后直接查找 `主题模式` 下拉框，但设置页每次进入都会自动收起分区、折叠分区不挂载表单，改为抽出 `openAppearance()` 并在两次进入设置页后调用；`apps/installer/installer_test.go` 的 `TestRenderUIFillsEveryPlaceholder` 固定 `CFST_INSTALLER_LANG=zh` 并补充英文文案断言，修复英文 runner 上按中文徽章文案断言必然失败的问题；`scripts/build/patch-android-gradle-warnings.mjs` 的 GCS 镜像幂等判断改用注入标记注释而非 URL 子串匹配，消除 `js/incomplete-url-substring-sanitization` 告警（`patch-android-gradle-warnings.test.mjs` 同步更新断言正则）。同时记录：CodeQL 夜间版仍只支持 Kotlin < 2.4.30，`java-kotlin` 任务继续失败，暂按现状保留。
 - **修复 `semver` 传递依赖的 ReDoS 漏洞（CVE-2026-137201）**：`pnpm-workspace.yaml` 的 `overrides` 新增 `semver: ^7.8.6` 并重新生成 `pnpm-lock.yaml`，将 `@capacitor/cli` 传递引入的 `semver@7.8.5` 升级到修复版 `7.8.6`（范围解析性能修复）。替代并解决 Dependabot 告警 GHSA-rfgr-cjwv-66j6。
 - **修复下载完整性头测试在 race 检测下偶发失败**：`internal/kernel/domain/probe/task/probe_strategy_test.go` 的 `TestDownloadHandlerAcceptsIntegrityHeaders` 将 `config.Timeout` 从 30ms 放宽到 250ms，避免范围探测在 race/慢 runner 上先超时导致 `speed = 0` 误报失败。
+- **为 Windows CI 的 Go 运行时已知缺陷加定向重试**：Go 1.27.5 在 windows/amd64 上存在上游运行时缺陷（golang/go#81238，CL 828724 计划随 Go 1.27.6 修复），AMX 主机上会以 `fatal error: exception dispatched below goroutine stack bottom` 崩溃并连带 `unsafe.Slice: len out of range`。新增 `scripts/checks/windows-go-test.ps1`，仅对该已知签名重试一次、其他失败原样退出；`.github/workflows/quality.yml` 的 Windows「Run Go tests」与「Run Go tests with race detector」改为经该脚本调用。Go 升级到包含修复的版本后删除该脚本并恢复直接 `go test`。
 
 ### 文档
 

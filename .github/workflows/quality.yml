@@ -108,9 +108,10 @@ jobs:
           $goPackages = @(go list ./... | Where-Object { $_ -notmatch '/packages/frontend/node_modules(?:/|$)' })
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # -shuffle=on 打乱同包内测试顺序，抓隐式顺序依赖；失败时会打印复现用的种子。
-          go test -shuffle=on $goPackages
+          # Windows 上 Go 1.27.5 有已知运行时缺陷（golang/go#81238），只对已知签名重试一次。
+          ./scripts/checks/windows-go-test.ps1 -GoArgs (@("-shuffle=on") + $goPackages)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go test ./internal/adapters/...
+          ./scripts/checks/windows-go-test.ps1 -GoArgs @("./internal/adapters/...")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # 只对并发密集的包跑 -race：worker 池、事件流、任务运行时都在这些包里，
@@ -118,7 +119,7 @@ jobs:
       - name: Run Go tests with race detector
         shell: pwsh
         run: |
-          go test -race -count=1 ./internal/kernel/domain/probe/task/ ./internal/kernel/appcore/ ./internal/kernel/domain/probe/probecore/ ./internal/adapters/...
+          ./scripts/checks/windows-go-test.ps1 -GoArgs @("-race", "-count=1", "./internal/kernel/domain/probe/task/", "./internal/kernel/appcore/", "./internal/kernel/domain/probe/probecore/", "./internal/adapters/...")
 
   android:
     name: Android compatibility
