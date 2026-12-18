@@ -87,6 +87,22 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         CfstRouter()
     }
 
+    // LiveContainer 等容器以 dlopen 加载 App 二进制时 Bundle.main 指向宿主，Capacitor
+    // 默认描述符找不到 public 会直接 exit(1)。改按本类所在 bundle 回退解析资源与配置。
+    override public func instanceDescriptor() -> InstanceDescriptor {
+        if Bundle.main.url(forResource: "public", withExtension: nil) != nil {
+            return super.instanceDescriptor()
+        }
+        let bundle = Bundle(for: CfstBridgeViewController.self)
+        guard let appURL = bundle.url(forResource: "public", withExtension: nil) else {
+            return super.instanceDescriptor()
+        }
+        return InstanceDescriptor(
+            at: appURL,
+            configuration: bundle.url(forResource: "capacitor.config", withExtension: "json")
+        )
+    }
+
     override public func viewDidLoad() {
         super.viewDidLoad()
         configureWebViewScrollBehavior()

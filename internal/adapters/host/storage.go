@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
@@ -133,16 +134,23 @@ func storageBootstrapPath() string {
 	return filepath.Join(defaultStorageDir(), storageBootstrapFileName)
 }
 
+var storageStateMu sync.Mutex
+
 func storageRoot() string {
-	state := resolveStorageState()
-	return state.CurrentDir
+	return resolveStorageStateWithProbe(false).CurrentDir
 }
 
 func resolveStorageState() storageStatus {
+	return resolveStorageStateWithProbe(true)
+}
+
+func resolveStorageStateWithProbe(probeWrite bool) storageStatus {
+	storageStateMu.Lock()
+	defer storageStateMu.Unlock()
 	defaultDir := defaultStorageDir()
 	bootstrapPath := storageBootstrapPath()
 	if portableDir, ok := portableDataDir(); ok {
-		health := checkStorageHealthForPath(portableDir, true)
+		health := checkStorageHealthForPathWithProbe(portableDir, true, probeWrite)
 		if health.Writable {
 			return storageStatus{
 				BootstrapPath:  bootstrapPath,
@@ -174,7 +182,7 @@ func resolveStorageState() storageStatus {
 		legacyMigrationError = strings.TrimSpace(bootstrap.LegacyStorageMigrationError)
 		setupCompleted = bootstrap.SetupCompleted
 	}
-	health := checkStorageHealthForPath(currentDir, false)
+	health := checkStorageHealthForPathWithProbe(currentDir, false, probeWrite)
 	if legacyMigrationError != "" {
 		health.Message = i18n.Text("旧储存目录迁移失败：", "Legacy storage migration failed: ") + legacyMigrationError
 	}
@@ -272,6 +280,10 @@ func portableDataDir() (string, bool) {
 }
 
 func checkStorageHealthForPath(path string, portable bool) storageHealth {
+	return checkStorageHealthForPathWithProbe(path, portable, true)
+}
+
+func checkStorageHealthForPathWithProbe(path string, portable, probeWrite bool) storageHealth {
 	path = strings.TrimSpace(path)
 	health := storageHealth{
 		CheckedAt:    time.Now().Format(time.RFC3339),
@@ -302,12 +314,25 @@ func checkStorageHealthForPath(path string, portable bool) storageHealth {
 		health.Message = err.Error()
 		return health
 	}
-	probePath := filepath.Join(path, ".cfst-gui-write-test")
-	if err := os.WriteFile(probePath, []byte("ok"), 0o600); err != nil {
-		health.Message = err.Error()
-		return health
+	if probeWrite {
+		probeFile, err := os.CreateTemp(path, ".cfst-gui-write-test-*")
+		if err != nil {
+			health.Message = err.Error()
+			return health
+		}
+		probePath := probeFile.Name()
+		_, writeErr := probeFile.WriteString("ok")
+		closeErr := probeFile.Close()
+		_ = os.Remove(probePath)
+		if writeErr != nil {
+			health.Message = writeErr.Error()
+			return health
+		}
+		if closeErr != nil {
+			health.Message = closeErr.Error()
+			return health
+		}
 	}
-	_ = os.Remove(probePath)
 	health.Exists = true
 	health.Writable = true
 	health.Message = i18n.Text("应用数据目录可用。", "Application data directory is ready.")

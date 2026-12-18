@@ -39,7 +39,7 @@ func tlsHandshakeTimeout(connectTimeout time.Duration) time.Duration {
 }
 
 func defaultRoutinesForPlatform(goos string) int {
-	if goos == "android" {
+	if goos == "android" || goos == "ios" {
 		return 64
 	}
 	return defaultRoutines

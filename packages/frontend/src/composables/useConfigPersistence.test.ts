@@ -137,6 +137,44 @@ describe("persistConfigNow", () => {
     expect(statuses).toHaveLength(0);
     expect(toasts).toHaveLength(0);
   });
+
+  it("joined manual save surfaces failure hidden from a silent auto-save", async () => {
+    let resolveSave!: (value: unknown) => void;
+    bridge.saveConfig.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    const { deps, statuses, toasts } = makeDeps();
+    const api = useConfigPersistence(deps);
+    const auto = api.persistConfig({ silentFailure: true, silentSuccess: true, silentMaskedToken: true, skipIfUnchanged: true });
+    const manual = api.persistConfig({});
+    resolveSave({ ok: false, message: "磁盘已满" });
+    expect(await manual).toBe(false);
+    expect(await auto).toBe(false);
+    expect(statuses[statuses.length - 1]).toEqual({ title: "保存失败", tone: "failed" });
+    expect(toasts[toasts.length - 1]).toEqual({ message: "保存配置失败", tone: "error" });
+    expect(bridge.saveConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("joined manual save surfaces success hidden from a silent auto-save", async () => {
+    let resolveSave!: (value: unknown) => void;
+    bridge.saveConfig.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    const { deps, statuses, toasts } = makeDeps();
+    const api = useConfigPersistence(deps);
+    const auto = api.persistConfig({ silentSuccess: true });
+    const manual = api.persistConfig({});
+    resolveSave({ ok: true, data: { config_snapshot: {} }, message: "" });
+    expect(await manual).toBe(true);
+    expect(await auto).toBe(true);
+    expect(statuses[statuses.length - 1]).toEqual({ title: "配置已保存", tone: "idle" });
+    expect(toasts[toasts.length - 1]).toEqual({ message: "配置已保存", tone: undefined });
+    expect(bridge.saveConfig).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("draft lifecycle", () => {

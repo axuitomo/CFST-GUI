@@ -33,6 +33,7 @@ export interface PromptDialogOptions {
 interface PendingDialog {
   cancelText: string;
   confirmText: string;
+  defaultValue: string;
   inputType: "password" | "text";
   kind: "choice" | "confirm" | "prompt";
   message: string;
@@ -42,7 +43,6 @@ interface PendingDialog {
   title: string;
   tone: "danger" | "primary" | "warning";
 }
-
 const dialogQueue: PendingDialog[] = [];
 let dialogHostMounted = false;
 
@@ -77,7 +77,7 @@ function flushNextDialog() {
   appDialogState.tone = next.tone;
   appDialogState.placeholder = next.placeholder;
   appDialogState.inputType = next.inputType;
-  appDialogState.inputValue = next.kind === "prompt" ? next.placeholder : "";
+  appDialogState.inputValue = next.kind === "prompt" ? next.defaultValue : "";
   appDialogState.open = true;
 }
 
@@ -126,6 +126,7 @@ export function requestChoice(options: ChoiceDialogOptions): Promise<ChoiceDialo
     dialogQueue.push({
       cancelText: options.cancelText || L("取消", "Cancel"),
       confirmText: options.confirmText || L("确定", "OK"),
+      defaultValue: "",
       inputType: "text",
       kind: "choice",
       message: options.message,
@@ -150,6 +151,7 @@ export function requestConfirm(options: ConfirmDialogOptions): Promise<boolean> 
     dialogQueue.push({
       cancelText: options.cancelText || L("取消", "Cancel"),
       confirmText: options.confirmText || L("确定", "OK"),
+      defaultValue: "",
       inputType: "text",
       kind: "confirm",
       message: options.message,
@@ -174,10 +176,11 @@ export function requestPrompt(options: PromptDialogOptions): Promise<string | nu
     const entry: PendingDialog = {
       cancelText: options.cancelText || L("取消", "Cancel"),
       confirmText: options.confirmText || L("确定", "OK"),
+      defaultValue: options.defaultValue ?? "",
       inputType: options.inputType || "text",
       kind: "prompt",
       message: options.message || "",
-      placeholder: options.defaultValue ?? "",
+      placeholder: options.placeholder || "",
       resolve: (value) => resolve(typeof value === "string" ? value : null),
       secondaryText: "",
       title: options.title,

@@ -174,8 +174,13 @@ check_contains "$ROOT_DIR/scripts/build/build-release.sh" "CODE_SIGNING_ALLOWED=
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" "codesign --force --deep --sign -" "iOS IPA is ad-hoc signed before packaging"
 check_contains "$ROOT_DIR/scripts/build/build-release.sh" "LC_CODE_SIGNATURE" "iOS IPA signature segment is verified"
 check_contains "$ROOT_DIR/.github/workflows/release.yml" "LC_CODE_SIGNATURE" "release workflow verifies iOS signature segment"
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" "generate-ios-source.mjs" "iOS AltStore/SideStore source JSON is generated"
+check_contains "$ROOT_DIR/scripts/build/generate-ios-source.mjs" "io.github.axuitomo.cfstgui" "iOS source JSON uses the real bundle identifier"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "cfst-gui-ios-source.json" "release workflow publishes iOS source JSON"
 check_contains "$ROOT_DIR/scripts/build/templates/darwin/Info.plist" "CFBundleIdentifier" "macOS Info.plist template exists"
 check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "CfstPlugin" "iOS Capacitor plugin exists"
+check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "SetLanguage" "iOS plugin syncs native language"
+check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "shareddocuments://" "iOS opens the Files directory"
 
 if grep -Fq -- "github.com/jchv/go-winloader" "$ROOT_DIR/go.mod"; then
   fail "Windows desktop build must not depend on go-winloader"

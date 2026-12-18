@@ -85,6 +85,34 @@ func TestAppendErrorLogRotatesWithSharedRotator(t *testing.T) {
 	}
 }
 
+func TestDebugLoggerRotatesSynchronouslyOnEvent(t *testing.T) {
+	logger := NewDebugLogger()
+	logger.console = io.Discard
+	logger.SetRotationConfig(LogRotationConfig{MaxFileSize: 1, MaxFileCount: 5})
+	path := filepath.Join(t.TempDir(), "cfip-log.txt")
+	if _, err := logger.Configure(true, path); err != nil {
+		t.Fatal(err)
+	}
+	logger.Event("probe.start", map[string]any{"message": "rotate now"})
+	archives, err := filepath.Glob(filepath.Join(filepath.Dir(path), "cfip-log.*.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(archives) != 1 {
+		t.Fatalf("archives immediately after Event = %v, want 1", archives)
+	}
+	info, err := os.Stat(archives[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() == 0 {
+		t.Fatal("rotated archive is empty")
+	}
+	if err := logger.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDebugEventWritesJSONLAndRedactsSensitiveFields(t *testing.T) {
 	logger := NewDebugLogger()
 	logger.console = io.Discard
@@ -306,5 +334,55 @@ func TestRedactSensitiveTextConsumesTelegramTokenEndingInHyphen(t *testing.T) {
 	}
 	if redacted != "https://api.telegram.org/bot<redacted>/sendMessage" {
 		t.Fatalf("redacted text = %q", redacted)
+	}
+}
+
+func TestRedactSensitiveTextCoversEmbeddedQueriesJSONAndBasicAuth(t *testing.T) {
+	cases := []struct {
+		name   string
+		input  string
+		secret string
+	}{
+		{"query_api_key", "GET https://example.com/api?api_key=secret-query&x=1", "secret-query"},
+		{"query_access_token", "https://example.com/hook?access_token=secret-access", "secret-access"},
+		{"json_camel_case", `{"apiToken":"secret-json","name":"ok"}`, "secret-json"},
+		{"basic_auth_header", "Authorization: Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA=="},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			redacted := RedactSensitiveText(tc.input)
+			if strings.Contains(redacted, tc.secret) {
+				t.Fatalf("redacted text leaked secret: %q", redacted)
+			}
+			if !strings.Contains(strings.ToLower(redacted), "redacted") {
+				t.Fatalf("redacted text missing marker: %q", redacted)
+			}
+		})
+	}
+}
+
+func TestDebugEventRedactsCamelCaseSecretKeys(t *testing.T) {
+	logger := NewDebugLogger()
+	logger.console = io.Discard
+	logPath := filepath.Join(t.TempDir(), "cfip-log.txt")
+	if _, err := logger.Configure(true, logPath); err != nil {
+		t.Fatal(err)
+	}
+	logger.Event("probe.start", map[string]any{
+		"apiToken":  "secret-camel-token",
+		"apiKey":    "secret-camel-key",
+		"apiSecret": "secret-camel-secret",
+	})
+	if err := logger.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"secret-camel-token", "secret-camel-key", "secret-camel-secret"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("debug log leaked %q: %s", secret, raw)
+		}
 	}
 }

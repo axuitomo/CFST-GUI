@@ -21,6 +21,9 @@ const (
 )
 
 var bearerTokenPattern = regexp.MustCompile(`(?i)\b(bearer|token)\s+([A-Za-z0-9._~+/=-]{8,})`)
+var basicAuthHeaderPattern = regexp.MustCompile(`(?i)\b((?:proxy-)?authorization\s*[:=]\s*basic\s+)([A-Za-z0-9+/=_-]{4,})`)
+var embeddedQuerySecretPattern = regexp.MustCompile(`(?i)([?&](?:[a-z0-9_.-]*(?:token|secret|password|passwd|pwd|signature|auth|credential|api[_-]?key|apikey)[a-z0-9_.-]*)=)([^&#\s"'<>]+)`)
+var embeddedJSONSecretPattern = regexp.MustCompile(`(?i)("(?:[^"]*(?:token|secret|password|passwd|api[_-]?key|apikey|authorization|cookie)[^"]*)"\s*:\s*")([^"]+)(")`)
 var telegramBotTokenPattern = regexp.MustCompile(`[0-9]{5,16}:[A-Za-z0-9_-]{20,}`)
 var debugLogPlaceholderPattern = regexp.MustCompile(`\{([A-Za-z0-9_.-]+)\}`)
 var defaultErrorLogRotation = LogRotationConfig{MaxFileSize: 10 * 1024 * 1024, MaxFileCount: 10, RotateOnStart: false, FlushInterval: 0, BufferSize: 0}
@@ -133,7 +136,10 @@ func sanitizeDebugString(key, value string) string {
 // RedactSensitiveText removes credentials that may be embedded in errors or URLs.
 func RedactSensitiveText(value string) string {
 	value = bearerTokenPattern.ReplaceAllString(value, `$1 `+redactedValue)
+	value = basicAuthHeaderPattern.ReplaceAllString(value, `$1`+redactedValue)
 	value = telegramBotTokenPattern.ReplaceAllString(value, redactedValue)
+	value = embeddedQuerySecretPattern.ReplaceAllString(value, `$1`+redactedValue)
+	value = embeddedJSONSecretPattern.ReplaceAllString(value, `$1`+redactedValue+`$3`)
 	return redactDebugURLQuery(value)
 }
 
@@ -143,10 +149,17 @@ func isSensitiveDebugKey(key string) bool {
 		return false
 	}
 	normalized = strings.ReplaceAll(normalized, "-", "_")
+	compact := strings.ReplaceAll(normalized, "_", "")
+	for _, part := range []string{"apikey", "apitoken", "apisecret", "accesstoken", "refreshtoken", "authtoken", "clientsecret", "bottoken", "webhooksecret", "chatid"} {
+		if strings.Contains(compact, part) {
+			return true
+		}
+	}
 	sensitiveParts := []string{
 		"api_key",
 		"api_token",
 		"authorization",
+		"chat_id",
 		"cookie",
 		"password",
 		"secret",

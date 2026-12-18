@@ -46,6 +46,19 @@ describe("useAppDialog", () => {
     await expect(canceledPrompt).resolves.toBeNull();
   });
 
+  it("queued prompt keeps defaultValue separate from placeholder", async () => {
+    const first = requestChoice({ message: "先关闭", title: "第一条" });
+    const second = requestPrompt({ defaultValue: "default-token", placeholder: "输入口令", title: "第二条" });
+
+    resolveAppDialog("confirm");
+    await expect(first).resolves.toBe("confirm");
+    expect(appDialogState.kind).toBe("prompt");
+    expect(appDialogState.inputValue).toBe("default-token");
+    expect(appDialogState.placeholder).toBe("输入口令");
+
+    resolveAppDialog(true);
+    await expect(second).resolves.toBe("default-token");
+  });
   it("宿主卸载时以安全默认值结束挂起弹窗并清空队列", async () => {
     const pendingChoice = requestChoice({ message: "挂起选择" });
     const queuedConfirm = requestConfirm({ message: "挂起确认" });

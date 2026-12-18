@@ -13,6 +13,7 @@ DESKTOP_DIR="$RELEASE_DIR/desktop"
 ANDROID_RELEASE_DIR="$RELEASE_DIR/android"
 IOS_RELEASE_DIR="$RELEASE_DIR/ios"
 IOS_RELEASE_ASSET="$IOS_RELEASE_DIR/cfst-gui-ios-arm64.ipa"
+IOS_SOURCE_ASSET="$IOS_RELEASE_DIR/cfst-gui-ios-source.json"
 WINDOWS_RELEASE_ASSET="$DESKTOP_DIR/cfst-gui-windows-amd64.exe"
 WINDOWS_PORTABLE_ASSET="$DESKTOP_DIR/cfst-gui-windows-amd64-portable.exe"
 # 桌面版：windowsgui 子系统，双击不附带控制台窗口。
@@ -709,6 +710,16 @@ build_ios() {
   codesign --verify --deep --strict --verbose=2 "$staged_app"
   (cd "$payload_dir" && zip -qry "$IOS_RELEASE_ASSET" "Payload")
   require_file "$IOS_RELEASE_ASSET" "iOS IPA output not found"
+  node "$ROOT_DIR/scripts/build/generate-ios-source.mjs" \
+    --version "$short_version" \
+    --release-tag "$VERSION" \
+    --ipa "$IOS_RELEASE_ASSET" \
+    --out "$IOS_SOURCE_ASSET"
+  require_file "$IOS_SOURCE_ASSET" "iOS AltStore/SideStore source JSON output not found"
+  grep -Fq '"bundleIdentifier": "io.github.axuitomo.cfstgui"' "$IOS_SOURCE_ASSET" || {
+    echo "iOS source JSON bundleIdentifier mismatch: $IOS_SOURCE_ASSET" >&2
+    exit 1
+  }
 
   local ipa_files
   ipa_files="$(unzip -Z1 "$IOS_RELEASE_ASSET")"

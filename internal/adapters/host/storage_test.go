@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -48,6 +49,22 @@ func TestStorageRootDefaultsAndCanBeMarkedSetupComplete(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(defaultRoot, storageBootstrapFileName)); err != nil {
 		t.Fatalf("storage bootstrap not written: %v", err)
+	}
+}
+
+func TestStorageRootDoesNotWriteProbeFiles(t *testing.T) {
+	root := isolateStorageForTest(t)
+	if got := storageRoot(); got != root {
+		t.Fatalf("storageRoot() = %q, want %q", got, root)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".cfst-gui-write-test") {
+			t.Fatalf("storageRoot() left write probe file %q", entry.Name())
+		}
 	}
 }
 

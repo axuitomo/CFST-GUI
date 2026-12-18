@@ -42,7 +42,11 @@ expected=(
   desktop/cfst-gui-windows-amd64-portable.exe
   desktop/cfst-gui-linux-amd64.tar.gz
   desktop/cfst-gui-linux-arm64.tar.gz
+  desktop/cfst-gui-darwin-amd64.app.zip
+  desktop/cfst-gui-darwin-arm64.app.zip
   android/cfst-gui-android-arm64-v8a-release.apk
+  ios/cfst-gui-ios-arm64.ipa
+  ios/cfst-gui-ios-source.json
   cfst-gui-update-manifest.json
 )
 
@@ -89,7 +93,7 @@ for (const asset of data.assets) {
     throw new Error(`linux asset ${asset.name} must use install_mode=docker_compose`);
   }
 
-  const localPath = ["desktop", "android", ""].map((dir) => path.join(releaseDir, dir, asset.name)).find(fs.existsSync);
+  const localPath = ["desktop", "android", "ios", ""].map((dir) => path.join(releaseDir, dir, asset.name)).find(fs.existsSync);
   if (localPath) {
     const actual = crypto.createHash("sha256").update(fs.readFileSync(localPath)).digest("hex");
     if (actual !== asset.sha256) {

@@ -160,8 +160,10 @@ jobs:
           RELEASE_TAG: ${{ needs.metadata.outputs.tag }}
         run: |
           gh release view "$RELEASE_TAG" >/dev/null
-          mkdir -p build/artifacts/release/desktop
+          mkdir -p build/artifacts/release/desktop build/artifacts/release/ios
           gh release download "$RELEASE_TAG" --pattern cfst-gui-windows-amd64.exe --dir build/artifacts/release/desktop --clobber
+          gh release download "$RELEASE_TAG" --pattern 'cfst-gui-darwin-*.app.zip' --dir build/artifacts/release/desktop --clobber
+          gh release download "$RELEASE_TAG" --pattern cfst-gui-ios-arm64.ipa --dir build/artifacts/release/ios --clobber
           bash scripts/build/build-release.sh manifest
           bash scripts/checks/artifact-inspect.sh --allow-missing
           gh release upload "$RELEASE_TAG" \

@@ -63,12 +63,13 @@ select_adb_binary() {
     command -v adb
     return
   fi
-  local sdk_dir="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$ROOT_DIR/.android-toolchain/android-sdk}}"
-  local adb_path="$sdk_dir/platform-tools/adb"
-  if [[ -x "$adb_path" ]]; then
-    printf '%s\n' "$adb_path"
-    return
-  fi
+  local sdk_dir="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$ROOT_DIR/.android-toolchain/android-sdk}}" candidate
+  for candidate in "$sdk_dir/platform-tools/adb" "$sdk_dir/platform-tools/adb.exe"; do
+    if [[ -x "$candidate" || ( "$candidate" == *.exe && -f "$candidate" ) ]]; then
+      printf '%s\n' "$candidate"
+      return
+    fi
+  done
   printf 'required command not found: adb\n' >&2
   exit 1
 }

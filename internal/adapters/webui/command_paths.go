@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
@@ -99,10 +100,19 @@ func validateWebUIConfigSnapshot(snapshot map[string]any, roots []string) error 
 		for _, key := range []string{"output_file", "outputFile"} {
 			if value, ok := probeCfg[key].(string); ok {
 				trimmed := strings.TrimSpace(value)
-				if trimmed != "" && (trimmed == "." || trimmed == ".." || strings.ContainsAny(trimmed, "/\\:")) {
-					if err := validateWebUIAllowedPath(trimmed, roots); err != nil {
-						return err
+				if trimmed == "" {
+					continue
+				}
+				candidate := trimmed
+				if !filepath.IsAbs(candidate) && !strings.ContainsAny(candidate, "/\\:") {
+					if trimmed == "." || trimmed == ".." {
+						return errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", value))
 					}
+					// Resolve legacy bare output filenames under the allowed export root.
+					candidate = filepath.Join(host.StorageRoot(), "exports", trimmed)
+				}
+				if err := validateWebUIAllowedPath(candidate, roots); err != nil {
+					return err
 				}
 			}
 		}

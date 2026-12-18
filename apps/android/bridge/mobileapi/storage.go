@@ -103,12 +103,23 @@ func checkMobileStorageHealth(path string) mobileStorageHealth {
 		health.Message = err.Error()
 		return health
 	}
-	testPath := filepath.Join(path, ".cfst-gui-write-test")
-	if err := os.WriteFile(testPath, []byte("ok"), 0o600); err != nil {
+	probeFile, err := os.CreateTemp(path, ".cfst-gui-write-test-*")
+	if err != nil {
 		health.Message = err.Error()
 		return health
 	}
-	_ = os.Remove(testPath)
+	probePath := probeFile.Name()
+	_, writeErr := probeFile.WriteString("ok")
+	closeErr := probeFile.Close()
+	_ = os.Remove(probePath)
+	if writeErr != nil {
+		health.Message = writeErr.Error()
+		return health
+	}
+	if closeErr != nil {
+		health.Message = closeErr.Error()
+		return health
+	}
 	health.Exists = true
 	health.Writable = true
 	health.Message = i18n.Text("应用私有目录可用。", "App private directory is ready.")

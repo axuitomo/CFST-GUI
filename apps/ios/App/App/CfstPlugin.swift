@@ -30,6 +30,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         CAPPluginMethod(name: "GetSystemTheme", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "SetSurfaceTheme", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "SetIdleTimerDisabled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "SetLanguage", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "SelectPath", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "OpenPath", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "OpenLogDirectory", returnType: CAPPluginReturnPromise),
@@ -42,10 +43,23 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     private static let iosAssetName = "cfst-gui-ios-arm64.ipa"
     private static let exportBookmarkKey = "cfst.ios.export.bookmark"
     private static let exportFolderNameKey = "cfst.ios.export.folderName"
-    private static let prefersEnglish: Bool = {
+    private static let languageLock = NSLock()
+    private static var prefersEnglishStorage: Bool = {
         let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
         return !preferred.lowercased().hasPrefix("zh")
     }()
+
+    private static var prefersEnglish: Bool {
+        languageLock.lock()
+        defer { languageLock.unlock() }
+        return prefersEnglishStorage
+    }
+
+    private static func setPrefersEnglish(_ english: Bool) {
+        languageLock.lock()
+        prefersEnglishStorage = english
+        languageLock.unlock()
+    }
 
     private static func localizedText(_ zh: String, _ en: String) -> String {
         prefersEnglish ? en : zh
@@ -217,7 +231,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                     Self.commandResponse(
                         code: "UPDATE_DOWNLOADED_MANUAL_INSTALL",
                         data: info,
-                        message: Self.localizedText("已下载更新包到“文件”应用（CFST-GUI/Updates），未签名 IPA 请通过侧载工具安装。", "Update package saved to Files (CFST-GUI/Updates). Install the unsigned IPA with a sideloading tool."),
+                        message: Self.localizedText("已下载更新包到“文件”应用（CFST-GUI/Updates），ad-hoc 签名 IPA 请通过侧载工具安装。", "Update package saved to Files (CFST-GUI/Updates). Install the ad-hoc signed IPA with a sideloading tool."),
                         ok: true
                     )
                 )
@@ -261,6 +275,18 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
 
     public func notifySystemThemeChanged(dark: Bool) {
         notifyListeners("system:theme_changed", data: ["dark": dark])
+    }
+
+    @objc func SetLanguage(_ call: CAPPluginCall) {
+        let locale = (call.getString("locale") ?? call.getString("language") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !locale.isEmpty {
+            Self.setPrefersEnglish(!locale.lowercased().hasPrefix("zh"))
+        }
+        let data: [String: Any] = [
+            "locale": Self.prefersEnglish ? "en-US" : "zh-CN",
+            "english": Self.prefersEnglish,
+        ]
+        call.resolve(Self.commandResponse(code: "IOS_LANGUAGE_UPDATED", data: data, message: Self.localizedText("原生界面语言已同步。", "Native language synced."), ok: true))
     }
 
     @objc func SetIdleTimerDisabled(_ call: CAPPluginCall) {
@@ -400,10 +426,10 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 var isDir: ObjCBool = false
                 FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDir)
                 if isDir.boolValue {
-                    let docsURL = self.documentsRootDirectory()
-                    if let sharedURL = URL(string: "shareddocuments://\(docsURL.path)"), UIApplication.shared.canOpenURL(sharedURL) {
-                        UIApplication.shared.open(sharedURL)
-                    }
+                    let documentsRoot = self.documentsRootDirectory().standardizedFileURL.path
+                    let resolvedTarget = fileURL.standardizedFileURL.path
+                    let insideDocuments = resolvedTarget == documentsRoot || resolvedTarget.hasPrefix(documentsRoot + "/")
+                    self.openInFiles(insideDocuments ? fileURL : self.documentsRootDirectory())
                 } else {
                     let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
                     self.setCenteredPopover(activity)
@@ -423,7 +449,18 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             "path": exportDir.path,
             "directory": exportDir.path,
         ]
-        call.resolve(Self.commandResponse(code: "LOG_DIRECTORY_EXPORT_TARGET", data: data, message: Self.localizedText("已定位 iOS 文件应用导出目录（CFST-GUI/Exports）。", "iOS Files export directory located (CFST-GUI/Exports)."), ok: true))
+        openInFiles(exportDir)
+        call.resolve(Self.commandResponse(code: "LOG_DIRECTORY_EXPORT_TARGET", data: data, message: Self.localizedText("已打开 iOS 文件应用导出目录（CFST-GUI/Exports）。", "iOS Files export directory opened (CFST-GUI/Exports)."), ok: true))
+    }
+
+    private func openInFiles(_ url: URL) {
+        guard let encodedPath = url.path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let sharedURL = URL(string: "shareddocuments://\(encodedPath)") else {
+            return
+        }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(sharedURL)
+        }
     }
 
     @objc func OpenReleasePage(_ call: CAPPluginCall) {
@@ -719,7 +756,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             return (nil, nil)
         }
         var stale = false
-        guard let folderURL = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else {
+        guard let folderURL = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale) else {
             return (nil, Self.localizedText("已保存的导出目录授权已失效，请重新选择导出目录。", "The saved export directory permission is no longer valid; please select the export directory again."))
         }
         let accessed = folderURL.startAccessingSecurityScopedResource()
@@ -727,6 +764,9 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             if accessed {
                 folderURL.stopAccessingSecurityScopedResource()
             }
+        }
+        if stale, let refreshed = try? folderURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(refreshed, forKey: Self.exportBookmarkKey)
         }
         let targetURL = folderURL.appendingPathComponent(fileName)
         do {
@@ -741,7 +781,9 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     }
 
     private func appVersion() -> String {
-        let raw = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let own = Bundle(for: CfstPlugin.self).object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let main = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let raw = own ?? main
         let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? "1.0" : trimmed
     }
@@ -821,13 +863,25 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         request.setValue("CFST-GUI/\(appVersion()) (iOS)", forHTTPHeaderField: "User-Agent")
 
         let semaphore = DispatchSemaphore(value: 0)
-        var tempURL: URL?
         var resultResponse: URLResponse?
         var resultError: Error?
+        var moveError: Error?
+        var moved = false
         let task = URLSession.shared.downloadTask(with: request) { location, response, error in
-            tempURL = location
             resultResponse = response
             resultError = error
+            let statusOK = (response as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? true
+            if error == nil, statusOK, let location {
+                do {
+                    if FileManager.default.fileExists(atPath: destination.path) {
+                        try FileManager.default.removeItem(at: destination)
+                    }
+                    try FileManager.default.moveItem(at: location, to: destination)
+                    moved = true
+                } catch {
+                    moveError = error
+                }
+            }
             semaphore.signal()
         }
         task.resume()
@@ -837,14 +891,13 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         if let http = resultResponse as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw NSError(domain: "CfstPlugin", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("下载失败，状态码 \(http.statusCode)", "Download failed with status code \(http.statusCode)")])
         }
-        guard let tempURL else {
+        if let moveError { throw moveError }
+        guard moved else {
             throw NSError(domain: "CfstPlugin", code: 22, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("下载文件为空。", "Downloaded file is empty.")])
         }
-        let attrs = try FileManager.default.attributesOfItem(atPath: tempURL.path)
+        let attrs = try FileManager.default.attributesOfItem(atPath: destination.path)
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         onProgress(size, size, 100)
-        try? FileManager.default.removeItem(at: destination)
-        try FileManager.default.moveItem(at: tempURL, to: destination)
     }
 
     private func bridgeTrace(event: String, fields: [String: String]) {

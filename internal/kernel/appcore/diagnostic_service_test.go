@@ -160,6 +160,42 @@ func TestServiceDiagnosticExportIncludesArtifactsAndRedactsSecrets(t *testing.T)
 	}
 }
 
+func TestRedactDiagnosticConfigSnapshotRedactsCamelCaseSecrets(t *testing.T) {
+	snapshot := map[string]any{
+		"cloudflare": map[string]any{"apiToken": "cf-camel-secret"},
+		"dns_providers": []any{
+			map[string]any{
+				"apiToken":  "dns-token-secret",
+				"apiSecret": "dns-secret-secret",
+				"apiKey":    "dns-key-secret",
+				"label":     "keep-me",
+			},
+		},
+		"notifications": map[string]any{
+			"webhook": map[string]any{
+				"dingtalkSecret": "ding-secret",
+				"wecomUrls":      []string{"https://example.invalid/wecom-secret"},
+			},
+		},
+	}
+	redacted := redactDiagnosticConfigSnapshot(snapshot)
+	raw, err := json.Marshal(redacted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"cf-camel-secret", "dns-token-secret", "dns-secret-secret", "dns-key-secret", "ding-secret", "wecom-secret"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("redacted snapshot leaked %q: %s", secret, raw)
+		}
+	}
+	if got := stringValue(mapValue(mapValue(snapshot["cloudflare"]))["apiToken"], ""); got != "cf-camel-secret" {
+		t.Fatalf("original snapshot was mutated: %q", got)
+	}
+	if got := stringValue(mapValue(configItemMaps(redacted["dns_providers"])[0])["label"], ""); got != "keep-me" {
+		t.Fatalf("non-sensitive field was lost: %q", got)
+	}
+}
+
 func unzipDiagnosticEntries(t *testing.T, body []byte) map[string][]byte {
 	t.Helper()
 	reader, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))

@@ -8,6 +8,7 @@ func TestDefaultRoutinesForPlatform(t *testing.T) {
 		want int
 	}{
 		{"android", 64},
+		{"ios", 64},
 		{"windows", 200},
 		{"linux", 200},
 		{"darwin", 200},

@@ -66,6 +66,7 @@ describe("useScheduler", () => {
     await api.handleSchedulerDailyTimesBlur();
     expect(deps.showToast).toHaveBeenCalledWith("请填写有效的每日定时时间", "error");
     expect(deps.persistCurrentConfig).not.toHaveBeenCalled();
+    expect(deps.flushDraftSave).not.toHaveBeenCalled();
     settings.schedulerDailyTimes = "8:00\n20:00";
     await api.handleSchedulerDailyTimesBlur();
     expect(settings.schedulerDailyTimes).toBe("08:00\n20:00");

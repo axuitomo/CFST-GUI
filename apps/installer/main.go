@@ -33,6 +33,10 @@ var errNoPayload = errors.New(
 func main() {
 	opts, silent, uninstall, err := parseArgs(os.Args[1:])
 	if err != nil {
+		if silent {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		fail(err)
 	}
 
@@ -86,7 +90,7 @@ func parseArgs(args []string) (Options, bool, bool, error) {
 			))
 			os.Exit(0)
 		default:
-			return opts, false, false, errors.New(itf("无法识别的参数：%s", "Unrecognized argument: %s", arg))
+			return opts, silent, uninstall, errors.New(itf("无法识别的参数：%s", "Unrecognized argument: %s", arg))
 		}
 	}
 	return opts, silent, uninstall, nil

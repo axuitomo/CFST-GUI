@@ -47,6 +47,12 @@ func TestParseArgsRejectsUnknownFlag(t *testing.T) {
 	}
 }
 
+func TestParseArgsKeepsSilentOnUnknownFlag(t *testing.T) {
+	if _, silent, _, err := parseArgs([]string{"/S", "--nope"}); err == nil || !silent {
+		t.Fatalf("silent = %v, err = %v; want silent error path", silent, err)
+	}
+}
+
 func TestScheduleQuitAfterSuccessfulInstall(t *testing.T) {
 	done := make(chan struct{})
 	srv := &server{quit: func() { close(done) }}

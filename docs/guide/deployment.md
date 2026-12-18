@@ -123,11 +123,11 @@ Windows 验收默认允许自签名与私有 PKI 证书：`scripts/checks/window
 bash scripts/build/build-release.sh ios
 ```
 
-脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.0` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive`，再用 `codesign --force --deep --sign -` 对 `Payload/App.app` 做 ad-hoc 签名，最后打包 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`。脚本在打包后会解包主二进制并断言存在 `LC_CODE_SIGNATURE`，缺少该段则构建失败。
+脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.0` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive`，再用 `codesign --force --deep --sign -` 对 `Payload/App.app` 做 ad-hoc 签名，最后打包 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`，并生成 `build/artifacts/release/ios/cfst-gui-ios-source.json`（AltStore / SideStore Source JSON，`bundleIdentifier` 固定为 `io.github.axuitomo.cfstgui`，`downloadURL` 指向对应 tag 的 IPA）。脚本在打包后会解包主二进制并断言存在 `LC_CODE_SIGNATURE`，缺少该段则构建失败。
 
-ad-hoc 签名只保证产物结构完整、可被重签，**不能直接装到真机**。真机安装仍需用个人开发者证书、免费 7 天证书或企业证书重签，可用 Xcode 直接运行、Sideloadly、SideStore / AltStore（`My Apps → +` 选择本地 `.ipa`）或 TrollStore 等方式完成。若 SideStore 通过 Source JSON 或 `sidestore://install` 深链安装时报 `bundle ID "io.github.axuitomo.cfstgui" does not match the one specified by the source ("cfst-gui-ios-arm64.i")`，那是调用方把 IPA 文件名当成了 `bundleIdentifier`，仓库内并不存在这样的 Source 定义，改用本地 IPA 导入即可绕过校验。
+ad-hoc 签名只保证产物结构完整、可被重签，**不能直接装到真机**。真机安装仍需用个人开发者证书、免费 7 天证书或企业证书重签，可用 Xcode 直接运行、Sideloadly、SideStore / AltStore 或 TrollStore 等方式完成。SideStore / AltStore 可添加官方 Source：`https://github.com/axuitomo/CFST-GUI/releases/latest/download/cfst-gui-ios-source.json`，或在 `My Apps → +` 直接选择本地 `.ipa`。若第三方 Source JSON 或 `sidestore://install` 深链安装时报 `bundle ID "io.github.axuitomo.cfstgui" does not match the one specified by the source ("cfst-gui-ios-arm64.i")`，那是该来源把 IPA 文件名当成了 `bundleIdentifier`，改用官方 Source 或本地 IPA 导入即可绕过校验。
 
-**LiveContainer 容器内运行不受支持。** `gomobile` 模板生成的 `Mobileapi.xcframework` 是静态库，Go 运行时的构造函数会随主二进制一起加载：`dlopen()` 时 Go 会接管进程级信号处理、执行 `initWorkingDir()` 修改工作目录并拉起 `sysmon`/GC 线程，Capacitor 在 `Bundle.main` 下定位不到 `public` 时还会 `fatalLoadError()` → `exit(1)`。两者与 LiveContainer 的 `MH_EXECUTE → MH_DYLIB` 共进程模型存在结构性冲突，闪退不是 IPA 打包缺陷。请改用上段列出的重签方式安装到系统桌面，或在 Xcode 中真机调试。
+**LiveContainer 容器内运行不受支持。** `gomobile` 模板生成的 `Mobileapi.xcframework` 是静态库，Go 运行时的构造函数会随主二进制一起加载：`dlopen()` 时 Go 会接管进程级信号处理、执行 `initWorkingDir()` 修改工作目录并拉起 `sysmon`/GC 线程。虽然 `CfstBridgeViewController` 已补充在 `Bundle.main` 找不到 `public` 时改按自身所在 bundle 解析资源与 `capacitor.config.json` 的回退，避免 Capacitor 直接 `exit(1)`，但 Go 静态运行时与 LiveContainer 的 `MH_EXECUTE → MH_DYLIB` 共进程模型仍存在结构性冲突，闪退不是 IPA 打包缺陷。请改用上段列出的重签方式安装到系统桌面，或在 Xcode 中真机调试。
 
 如需直接用 Xcode 打开 `apps/ios/App/App.xcodeproj`，需先在仓库根目录执行 `pnpm --dir packages/frontend exec cap sync ios` 生成 `apps/ios/App/App/public` 与 `apps/ios/App/CapApp-SPM/symlinks/capacitor-ios`（`Package.swift` 已指向该相对符号链接路径，符号链接目录不纳入版本控制）。
 

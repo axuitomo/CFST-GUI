@@ -90,6 +90,19 @@ func (logger *DebugLogger) SetRotationConfig(config LogRotationConfig) {
 	if logger == nil {
 		return
 	}
+	defaults := defaultLogRotationConfig()
+	if config.MaxFileSize <= 0 {
+		config.MaxFileSize = defaults.MaxFileSize
+	}
+	if config.MaxFileCount <= 0 {
+		config.MaxFileCount = defaults.MaxFileCount
+	}
+	if config.FlushInterval <= 0 {
+		config.FlushInterval = defaults.FlushInterval
+	}
+	if config.BufferSize <= 0 {
+		config.BufferSize = defaults.BufferSize
+	}
 	logger.mu.Lock()
 	defer logger.mu.Unlock()
 	logger.rotation = config
@@ -260,6 +273,10 @@ func (logger *DebugLogger) Rotate() (string, error) {
 	}
 	logger.mu.Lock()
 	defer logger.mu.Unlock()
+	return logger.rotateLocked()
+}
+
+func (logger *DebugLogger) rotateLocked() (string, error) {
 	if logger.file == nil || logger.path == "" {
 		return "", nil
 	}
@@ -277,6 +294,12 @@ func (logger *DebugLogger) Rotate() (string, error) {
 	logger.buffer = nil
 	archive := fmt.Sprintf("%s.%s-%d.txt", strings.TrimSuffix(oldPath, filepath.Ext(oldPath)), time.Now().Format("20060102-150405"), time.Now().UnixNano())
 	if err := os.Rename(oldPath, archive); err != nil {
+		// Keep accepting events on the old path if rotation fails.
+		if file, reopenErr := os.OpenFile(oldPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); reopenErr == nil {
+			logger.file = file
+			logger.buffer = bufio.NewWriterSize(file, logger.rotation.BufferSize)
+			logger.output = io.MultiWriter(logger.buffer, logger.console)
+		}
 		return "", err
 	}
 	file, err := os.OpenFile(oldPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
@@ -338,10 +361,10 @@ func (logger *DebugLogger) Event(event string, fields map[string]any) {
 	_, _ = logger.output.Write(payload)
 	logger.fileSize += int64(len(payload))
 	if logger.fileSize >= logger.rotation.MaxFileSize {
-		go func() {
-			if _, err := logger.Rotate(); err != nil {
-				fmt.Fprintf(os.Stderr, "debug log rotation failed: %v\n", err)
-			}
-		}()
+		// Rotate synchronously under the logger lock: spawning a goroutine per
+		// event races on fileSize and can rotate the freshly opened file again.
+		if _, err := logger.rotateLocked(); err != nil {
+			fmt.Fprintf(os.Stderr, "debug log rotation failed: %v\n", err)
+		}
 	}
 }

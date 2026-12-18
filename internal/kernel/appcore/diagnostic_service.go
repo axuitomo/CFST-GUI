@@ -218,12 +218,18 @@ func redactDiagnosticConfigSnapshot(snapshot map[string]any) map[string]any {
 	redacted := map[string]any{}
 	_ = json.Unmarshal(raw, &redacted)
 	if cloudflare := mapValue(redacted["cloudflare"]); len(cloudflare) > 0 {
-		cloudflare["api_token"] = ""
+		for _, key := range []string{"api_token", "apiToken"} {
+			if _, ok := cloudflare[key]; ok {
+				cloudflare[key] = ""
+			}
+		}
 	}
-	for _, provider := range configItemMaps(redacted["dns_providers"]) {
-		for _, key := range []string{"api_token", "api_secret", "api_key"} {
-			if _, ok := provider[key]; ok {
-				provider[key] = ""
+	for _, providersKey := range []string{"dns_providers", "dnsProviders"} {
+		for _, provider := range configItemMaps(redacted[providersKey]) {
+			for _, key := range []string{"api_token", "apiToken", "api_secret", "apiSecret", "api_key", "apiKey"} {
+				if _, ok := provider[key]; ok {
+					provider[key] = ""
+				}
 			}
 		}
 	}
@@ -253,12 +259,15 @@ func redactDiagnosticConfigSnapshot(snapshot map[string]any) map[string]any {
 			email["password"] = ""
 		}
 		if webhook := mapValue(notifications["webhook"]); len(webhook) > 0 {
-			for _, key := range []string{"dingtalk_secret", "wecom_secret", "dingtalk_url"} {
-				webhook[key] = ""
+			for _, key := range []string{"dingtalk_secret", "dingtalkSecret", "wecom_secret", "wecomSecret", "dingtalk_url", "dingtalkUrl"} {
+				if _, ok := webhook[key]; ok {
+					webhook[key] = ""
+				}
 			}
 			// URLs and arbitrary header values may carry credentials outside named secret fields.
 			webhook["urls"] = []string{}
 			webhook["wecom_urls"] = []string{}
+			webhook["wecomUrls"] = []string{}
 			webhook["headers"] = map[string]any{}
 		}
 	}

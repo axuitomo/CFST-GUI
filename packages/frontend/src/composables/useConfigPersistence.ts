@@ -54,6 +54,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   let configHydrated = false;
   let draftRestoring = false;
   let configSaveInFlight: Promise<boolean> | null = null;
+  let activeSaveOptions: PersistConfigOptions | null = null;
   let lastDraftSnapshotSignature = "";
   let lastSavedSnapshotSignature = "";
   let lastSettingsAutoSaveSkippedSignature = "";
@@ -218,16 +219,30 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     return true;
   }
 
+  function mergeSaveOptions(base: PersistConfigOptions, next: PersistConfigOptions): PersistConfigOptions {
+    return {
+      redirectOnMaskedToken: base.redirectOnMaskedToken !== false || next.redirectOnMaskedToken !== false,
+      silentFailure: base.silentFailure === true && next.silentFailure === true,
+      silentMaskedToken: base.silentMaskedToken === true && next.silentMaskedToken === true,
+      silentSuccess: base.silentSuccess === true && next.silentSuccess === true,
+      skipIfUnchanged: base.skipIfUnchanged === true && next.skipIfUnchanged === true,
+    };
+  }
+
   async function persistConfig(options: PersistConfigOptions = {}) {
-    if (configSaveInFlight) {
+    if (configSaveInFlight && activeSaveOptions) {
+      Object.assign(activeSaveOptions, mergeSaveOptions(activeSaveOptions, options));
       return configSaveInFlight;
     }
 
-    configSaveInFlight = persistConfigNow(options);
+    const sharedOptions: PersistConfigOptions = { ...options };
+    activeSaveOptions = sharedOptions;
+    configSaveInFlight = persistConfigNow(sharedOptions);
     try {
       return await configSaveInFlight;
     } finally {
       configSaveInFlight = null;
+      activeSaveOptions = null;
     }
   }
 

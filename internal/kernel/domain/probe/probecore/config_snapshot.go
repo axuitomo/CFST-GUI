@@ -327,7 +327,7 @@ func DesktopConfigSnapshotOptions() ConfigSnapshotOptions {
 	return options
 }
 
-// MobileConfigSnapshotOptions enables diagnostic logging by default on Android.
+// MobileConfigSnapshotOptions enables diagnostic logging and mobile concurrency defaults on Android and iOS.
 func MobileConfigSnapshotOptions() ConfigSnapshotOptions {
 	options := SharedConfigSnapshotOptions()
 	options.DefaultProbeDebug = true

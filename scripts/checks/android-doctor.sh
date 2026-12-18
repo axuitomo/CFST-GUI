@@ -72,23 +72,23 @@ require_android_absent_pattern() {
 }
 
 cfst_log "Checking Android toolchain baseline"
-require_android_pattern "$ANDROID_DIR/build.gradle" 'com.android.tools.build:gradle:9.5.1' "Android Gradle plugin 9.5.1 baseline"
-require_android_pattern "$ANDROID_DIR/build.gradle" 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21' "Kotlin Gradle plugin 2.4.21 baseline"
+require_android_pattern "$ANDROID_DIR/build.gradle" 'com.android.tools.build:gradle:9.5.3' "Android Gradle plugin 9.5.3 baseline"
+require_android_pattern "$ANDROID_DIR/build.gradle" 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0' "Kotlin Gradle plugin 2.5.0 baseline"
 require_android_pattern "$ANDROID_DIR/build.gradle" 'JavaVersion.VERSION_25' "JDK 25 Gradle JVM baseline"
 require_android_pattern "$ANDROID_DIR/build.gradle" 'ext.androidJavaBytecodeVersion = JavaVersion.VERSION_25' "Java 25 bytecode baseline"
 require_android_absent_pattern "$ANDROID_DIR/app/build.gradle" "apply plugin: 'org.jetbrains.kotlin.android'" "AGP 9 built-in Kotlin without legacy module plugin"
 require_android_absent_pattern "$ANDROID_DIR/app/build.gradle" 'JvmTarget.JVM_25' "AGP 9 built-in Kotlin uses Java compile target"
-require_android_pattern "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties" 'gradle-9.9.1-bin.zip' "Gradle wrapper 9.9.1 baseline"
+require_android_pattern "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties" 'gradle-9.9.3-bin.zip' "Gradle wrapper 9.9.3 baseline"
 require_android_absent_pattern "$ANDROID_DIR/gradle.properties" 'android.suppressUnsupportedCompileSdk' "compile SDK 37 no longer needs AGP warning suppression"
 
 cfst_log "Checking Android Kotlin buildscript classpath"
 kotlin_baseline_output="$(mktemp)"
 trap 'rm -f "$kotlin_baseline_output"' EXIT
 if (cd "$ANDROID_DIR" && ./gradlew buildEnvironment --quiet >"$kotlin_baseline_output"); then
-  if grep -Fq 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21' "$kotlin_baseline_output"; then
-    printf 'ok      AGP built-in Kotlin uses KGP 2.4.21 from buildscript classpath\n'
+  if grep -Fq 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0' "$kotlin_baseline_output"; then
+    printf 'ok      AGP built-in Kotlin uses KGP 2.5.0 from buildscript classpath\n'
   else
-    printf 'unexpected Kotlin buildscript classpath; expected kotlin-gradle-plugin:2.4.21\n' >&2
+    printf 'unexpected Kotlin buildscript classpath; expected kotlin-gradle-plugin:2.5.0\n' >&2
     cat "$kotlin_baseline_output" >&2
     exit 1
   fi
@@ -195,7 +195,7 @@ require_android_pattern "$keep_alive_service_path" 'START_STICKY' "keep-alive fo
 require_android_pattern "$keep_alive_service_path" 'setOngoing(true)' "keep-alive notification is ongoing"
 require_android_pattern "$keep_alive_service_path" 'override fun onTimeout(startId: Int, fgsType: Int)' "Android 15 foreground-service timeout cleanup"
 require_android_pattern "$keep_alive_state_path" 'Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM' "Android 15 disables persistent dataSync keep-alive"
-require_android_pattern "$schedule_worker_path" 'setForegroundAsync(createForegroundInfo())' "WorkManager foreground execution"
+require_android_absent_pattern "$schedule_worker_path" 'setForegroundAsync(createForegroundInfo())' "WorkManager worker does not start its own foreground service"
 require_android_pattern "$schedule_worker_path" 'context.startForegroundService(serviceIntent)' "WorkManager starts foreground probe service"
 require_android_pattern "$schedule_worker_path" 'enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)' "WorkManager unique replace scheduling"
 require_android_pattern "$schedule_worker_path" 'private const val UNIQUE_WORK_NAME = "cfst-android-scheduler"' "WorkManager unique scheduler name"
@@ -237,7 +237,7 @@ if [[ -d "$sdk_dir" ]]; then
     printf 'missing Android build-tools 37.0.0 under Android SDK: %s\n' "$sdk_dir" >&2
     exit 1
   fi
-  if find "$sdk_dir/cmdline-tools" -type f -name sdkmanager -print -quit >/dev/null 2>&1; then
+  if find "$sdk_dir/cmdline-tools" -type f \( -name sdkmanager -o -name sdkmanager.bat -o -name sdkmanager.exe \) -print -quit >/dev/null 2>&1; then
     printf 'ok      sdkmanager under %s\n' "$sdk_dir"
   fi
   if command -v sdkmanager >/dev/null 2>&1; then
@@ -253,10 +253,10 @@ if [[ -d "$sdk_dir" ]]; then
       cfst_warn "Android cmdline-tools latest is 20.0; current sdkmanager is $sdkmanager_version and may warn about SDK XML v4"
     fi
   fi
-  if find "$sdk_dir/platform-tools" -type f -name adb -print -quit >/dev/null 2>&1; then
+  if find "$sdk_dir/platform-tools" -type f \( -name adb -o -name adb.exe \) -print -quit >/dev/null 2>&1; then
     printf 'ok      adb under %s\n' "$sdk_dir"
   fi
-  if find "$sdk_dir/build-tools" -type f -name zipalign -print -quit >/dev/null 2>&1; then
+  if find "$sdk_dir/build-tools" -type f \( -name zipalign -o -name zipalign.exe \) -print -quit >/dev/null 2>&1; then
     printf 'ok      zipalign under %s\n' "$sdk_dir"
   else
     printf 'missing zipalign under Android SDK: %s\n' "$sdk_dir" >&2
@@ -265,9 +265,9 @@ if [[ -d "$sdk_dir" ]]; then
 fi
 
 if [[ -d "$ndk_dir" ]]; then
-  if find "$ndk_dir/toolchains/llvm/prebuilt" -type f -name llvm-readelf -print -quit >/dev/null 2>&1; then
+  if find "$ndk_dir/toolchains/llvm/prebuilt" -type f \( -name llvm-readelf -o -name llvm-readelf.exe \) -print -quit >/dev/null 2>&1; then
     printf 'ok      llvm-readelf under %s\n' "$ndk_dir"
-  elif find "$ndk_dir/toolchains/llvm/prebuilt" -type f -name llvm-readobj -print -quit >/dev/null 2>&1; then
+  elif find "$ndk_dir/toolchains/llvm/prebuilt" -type f \( -name llvm-readobj -o -name llvm-readobj.exe \) -print -quit >/dev/null 2>&1; then
     printf 'ok      llvm-readobj under %s\n' "$ndk_dir"
   else
     printf 'missing llvm-readelf/llvm-readobj under Android NDK: %s\n' "$ndk_dir" >&2
