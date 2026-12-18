@@ -29,6 +29,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         CAPPluginMethod(name: "DownloadAndInstallUpdate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "GetSystemTheme", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "SetSurfaceTheme", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "SetIdleTimerDisabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "SelectPath", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "OpenPath", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "OpenLogDirectory", returnType: CAPPluginReturnPromise),
@@ -41,6 +42,14 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     private static let iosAssetName = "cfst-gui-ios-arm64.ipa"
     private static let exportBookmarkKey = "cfst.ios.export.bookmark"
     private static let exportFolderNameKey = "cfst.ios.export.folderName"
+    private static let prefersEnglish: Bool = {
+        let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
+        return !preferred.lowercased().hasPrefix("zh")
+    }()
+
+    private static func localizedText(_ zh: String, _ en: String) -> String {
+        prefersEnglish ? en : zh
+    }
 
     private let executor = DispatchQueue(label: "io.github.axuitomo.cfstgui.executor")
     private let coloExecutor = DispatchQueue(label: "io.github.axuitomo.cfstgui.colo")
@@ -134,7 +143,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             "release_url": Self.releasePageURL,
             "battery_optimization_supported": false,
         ]
-        call.resolve(Self.commandResponse(code: "APP_INFO_READY", data: data, message: "应用信息已读取。", ok: true))
+        call.resolve(Self.commandResponse(code: "APP_INFO_READY", data: data, message: Self.localizedText("应用信息已读取。", "App info loaded."), ok: true))
     }
 
     @objc func CheckForUpdates(_ call: CAPPluginCall) {
@@ -143,7 +152,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             do {
                 let release = try self.fetchLatestRelease()
                 let payload = try self.checkForUpdatesPayload(release: release)
-                call.resolve(Self.commandResponse(code: "UPDATE_CHECK_OK", data: payload, message: "更新检查完成。", ok: true))
+                call.resolve(Self.commandResponse(code: "UPDATE_CHECK_OK", data: payload, message: Self.localizedText("更新检查完成。", "Update check complete."), ok: true))
             } catch {
                 call.reject(error.localizedDescription, nil, error)
             }
@@ -161,17 +170,17 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                     info["downloaded_path"] = ""
                     info["install_started"] = false
                     info["next_action"] = "none"
-                    call.resolve(Self.commandResponse(code: "UPDATE_ALREADY_LATEST", data: info, message: "当前已是最新版本。", ok: true))
+                    call.resolve(Self.commandResponse(code: "UPDATE_ALREADY_LATEST", data: info, message: Self.localizedText("当前已是最新版本。", "You're on the latest version."), ok: true))
                     return
                 }
                 guard let assets = release["assets"] as? [[String: Any]] else {
-                    throw NSError(domain: "CfstPlugin", code: 1, userInfo: [NSLocalizedDescriptionKey: "GitHub Release 缺少 assets。"])
+                    throw NSError(domain: "CfstPlugin", code: 1, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub Release 缺少 assets。", "GitHub Release is missing assets.")])
                 }
                 guard let ipaAsset = assets.first(where: { ($0["name"] as? String) == Self.iosAssetName }),
                       let downloadURLString = (ipaAsset["browser_download_url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !downloadURLString.isEmpty,
                       let downloadURL = URL(string: downloadURLString) else {
-                    throw NSError(domain: "CfstPlugin", code: 2, userInfo: [NSLocalizedDescriptionKey: "GitHub Release 缺少 iOS IPA 资产。"])
+                    throw NSError(domain: "CfstPlugin", code: 2, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub Release 缺少 iOS IPA 资产。", "GitHub Release is missing an iOS IPA asset.")])
                 }
 
                 let expectedSHA = Self.extractSHA256(from: ipaAsset)
@@ -194,7 +203,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                     let actualSHA = try Self.sha256Hex(of: destinationFile)
                     if actualSHA.caseInsensitiveCompare(expectedSHA) != .orderedSame {
                         try? FileManager.default.removeItem(at: destinationFile)
-                        throw NSError(domain: "CfstPlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: "下载的 iOS IPA 校验和不一致。"])
+                        throw NSError(domain: "CfstPlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("下载的 iOS IPA 校验和不一致。", "Downloaded iOS IPA checksum does not match.")])
                     }
                 }
 
@@ -208,7 +217,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                     Self.commandResponse(
                         code: "UPDATE_DOWNLOADED_MANUAL_INSTALL",
                         data: info,
-                        message: "已下载更新包到“文件”应用（CFST-GUI/Updates），未签名 IPA 请通过侧载工具安装。",
+                        message: Self.localizedText("已下载更新包到“文件”应用（CFST-GUI/Updates），未签名 IPA 请通过侧载工具安装。", "Update package saved to Files (CFST-GUI/Updates). Install the unsigned IPA with a sideloading tool."),
                         ok: true
                     )
                 )
@@ -222,7 +231,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         DispatchQueue.main.async { [weak self] in
             let style = self?.bridge?.viewController?.traitCollection.userInterfaceStyle ?? UITraitCollection.current.userInterfaceStyle
             let dark = (style == .dark)
-            call.resolve(Self.commandResponse(code: "IOS_SYSTEM_THEME", data: ["dark": dark], message: "系统主题状态已读取。", ok: true))
+            call.resolve(Self.commandResponse(code: "IOS_SYSTEM_THEME", data: ["dark": dark], message: Self.localizedText("系统主题状态已读取。", "System theme loaded."), ok: true))
         }
     }
 
@@ -233,7 +242,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             let store = CfstSurfaceThemeStore.shared
             store.update(dark: dark, followSystem: followSystem)
             guard let self, let vc = self.bridge?.viewController else {
-                call.resolve(Self.commandResponse(code: "IOS_SURFACE_THEME_UPDATED", data: [:], message: "原生窗口底色已同步当前主题。", ok: true))
+                call.resolve(Self.commandResponse(code: "IOS_SURFACE_THEME_UPDATED", data: [:], message: Self.localizedText("原生窗口底色已同步当前主题。", "Native surface color synced with current theme."), ok: true))
                 return
             }
             if followSystem == true {
@@ -246,12 +255,25 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             self.webView?.backgroundColor = bgColor
             self.webView?.scrollView.backgroundColor = bgColor
             vc.setNeedsStatusBarAppearanceUpdate()
-            call.resolve(Self.commandResponse(code: "IOS_SURFACE_THEME_UPDATED", data: [:], message: "原生窗口底色已同步当前主题。", ok: true))
+            call.resolve(Self.commandResponse(code: "IOS_SURFACE_THEME_UPDATED", data: [:], message: Self.localizedText("原生窗口底色已同步当前主题。", "Native surface color synced with current theme."), ok: true))
         }
     }
 
     public func notifySystemThemeChanged(dark: Bool) {
         notifyListeners("system:theme_changed", data: ["dark": dark])
+    }
+
+    @objc func SetIdleTimerDisabled(_ call: CAPPluginCall) {
+        let enabled = call.getBool("enabled", false)
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = enabled
+            call.resolve(Self.commandResponse(
+                code: "IOS_IDLE_TIMER_UPDATED",
+                data: ["enabled": enabled],
+                message: Self.localizedText("屏幕常亮状态已更新。", "Idle timer updated."),
+                ok: true
+            ))
+        }
     }
 
     @objc func SelectPath(_ call: CAPPluginCall) {
@@ -264,7 +286,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 "path": runtimePath,
                 "directory": runtimePath,
             ]
-            call.resolve(Self.commandResponse(code: "PATH_SELECTION_DEPRECATED", data: data, message: "当前版本不再支持自定义储存目录，iOS 固定使用应用私有目录。", ok: true))
+            call.resolve(Self.commandResponse(code: "PATH_SELECTION_DEPRECATED", data: data, message: Self.localizedText("当前版本不再支持自定义储存目录，iOS 固定使用应用私有目录。", "Custom storage directories are no longer supported; iOS uses the app's private directory."), ok: true))
             return
         }
 
@@ -273,7 +295,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             self.stateLock.lock()
             if self.pendingSelectCall != nil {
                 self.stateLock.unlock()
-                call.reject("已有系统文件选择正在进行。")
+                call.reject(Self.localizedText("已有系统文件选择正在进行。", "A system file picker is already in progress."))
                 return
             }
             self.pendingSelectCall = call
@@ -282,7 +304,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
 
             guard let presenter = self.bridge?.viewController else {
                 self.clearPendingSelectCall()
-                call.reject("视图控制器未就绪，无法打开文件选择器。")
+                call.reject(Self.localizedText("视图控制器未就绪，无法打开文件选择器。", "View controller is not ready; cannot open the file picker."))
                 return
             }
 
@@ -322,7 +344,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             Self.commandResponse(
                 code: "PATH_SELECTION_CANCELED",
                 data: ["mode": mode, "canceled": true],
-                message: "已取消系统文件选择。",
+                message: Self.localizedText("已取消系统文件选择。", "System file selection canceled."),
                 ok: true
             )
         )
@@ -340,7 +362,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 Self.commandResponse(
                     code: "PATH_SELECTION_CANCELED",
                     data: ["mode": mode, "canceled": true],
-                    message: "未选择任何文件。",
+                    message: Self.localizedText("未选择任何文件。", "No file selected."),
                     ok: true
                 )
             )
@@ -363,14 +385,14 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             if targetPath.isEmpty {
-                call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: "已定位目标。", ok: true))
+                call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: Self.localizedText("已定位目标。", "Target located."), ok: true))
                 return
             }
             if let remoteURL = URL(string: targetPath),
                let scheme = remoteURL.scheme?.lowercased(),
                scheme == "http" || scheme == "https" {
                 UIApplication.shared.open(remoteURL)
-                call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: "已打开链接。", ok: true))
+                call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: Self.localizedText("已打开链接。", "Link opened."), ok: true))
                 return
             }
             let fileURL = targetPath.hasPrefix("file://") ? (URL(string: targetPath) ?? URL(fileURLWithPath: targetPath)) : URL(fileURLWithPath: targetPath)
@@ -388,7 +410,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                     vc.present(activity, animated: true)
                 }
             }
-            call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: "已打开目标。", ok: true))
+            call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: Self.localizedText("已打开目标。", "Target opened."), ok: true))
         }
     }
 
@@ -398,8 +420,10 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         let data: [String: Any] = [
             "target_uri": exportDir.path,
             "uri": exportDir.path,
+            "path": exportDir.path,
+            "directory": exportDir.path,
         ]
-        call.resolve(Self.commandResponse(code: "LOG_DIRECTORY_EXPORT_TARGET", data: data, message: "已定位 iOS 文件应用导出目录（CFST-GUI/Exports）。", ok: true))
+        call.resolve(Self.commandResponse(code: "LOG_DIRECTORY_EXPORT_TARGET", data: data, message: Self.localizedText("已定位 iOS 文件应用导出目录（CFST-GUI/Exports）。", "iOS Files export directory located (CFST-GUI/Exports)."), ok: true))
     }
 
     @objc func OpenReleasePage(_ call: CAPPluginCall) {
@@ -407,7 +431,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             if let url = URL(string: Self.releasePageURL) {
                 UIApplication.shared.open(url)
             }
-            call.resolve(Self.commandResponse(code: "RELEASE_OPENED", data: ["release_url": Self.releasePageURL], message: "已打开发行页。", ok: true))
+            call.resolve(Self.commandResponse(code: "RELEASE_OPENED", data: ["release_url": Self.releasePageURL], message: Self.localizedText("已打开发行页。", "Release page opened."), ok: true))
         }
     }
 
@@ -467,7 +491,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             let obj = decodeJSONObject(response)
             if (obj["ok"] as? Bool) != true {
                 let message = (obj["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                throw NSError(domain: "CfstPlugin", code: 11, userInfo: [NSLocalizedDescriptionKey: (message?.isEmpty == false ? message! : "iOS 运行时初始化失败。")])
+                throw NSError(domain: "CfstPlugin", code: 11, userInfo: [NSLocalizedDescriptionKey: (message?.isEmpty == false ? message! : Self.localizedText("iOS 运行时初始化失败。", "Failed to initialize iOS runtime."))])
             }
             stateLock.lock()
             initialized = true
@@ -475,7 +499,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             return response
         }
 
-        return Self.commandJSON(code: "MOBILE_INIT_OK", data: ["base_dir": runtimeDir.path], message: "iOS mobile API 已就绪。", ok: true)
+        return Self.commandJSON(code: "MOBILE_INIT_OK", data: ["base_dir": runtimeDir.path], message: Self.localizedText("iOS mobile API 已就绪。", "iOS mobile API ready."), ok: true)
     }
 
     private func dispatchProbeEvent(_ eventJSON: String) {
@@ -491,7 +515,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             "task_id": "",
             "seq": 0,
             "ts": "",
-            "payload": ["message": "iOS 原生事件解析失败。"],
+            "payload": ["message": Self.localizedText("iOS 原生事件解析失败。", "Failed to parse native iOS event.")],
         ])
     }
 
@@ -530,19 +554,19 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             }
             data["target_uri"] = url.absoluteString
             data["path"] = displayName.isEmpty ? url.path : displayName
-            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: "已选择导出目录。", ok: true)
+            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已选择导出目录。", "Export directory selected."), ok: true)
 
         case "config_archive_import":
             let fileData = try Data(contentsOf: url)
             data["content_base64"] = fileData.base64EncodedString()
             data["path"] = displayName.isEmpty ? url.path : displayName
-            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: "已读取配置压缩包。", ok: true)
+            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已读取配置压缩包。", "Config archive loaded."), ok: true)
 
         case "config_import", "import_config":
             let content = try String(contentsOf: url, encoding: .utf8)
             data["content"] = content
             data["path"] = displayName.isEmpty ? url.path : displayName
-            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: "已读取配置文件。", ok: true)
+            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已读取配置文件。", "Config file loaded."), ok: true)
 
         default:
             let importsDir = defaultRuntimeDirectory().appendingPathComponent("imports", isDirectory: true)
@@ -554,7 +578,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             }
             try FileManager.default.copyItem(at: url, to: targetFile)
             data["path"] = targetFile.path
-            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: "已选择输入源文件。", ok: true)
+            return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已选择输入源文件。", "Source file selected."), ok: true)
         }
     }
 
@@ -590,37 +614,97 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         }
 
         let fileName = (data["file_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let targetName = (fileName?.isEmpty == false) ? fileName! : fallbackName
+        let rawTargetName = (fileName?.isEmpty == false) ? fileName! : fallbackName
+        let sanitizedTargetName = (rawTargetName as NSString).lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetName = sanitizedTargetName.isEmpty ? fallbackName : sanitizedTargetName
         var writtenURL: URL?
+        var writeError: String?
 
         if let content = data["content"] as? String, !content.isEmpty {
             let dest = exportDir.appendingPathComponent(targetName)
             if let bytes = content.data(using: .utf8) {
-                try? bytes.write(to: dest, options: .atomic)
-                writtenURL = dest
-                data.removeValue(forKey: "content")
+                do {
+                    try bytes.write(to: dest, options: .atomic)
+                    writtenURL = dest
+                    data.removeValue(forKey: "content")
+                } catch {
+                    writeError = error.localizedDescription
+                }
+            } else {
+                writeError = Self.localizedText("导出内容编码失败。", "Failed to encode export content.")
             }
-        } else if let contentBase64 = data["content_base64"] as? String, !contentBase64.isEmpty,
-                  let decoded = Data(base64Encoded: contentBase64, options: .ignoreUnknownCharacters) {
-            let dest = exportDir.appendingPathComponent(targetName)
-            try? decoded.write(to: dest, options: .atomic)
-            writtenURL = dest
-            data.removeValue(forKey: "content_base64")
+        } else if let contentBase64 = data["content_base64"] as? String, !contentBase64.isEmpty {
+            if let decoded = Data(base64Encoded: contentBase64, options: .ignoreUnknownCharacters) {
+                let dest = exportDir.appendingPathComponent(targetName)
+                do {
+                    try decoded.write(to: dest, options: .atomic)
+                    writtenURL = dest
+                    data.removeValue(forKey: "content_base64")
+                } catch {
+                    writeError = error.localizedDescription
+                }
+            } else {
+                writeError = Self.localizedText("导出内容解码失败。", "Failed to decode export content.")
+            }
         } else if let tempPath = data["temp_file_path"] as? String, !tempPath.isEmpty {
             let tempURL = URL(fileURLWithPath: tempPath)
             let dest = exportDir.appendingPathComponent(targetName)
             if FileManager.default.fileExists(atPath: tempURL.path) {
-                try? FileManager.default.removeItem(at: dest)
-                try? FileManager.default.moveItem(at: tempURL, to: dest)
-                writtenURL = dest
-                data.removeValue(forKey: "temp_file_path")
+                do {
+                    if FileManager.default.fileExists(atPath: dest.path) {
+                        try FileManager.default.removeItem(at: dest)
+                    }
+                    try FileManager.default.moveItem(at: tempURL, to: dest)
+                    writtenURL = dest
+                    data.removeValue(forKey: "temp_file_path")
+                } catch {
+                    writeError = error.localizedDescription
+                }
+            } else {
+                writeError = Self.localizedText("未找到待导出的临时文件。", "Temporary export file was not found.")
             }
         }
 
+        if let writeError {
+            responseObj["ok"] = false
+            responseObj["code"] = "EXPORT_WRITE_FAILED"
+            responseObj["message"] = Self.localizedText("写入导出文件失败：\(writeError)", "Failed to write export file: \(writeError)")
+            data["file_name"] = targetName
+            responseObj["data"] = data
+            if let encoded = try? JSONSerialization.data(withJSONObject: responseObj),
+               let jsonString = String(data: encoded, encoding: .utf8) {
+                return jsonString
+            }
+            return rawResponse
+        }
+
         if let writtenURL {
-            _ = tryCopyToSavedExportBookmark(from: writtenURL, fileName: targetName)
+            data["file_name"] = targetName
             data["path"] = writtenURL.path
-            data["target_uri"] = writtenURL.path
+            let copyResult = tryCopyToSavedExportBookmark(from: writtenURL, fileName: targetName)
+            if let copiedURL = copyResult.url {
+                data["target_uri"] = copiedURL.absoluteString
+                data["saved_to_target"] = true
+            } else {
+                data["target_uri"] = writtenURL.path
+                if let copyError = copyResult.error {
+                    data["saved_to_target"] = false
+                    let warning = Self.localizedText(
+                        "已写入应用导出目录，但复制到所选导出目录失败：\(copyError)",
+                        "Saved to the app export directory, but copying to the selected export directory failed: \(copyError)"
+                    )
+                    if let existingWarnings = responseObj["warnings"] as? [String] {
+                        responseObj["warnings"] = existingWarnings + [warning]
+                    } else {
+                        responseObj["warnings"] = [warning]
+                    }
+                    if let message = responseObj["message"] as? String, !message.isEmpty {
+                        responseObj["message"] = "\(message) \(warning)"
+                    } else {
+                        responseObj["message"] = warning
+                    }
+                }
+            }
             responseObj["data"] = data
             if let encoded = try? JSONSerialization.data(withJSONObject: responseObj),
                let jsonString = String(data: encoded, encoding: .utf8) {
@@ -630,13 +714,13 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         return rawResponse
     }
 
-    private func tryCopyToSavedExportBookmark(from sourceURL: URL, fileName: String) -> URL? {
+    private func tryCopyToSavedExportBookmark(from sourceURL: URL, fileName: String) -> (url: URL?, error: String?) {
         guard let bookmark = UserDefaults.standard.data(forKey: Self.exportBookmarkKey) else {
-            return nil
+            return (nil, nil)
         }
         var stale = false
         guard let folderURL = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else {
-            return nil
+            return (nil, Self.localizedText("已保存的导出目录授权已失效，请重新选择导出目录。", "The saved export directory permission is no longer valid; please select the export directory again."))
         }
         let accessed = folderURL.startAccessingSecurityScopedResource()
         defer {
@@ -645,12 +729,14 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             }
         }
         let targetURL = folderURL.appendingPathComponent(fileName)
-        try? FileManager.default.removeItem(at: targetURL)
         do {
+            if FileManager.default.fileExists(atPath: targetURL.path) {
+                try FileManager.default.removeItem(at: targetURL)
+            }
             try FileManager.default.copyItem(at: sourceURL, to: targetURL)
-            return targetURL
+            return (targetURL, nil)
         } catch {
-            return nil
+            return (nil, error.localizedDescription)
         }
     }
 
@@ -682,11 +768,11 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
 
         if let resultError { throw resultError }
         if let http = resultResponse as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw NSError(domain: "CfstPlugin", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "GitHub API 返回状态码 \(http.statusCode)"])
+            throw NSError(domain: "CfstPlugin", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub API 返回状态码 \(http.statusCode)", "GitHub API returned status code \(http.statusCode)")])
         }
         guard let resultData,
               let json = try JSONSerialization.jsonObject(with: resultData) as? [String: Any] else {
-            throw NSError(domain: "CfstPlugin", code: 20, userInfo: [NSLocalizedDescriptionKey: "GitHub Release 响应格式无效。"])
+            throw NSError(domain: "CfstPlugin", code: 20, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub Release 响应格式无效。", "Invalid GitHub Release response format.")])
         }
         return json
     }
@@ -694,7 +780,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     private func checkForUpdatesPayload(release: [String: Any]) throws -> [String: Any] {
         let latestVersion = Self.normalizeVersion(release["tag_name"] as? String ?? "")
         if latestVersion.isEmpty {
-            throw NSError(domain: "CfstPlugin", code: 21, userInfo: [NSLocalizedDescriptionKey: "GitHub Release 缺少版本号（tag_name）。"])
+            throw NSError(domain: "CfstPlugin", code: 21, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub Release 缺少版本号（tag_name）。", "GitHub Release is missing tag_name.")])
         }
         let currentVersion = appVersion()
         let isDraft = (release["draft"] as? Bool) ?? false
@@ -749,10 +835,10 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
 
         if let resultError { throw resultError }
         if let http = resultResponse as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw NSError(domain: "CfstPlugin", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "下载失败，状态码 \(http.statusCode)"])
+            throw NSError(domain: "CfstPlugin", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("下载失败，状态码 \(http.statusCode)", "Download failed with status code \(http.statusCode)")])
         }
         guard let tempURL else {
-            throw NSError(domain: "CfstPlugin", code: 22, userInfo: [NSLocalizedDescriptionKey: "下载文件为空。"])
+            throw NSError(domain: "CfstPlugin", code: 22, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("下载文件为空。", "Downloaded file is empty.")])
         }
         let attrs = try FileManager.default.attributesOfItem(atPath: tempURL.path)
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0

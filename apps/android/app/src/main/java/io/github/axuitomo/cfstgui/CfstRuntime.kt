@@ -144,6 +144,11 @@ object CfstRuntime {
 internal fun initializeRuntimeChecked(initialize: () -> String) {
     val result = JSONObject(AndroidPluginCommands.normalizeJSON(initialize()))
     check(result.opt("ok") == true) {
-        result.optString("message", "").ifBlank { "Android 运行时初始化失败。" }
+        result.optString("message", "").ifBlank {
+            AndroidLocalization.text(
+                "Android 运行时初始化失败。",
+                "Android runtime initialization failed.",
+            )
+        }
     }
 }

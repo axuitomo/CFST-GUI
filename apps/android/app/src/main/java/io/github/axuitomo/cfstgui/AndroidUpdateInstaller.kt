@@ -17,7 +17,9 @@ object AndroidUpdateInstaller {
     private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
     private const val DEFAULT_APK_NAME = "cfst-gui-android-release.apk"
     private const val UPDATE_DOWNLOAD_DIRECTORY_NAME = "update_downloads"
-    private const val DISPLAY_UPDATE_DIRECTORY = "应用内更新"
+    private val DISPLAY_UPDATE_DIRECTORY: String
+        get() = AndroidLocalization.text("应用内更新", "In-app update")
+
     private const val PREFS_NAME = "cfst_android_update_downloads"
     private const val KEY_DOWNLOAD_IDS = "download_ids"
     private const val KEY_FILE_PATHS = "file_paths"
@@ -149,7 +151,12 @@ object AndroidUpdateInstaller {
     fun prepareUpdateDirectory(context: Context): File {
         val updateDir = updateDownloadDirectory(context)
         if (!updateDir.isDirectory && !updateDir.mkdirs()) {
-            throw IllegalStateException("无法创建应用内更新下载目录。")
+            error(
+                AndroidLocalization.text(
+                    "无法创建应用内更新下载目录。",
+                    "Failed to create the in-app update download directory.",
+                ),
+            )
         }
         return updateDir
     }

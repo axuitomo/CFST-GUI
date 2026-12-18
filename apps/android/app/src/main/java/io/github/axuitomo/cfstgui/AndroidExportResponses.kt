@@ -15,8 +15,14 @@ object AndroidExportResponses {
             targetURI,
             "content",
             "cfst-gui-config.json",
-            "配置导出内容为空，未写入系统选择的目标。",
-            "Android 配置导出到系统文件失败：",
+            AndroidLocalization.text(
+                "配置导出内容为空，未写入系统选择的目标。",
+                "Config export content is empty; nothing was written to the selected target.",
+            ),
+            AndroidLocalization.text(
+                "Android 配置导出到系统文件失败：",
+                "Failed to export Android config to the system file: ",
+            ),
             null,
         )
     }
@@ -32,8 +38,14 @@ object AndroidExportResponses {
             responseJSON,
             targetURI,
             "cfst-gui-config.zip",
-            "配置压缩包内容为空，未写入系统选择的目标。",
-            "Android 配置压缩包导出到系统文件失败：",
+            AndroidLocalization.text(
+                "配置压缩包内容为空，未写入系统选择的目标。",
+                "Config archive content is empty; nothing was written to the selected target.",
+            ),
+            AndroidLocalization.text(
+                "Android 配置压缩包导出到系统文件失败：",
+                "Failed to export Android config archive to the system file: ",
+            ),
             null,
         )
     }
@@ -49,8 +61,14 @@ object AndroidExportResponses {
             responseJSON,
             targetURI,
             "cfst-diagnostics.zip",
-            "诊断包内容为空，未写入系统选择的目标。",
-            "Android 诊断包导出到系统文件失败：",
+            AndroidLocalization.text(
+                "诊断包内容为空，未写入系统选择的目标。",
+                "Diagnostics package content is empty; nothing was written to the selected target.",
+            ),
+            AndroidLocalization.text(
+                "Android 诊断包导出到系统文件失败：",
+                "Failed to export Android diagnostics package to the system file: ",
+            ),
             FailedCommand("DIAGNOSTIC_PACKAGE_WRITE_FAILED"),
         )
     }
@@ -62,8 +80,14 @@ object AndroidExportResponses {
             responseJSON,
             targetURI,
             "result.csv",
-            "CSV 导出内容为空，未写入系统选择的目标。",
-            "Android CSV 导出到系统文件失败：",
+            AndroidLocalization.text(
+                "CSV 导出内容为空，未写入系统选择的目标。",
+                "CSV export content is empty; nothing was written to the selected target.",
+            ),
+            AndroidLocalization.text(
+                "Android CSV 导出到系统文件失败：",
+                "Failed to export Android CSV to the system file: ",
+            ),
             FailedCommand("RESULTS_CSV_EXPORT_WRITE_FAILED"),
         )
     }
@@ -79,8 +103,14 @@ object AndroidExportResponses {
             responseJSON,
             targetURI,
             "cfip-log.txt",
-            "调试日志内容为空，未写入系统选择的目标。",
-            "Android 调试日志导出到系统文件失败：",
+            AndroidLocalization.text(
+                "调试日志内容为空，未写入系统选择的目标。",
+                "Debug log content is empty; nothing was written to the selected target.",
+            ),
+            AndroidLocalization.text(
+                "Android 调试日志导出到系统文件失败：",
+                "Failed to export Android debug log to the system file: ",
+            ),
             FailedCommand("DEBUG_LOG_EXPORT_WRITE_FAILED"),
         )
     }

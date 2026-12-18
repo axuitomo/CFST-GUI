@@ -41,6 +41,7 @@ class CfstPlugin : Plugin() {
     // SDK and gomobile initialization errors must not escape the plugin executor.
     @Suppress("TooGenericExceptionCaught")
     override fun load() {
+        AndroidLocalization.initialize(context)
         selectPathLauncher =
             bridge.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                 result ->
@@ -73,7 +74,13 @@ class CfstPlugin : Plugin() {
                     fallback.put("ts", "")
                     val payload = JSObject()
                     payload.put("bridge_error", error.message)
-                    payload.put("message", "Android 原生事件桥接失败：" + rawError.message)
+                    payload.put(
+                        "message",
+                        AndroidLocalization.text(
+                            "Android 原生事件桥接失败：",
+                            "Android native event bridge failed: ",
+                        ) + rawError.message,
+                    )
                     fallback.put("payload", payload)
                     notifyListeners("probe:event", fallback)
                 }
@@ -265,7 +272,7 @@ class CfstPlugin : Plugin() {
             AndroidPluginCommands.command(
                 "APP_INFO_READY",
                 AndroidAppInfo.appInfoPayload(context),
-                "应用信息已读取。",
+                AndroidLocalization.text("应用信息已读取。", "App information loaded."),
                 true,
             ),
         )
@@ -280,7 +287,10 @@ class CfstPlugin : Plugin() {
                         AndroidPluginCommands.commandJSON(
                             "ANDROID_RUNTIME_STATUS",
                             androidRuntimeStatusPayload(),
-                            "Android 运行时状态已读取。",
+                            AndroidLocalization.text(
+                                "Android 运行时状态已读取。",
+                                "Android runtime status loaded.",
+                            ),
                             true,
                         ),
                     ),
@@ -300,7 +310,10 @@ class CfstPlugin : Plugin() {
                         AndroidPluginCommands.commandJSON(
                             "ANDROID_BATTERY_STATUS",
                             batteryOptimizationPayload(),
-                            "省电策略状态已读取。",
+                            AndroidLocalization.text(
+                                "省电策略状态已读取。",
+                                "Battery optimization status loaded.",
+                            ),
                             true,
                         ),
                     ),
@@ -318,13 +331,17 @@ class CfstPlugin : Plugin() {
             AndroidPluginCommands.command(
                 "ANDROID_KEEP_ALIVE_STATUS",
                 keepAlivePayload(),
-                "通知栏保活状态已读取。",
+                AndroidLocalization.text(
+                    "通知栏保活状态已读取。",
+                    "Notification-bar keep-alive status loaded.",
+                ),
                 true,
             ),
         )
     }
 
     @PluginMethod
+    @Suppress("FunctionNaming", "LongMethod")
     fun ShowNotification(call: PluginCall) {
         val title = call.getString("title", "CFST") ?: "CFST"
         val body = call.getString("body", "").orEmpty()
@@ -332,7 +349,11 @@ class CfstPlugin : Plugin() {
         val channelId = "cfst_results"
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             val channel =
-                NotificationChannel(channelId, "CFST 通知", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(
+                    channelId,
+                    AndroidLocalization.text("CFST 通知", "CFST notifications"),
+                    NotificationManager.IMPORTANCE_HIGH,
+                )
             val attributes =
                 android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
@@ -354,7 +375,10 @@ class CfstPlugin : Plugin() {
                 AndroidPluginCommands.command(
                     "ANDROID_NOTIFICATION_PERMISSION_REQUIRED",
                     notificationPermissionPayload(),
-                    "请先允许通知权限。",
+                    AndroidLocalization.text(
+                        "请先允许通知权限。",
+                        "Please allow notification permission first.",
+                    ),
                     false,
                 )
             call.resolve(permissionRequired)
@@ -374,7 +398,12 @@ class CfstPlugin : Plugin() {
             notification,
         )
         call.resolve(
-            AndroidPluginCommands.command("ANDROID_NOTIFICATION_SENT", JSObject(), "通知已发送。", true),
+            AndroidPluginCommands.command(
+                "ANDROID_NOTIFICATION_SENT",
+                JSObject(),
+                AndroidLocalization.text("通知已发送。", "Notification sent."),
+                true,
+            ),
         )
     }
 
@@ -384,7 +413,10 @@ class CfstPlugin : Plugin() {
             AndroidPluginCommands.command(
                 "ANDROID_NOTIFICATION_PERMISSION",
                 notificationPermissionPayload(),
-                "通知权限状态已读取。",
+                AndroidLocalization.text(
+                    "通知权限状态已读取。",
+                    "Notification permission status loaded.",
+                ),
                 true,
             ),
         )
@@ -397,7 +429,7 @@ class CfstPlugin : Plugin() {
                 AndroidPluginCommands.command(
                     "ANDROID_NOTIFICATION_PERMISSION",
                     notificationPermissionPayload(),
-                    "通知权限已允许。",
+                    AndroidLocalization.text("通知权限已允许。", "Notification permission granted."),
                     true,
                 ),
             )
@@ -409,7 +441,13 @@ class CfstPlugin : Plugin() {
                 AndroidPluginCommands.command(
                     "ANDROID_NOTIFICATION_PERMISSION",
                     payload,
-                    payload.optString("message", "通知权限未允许。"),
+                    payload.optString(
+                        "message",
+                        AndroidLocalization.text(
+                            "通知权限未允许。",
+                            "Notification permission not granted.",
+                        ),
+                    ),
                     false,
                 ),
             )
@@ -436,7 +474,17 @@ class CfstPlugin : Plugin() {
             AndroidPluginCommands.command(
                 "ANDROID_NOTIFICATION_PERMISSION",
                 notificationPermissionPayload(),
-                if (granted) "通知权限已允许。" else "通知权限未允许，后台任务通知可能不可见。",
+                if (granted) {
+                    AndroidLocalization.text(
+                        "通知权限已允许。",
+                        "Notification permission granted.",
+                    )
+                } else {
+                    AndroidLocalization.text(
+                        "通知权限未允许，后台任务通知可能不可见。",
+                        "Notification permission not granted; background task notifications may be hidden.",
+                    )
+                },
                 granted,
             ),
         )
@@ -450,7 +498,10 @@ class CfstPlugin : Plugin() {
                 AndroidPluginCommands.command(
                     "ANDROID_NOTIFICATION_SETTINGS_OPENED",
                     notificationPermissionPayload(),
-                    "已打开 Android 通知权限设置。",
+                    AndroidLocalization.text(
+                        "已打开 Android 通知权限设置。",
+                        "Android notification settings opened.",
+                    ),
                     true,
                 ),
             )
@@ -468,7 +519,13 @@ class CfstPlugin : Plugin() {
                 AndroidPluginCommands.command(
                     "ANDROID_KEEP_ALIVE_UPDATED",
                     data,
-                    data.optString("message", "通知栏保活状态已更新。"),
+                    data.optString(
+                        "message",
+                        AndroidLocalization.text(
+                            "通知栏保活状态已更新。",
+                            "Notification-bar keep-alive status updated.",
+                        ),
+                    ),
                     true,
                 ),
             )
@@ -482,7 +539,15 @@ class CfstPlugin : Plugin() {
     fun GetSystemTheme(call: PluginCall) {
         val data = JSObject().apply { put("dark", AndroidSurfaceTheme.isSystemDark(context)) }
         call.resolve(
-            AndroidPluginCommands.command("ANDROID_SYSTEM_THEME", data, "系统主题状态已读取。", true),
+            AndroidPluginCommands.command(
+                "ANDROID_SYSTEM_THEME",
+                data,
+                AndroidLocalization.text(
+                    "系统主题状态已读取。",
+                    "System theme status loaded.",
+                ),
+                true,
+            ),
         )
     }
 
@@ -502,7 +567,11 @@ class CfstPlugin : Plugin() {
                 AndroidSurfaceTheme.setDark(context, dark)
             }
             bridge.executeOnMainThread { (activity as? MainActivity)?.refreshSurfaceColors() }
-            val message = "原生窗口底色已同步当前主题。"
+            val message =
+                AndroidLocalization.text(
+                    "原生窗口底色已同步当前主题。",
+                    "Native window background synced with the current theme.",
+                )
             val data =
                 AndroidPluginCommands.command(
                     "ANDROID_SURFACE_THEME_UPDATED",
@@ -518,6 +587,55 @@ class CfstPlugin : Plugin() {
 
     @Suppress("FunctionNaming")
     @PluginMethod
+    fun SetLanguage(call: PluginCall) {
+        try {
+            val locale =
+                call.getString("locale") ?: call.getString("language") ?: call.getString("mode")
+            AndroidLocalization.setLocale(context, locale)
+            AndroidNotificationChannels.refreshAll(context)
+            val data = JSObject()
+            data.put("locale", AndroidLocalization.currentLocale())
+            data.put("english", AndroidLocalization.isEnglish())
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "ANDROID_LANGUAGE_UPDATED",
+                    data,
+                    AndroidLocalization.text("原生界面语言已同步。", "Native language synced."),
+                    true,
+                ),
+            )
+        } catch (error: Exception) {
+            rejectWithLog(call, "SetLanguage", error)
+        }
+    }
+
+    @Suppress("FunctionNaming")
+    @PluginMethod
+    fun SetIdleTimerDisabled(call: PluginCall) {
+        try {
+            val enabled = call.getBoolean("enabled", false) == true
+            bridge.executeOnMainThread {
+                (activity as? MainActivity)?.setKeepScreenOnEnabled(enabled)
+            }
+            val data = JSObject().apply { put("enabled", enabled) }
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "ANDROID_IDLE_TIMER_UPDATED",
+                    data,
+                    AndroidLocalization.text(
+                        "屏幕常亮状态已同步。",
+                        "Screen keep-awake state synced.",
+                    ),
+                    true,
+                ),
+            )
+        } catch (error: Exception) {
+            rejectWithLog(call, "SetIdleTimerDisabled", error)
+        }
+    }
+
+    @Suppress("FunctionNaming")
+    @PluginMethod
     fun SetBackIntercept(call: PluginCall) {
         val enabled = call.getBoolean("enabled", false) == true
         (activity as? MainActivity)?.setCanInterceptBack(enabled)
@@ -526,7 +644,7 @@ class CfstPlugin : Plugin() {
             AndroidPluginCommands.command(
                 "ANDROID_BACK_INTERCEPT_UPDATED",
                 data,
-                "返回拦截状态已同步。",
+                AndroidLocalization.text("返回拦截状态已同步。", "Back interception state synced."),
                 true,
             ),
         )
@@ -544,7 +662,10 @@ class CfstPlugin : Plugin() {
                     AndroidPluginCommands.command(
                         "ANDROID_BATTERY_SETTINGS_OPENED",
                         data,
-                        "已打开 Android 省电策略设置。",
+                        AndroidLocalization.text(
+                            "已打开 Android 省电策略设置。",
+                            "Android battery optimization settings opened.",
+                        ),
                         true,
                     ),
                 )
@@ -560,7 +681,7 @@ class CfstPlugin : Plugin() {
             AndroidPluginCommands.commandJSON(
                 "UPDATE_CHECK_OK",
                 AndroidUpdateRelease.checkForUpdatesPayload(appVersion()),
-                "更新检查完成。",
+                AndroidLocalization.text("更新检查完成。", "Update check completed."),
                 true,
             )
         }
@@ -609,6 +730,7 @@ class CfstPlugin : Plugin() {
     }
 
     @PluginMethod
+    @Suppress("FunctionNaming", "LongMethod")
     fun OpenLogDirectory(call: PluginCall) {
         try {
             val payload = JSONObject(call.data.toString())
@@ -632,7 +754,10 @@ class CfstPlugin : Plugin() {
                     AndroidPluginCommands.command(
                         "LOG_DIRECTORY_EXPORT_TARGET_REQUIRED",
                         null,
-                        "请先选择 Android SAF 导出目录或导出诊断包。",
+                        AndroidLocalization.text(
+                            "请先选择 Android SAF 导出目录或导出诊断包。",
+                            "Select an Android SAF export directory or export a diagnostics package first.",
+                        ),
                         false,
                     ),
                 )
@@ -659,7 +784,10 @@ class CfstPlugin : Plugin() {
                     AndroidPluginCommands.command(
                         "LOG_DIRECTORY_EXPORT_TARGET",
                         data,
-                        "已定位 Android SAF 导出目录。",
+                        AndroidLocalization.text(
+                            "已定位 Android SAF 导出目录。",
+                            "Android SAF export directory located.",
+                        ),
                         true,
                     ),
                 )
@@ -686,6 +814,7 @@ class CfstPlugin : Plugin() {
     }
 
     @PluginMethod
+    @Suppress("FunctionNaming", "LongMethod")
     fun SelectPath(call: PluginCall) {
         val mode = AndroidPathSelection.normalizeMode(call.getString("mode", ""))
         if (AndroidPathSelection.isStorageDirMode(mode)) {
@@ -698,7 +827,11 @@ class CfstPlugin : Plugin() {
                 AndroidPluginCommands.command(
                     "PATH_SELECTION_DEPRECATED",
                     data,
-                    "当前版本不再支持自定义储存目录，Android 固定使用应用私有目录。",
+                    AndroidLocalization.text(
+                        "当前版本不再支持自定义储存目录，Android 固定使用应用私有目录。",
+                        "Custom storage directories are no longer supported in this version;" +
+                            "Android always uses the app-private directory.",
+                    ),
                     true,
                 ),
             )
@@ -718,13 +851,25 @@ class CfstPlugin : Plugin() {
             )
         synchronized(this) {
             if (pendingSelectPathCall != null) {
-                call.reject("已有系统文件选择正在进行。")
+                call.reject(
+                    AndroidLocalization.text(
+                        "已有系统文件选择正在进行。",
+                        "A system file selection is already in progress.",
+                    ),
+                )
                 return
             }
             pendingSelectPathCall = call
         }
         try {
-            val launcher = selectPathLauncher ?: throw IllegalStateException("系统文件选择器尚未初始化。")
+            val launcher =
+                selectPathLauncher
+                    ?: error(
+                        AndroidLocalization.text(
+                            "系统文件选择器尚未初始化。",
+                            "The system file picker is not initialized yet.",
+                        ),
+                    )
             launcher.launch(intent)
         } catch (error: Exception) {
             synchronized(this) {
@@ -863,7 +1008,10 @@ class CfstPlugin : Plugin() {
     companion object {
         private const val TAG = "CfstPlugin"
         const val BRIDGE_TRACE_ENABLED = true
-        const val EXPORT_DIRECTORY_PERMISSION_LOST_MESSAGE = "Android 未持有所选导出目录的持久化权限，请重新选择导出目录。"
-        const val EXPORT_DIRECTORY_OPEN_ERROR_MESSAGE = "系统无法打开该导出目录，请安装或启用文件管理器后重试。"
+        val EXPORT_DIRECTORY_PERMISSION_LOST_MESSAGE: String
+            get() = AndroidTargetOpener.EXPORT_DIRECTORY_PERMISSION_LOST_MESSAGE
+
+        val EXPORT_DIRECTORY_OPEN_ERROR_MESSAGE: String
+            get() = AndroidTargetOpener.EXPORT_DIRECTORY_OPEN_ERROR_MESSAGE
     }
 }

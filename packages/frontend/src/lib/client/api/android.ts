@@ -37,6 +37,24 @@ export async function setAndroidBackIntercept(enabled: boolean): Promise<void> {
   await getPlatformAdapter().native?.setBackIntercept?.(enabled);
 }
 
+/** 同步系统常亮/息屏计时器开关：任务运行期间保持屏幕常亮，结束后恢复自动锁屏；其他环境跳过。 */
+export async function setNativeIdleTimerDisabled(enabled: boolean): Promise<void> {
+  try {
+    await getPlatformAdapter().native?.setIdleTimerDisabled?.(enabled);
+  } catch {
+    // 保持常亮属于尽力而为，原生桥异常不得打断任务流程。
+  }
+}
+
+/** 把应用当前解析语言同步给原生层，让通知、前台服务和系统弹窗跟随应用内语言。 */
+export async function setNativeLanguage(locale: string): Promise<void> {
+  try {
+    await getPlatformAdapter().native?.setLanguage?.(locale);
+  } catch {
+    // 原生语言同步属于尽力而为，失败时回退到原生默认文案。
+  }
+}
+
 export async function openBatteryOptimizationSettings(mode = "request") {
   return invokeAndroidCommand<AndroidBatteryStatus>("OpenBatteryOptimizationSettings", [{ mode }], "ANDROID_BATTERY_UNSUPPORTED", L("当前环境不支持打开省电策略设置。", "Opening battery optimization settings is not supported here."));
 }

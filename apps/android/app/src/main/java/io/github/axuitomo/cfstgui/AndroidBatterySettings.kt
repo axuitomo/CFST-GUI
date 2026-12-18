@@ -51,7 +51,12 @@ object AndroidBatterySettings {
             }
         }
         if (!starter.tryStart(settingsIntent(context, mode))) {
-            throw IllegalStateException("系统无法打开省电策略设置。")
+            error(
+                AndroidLocalization.text(
+                    "系统无法打开省电策略设置。",
+                    "The system cannot open battery optimization settings.",
+                ),
+            )
         }
     }
 
@@ -139,17 +144,44 @@ object AndroidBatterySettings {
         return when {
             manufacturer.contains("xiaomi") ||
                 manufacturer.contains("redmi") ||
-                manufacturer.contains("poco") -> "MIUI/HyperOS 常见于“省电策略”“后台弹出界面”“自启动管理”，建议同时放行。"
+                manufacturer.contains("poco") ->
+                AndroidLocalization.text(
+                    "MIUI/HyperOS 常见于“省电策略”“后台弹出界面”“自启动管理”，建议同时放行。",
+                    "On MIUI/HyperOS, check \"Battery saver\", \"Background pop-ups\", and" +
+                        "\"Autostart\", and allow all of them.",
+                )
             manufacturer.contains("huawei") || manufacturer.contains("honor") ->
-                "华为/荣耀常见于“启动管理”“应用启动”“电池优化”，建议允许后台活动。"
+                AndroidLocalization.text(
+                    "华为/荣耀常见于“启动管理”“应用启动”“电池优化”，建议允许后台活动。",
+                    "On Huawei/Honor, check \"Startup manager\", \"App launch\", and \"Battery" +
+                        "optimization\", and allow background activity.",
+                )
             manufacturer.contains("oppo") ||
                 manufacturer.contains("oneplus") ||
                 manufacturer.contains("realme") ->
-                "OPPO/OnePlus/realme 常见于“自动启动”“后台冻结”“耗电保护”，建议关闭限制。"
+                AndroidLocalization.text(
+                    "OPPO/OnePlus/realme 常见于“自动启动”“后台冻结”“耗电保护”，建议关闭限制。",
+                    "On OPPO/OnePlus/realme, check \"Auto launch\", \"Background freeze\", and" +
+                        "\"Power saving protection\", and disable restrictions.",
+                )
             manufacturer.contains("vivo") || manufacturer.contains("iqoo") ->
-                "vivo/iQOO 常见于“后台高耗电”“自启动管理”，建议允许后台运行。"
-            manufacturer.contains("samsung") -> "Samsung 常见于“电池-后台使用限制”“未使用应用休眠”，建议加入永不休眠。"
-            else -> "若系统仍会回收后台任务，请同时检查厂商自启动、后台冻结和电池优化设置。"
+                AndroidLocalization.text(
+                    "vivo/iQOO 常见于“后台高耗电”“自启动管理”，建议允许后台运行。",
+                    "On vivo/iQOO, check \"High background power consumption\" and" +
+                        "\"Autostart\", and allow background running.",
+                )
+            manufacturer.contains("samsung") ->
+                AndroidLocalization.text(
+                    "Samsung 常见于“电池-后台使用限制”“未使用应用休眠”，建议加入永不休眠。",
+                    "On Samsung, check \"Battery > Background usage limits\" and \"Put unused" +
+                        "apps to sleep\", and add the app to \"Never sleeping apps\".",
+                )
+            else ->
+                AndroidLocalization.text(
+                    "若系统仍会回收后台任务，请同时检查厂商自启动、后台冻结和电池优化设置。",
+                    "If the system still stops background tasks, also check manufacturer" +
+                        "autostart, background freeze, and battery optimization settings.",
+                )
         }
     }
 

@@ -12,7 +12,9 @@ export interface CapacitorCfstPlugin {
   GetSystemTheme?: () => Promise<unknown>;
   Init: (payload?: Record<string, unknown>) => Promise<unknown>;
   SetBackIntercept?: (payload: { enabled: boolean }) => Promise<unknown>;
+  SetIdleTimerDisabled?: (payload: { enabled: boolean }) => Promise<unknown>;
   SetKeepAliveEnabled?: (payload: { enabled: boolean }) => Promise<unknown>;
+  SetLanguage?: (payload: { locale: string }) => Promise<unknown>;
   SetSurfaceTheme?: (payload: { dark: boolean; followSystem?: boolean }) => Promise<unknown>;
   OpenLogDirectory: (payload: Record<string, unknown>) => Promise<unknown>;
   OpenPath: (payload: { targetPath: string }) => Promise<unknown>;

@@ -21,6 +21,7 @@ defineEmits<{
 }>();
 
 const isAndroidApp = computed(() => props.appInfo.platform === "android");
+const isIOSApp = computed(() => props.appInfo.platform === "ios");
 
 const postPushSummaryLabel = computed(() => {
   const dns = props.settings.postProbePushCloudflareEnabled;
@@ -37,7 +38,12 @@ const exportTargetPlaceholder = computed(() => {
 });
 
 const exportTargetDisplay = computed(() => {
-  if (props.settings.exportTargetUri.trim()) return L("Android SAF 导出目录：{uri}", "Android SAF Export Directory: {uri}", { uri: props.settings.exportTargetUri.trim() });
+  const uri = props.settings.exportTargetUri.trim();
+  if (uri) {
+    if (isAndroidApp.value) return L("Android SAF 导出目录：{uri}", "Android SAF Export Directory: {uri}", { uri });
+    if (isIOSApp.value) return L("已选导出目录：{uri}", "Selected Export Directory: {uri}", { uri });
+    return L("导出目录：{uri}", "Export Directory: {uri}", { uri });
+  }
   if (props.settings.exportTargetDir.trim()) return L("当前导出目录：{dir}", "Current Export Directory: {dir}", { dir: props.settings.exportTargetDir.trim() });
   return isAndroidApp.value ? L("尚未选择 Android SAF 导出目录", "Android SAF export directory not selected") : L("当前导出目录：应用默认导出目录", "Current Export Directory: Default app export directory");
 });

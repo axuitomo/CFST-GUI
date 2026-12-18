@@ -17,7 +17,7 @@ object AndroidStageSummary {
     @JvmStatic
     fun formatContent(payload: JSONObject?): String {
         if (payload == null) {
-            return "阶段已结束。"
+            return AndroidLocalization.text("阶段已结束。", "Stage finished.")
         }
         val counts = payload.optJSONObject("counts")
         val total = counts.positiveInt("total")
@@ -30,19 +30,42 @@ object AndroidStageSummary {
                 (total - passed).coerceAtLeast(0)
             }
         val skipped = counts.positiveInt("skipped")
-        val skippedSuffix = if (skipped > 0) " / 未测 $skipped" else ""
+        val skippedSuffix =
+            if (skipped > 0) {
+                AndroidLocalization.text(" / 未测 $skipped", " / $skipped skipped")
+            } else {
+                ""
+            }
         val reasonText = reasonText(payload.optJSONArray("reasons"))
-        val reasonSuffix = if (reasonText.isEmpty()) "" else "（" + reasonText + "）"
+        val reasonSuffix =
+            if (reasonText.isEmpty()) {
+                ""
+            } else {
+                AndroidLocalization.text("（$reasonText）", " ($reasonText)")
+            }
         val durationMS = payload.optLong("duration_ms", payload.optLong("durationMS", 0L))
-        val durationSuffix = if (durationMS > 0) "，耗时 " + duration(durationMS) else ""
+        val durationSuffix =
+            if (durationMS > 0) {
+                AndroidLocalization.text("，耗时 ", ", took ") + duration(durationMS)
+            } else {
+                ""
+            }
 
-        return "输入 $input → 通过 $passed / 淘汰 $failed$skippedSuffix$reasonSuffix$durationSuffix。"
+        return AndroidLocalization.text(
+            "输入 $input → 通过 $passed / 淘汰 $failed$skippedSuffix$reasonSuffix$durationSuffix。",
+            "Input $input → passed $passed / dropped $failed$skippedSuffix$reasonSuffix$durationSuffix.",
+        )
     }
 
     // 阶段汇总是「刚结束那一段」的结论:挂在后续进度通知的第二行,
     // 折叠态显示第一行(实时进度),展开态(BigTextStyle)能看到汇总。
     @JvmStatic
-    fun formatSuffix(summary: String): String = if (summary.isBlank()) "" else "\n上一阶段：" + summary
+    fun formatSuffix(summary: String): String =
+        if (summary.isBlank()) {
+            ""
+        } else {
+            AndroidLocalization.text("\n上一阶段：", "\nPrevious stage: ") + summary
+        }
 
     private fun JSONObject?.positiveInt(key: String): Int =
         (this?.optInt(key, 0) ?: 0).coerceAtLeast(0)
@@ -64,10 +87,14 @@ object AndroidStageSummary {
                 }
             }
         }
-        val shown = entries.take(MAX_REASONS).joinToString("、")
+        val shown = entries.take(MAX_REASONS).joinToString(AndroidLocalization.text("、", ", "))
         return when {
             entries.isEmpty() -> ""
-            entries.size > MAX_REASONS -> "$shown 等 ${entries.size} 项"
+            entries.size > MAX_REASONS ->
+                AndroidLocalization.text(
+                    "$shown 等 ${entries.size} 项",
+                    "$shown and ${entries.size} total",
+                )
             else -> shown
         }
     }
@@ -76,13 +103,18 @@ object AndroidStageSummary {
         val seconds = durationMS.coerceAtLeast(0L) / MILLIS_PER_SECOND
         val minutes = seconds / SECONDS_PER_MINUTE
         return when {
-            seconds < SECONDS_PER_MINUTE -> String.format(Locale.ROOT, "%d 秒", seconds)
+            seconds < SECONDS_PER_MINUTE -> AndroidLocalization.textf("%d 秒", "%d s", seconds)
             minutes < MINUTES_PER_HOUR ->
-                String.format(Locale.ROOT, "%d 分 %d 秒", minutes, seconds % SECONDS_PER_MINUTE)
+                AndroidLocalization.textf(
+                    "%d 分 %d 秒",
+                    "%d min %d s",
+                    minutes,
+                    seconds % SECONDS_PER_MINUTE,
+                )
             else ->
-                String.format(
-                    Locale.ROOT,
+                AndroidLocalization.textf(
                     "%d 时 %d 分",
+                    "%d h %d min",
                     minutes / MINUTES_PER_HOUR,
                     minutes % MINUTES_PER_HOUR,
                 )

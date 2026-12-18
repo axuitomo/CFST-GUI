@@ -2,7 +2,6 @@ package io.github.axuitomo.cfstgui
 
 import android.content.Context
 import androidx.core.content.edit
-import java.util.Locale
 import org.json.JSONObject
 
 object AndroidUploadNotificationState {
@@ -35,14 +34,20 @@ object AndroidUploadNotificationState {
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_LAST_PAYLOAD, "")
         if (raw.isNullOrBlank()) {
-            return "常驻通知栏运行中，定时任务和后台测速更稳定。"
+            return defaultNotificationText()
         }
         return try {
             formatPayload(JSONObject(raw))
         } catch (_: Exception) {
-            "常驻通知栏运行中，定时任务和后台测速更稳定。"
+            defaultNotificationText()
         }
     }
+
+    private fun defaultNotificationText(): String =
+        AndroidLocalization.text(
+            "常驻通知栏运行中，定时任务和后台测速更稳定。",
+            "Persistent notification bar is running. Scheduled tasks and background speed tests are more stable.",
+        )
 
     @JvmStatic
     fun clear(context: Context) {
@@ -53,8 +58,14 @@ object AndroidUploadNotificationState {
         val source = sourceLabel(payload.optString("source", ""))
         val status = statusLabel(payload.optString("status", ""))
         val parts = providerParts(payload)
-        val providerText = if (parts.isEmpty()) "" else "；" + parts.joinToString("，")
-        return "最近上传：$source $status$providerText"
+        val providerText =
+            if (parts.isEmpty()) {
+                ""
+            } else {
+                AndroidLocalization.text("；", "; ") +
+                    parts.joinToString(AndroidLocalization.text("，", ", "))
+            }
+        return AndroidLocalization.text("最近上传：", "Last upload: ") + "$source $status$providerText"
     }
 
     private fun providerParts(payload: JSONObject): List<String> {
@@ -68,9 +79,9 @@ object AndroidUploadNotificationState {
                     continue
                 }
                 parts.add(
-                    String.format(
-                        Locale.ROOT,
+                    AndroidLocalization.textf(
                         "%s %s %d条",
+                        "%s %s %d items",
                         providerLabel(item),
                         statusLabel(providerStatus),
                         item.optInt("upload_count", 0),
@@ -86,9 +97,9 @@ object AndroidUploadNotificationState {
         val github = payload.optString("github_status", "")
         if (cloudflare.isNotBlank()) {
             parts.add(
-                String.format(
-                    Locale.ROOT,
+                AndroidLocalization.textf(
                     "CF %s %d条",
+                    "CF %s %d items",
                     statusLabel(cloudflare),
                     payload.optInt("cloudflare_upload_count", 0),
                 ),
@@ -96,9 +107,9 @@ object AndroidUploadNotificationState {
         }
         if (github.isNotBlank()) {
             parts.add(
-                String.format(
-                    Locale.ROOT,
+                AndroidLocalization.textf(
                     "GitHub %s %d条",
+                    "GitHub %s %d items",
                     statusLabel(github),
                     payload.optInt("github_upload_count", 0),
                 ),
@@ -118,7 +129,7 @@ object AndroidUploadNotificationState {
         }
         return when (item.optString("provider", "").trim()) {
             "dnshe" -> "DNSHE"
-            "aliyun" -> "阿里云"
+            "aliyun" -> AndroidLocalization.text("阿里云", "Aliyun")
             "dnspod" -> "DNSPod"
             "github" -> "GitHub"
             else -> "CF"
@@ -127,22 +138,23 @@ object AndroidUploadNotificationState {
 
     private fun sourceLabel(source: String): String {
         return when (source.trim()) {
-            "manual_push" -> "手动推送"
-            "post_probe_push" -> "测速后自动上传"
-            "scheduled_probe" -> "定时任务自动上传"
-            else -> "上传任务"
+            "manual_push" -> AndroidLocalization.text("手动推送", "Manual push")
+            "post_probe_push" -> AndroidLocalization.text("测速后自动上传", "Auto upload after speed test")
+            "scheduled_probe" ->
+                AndroidLocalization.text("定时任务自动上传", "Auto upload from scheduled task")
+            else -> AndroidLocalization.text("上传任务", "Upload task")
         }
     }
 
     private fun statusLabel(status: String): String {
         return when (status.trim()) {
-            "completed" -> "完成"
-            "half_success" -> "半成功"
-            "failed" -> "失败"
-            "partial" -> "部分完成"
-            "aborted" -> "熔断/终止"
-            "unsupported" -> "暂不支持"
-            else -> "跳过"
+            "completed" -> AndroidLocalization.text("完成", "Completed")
+            "half_success" -> AndroidLocalization.text("半成功", "Half success")
+            "failed" -> AndroidLocalization.text("失败", "Failed")
+            "partial" -> AndroidLocalization.text("部分完成", "Partially completed")
+            "aborted" -> AndroidLocalization.text("熔断/终止", "Aborted / stopped")
+            "unsupported" -> AndroidLocalization.text("暂不支持", "Not supported")
+            else -> AndroidLocalization.text("跳过", "Skipped")
         }
     }
 }

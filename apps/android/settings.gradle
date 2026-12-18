@@ -1,3 +1,16 @@
 include ':app'
 
 apply from: 'capacitor.settings.gradle'
+
+// capacitor.settings.gradle 由 `cap sync android` 生成，里面的 projectDir 指向 pnpm 虚拟仓库
+// 的版本化路径（node_modules/.pnpm/@capacitor+android@x.y.z_...），升级依赖或未重新 sync 时会失效。
+// 优先把 :capacitor-android 重定向到 pnpm workspace 在 packages/frontend 下维护的稳定软链，
+// 找不到时保留生成文件中的路径作为回退。
+def stableCapacitorAndroidDirs = [
+    new File(rootDir, '../../packages/frontend/node_modules/@capacitor/android/capacitor'),
+    new File(rootDir, '../../node_modules/@capacitor/android/capacitor'),
+]
+def stableCapacitorAndroidDir = stableCapacitorAndroidDirs.find { it.isDirectory() }
+if (stableCapacitorAndroidDir != null) {
+    project(':capacitor-android').projectDir = stableCapacitorAndroidDir
+}

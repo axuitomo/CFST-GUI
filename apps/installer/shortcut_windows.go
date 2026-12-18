@@ -24,33 +24,33 @@ func createShortcut(lnk, target, icon string) error {
 
 	unknown, err := oleutil.CreateObject("WScript.Shell")
 	if err != nil {
-		return fmt.Errorf("创建 WScript.Shell 失败：%w", err)
+		return fmt.Errorf(it("创建 WScript.Shell 失败：%w", "Failed to create WScript.Shell: %w"), err)
 	}
 	defer unknown.Release()
 
 	shell, err := unknown.QueryInterface(ole.IID_IDispatch)
 	if err != nil {
-		return fmt.Errorf("获取 IDispatch 接口失败：%w", err)
+		return fmt.Errorf(it("获取 IDispatch 接口失败：%w", "Failed to obtain the IDispatch interface: %w"), err)
 	}
 	defer shell.Release()
 
 	link, err := oleutil.CallMethod(shell, "CreateShortcut", lnk)
 	if err != nil {
-		return fmt.Errorf("创建快捷方式失败：%w", err)
+		return fmt.Errorf(it("创建快捷方式失败：%w", "Failed to create the shortcut: %w"), err)
 	}
 	disp := link.ToIDispatch()
 	defer disp.Release()
 
 	if _, err := oleutil.PutProperty(disp, "TargetPath", target); err != nil {
-		return fmt.Errorf("设置快捷方式目标失败：%w", err)
+		return fmt.Errorf(it("设置快捷方式目标失败：%w", "Failed to set the shortcut target: %w"), err)
 	}
 	if _, err := os.Stat(icon); err == nil {
 		if _, err := oleutil.PutProperty(disp, "IconLocation", icon); err != nil {
-			return fmt.Errorf("设置快捷方式图标失败：%w", err)
+			return fmt.Errorf(it("设置快捷方式图标失败：%w", "Failed to set the shortcut icon: %w"), err)
 		}
 	}
 	if _, err := oleutil.CallMethod(disp, "Save"); err != nil {
-		return fmt.Errorf("保存快捷方式失败：%w", err)
+		return fmt.Errorf(it("保存快捷方式失败：%w", "Failed to save the shortcut: %w"), err)
 	}
 	return nil
 }

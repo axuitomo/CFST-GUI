@@ -27,7 +27,12 @@ object AndroidExternalNavigation {
         starter.startActivity(intent)
         val data = JSObject()
         data.put("release_url", AndroidUpdateRelease.RELEASE_PAGE_URL)
-        return AndroidPluginCommands.command("RELEASE_OPENED", data, "已打开发行页。", true)
+        return AndroidPluginCommands.command(
+            "RELEASE_OPENED",
+            data,
+            AndroidLocalization.text("已打开发行页。", "Release page opened."),
+            true,
+        )
     }
 
     @JvmStatic
@@ -49,6 +54,11 @@ object AndroidExternalNavigation {
     private fun openPathCommandData(targetPath: String?): JSObject {
         val data = JSObject()
         data.put("target_path", targetPath?.trim().orEmpty())
-        return AndroidPluginCommands.command("OPEN_PATH_OK", data, "已打开目标。", true)
+        return AndroidPluginCommands.command(
+            "OPEN_PATH_OK",
+            data,
+            AndroidLocalization.text("已打开目标。", "Target opened."),
+            true,
+        )
     }
 }

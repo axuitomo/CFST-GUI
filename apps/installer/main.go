@@ -25,7 +25,10 @@ import (
 var version = "2.3.0"
 
 var errNoPayload = errors.New(
-	"安装包内没有主程序：发布构建需先把 cfst-gui.exe 放进 apps/installer/payload/ 再编译")
+	it(
+		"安装包内没有主程序：发布构建需先把 cfst-gui.exe 放进 apps/installer/payload/ 再编译",
+		"Installer payload is missing the main executable: place cfst-gui.exe in apps/installer/payload/ before building a release",
+	))
 
 func main() {
 	opts, silent, uninstall, err := parseArgs(os.Args[1:])
@@ -45,7 +48,7 @@ func main() {
 		if silent {
 			os.Exit(66)
 		}
-		messageBox(webview2Missing, appName+" 安装程序", mbOK|mbIconExclamation)
+		messageBox(webview2Missing(), appName+it(" 安装程序", " Installer"), mbOK|mbIconExclamation)
 		_ = openURL(webview2URL)
 		os.Exit(66)
 	}
@@ -77,17 +80,20 @@ func parseArgs(args []string) (Options, bool, bool, error) {
 		case arg == "--no-launch":
 			opts.Launch = false
 		case arg == "--help", arg == "/?":
-			fmt.Println("CFST-GUI 安装程序\n  /S、--silent      无界面安装\n  --uninstall      卸载\n  --dir=<路径>     指定安装目录\n  --no-desktop     不创建桌面快捷方式\n  --no-launch      安装完成后不启动")
+			fmt.Println(it(
+				"CFST-GUI 安装程序\n  /S、--silent      无界面安装\n  --uninstall      卸载\n  --dir=<路径>     指定安装目录\n  --no-desktop     不创建桌面快捷方式\n  --no-launch      安装完成后不启动",
+				"CFST-GUI Installer\n  /S, --silent      Silent install\n  --uninstall      Uninstall\n  --dir=<path>     Set install directory\n  --no-desktop     Do not create desktop shortcut\n  --no-launch      Do not launch after installation",
+			))
 			os.Exit(0)
 		default:
-			return opts, false, false, fmt.Errorf("无法识别的参数：%s", arg)
+			return opts, false, false, errors.New(itf("无法识别的参数：%s", "Unrecognized argument: %s", arg))
 		}
 	}
 	return opts, silent, uninstall, nil
 }
 
 func fail(err error) {
-	messageBox(err.Error(), appName+" 安装程序", mbOK|mbIconError)
+	messageBox(err.Error(), appName+it(" 安装程序", " Installer"), mbOK|mbIconError)
 	os.Exit(1)
 }
 
@@ -111,13 +117,13 @@ func runUninstall(silent bool) {
 	dir := filepath.Dir(self)
 	if !silent {
 		// 卸载用原生确认框：装完之后 WebView2 可能已不在，不能再依赖界面渲染。
-		if messageBox("确定要卸载 "+appName+" 吗？", appName+" 卸载", mbYesNo|mbIconQuestion) != idYes {
+		if messageBox(itf("确定要卸载 %s 吗？", "Uninstall %s?", appName), appName+it(" 卸载", " Uninstall"), mbYesNo|mbIconQuestion) != idYes {
 			return
 		}
 	}
 	if err := Uninstall(dir, self, noop); err != nil {
 		if !silent {
-			messageBox(err.Error(), appName+" 卸载", mbOK|mbIconError)
+			messageBox(err.Error(), appName+it(" 卸载", " Uninstall"), mbOK|mbIconError)
 		}
 		os.Exit(1)
 	}
@@ -178,8 +184,8 @@ func runGUI(opts Options) {
 	mux := newInstallerMux(srv)
 
 	app := application.New(application.Options{
-		Name:        appName + " 安装程序",
-		Description: "CFST-GUI 安装程序",
+		Name:        it("CFST-GUI 安装程序", "CFST-GUI Installer"),
+		Description: it("CFST-GUI 安装程序", "CFST-GUI Installer"),
 		Assets: application.AssetOptions{
 			Handler: mux,
 		},
@@ -189,7 +195,7 @@ func runGUI(opts Options) {
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      "installer",
-		Title:     appName + " 安装程序",
+		Title:     appName + it(" 安装程序", " Installer"),
 		Frameless: true,
 		Width:     560,
 		Height:    380,
@@ -240,7 +246,7 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleLegal(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, "请求方法不受支持", http.StatusMethodNotAllowed)
+		http.Error(w, it("请求方法不受支持", "Method not allowed"), http.StatusMethodNotAllowed)
 		return
 	}
 	name := r.URL.Query().Get("name")
@@ -252,7 +258,7 @@ func (s *server) handleLegal(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !allowed {
-		http.Error(w, "未知的许可证文件", http.StatusNotFound)
+		http.Error(w, it("未知的许可证文件", "Unknown license file"), http.StatusNotFound)
 		return
 	}
 	source := s.legalFS
@@ -261,7 +267,7 @@ func (s *server) handleLegal(w http.ResponseWriter, r *http.Request) {
 	}
 	files, err := installerLegalFiles(source)
 	if err != nil {
-		http.Error(w, "安装包中没有内嵌许可证文本", http.StatusServiceUnavailable)
+		http.Error(w, it("安装包中没有内嵌许可证文本", "No bundled license text found in the installer"), http.StatusServiceUnavailable)
 		return
 	}
 	for _, file := range files {
@@ -274,7 +280,7 @@ func (s *server) handleLegal(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(file.data)
 		return
 	}
-	http.Error(w, "未知的许可证文件", http.StatusNotFound)
+	http.Error(w, it("未知的许可证文件", "Unknown license file"), http.StatusNotFound)
 }
 
 func (s *server) handleBrowse(w http.ResponseWriter, r *http.Request) {
@@ -290,7 +296,7 @@ func (s *server) handleBrowse(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleRunning(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
-		http.Error(w, "请求方法不受支持", http.StatusMethodNotAllowed)
+		http.Error(w, it("请求方法不受支持", "Method not allowed"), http.StatusMethodNotAllowed)
 		return
 	}
 	dir := r.URL.Query().Get("dir")
@@ -309,7 +315,7 @@ func (s *server) handleRunning(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleCloseApp(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, "请求方法不受支持", http.StatusMethodNotAllowed)
+		http.Error(w, it("请求方法不受支持", "Method not allowed"), http.StatusMethodNotAllowed)
 		return
 	}
 	dir := r.URL.Query().Get("dir")
@@ -319,7 +325,7 @@ func (s *server) handleCloseApp(w http.ResponseWriter, r *http.Request) {
 	target := filepath.Join(dir, appExeName)
 	pids, err := runningProcessIDs(target)
 	if err != nil {
-		writeJSON(w, map[string]any{"closed": false, "error": "检测应用运行状态失败：" + err.Error()})
+		writeJSON(w, map[string]any{"closed": false, "error": it("检测应用运行状态失败：", "Failed to check whether the application is running: ") + err.Error()})
 		return
 	}
 	if len(pids) == 0 {
@@ -339,7 +345,7 @@ func (s *server) handleCloseApp(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(remaining) > 0 {
-		writeJSON(w, map[string]any{"closed": false, "error": "应用仍在运行，请手动退出后重试"})
+		writeJSON(w, map[string]any{"closed": false, "error": it("应用仍在运行，请手动退出后重试", "The application is still running. Exit it manually and try again.")})
 		return
 	}
 	writeJSON(w, map[string]any{"closed": true})
@@ -350,11 +356,11 @@ func (s *server) handleCloseApp(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleDrag(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, "请求方法不受支持", http.StatusMethodNotAllowed)
+		http.Error(w, it("请求方法不受支持", "Method not allowed"), http.StatusMethodNotAllowed)
 		return
 	}
 	if s.startDrag == nil {
-		http.Error(w, "窗口尚未就绪", http.StatusServiceUnavailable)
+		http.Error(w, it("窗口尚未就绪", "Window is not ready"), http.StatusServiceUnavailable)
 		return
 	}
 	s.startDrag()
@@ -364,7 +370,7 @@ func (s *server) handleDrag(w http.ResponseWriter, r *http.Request) {
 // handleInstall 用 SSE 推进度：EventSource 只支持 GET，所以选项走查询参数。
 func (s *server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	if !s.running.CompareAndSwap(false, true) {
-		http.Error(w, "安装已在进行中", http.StatusConflict)
+		http.Error(w, it("安装已在进行中", "Installation is already in progress"), http.StatusConflict)
 		return
 	}
 	defer s.running.Store(false)
@@ -372,7 +378,7 @@ func (s *server) handleInstall(w http.ResponseWriter, r *http.Request) {
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "当前环境不支持进度推送", http.StatusInternalServerError)
+		http.Error(w, it("当前环境不支持进度推送", "Progress streaming is not supported in this environment"), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -406,13 +412,13 @@ func (s *server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	err := Install(s.payload, s.self, opts, emit)
 	switch {
 	case errors.Is(err, ErrCancelled):
-		send(map[string]any{"p": 0, "line": "已取消", "done": true, "cancelled": true})
+		send(map[string]any{"p": 0, "line": it("已取消", "Canceled"), "done": true, "cancelled": true})
 	default:
 		if err != nil {
 			send(map[string]any{"line": err.Error(), "done": true, "error": err.Error()})
 			return
 		}
-		send(map[string]any{"p": 100, "line": "安装完成", "done": true, "ok": true})
+		send(map[string]any{"p": 100, "line": it("安装完成", "Installation complete"), "done": true, "ok": true})
 		// 成功安装后自动关闭安装器；保留短暂停留让完成日志可见。
 		// 失败和取消不走这里，窗口继续保留给用户排查。
 		s.scheduleQuit(installerAutoCloseDelay)

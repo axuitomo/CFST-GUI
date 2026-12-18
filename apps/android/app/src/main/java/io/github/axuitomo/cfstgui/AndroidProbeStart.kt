@@ -104,7 +104,11 @@ object AndroidProbeStart {
         return AndroidPluginCommands.command(
             "PROBE_FGS_NOT_ALLOWED",
             data,
-            "Android 系统限制了后台启动前台服务，请切回应用前台或放行省电策略后重试。",
+            AndroidLocalization.text(
+                "Android 系统限制了后台启动前台服务，请切回应用前台或放行省电策略后重试。",
+                "Android blocked starting the foreground service in the background. Return to the" +
+                    "app or allow battery optimization settings and try again.",
+            ),
             false,
         )
     }
@@ -117,7 +121,10 @@ object AndroidProbeStart {
         return AndroidPluginCommands.command(
             "PROBE_ALREADY_RUNNING",
             data,
-            "当前已有探测任务运行或暂停，请完成后再启动新任务。",
+            AndroidLocalization.text(
+                "当前已有探测任务运行或暂停，请完成后再启动新任务。",
+                "A probe task is already running or paused. Finish it before starting a new task.",
+            ),
             false,
         )
     }
@@ -128,6 +135,14 @@ object AndroidProbeStart {
         data.put("accepted", true)
         data.put("export_path", exportURI.orEmpty())
         data.put("task_id", taskId.orEmpty())
-        return AndroidPluginCommands.command("PROBE_ACCEPTED", data, "移动端探测任务已提交到前台服务。", true)
+        return AndroidPluginCommands.command(
+            "PROBE_ACCEPTED",
+            data,
+            AndroidLocalization.text(
+                "移动端探测任务已提交到前台服务。",
+                "Mobile probe task submitted to the foreground service.",
+            ),
+            true,
+        )
     }
 }

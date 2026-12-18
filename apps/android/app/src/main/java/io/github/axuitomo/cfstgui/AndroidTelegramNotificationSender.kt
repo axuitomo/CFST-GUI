@@ -98,7 +98,10 @@ object AndroidTelegramNotificationSender {
                 return AndroidPluginCommands.command(
                     "TELEGRAM_NOTIFICATION_TEST_FAILED",
                     JSObject(),
-                    "Telegram 通知配置不完整",
+                    AndroidLocalization.text(
+                        "Telegram 通知配置不完整",
+                        "Telegram notification configuration is incomplete",
+                    ),
                     false,
                 )
             }
@@ -106,7 +109,10 @@ object AndroidTelegramNotificationSender {
                 return AndroidPluginCommands.command(
                     "TELEGRAM_NOTIFICATION_TEST_FAILED",
                     JSObject(),
-                    "Telegram 通知目标配置不完整",
+                    AndroidLocalization.text(
+                        "Telegram 通知目标配置不完整",
+                        "Telegram notification target configuration is incomplete",
+                    ),
                     false,
                 )
             }
@@ -114,7 +120,10 @@ object AndroidTelegramNotificationSender {
                 return AndroidPluginCommands.command(
                     "TELEGRAM_NOTIFICATION_TEST_FAILED",
                     JSObject(),
-                    "Telegram 通知目标配置不完整",
+                    AndroidLocalization.text(
+                        "Telegram 通知目标配置不完整",
+                        "Telegram notification target configuration is incomplete",
+                    ),
                     false,
                 )
             }
@@ -128,14 +137,21 @@ object AndroidTelegramNotificationSender {
             AndroidPluginCommands.command(
                 "TELEGRAM_NOTIFICATION_TEST_OK",
                 data,
-                "Telegram 通知测试已发送。",
+                AndroidLocalization.text(
+                    "Telegram 通知测试已发送。",
+                    "Telegram notification test sent.",
+                ),
                 true,
             )
         } catch (error: Exception) {
             AndroidPluginCommands.command(
                 "TELEGRAM_NOTIFICATION_TEST_FAILED",
                 JSObject(),
-                error.message ?: "Telegram 通知测试失败",
+                error.message
+                    ?: AndroidLocalization.text(
+                        "Telegram 通知测试失败",
+                        "Telegram notification test failed",
+                    ),
                 false,
             )
         }
@@ -224,17 +240,31 @@ object AndroidTelegramNotificationSender {
 
     private fun telegramTestReceiptText(receipt: TelegramTestReceipt): String {
         return buildString {
-            append("CFST Telegram 通知测试\n")
-            append("状态：Telegram 通知渠道可用。\n")
-            append("用途：")
-            append(receipt.purposes.joinToString("、") { telegramTestPurposeLabel(it) })
+            append(
+                AndroidLocalization.text(
+                    "CFST Telegram 通知测试\n",
+                    "CFST Telegram notification test\n",
+                ),
+            )
+            append(
+                AndroidLocalization.text(
+                    "状态：Telegram 通知渠道可用。\n",
+                    "Status: Telegram notification channel is available.\n",
+                ),
+            )
+            append(AndroidLocalization.text("用途：", "Purpose: "))
+            append(
+                receipt.purposes.joinToString(AndroidLocalization.text("、", ", ")) {
+                    telegramTestPurposeLabel(it)
+                },
+            )
         }
     }
 
     private fun telegramTestPurposeLabel(purpose: String): String {
         return when (purpose) {
-            "topn" -> "Top N 列表"
-            else -> "上传结论"
+            "topn" -> AndroidLocalization.text("Top N 列表", "Top N list")
+            else -> AndroidLocalization.text("上传结论", "Upload summary")
         }
     }
 

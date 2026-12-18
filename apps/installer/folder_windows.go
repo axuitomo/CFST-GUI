@@ -34,7 +34,7 @@ const (
 
 // pickFolder 返回用户选择的目录；取消时返回空串且无错误。
 func pickFolder(string) (string, error) {
-	title, err := syscall.UTF16PtrFromString("选择安装位置")
+	title, err := syscall.UTF16PtrFromString(it("选择安装位置", "Choose install location"))
 	if err != nil {
 		return "", err
 	}
@@ -54,7 +54,7 @@ func pickFolder(string) (string, error) {
 	out := make([]uint16, syscall.MAX_PATH)
 	result, _, _ := procGetPathFromIDList.Call(pidl, uintptr(unsafe.Pointer(&out[0])))
 	if result == 0 {
-		return "", errors.New("读取所选目录失败")
+		return "", errors.New(it("读取所选目录失败", "Failed to read the selected directory"))
 	}
 	return syscall.UTF16ToString(out), nil
 }

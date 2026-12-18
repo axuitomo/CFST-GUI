@@ -26,6 +26,7 @@ export interface AppTraceDeps {
   /** 延迟求值：status 由 useProbeTask 持有，构造期还不能直接解引用。 */
   status: () => AppTraceStatus;
   isAndroidApp: () => boolean;
+  isIOSApp?: () => boolean;
 }
 
 export function useAppTrace(deps: AppTraceDeps) {
@@ -186,9 +187,9 @@ export function useAppTrace(deps: AppTraceDeps) {
     return formatUTCOffsetLabel(deps.settings.utcOffsetMinutes);
   }
 
-  // Android 上进度事件很密，按阶段/进度节流，避免 WebView 每帧重排；桌面/WebUI 不节流。
+  // Android / iOS 上进度事件很密，按阶段/进度节流，避免 WebView 每帧重排；桌面/WebUI 不节流。
   function shouldRefreshProgressUI(stage: string, completed: number, total: number) {
-    if (!deps.isAndroidApp()) {
+    if (!deps.isAndroidApp() && !deps.isIOSApp?.()) {
       return true;
     }
     const now = performance.now();

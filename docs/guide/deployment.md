@@ -125,6 +125,8 @@ bash scripts/build/build-release.sh ios
 
 脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.0` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive` 并打包未签名的 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`（供自签名 / Sideloadly / AltStore / TrollStore 等方式安装）。
 
+如需直接用 Xcode 打开 `apps/ios/App/App.xcodeproj`，需先在仓库根目录执行 `pnpm --dir packages/frontend exec cap sync ios` 生成 `apps/ios/App/App/public` 与 `apps/ios/App/CapApp-SPM/symlinks/capacitor-ios`（`Package.swift` 已指向该相对符号链接路径，符号链接目录不纳入版本控制）。
+
 ## Linux WebUI
 
 WebUI 服务由 `apps/webui`（实现位于 `internal/adapters/webui/`）独立入口提供，不再依赖 `-tags webui` 构建标签。统一脚本会执行等价构建，并生成 Docker 上下文：

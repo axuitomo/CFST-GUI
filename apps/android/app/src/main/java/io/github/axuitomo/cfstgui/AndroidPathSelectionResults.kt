@@ -13,6 +13,7 @@ object AndroidPathSelectionResults {
     private const val TAG = "AndroidPathSelection"
 
     @JvmStatic
+    @Suppress("LongMethod")
     fun commandForResult(
         context: Context,
         mode: String?,
@@ -29,7 +30,7 @@ object AndroidPathSelectionResults {
             return AndroidPluginCommands.command(
                 "PATH_SELECTION_CANCELED",
                 data,
-                "已取消系统文件选择。",
+                AndroidLocalization.text("已取消系统文件选择。", "System file selection canceled."),
                 true,
             )
         }
@@ -58,18 +59,33 @@ object AndroidPathSelectionResults {
             AndroidPathSelection.isConfigArchiveImportMode(normalizedMode) -> {
                 data.put("content_base64", AndroidPrivateFiles.readUriBase64(context, uri))
                 data.put("path", displayName.ifEmpty { uri.toString() })
-                AndroidPluginCommands.command("PATH_SELECTED", data, "已读取配置压缩包。", true)
+                AndroidPluginCommands.command(
+                    "PATH_SELECTED",
+                    data,
+                    AndroidLocalization.text("已读取配置压缩包。", "Config archive loaded."),
+                    true,
+                )
             }
             AndroidPathSelection.isConfigImportMode(normalizedMode) -> {
                 data.put("content", AndroidPrivateFiles.readUriText(context, uri))
                 data.put("path", displayName.ifEmpty { uri.toString() })
-                AndroidPluginCommands.command("PATH_SELECTED", data, "已读取配置文件。", true)
+                AndroidPluginCommands.command(
+                    "PATH_SELECTED",
+                    data,
+                    AndroidLocalization.text("已读取配置文件。", "Config file loaded."),
+                    true,
+                )
             }
             else -> {
                 val copied =
                     AndroidPrivateFiles.copyImportUriToPrivateFile(context, uri, displayName)
                 data.put("path", copied.absolutePath)
-                AndroidPluginCommands.command("PATH_SELECTED", data, "已选择输入源文件。", true)
+                AndroidPluginCommands.command(
+                    "PATH_SELECTED",
+                    data,
+                    AndroidLocalization.text("已选择输入源文件。", "Input source file selected."),
+                    true,
+                )
             }
         }
     }
@@ -79,9 +95,9 @@ object AndroidPathSelectionResults {
             AndroidPathSelection.isConfigExportMode(mode) ||
                 AndroidPathSelection.isConfigArchiveExportMode(mode)
         ) {
-            "已选择配置导出文件。"
+            AndroidLocalization.text("已选择配置导出文件。", "Config export file selected.")
         } else {
-            "已选择导出文件。"
+            AndroidLocalization.text("已选择导出文件。", "Export file selected.")
         }
     }
 
@@ -96,14 +112,23 @@ object AndroidPathSelectionResults {
             return AndroidPluginCommands.command(
                 "PATH_SELECTION_PERMISSION_DENIED",
                 data,
-                "未能获取系统导出目录的持久化读写权限，请重新选择本地下载或文档目录下的子目录。",
+                AndroidLocalization.text(
+                    "未能获取系统导出目录的持久化读写权限，请重新选择本地下载或文档目录下的子目录。",
+                    "Failed to obtain persistent read/write permission for the export directory." +
+                        "Please select a subdirectory under Downloads or Documents again.",
+                ),
                 false,
             )
         }
         releaseStaleTreeUriPermissions(context, uri)
         data.put("target_uri", uri.toString())
         data.put("path", displayName.ifEmpty { uri.toString() })
-        return AndroidPluginCommands.command("PATH_SELECTED", data, "已选择导出目录。", true)
+        return AndroidPluginCommands.command(
+            "PATH_SELECTED",
+            data,
+            AndroidLocalization.text("已选择导出目录。", "Export directory selected."),
+            true,
+        )
     }
 
     @SuppressLint("WrongConstant")

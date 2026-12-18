@@ -93,7 +93,7 @@ func (s *Service) Initialize(baseDir string) (resultJSON string) {
 	s.trace("init", map[string]any{"base_dir": baseDir, "config_path": s.configPath()})
 	return encodeCommand(appcore.NewCommandResult("MOBILE_INIT_OK", map[string]any{
 		"base_dir": baseDir, "config_path": s.configPath(),
-	}, i18n.Text("Android mobile API 已初始化。", "Android mobile API initialized."), true, nil, nil))
+	}, i18n.Text("移动端 API 已初始化。", "Mobile API initialized."), true, nil, nil))
 }
 
 func (s *Service) basePath() string {

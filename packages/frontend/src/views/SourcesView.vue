@@ -85,24 +85,16 @@ const props = defineProps<{
   taskStage: string;
 }>();
 
-const SOURCE_GROUP_EXPANDED_STORAGE_KEY = "cfst-source-group-expanded";
-
-function loadSourceGroupExpanded() {
-  try {
-    return window.localStorage.getItem(SOURCE_GROUP_EXPANDED_STORAGE_KEY) === "true";
-  } catch {
-    return false;
+// 输入源页每次进入都自动收起上次打开的输入组管理与设置面板；清理旧版持久化状态。
+const LEGACY_SOURCE_GROUP_EXPANDED_STORAGE_KEY = "cfst-source-group-expanded";
+try {
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(LEGACY_SOURCE_GROUP_EXPANDED_STORAGE_KEY);
   }
+} catch {
+  // Ignore storage failures so source editing remains available.
 }
-
-const sourceGroupExpanded = ref(loadSourceGroupExpanded());
-watch(sourceGroupExpanded, (expanded) => {
-  try {
-    window.localStorage.setItem(SOURCE_GROUP_EXPANDED_STORAGE_KEY, String(expanded));
-  } catch {
-    // Ignore storage failures so source editing remains available.
-  }
-});
+const sourceGroupExpanded = ref(false);
 const sourceGroupSummary = computed(() => {
   const mode = props.groupIpMode === "mcis" ? L("MICS 抽样", "MCIS Sampling") : props.groupIpMode ? L("逐个检查", "Check One by One") : L("模式待统一", "Mode Unaligned");
   const filter = props.groupColoFilter.trim();

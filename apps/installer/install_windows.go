@@ -47,7 +47,7 @@ type Options struct {
 type Progress func(percent int, line string) error
 
 // ErrCancelled 表示用户在中途取消。
-var ErrCancelled = errors.New("已取消")
+var ErrCancelled = errors.New(it("已取消", "Canceled"))
 
 func defaultInstallDir() string {
 	base := os.Getenv("ProgramFiles")
@@ -73,11 +73,11 @@ func Install(payload []byte, self string, opts Options, emit Progress) (retErr e
 	}
 	uninstaller, err := os.ReadFile(self)
 	if err != nil {
-		return fmt.Errorf("读取卸载程序失败：%w", err)
+		return fmt.Errorf(it("读取卸载程序失败：%w", "Failed to read the uninstaller: %w"), err)
 	}
 	programs, err := windowsStartMenuDir()
 	if err != nil {
-		return fmt.Errorf("定位开始菜单失败：%w", err)
+		return fmt.Errorf(it("定位开始菜单失败：%w", "Failed to locate the Start Menu: %w"), err)
 	}
 	target := filepath.Join(dir, appExeName)
 	// 正在运行的主程序会锁定 exe，覆盖前必须先让用户关闭它；
@@ -90,7 +90,7 @@ func Install(payload []byte, self string, opts Options, emit Progress) (retErr e
 	if opts.DesktopShortcut {
 		desktop, err := windowsDesktopDir()
 		if err != nil {
-			return fmt.Errorf("定位桌面失败：%w", err)
+			return fmt.Errorf(it("定位桌面失败：%w", "Failed to locate the Desktop: %w"), err)
 		}
 		paths = append(paths, filepath.Join(desktop, appName+".lnk"))
 	}
@@ -103,7 +103,7 @@ func Install(payload []byte, self string, opts Options, emit Progress) (retErr e
 	}
 	for _, state := range states {
 		if state.SymlinkTarget != "" {
-			return fmt.Errorf("拒绝替换符号链接安装文件：%s", state.Path)
+			return errors.New(itf("拒绝替换符号链接安装文件：%s", "Refusing to replace symlinked install file: %s", state.Path))
 		}
 	}
 	_, dirErr := os.Stat(dir)
@@ -120,72 +120,72 @@ func Install(payload []byte, self string, opts Options, emit Progress) (retErr e
 		}
 	}()
 	start := time.Now()
-	if err := emit(2, "正在准备安装目录："+dir); err != nil {
+	if err := emit(2, it("正在准备安装目录：", "Preparing install directory: ")+dir); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("创建安装目录失败：%w", err)
+		return fmt.Errorf(it("创建安装目录失败：%w", "Failed to create the install directory: %w"), err)
 	}
-	if err := emit(10, "正在解压 "+appExeName+" 到 "+dir+`\`); err != nil {
+	if err := emit(10, it("正在解压 ", "Extracting ")+appExeName+it(" 到 ", " to ")+dir+`\`); err != nil {
 		return err
 	}
 	if err := fileio.WriteFileAtomic(target, payload, 0o755); err != nil {
-		return fmt.Errorf("写入主程序失败：%w", err)
+		return fmt.Errorf(it("写入主程序失败：%w", "Failed to write the main program: %w"), err)
 	}
 	changed = append(changed, states[0])
-	if err := emit(55, "正在安装卸载程序"); err != nil {
+	if err := emit(55, it("正在安装卸载程序", "Installing the uninstaller")); err != nil {
 		return err
 	}
 	if err := fileio.WriteFileAtomic(paths[1], uninstaller, 0o755); err != nil {
-		return fmt.Errorf("安装卸载程序失败：%w", err)
+		return fmt.Errorf(it("安装卸载程序失败：%w", "Failed to install the uninstaller: %w"), err)
 	}
 	changed = append(changed, states[1])
-	if err := emit(62, "正在创建开始菜单快捷方式"); err != nil {
+	if err := emit(62, it("正在创建开始菜单快捷方式", "Creating the Start Menu shortcut")); err != nil {
 		return err
 	}
 	if legalErr != nil {
-		return fmt.Errorf("读取安装包许可证文件失败：%w", legalErr)
+		return fmt.Errorf(it("读取安装包许可证文件失败：%w", "Failed to read bundled license files: %w"), legalErr)
 	}
 	changed = append(changed, states[2])
 	if err := os.MkdirAll(programs, 0o755); err != nil {
 		return err
 	}
 	if err := createShortcut(paths[2], target, target); err != nil {
-		return fmt.Errorf("创建开始菜单快捷方式失败：%w", err)
+		return fmt.Errorf(it("创建开始菜单快捷方式失败：%w", "Failed to create the Start Menu shortcut: %w"), err)
 	}
 	if opts.DesktopShortcut {
-		if err := emit(70, "正在创建桌面快捷方式..."); err != nil {
+		if err := emit(70, it("正在创建桌面快捷方式...", "Creating the Desktop shortcut...")); err != nil {
 			return err
 		}
 		changed = append(changed, states[3])
 		if err := createShortcut(paths[3], target, target); err != nil {
-			return fmt.Errorf("创建桌面快捷方式失败：%w", err)
+			return fmt.Errorf(it("创建桌面快捷方式失败：%w", "Failed to create the Desktop shortcut: %w"), err)
 		}
 	}
-	if err := emit(75, "正在安装许可证文件"); err != nil {
+	if err := emit(75, it("正在安装许可证文件", "Installing license files")); err != nil {
 		return err
 	}
 
 	legalStateStart := len(states) - len(legalFiles)
 	for i, file := range legalFiles {
 		if err := fileio.WriteFileAtomic(paths[legalStateStart+i], file.data, 0o644); err != nil {
-			return fmt.Errorf("写入许可证文件 %s 失败：%w", file.name, err)
+			return fmt.Errorf(it("写入许可证文件 %s 失败：%w", "Failed to write license file %s: %w"), file.name, err)
 		}
 		changed = append(changed, states[legalStateStart+i])
 	}
-	if err := emit(82, "正在写入系统卸载信息..."); err != nil {
+	if err := emit(82, it("正在写入系统卸载信息...", "Writing system uninstall information...")); err != nil {
 		return err
 	}
 	if err := writeUninstallEntry(dir); err != nil {
-		return fmt.Errorf("写入卸载注册表项失败：%w", err)
+		return fmt.Errorf(it("写入卸载注册表项失败：%w", "Failed to write the uninstall registry key: %w"), err)
 	}
 	// Cancellation after the final commit must not undo an installed application.
 	committed = true
-	_ = emit(96, "正在收尾")
-	_ = emit(100, fmt.Sprintf("安装完成，用时 %.2f 秒", time.Since(start).Seconds()))
+	_ = emit(96, it("正在收尾", "Finishing up"))
+	_ = emit(100, itf("安装完成，用时 %.2f 秒", "Installation complete in %.2f seconds", time.Since(start).Seconds()))
 	if opts.Launch && !opts.Silent {
 		if err := launch(target); err != nil {
-			return fmt.Errorf("安装已完成，但启动应用失败：%w", err)
+			return fmt.Errorf(it("安装已完成，但启动应用失败：%w", "Installation completed, but failed to launch the application: %w"), err)
 		}
 	}
 	return nil
@@ -203,13 +203,13 @@ func Uninstall(dir, self string, emit Progress) error {
 	if pids, err := runningProcessIDs(filepath.Join(dir, appExeName)); err == nil && len(pids) > 0 {
 		return appRunningError(pids)
 	}
-	if err := emit(10, "正在移除应用文件"); err != nil {
+	if err := emit(10, it("正在移除应用文件", "Removing application files")); err != nil {
 		return err
 	}
 	if err := uninstallFiles(dir, self); err != nil {
 		return err
 	}
-	if err := emit(70, "正在移除系统卸载信息"); err != nil {
+	if err := emit(70, it("正在移除系统卸载信息", "Removing system uninstall information")); err != nil {
 		return err
 	}
 	if err := removeUninstallEntry(); err != nil {
@@ -223,21 +223,21 @@ func Uninstall(dir, self string, emit Progress) error {
 			_ = os.Remove(filepath.Join(path, appName+".lnk"))
 		}
 	}
-	return emit(100, "卸载完成")
+	return emit(100, it("卸载完成", "Uninstall complete"))
 }
 
 // uninstallFiles 不清空目录，保留用户文件及运行中的卸载器。
 func uninstallFiles(dir, self string) error {
 	target := filepath.Join(dir, appExeName)
 	if strings.EqualFold(target, self) {
-		return errors.New("拒绝删除正在运行的应用")
+		return errors.New(it("拒绝删除正在运行的应用", "Refusing to delete the running application"))
 	}
 	if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("删除 %s 失败：%w", appExeName, err)
+		return fmt.Errorf(it("删除 %s 失败：%w", "Failed to delete %s: %w"), appExeName, err)
 	}
 	for _, name := range installerLegalFileNames {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("删除 %s 失败：%w", name, err)
+			return fmt.Errorf(it("删除 %s 失败：%w", "Failed to delete %s: %w"), name, err)
 		}
 	}
 	return nil
@@ -245,7 +245,7 @@ func uninstallFiles(dir, self string) error {
 
 func removeUninstallEntry() error {
 	if err := registry.DeleteKey(registry.LOCAL_MACHINE, uninstKey); err != nil && !errors.Is(err, registry.ErrNotExist) {
-		return fmt.Errorf("删除卸载注册表项失败：%w", err)
+		return fmt.Errorf(it("删除卸载注册表项失败：%w", "Failed to delete the uninstall registry key: %w"), err)
 	}
 	return nil
 }

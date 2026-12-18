@@ -86,9 +86,13 @@ object AndroidPayloads {
     @JvmStatic
     fun formatProbeSpeedContent(payload: JSONObject?): String {
         if (payload == null) {
-            return "正在采集测速样本。"
+            return AndroidLocalization.text("正在采集测速样本。", "Collecting speed test samples.")
         }
-        val ip = firstNonEmpty(payload.optString("ip", ""), "当前 IP")
+        val ip =
+            firstNonEmpty(
+                payload.optString("ip", ""),
+                AndroidLocalization.text("当前 IP", "Current IP"),
+            )
         val currentReady = optionalBoolean(payload, "current_ready", "currentReady")
         val averageReady = optionalBoolean(payload, "average_ready", "averageReady")
         val current =
@@ -108,9 +112,15 @@ object AndroidPayloads {
                 "-"
             }
         if (currentReady != true && averageReady != true) {
-            return "$ip 正在测速中。"
+            return AndroidLocalization.text("$ip 正在测速中。", "$ip is being speed tested.")
         }
-        return String.format(java.util.Locale.ROOT, "%s 当前 %s，均速 %s。", ip, currentText, averageText)
+        return AndroidLocalization.textf(
+            "%s 当前 %s，均速 %s。",
+            "%s current %s, average %s.",
+            ip,
+            currentText,
+            averageText,
+        )
     }
 
     @JvmStatic

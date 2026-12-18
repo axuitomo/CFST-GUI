@@ -35,13 +35,18 @@ object AndroidPrivateFiles {
     fun copyImportUriToPrivateFile(context: Context, uri: Uri, displayName: String?): File {
         val dir = File(context.filesDir, "imports")
         if (!dir.exists() && !dir.mkdirs()) {
-            throw IllegalStateException("创建导入目录失败：" + dir.absolutePath)
+            error(
+                AndroidLocalization.text("创建导入目录失败：", "Failed to create import directory: ") +
+                    dir.absolutePath,
+            )
         }
         val name = sanitizeFileName(displayName).ifEmpty { "source.txt" }
         val target = File(dir, System.currentTimeMillis().toString() + "-" + name)
         context.contentResolver.openInputStream(uri).use { input ->
             if (input == null) {
-                throw IllegalStateException("无法读取选择的文件。")
+                error(
+                    AndroidLocalization.text("无法读取选择的文件。", "Unable to read the selected file."),
+                )
             }
             FileOutputStream(target).use { output -> copy(input, output) }
         }
@@ -52,7 +57,12 @@ object AndroidPrivateFiles {
     fun readUriText(context: Context, uri: Uri): String {
         context.contentResolver.openInputStream(uri).use { input ->
             if (input == null) {
-                throw IllegalStateException("无法读取选择的配置文件。")
+                error(
+                    AndroidLocalization.text(
+                        "无法读取选择的配置文件。",
+                        "Unable to read the selected config file.",
+                    ),
+                )
             }
             ByteArrayOutputStream().use { output ->
                 copy(input, output)
@@ -65,7 +75,12 @@ object AndroidPrivateFiles {
     fun readUriBase64(context: Context, uri: Uri): String {
         context.contentResolver.openInputStream(uri).use { input ->
             if (input == null) {
-                throw IllegalStateException("无法读取选择的配置文件。")
+                error(
+                    AndroidLocalization.text(
+                        "无法读取选择的配置文件。",
+                        "Unable to read the selected config file.",
+                    ),
+                )
             }
             ByteArrayOutputStream().use { output ->
                 copy(input, output)

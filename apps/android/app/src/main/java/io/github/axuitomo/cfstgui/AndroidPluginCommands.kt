@@ -98,7 +98,10 @@ object AndroidPluginCommands {
             appendWarning(
                 command,
                 command.optJSONObject("data"),
-                "Android 储存状态附加失败：" + error.message,
+                AndroidLocalization.text(
+                    "Android 储存状态附加失败：",
+                    "Failed to attach Android storage state: ",
+                ) + error.message,
             )
         }
         return command.toString()

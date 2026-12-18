@@ -104,7 +104,7 @@ object AndroidUpdateDownloads {
     }
 
     @JvmStatic
-    @Suppress("MagicNumber") // HTTP status codes are protocol values.
+    @Suppress("MagicNumber", "LongMethod") // HTTP status codes are protocol values.
     fun readURL(
         rawURL: String?,
         appVersion: String?,
@@ -119,8 +119,18 @@ object AndroidUpdateDownloads {
         try {
             repeat(6) {
                 throwIfInterrupted()
-                check(System.nanoTime() < deadline) { "更新元数据读取超时。" }
-                check(isOfficialMetadataURL(address.toString())) { "更新元数据必须来自 GitHub 官方 HTTPS 地址。" }
+                check(System.nanoTime() < deadline) {
+                    AndroidLocalization.text(
+                        "更新元数据读取超时。",
+                        "Timed out while reading update metadata.",
+                    )
+                }
+                check(isOfficialMetadataURL(address.toString())) {
+                    AndroidLocalization.text(
+                        "更新元数据必须来自 GitHub 官方 HTTPS 地址。",
+                        "Update metadata must come from an official GitHub HTTPS URL.",
+                    )
+                }
                 val connection = openConnection(address.toURL())
                 val timeoutTask =
                     timeoutExecutor.schedule(
@@ -140,20 +150,41 @@ object AndroidUpdateDownloads {
                     val status = connection.responseCode
                     if (status in listOf(301, 302, 303, 307, 308)) {
                         val location =
-                            connection.getHeaderField("Location") ?: error("更新元数据重定向缺少 Location。")
+                            connection.getHeaderField("Location")
+                                ?: error(
+                                    AndroidLocalization.text(
+                                        "更新元数据重定向缺少 Location。",
+                                        "Update metadata redirect is missing a Location header.",
+                                    ),
+                                )
                         address = address.resolve(location)
                         return@repeat
                     }
-                    check(status in 200..299) { "更新元数据读取失败：HTTP $status" }
+                    check(status in 200..299) {
+                        AndroidLocalization.text(
+                            "更新元数据读取失败：",
+                            "Failed to read update metadata: ",
+                        ) + "HTTP $status"
+                    }
                     return connection.inputStream.use { input ->
                         val output = ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         while (true) {
                             throwIfInterrupted()
                             val count = input.read(buffer)
-                            check(System.nanoTime() < deadline) { "更新元数据读取超时。" }
+                            check(System.nanoTime() < deadline) {
+                                AndroidLocalization.text(
+                                    "更新元数据读取超时。",
+                                    "Timed out while reading update metadata.",
+                                )
+                            }
                             if (count < 0) break
-                            check(output.size() + count <= maxMetadataBytes) { "更新元数据超过大小限制。" }
+                            check(output.size() + count <= maxMetadataBytes) {
+                                AndroidLocalization.text(
+                                    "更新元数据超过大小限制。",
+                                    "Update metadata exceeds the size limit.",
+                                )
+                            }
                             output.write(buffer, 0, count)
                         }
                         output.toString(StandardCharsets.UTF_8.name())
@@ -163,7 +194,12 @@ object AndroidUpdateDownloads {
                     connection.disconnect()
                 }
             }
-            error("更新元数据重定向次数过多。")
+            error(
+                AndroidLocalization.text(
+                    "更新元数据重定向次数过多。",
+                    "Too many update metadata redirects.",
+                ),
+            )
         } finally {
             timeoutExecutor.shutdownNow()
         }
@@ -300,7 +336,12 @@ object AndroidUpdateDownloads {
         val trustedSHA256 = AndroidUpdateIntegrity.requireSHA256(expectedSHA256)
         val candidates = githubDownloadCandidates(rawURL)
         if (candidates.isEmpty()) {
-            throw IllegalStateException("下载 APK 缺少有效地址。")
+            error(
+                AndroidLocalization.text(
+                    "下载 APK 缺少有效地址。",
+                    "Download URL for the APK is missing or invalid.",
+                ),
+            )
         }
         if (candidates.size == 1) {
             return downloadAndVerifyCandidate(
@@ -365,15 +406,23 @@ object AndroidUpdateDownloads {
             awaitDownloadTasks(executor)
         }
         if (interruptedError != null) {
-            throw IllegalStateException("下载 APK 已取消。", interruptedError)
+            throw IllegalStateException(
+                AndroidLocalization.text("下载 APK 已取消。", "APK download canceled."),
+                interruptedError,
+            )
         }
         if (winnerPackage != null) {
             return winnerPackage
         }
         throw if (errors.isEmpty()) {
-            IllegalStateException("下载 APK 失败。")
+            IllegalStateException(
+                AndroidLocalization.text("下载 APK 失败。", "APK download failed."),
+            )
         } else {
-            IllegalStateException("下载 APK 失败：" + joinErrorMessages(errors))
+            IllegalStateException(
+                AndroidLocalization.text("下载 APK 失败：", "APK download failed: ") +
+                    joinErrorMessages(errors),
+            )
         }
     }
 
@@ -389,7 +438,7 @@ object AndroidUpdateDownloads {
                 continue
             }
             if (builder.isNotEmpty()) {
-                builder.append("；")
+                builder.append(AndroidLocalization.text("；", "; "))
             }
             builder.append(message)
         }
@@ -499,7 +548,12 @@ object AndroidUpdateDownloads {
             if (winnerClaimed != null && !winnerClaimed.compareAndSet(false, true)) {
                 remover.remove(updatePackage)
                 updatePackage = null
-                throw CancellationException("另一个更新下载候选已胜出。")
+                throw CancellationException(
+                    AndroidLocalization.text(
+                        "另一个更新下载候选已胜出。",
+                        "Another update download candidate already won.",
+                    ),
+                )
             }
             return updatePackage
         } catch (error: Exception) {
@@ -545,7 +599,9 @@ object AndroidUpdateDownloads {
             throwIfDeadlineExpired(deadlineNanos)
             if (status !in 200..299) {
                 val text = connection.errorStream.useText()
-                throw IllegalStateException("HTTP $status：$text ($candidateURL)")
+                error(
+                    "HTTP $status" + AndroidLocalization.text("：", ": ") + "$text ($candidateURL)",
+                )
             }
             val totalBytes = connection.contentLengthLong
             connection.inputStream.use { input ->
@@ -559,7 +615,10 @@ object AndroidUpdateDownloads {
         } catch (error: Exception) {
             deleteFile(partFile)
             if (isDeadlineExpired(deadlineNanos)) {
-                throw IllegalStateException("下载 APK 超时。", error)
+                throw IllegalStateException(
+                    AndroidLocalization.text("下载 APK 超时。", "APK download timed out."),
+                    error,
+                )
             }
             throw error
         } finally {
@@ -645,7 +704,9 @@ object AndroidUpdateDownloads {
     private fun remainingDeadlineMillis(deadlineNanos: Long): Int {
         val remainingNanos = deadlineNanos - System.nanoTime()
         if (remainingNanos <= 0L) {
-            throw IllegalStateException("下载 APK 超时。")
+            error(
+                AndroidLocalization.text("下载 APK 超时。", "APK download timed out."),
+            )
         }
         val remainingMillis = TimeUnit.NANOSECONDS.toMillis(remainingNanos).coerceAtLeast(1L)
         return remainingMillis.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -655,7 +716,9 @@ object AndroidUpdateDownloads {
 
     private fun throwIfDeadlineExpired(deadlineNanos: Long) {
         if (isDeadlineExpired(deadlineNanos)) {
-            throw IllegalStateException("下载 APK 超时。")
+            error(
+                AndroidLocalization.text("下载 APK 超时。", "APK download timed out."),
+            )
         }
     }
 
@@ -703,7 +766,9 @@ object AndroidUpdateDownloads {
 
     private fun throwIfInterrupted() {
         if (Thread.currentThread().isInterrupted) {
-            throw InterruptedException("更新请求已取消。")
+            throw InterruptedException(
+                AndroidLocalization.text("更新请求已取消。", "Update request canceled."),
+            )
         }
     }
 }

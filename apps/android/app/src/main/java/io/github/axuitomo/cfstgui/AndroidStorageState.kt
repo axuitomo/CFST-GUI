@@ -88,7 +88,13 @@ object AndroidStorageState {
             // A corrupt bootstrap must not prevent the app from using its private default storage.
             val bootstrap =
                 defaultStorageBootstrap(context)
-                    .put("last_sync_error", "读取储存引导文件失败，已回退到应用私有目录：${error.message ?: "格式错误"}")
+                    .put(
+                        "last_sync_error",
+                        AndroidLocalization.text(
+                            "读取储存引导文件失败，已回退到应用私有目录：",
+                            "Failed to read the storage bootstrap file; falling back to the app-private directory: ",
+                        ) + (error.message ?: AndroidLocalization.text("格式错误", "invalid format")),
+                    )
             writeStorageBootstrap(context, bootstrap)
             bootstrap
         }
@@ -219,7 +225,13 @@ object AndroidStorageState {
         health.put("writable", runtimeDir.canWrite())
         val migrationError = bootstrap.optString(LEGACY_MIRROR_MIGRATION_ERROR, "").trim()
         if (migrationError.isNotEmpty()) {
-            health.put("message", "旧 Android SAF mirror 迁移失败：$migrationError")
+            health.put(
+                "message",
+                AndroidLocalization.text(
+                    "旧 Android SAF mirror 迁移失败：$migrationError",
+                    "Legacy Android SAF mirror migration failed: $migrationError",
+                ),
+            )
         }
 
         val status = JSObject()
@@ -298,7 +310,10 @@ object AndroidStorageState {
     @JvmStatic
     fun ensureDirectory(dir: File) {
         if (!dir.exists() && !dir.mkdirs()) {
-            throw IllegalStateException("创建目录失败：" + dir.absolutePath)
+            error(
+                AndroidLocalization.text("创建目录失败：", "Failed to create directory: ") +
+                    dir.absolutePath,
+            )
         }
     }
 
@@ -306,9 +321,15 @@ object AndroidStorageState {
 
     private fun healthMessage(runtimeDir: File): String {
         if (!runtimeDir.exists()) {
-            return "应用私有数据目录尚未创建。"
+            return AndroidLocalization.text(
+                "应用私有数据目录尚未创建。",
+                "The app-private data directory has not been created yet.",
+            )
         }
-        return "应用私有数据目录可用。"
+        return AndroidLocalization.text(
+            "应用私有数据目录可用。",
+            "The app-private data directory is available.",
+        )
     }
 
     private fun JSONObject.putLegacyMigration(source: JSONObject): JSONObject {

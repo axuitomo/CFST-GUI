@@ -31,6 +31,8 @@ export interface DesktopPlatformCapabilities {
 export interface NativePlatformCapabilities {
   invokeCommand<T = unknown>(method: string, args: unknown[] | null, code: string, unsupportedMessage: string): Promise<CommandResult<T | null>>;
   setBackIntercept?(enabled: boolean): Promise<void>;
+  setIdleTimerDisabled?(enabled: boolean): Promise<void>;
+  setLanguage?(locale: string): Promise<void>;
   setSurfaceTheme(dark: boolean, followSystem?: boolean): Promise<void>;
   showNotification(title: string, body: string): Promise<CommandResult<unknown>>;
 }

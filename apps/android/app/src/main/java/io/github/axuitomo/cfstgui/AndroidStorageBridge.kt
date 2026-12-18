@@ -38,7 +38,12 @@ object AndroidStorageBridge {
         }
         val tree = DocumentFile.fromTreeUri(context, treeUri)
         if (tree == null || !tree.isDirectory || !tree.canWrite()) {
-            throw IllegalStateException("Android SAF 导出目录不可写，请重新选择导出目录。")
+            error(
+                AndroidLocalization.text(
+                    "Android SAF 导出目录不可写，请重新选择导出目录。",
+                    "The Android SAF export directory is not writable. Please select the export directory again.",
+                ),
+            )
         }
     }
 
@@ -53,11 +58,16 @@ object AndroidStorageBridge {
             }
             val source = File(outputFile)
             if (!source.exists()) {
-                markAndroidExportFailed(data, exportURI, outputFile, "Android 导出文件不存在，无法写入系统选择的目标。")
+                val missingMessage =
+                    AndroidLocalization.text(
+                        "Android 导出文件不存在，无法写入系统选择的目标。",
+                        "The Android export file does not exist, so it could not be written to the selected target.",
+                    )
+                markAndroidExportFailed(data, exportURI, outputFile, missingMessage)
                 appendWarning(
                     command,
                     data,
-                    data.optString("android_export_error", "Android 导出文件不存在，无法写入系统选择的目标。"),
+                    data.optString("android_export_error", missingMessage),
                 )
                 return command.toString()
             }
@@ -92,11 +102,17 @@ object AndroidStorageBridge {
         allowOneShotDocumentURI: Boolean,
     ): String {
         val normalizedTargetURI = targetURI?.trim().orEmpty()
-        if (normalizedTargetURI.isEmpty()) {
-            throw IllegalArgumentException("缺少 Android SAF 导出目标。")
+        require(normalizedTargetURI.isNotEmpty()) {
+            AndroidLocalization.text(
+                "缺少 Android SAF 导出目标。",
+                "Missing Android SAF export target.",
+            )
         }
-        if (content == null) {
-            throw IllegalArgumentException("Android SAF 导出内容为空。")
+        requireNotNull(content) {
+            AndroidLocalization.text(
+                "Android SAF 导出内容为空。",
+                "Android SAF export content is empty.",
+            )
         }
         if (isTreeURIString(normalizedTargetURI)) {
             val writtenURI =
@@ -114,7 +130,12 @@ object AndroidStorageBridge {
         }
         context.contentResolver.openOutputStream(documentUri, "wt").use { output ->
             if (output == null) {
-                throw IllegalStateException("Android SAF 导出目标无法写入。")
+                error(
+                    AndroidLocalization.text(
+                        "Android SAF 导出目标无法写入。",
+                        "Unable to write to the Android SAF export target.",
+                    ),
+                )
             }
             output.write(content)
         }
@@ -130,12 +151,22 @@ object AndroidStorageBridge {
     @JvmStatic
     fun persistentExportTargetError(targetURI: String?): String {
         if (targetURI == null || targetURI.trim().isEmpty()) {
-            return "缺少 Android SAF 导出目录，请重新选择导出目录。"
+            return AndroidLocalization.text(
+                "缺少 Android SAF 导出目录，请重新选择导出目录。",
+                "Missing Android SAF export directory. Please select the export directory again.",
+            )
         }
         if (isTreeURIString(targetURI)) {
-            return "Android 未持有所选导出目录的持久化权限，请重新选择导出目录。"
+            return AndroidLocalization.text(
+                "Android 未持有所选导出目录的持久化权限，请重新选择导出目录。",
+                "Android does not hold persistent permission for the selected export directory." +
+                    "Please select the export directory again.",
+            )
         }
-        return "Android 导出目标不是 SAF 目录，请重新选择导出目录。"
+        return AndroidLocalization.text(
+            "Android 导出目标不是 SAF 目录，请重新选择导出目录。",
+            "The Android export target is not a SAF directory. Please select the export directory again.",
+        )
     }
 
     private fun hasPersistedUriPermission(context: Context, uri: Uri?): Boolean {
@@ -155,11 +186,19 @@ object AndroidStorageBridge {
         allowOneShotDocumentURI: Boolean,
     ): String {
         if (source == null || !source.exists()) {
-            throw IllegalStateException("Android 导出文件不存在，无法写入系统选择的目标。")
+            error(
+                AndroidLocalization.text(
+                    "Android 导出文件不存在，无法写入系统选择的目标。",
+                    "The Android export file does not exist, so it could not be written to the selected target.",
+                ),
+            )
         }
         val normalizedTargetURI = targetURI?.trim().orEmpty()
-        if (normalizedTargetURI.isEmpty()) {
-            throw IllegalArgumentException("缺少 Android SAF 导出目录，请重新选择导出目录。")
+        require(normalizedTargetURI.isNotEmpty()) {
+            AndroidLocalization.text(
+                "缺少 Android SAF 导出目录，请重新选择导出目录。",
+                "Missing Android SAF export directory. Please select the export directory again.",
+            )
         }
         if (isTreeURIString(normalizedTargetURI)) {
             return writeFileToTree(context, normalizedTargetURI.toUri(), source).toString()
@@ -171,7 +210,12 @@ object AndroidStorageBridge {
         FileInputStream(source).use { input ->
             context.contentResolver.openOutputStream(documentUri, "wt").use { output ->
                 if (output == null) {
-                    throw IllegalStateException("Android SAF 导出目标无法写入。")
+                    error(
+                        AndroidLocalization.text(
+                            "Android SAF 导出目标无法写入。",
+                            "Unable to write to the Android SAF export target.",
+                        ),
+                    )
                 }
                 copy(input, output)
             }
@@ -186,7 +230,12 @@ object AndroidStorageBridge {
         FileInputStream(source).use { input ->
             context.contentResolver.openOutputStream(target.uri, "wt").use { output ->
                 if (output == null) {
-                    throw IllegalStateException("Android SAF 导出目录中的目标文件无法写入。")
+                    error(
+                        AndroidLocalization.text(
+                            "Android SAF 导出目录中的目标文件无法写入。",
+                            "Unable to write the target file in the Android SAF export directory.",
+                        ),
+                    )
                 }
                 copy(input, output)
             }
@@ -204,7 +253,12 @@ object AndroidStorageBridge {
         val target = ensureWritableTreeFile(context, treeUri, targetFileName)
         context.contentResolver.openOutputStream(target.uri, "wt").use { output ->
             if (output == null) {
-                throw IllegalStateException("Android SAF 导出目录中的目标文件无法写入。")
+                error(
+                    AndroidLocalization.text(
+                        "Android SAF 导出目录中的目标文件无法写入。",
+                        "Unable to write the target file in the Android SAF export directory.",
+                    ),
+                )
             }
             output.write(content)
         }
@@ -221,7 +275,12 @@ object AndroidStorageBridge {
         }
         val tree = openStorageTree(context, treeUri)
         if (!tree.canWrite()) {
-            throw IllegalStateException("Android SAF 导出目录不可写，请重新选择导出目录。")
+            error(
+                AndroidLocalization.text(
+                    "Android SAF 导出目录不可写，请重新选择导出目录。",
+                    "The Android SAF export directory is not writable. Please select the export directory again.",
+                ),
+            )
         }
         return ensureTreeFile(tree, fileName)
     }
@@ -229,7 +288,12 @@ object AndroidStorageBridge {
     private fun openStorageTree(context: Context, treeUri: Uri?): DocumentFile {
         val tree = DocumentFile.fromTreeUri(context, treeUri ?: Uri.EMPTY)
         if (tree == null || !tree.isDirectory) {
-            throw IllegalStateException("无法访问选择的导出目录。")
+            error(
+                AndroidLocalization.text(
+                    "无法访问选择的导出目录。",
+                    "Unable to access the selected export directory.",
+                ),
+            )
         }
         return tree
     }
@@ -244,7 +308,9 @@ object AndroidStorageBridge {
         }
         val created = parent.createFile(mimeTypeForName(name), name)
         if (created == null) {
-            throw IllegalStateException("无法创建文件：$name")
+            error(
+                AndroidLocalization.text("无法创建文件：$name", "Failed to create file: $name"),
+            )
         }
         return created
     }
@@ -284,12 +350,18 @@ object AndroidStorageBridge {
     private fun androidExportFailureMessage(error: Exception?): String {
         var message = error?.message.orEmpty()
         if (message.trim().isEmpty()) {
-            message = "未知错误"
+            message = AndroidLocalization.text("未知错误", "Unknown error")
         }
-        if (message.contains("请重新选择导出目录")) {
+        if (
+            message.contains("请重新选择导出目录") ||
+                message.contains("select the export directory again", ignoreCase = true)
+        ) {
             return message
         }
-        return "Android 导出到系统文件失败：$message"
+        return AndroidLocalization.text(
+            "Android 导出到系统文件失败：",
+            "Failed to export to the Android system file: ",
+        ) + message
     }
 
     @Throws(Exception::class)

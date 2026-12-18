@@ -83,6 +83,20 @@ export const nativeAdapter: PlatformAdapter = {
       }
     },
 
+    async setIdleTimerDisabled(enabled: boolean) {
+      await ensureNativeBridge();
+      if (typeof cfstNative.SetIdleTimerDisabled === "function") {
+        await cfstNative.SetIdleTimerDisabled({ enabled });
+      }
+    },
+
+    async setLanguage(locale: string) {
+      await ensureNativeBridge();
+      if (typeof cfstNative.SetLanguage === "function") {
+        await cfstNative.SetLanguage({ locale });
+      }
+    },
+
     async setSurfaceTheme(dark: boolean, followSystem?: boolean) {
       await ensureNativeBridge();
       if (typeof cfstNative.SetSurfaceTheme === "function") {

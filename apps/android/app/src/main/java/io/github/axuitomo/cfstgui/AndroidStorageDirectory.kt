@@ -25,7 +25,11 @@ object AndroidStorageDirectory {
         return AndroidPluginCommands.command(
             "STORAGE_SET_DEPRECATED",
             data,
-            "当前版本不再支持自定义储存目录，Android 固定使用应用私有目录。",
+            AndroidLocalization.text(
+                "当前版本不再支持自定义储存目录，Android 固定使用应用私有目录。",
+                "Custom storage directories are no longer supported in this version; Android" +
+                    "always uses the app-private directory.",
+            ),
             true,
         )
     }

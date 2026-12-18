@@ -114,6 +114,8 @@ export {
   openNotificationSettings,
   requestNotificationPermission,
   setAndroidBackIntercept,
+  setNativeIdleTimerDisabled,
+  setNativeLanguage,
   setNativeSurfaceTheme,
   setKeepAliveEnabled,
   showAndroidNotification,

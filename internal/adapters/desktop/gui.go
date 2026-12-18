@@ -184,6 +184,8 @@ func runGUI() {
 		MinHeight:  640,
 		StartState: application.WindowStateMaximised,
 		URL:        "/",
+		// 显式设置窗口底色，避免 Windows WebView2 在首帧渲染前显示默认黑色/透明背景。
+		BackgroundColour: application.NewRGB(248, 250, 252),
 	})
 	desktopWindow = window
 	wailsruntime.SetApplication(wailsApp, window)

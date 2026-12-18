@@ -11,7 +11,9 @@ class AndroidDirectoryOpenIntents private constructor() {
         @JvmField val ACTION_OPEN_DOCUMENT_TREE: String = Intent.ACTION_OPEN_DOCUMENT_TREE
         @JvmField val ACTION_VIEW: String = Intent.ACTION_VIEW
         @JvmField val ACTION_CHOOSER: String = Intent.ACTION_CHOOSER
-        @JvmField val CHOOSER_TITLE: String = "打开储存目录"
+        val CHOOSER_TITLE: String
+            get() = AndroidLocalization.text("打开储存目录", "Open storage directory")
+
         @JvmField val EXTRA_INITIAL_URI: String = DocumentsContract.EXTRA_INITIAL_URI
         @JvmField val EXTRA_INTENT: String = Intent.EXTRA_INTENT
         @JvmField val MIME_TYPE_DIRECTORY: String = DocumentsContract.Document.MIME_TYPE_DIR

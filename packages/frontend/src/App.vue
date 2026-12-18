@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch }
 
 import { applyProbeEventFrom, type ProbeEventApplyDeps } from "./lib/probe/eventApply";
 import { createPartialCancelPushHandler } from "./lib/probe/partialCancelPrompt";
-import { setAndroidBackIntercept, showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
+import { setAndroidBackIntercept, setNativeIdleTimerDisabled, setNativeLanguage, showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
 import { requestChoice, requestConfirm, requestPrompt } from "./composables/useAppDialog";
 import { asString } from "./lib/app/valueCoerce";
 
@@ -15,7 +15,7 @@ import { useActivityFeed } from "./composables/useActivityFeed";
 import { useToasts } from "./composables/useToasts";
 import { useTheme } from "./composables/useTheme";
 import { useNavigation } from "./composables/useNavigation";
-import { applyLanguagePreference, L } from "./lib/i18n";
+import { applyLanguagePreference, currentLocale, L } from "./lib/i18n";
 import { useViewport, viewportPresets } from "./composables/useViewport";
 import { useAndroidSelectPicker } from "./composables/useAndroidSelectPicker";
 import { androidBackLayerVersion, canInterceptAndroidBack as canInterceptAndroidBackState, dispatchAndroidBack, installAndroidBackBridge } from "./composables/useAndroidBackHandler";
@@ -85,6 +85,7 @@ const { appendLog, clearDownloadSpeedTraceEntries, clearProcessTrace, commandDia
   configPath,
   status: () => status,
   isAndroidApp: () => isAndroidApp.value,
+  isIOSApp: () => isIOSApp.value,
 });
 
 const showToken = ref(false);
@@ -630,6 +631,14 @@ watch(
 );
 
 watch(
+  currentLocale,
+  (locale) => {
+    void setNativeLanguage(locale);
+  },
+  { immediate: true },
+);
+
+watch(
   () => [settings.themeMode, settings.themeLightStart, settings.themeDarkStart, settings.utcOffsetMinutes],
   () => {
     applyThemeMode();
@@ -703,11 +712,25 @@ watch(
   { immediate: true },
 );
 
+watch(
+  [() => task.active, isAndroidApp, isIOSApp],
+  ([active, android, ios]) => {
+    if (!android && !ios) {
+      return;
+    }
+    void setNativeIdleTimerDisabled(active);
+  },
+  { immediate: true },
+);
+
 onBeforeUnmount(() => {
   setWebUITokenPromptHandler(null);
   uninstallDesktopSelectTracking();
   uninstallAndroidBackBridge?.();
   uninstallAndroidBackBridge = null;
+  if (isAndroidApp.value || isIOSApp.value) {
+    void setNativeIdleTimerDisabled(false);
+  }
 });
 
 watch(

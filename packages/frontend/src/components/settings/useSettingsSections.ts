@@ -1,10 +1,10 @@
-import { ref, watch } from "vue";
+import { ref } from "vue";
 import type { SettingsSectionKey } from "./types";
 
-const EXPANDED_SECTIONS_STORAGE_KEY = "cfst.settings.expandedSections.v1";
+const LEGACY_EXPANDED_SECTIONS_STORAGE_KEY = "cfst.settings.expandedSections.v1";
 
-function loadExpandedSections(): Record<SettingsSectionKey, boolean> {
-  const sections: Record<SettingsSectionKey, boolean> = {
+function createCollapsedSections(): Record<SettingsSectionKey, boolean> {
+  return {
     about: false,
     appearance: false,
     backup: false,
@@ -27,20 +27,17 @@ function loadExpandedSections(): Record<SettingsSectionKey, boolean> {
     viewport: false,
     webhook: false,
   };
-  try {
-    const raw = window.localStorage.getItem(EXPANDED_SECTIONS_STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
-    if (parsed) {
-      for (const key of Object.keys(sections) as SettingsSectionKey[]) {
-        if (typeof parsed[key] === "boolean") {
-          sections[key] = parsed[key];
-        }
-      }
-    }
-  } catch {
-    // 存储不可用时从全收起开始，不影响设置页使用。
+}
+
+function clearLegacyExpandedSections() {
+  if (typeof window === "undefined") {
+    return;
   }
-  return sections;
+  try {
+    window.localStorage.removeItem(LEGACY_EXPANDED_SECTIONS_STORAGE_KEY);
+  } catch {
+    // 存储不可用时不影响设置页使用。
+  }
 }
 
 export interface SettingsSectionsOptions {
@@ -48,19 +45,9 @@ export interface SettingsSectionsOptions {
 }
 
 export function useSettingsSections(options: SettingsSectionsOptions = {}) {
-  // 展开状态跨导航保存：设置页每次进入都会重新挂载，否则用户刚展开的分区会被重置。
-  const expandedSections = ref<Record<SettingsSectionKey, boolean>>(loadExpandedSections());
-  watch(
-    expandedSections,
-    (value) => {
-      try {
-        window.localStorage.setItem(EXPANDED_SECTIONS_STORAGE_KEY, JSON.stringify(value));
-      } catch {
-        // Ignore storage failures so the settings page stays usable.
-      }
-    },
-    { deep: true },
-  );
+  // 展开状态不跨导航保存：设置页每次进入都自动收起上次打开的分区。
+  clearLegacyExpandedSections();
+  const expandedSections = ref<Record<SettingsSectionKey, boolean>>(createCollapsedSections());
 
   // 折叠的分区不构建表单内容：进入设置页只挂摘要，首次展开才创建，之后保持挂载。
   const mountedSections = ref(new Set<SettingsSectionKey>());

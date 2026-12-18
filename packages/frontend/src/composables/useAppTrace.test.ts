@@ -138,8 +138,8 @@ describe("useAppTrace", () => {
     expect(trace.formatAppTimestamp("not-a-time", { fallback: "-" })).toBe("not-a-time");
   });
 
-  it("passes progress refreshes through unless running on Android", () => {
-    const trace = useAppTrace(makeDeps({ isAndroidApp: () => false }));
+  it("passes progress refreshes through unless running on Android or iOS", () => {
+    const trace = useAppTrace(makeDeps({ isAndroidApp: () => false, isIOSApp: () => false }));
     expect(trace.shouldRefreshProgressUI("stage1", 10, 100)).toBe(true);
   });
 
@@ -147,6 +147,18 @@ describe("useAppTrace", () => {
     let now = 1000;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     const trace = useAppTrace(makeDeps({ isAndroidApp: () => true }));
+    expect(trace.shouldRefreshProgressUI("stage1", 10, 100)).toBe(true);
+    now += 50;
+    expect(trace.shouldRefreshProgressUI("stage1", 12, 100)).toBe(false);
+    now += 500;
+    expect(trace.shouldRefreshProgressUI("stage1", 50, 100)).toBe(true);
+    expect(trace.shouldRefreshProgressUI("stage2", 50, 100)).toBe(true);
+  });
+
+  it("throttles iOS progress refreshes within the same stage window", () => {
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const trace = useAppTrace(makeDeps({ isAndroidApp: () => false, isIOSApp: () => true }));
     expect(trace.shouldRefreshProgressUI("stage1", 10, 100)).toBe(true);
     now += 50;
     expect(trace.shouldRefreshProgressUI("stage1", 12, 100)).toBe(false);

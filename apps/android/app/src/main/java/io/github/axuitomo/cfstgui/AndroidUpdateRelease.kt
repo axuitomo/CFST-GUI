@@ -24,7 +24,12 @@ object AndroidUpdateRelease {
         }
         applyAndroidAsset(release, data, currentVersion)
         if (data.getString("download_url", "").orEmpty().trim().isEmpty()) {
-            throw IllegalStateException("Android 更新资产缺少下载地址。")
+            error(
+                AndroidLocalization.text(
+                    "Android 更新资产缺少下载地址。",
+                    "Android update asset is missing a download URL.",
+                ),
+            )
         }
         return data
     }
@@ -33,7 +38,12 @@ object AndroidUpdateRelease {
     fun checkForUpdatesPayload(currentVersion: String?, release: JSONObject): JSObject {
         val latestVersion =
             AndroidUpdateIntegrity.normalizeVersion(release.optString("tag_name", ""))
-        check(latestVersion.isNotEmpty()) { "GitHub Release 缺少版本号（tag_name）。" }
+        check(latestVersion.isNotEmpty()) {
+            AndroidLocalization.text(
+                "GitHub Release 缺少版本号（tag_name）。",
+                "GitHub Release is missing a version tag (tag_name).",
+            )
+        }
         val normalizedCurrentVersion = currentVersion?.trim().orEmpty().ifEmpty { "1.0" }
         val data = JSObject()
         data.put("current_version", normalizedCurrentVersion)
@@ -91,7 +101,12 @@ object AndroidUpdateRelease {
     ) {
         val assets =
             release.optJSONArray("assets")
-                ?: throw IllegalStateException("GitHub Release 缺少 assets。")
+                ?: error(
+                    AndroidLocalization.text(
+                        "GitHub Release 缺少 assets。",
+                        "GitHub Release is missing assets.",
+                    ),
+                )
         val manifestAsset =
             AndroidUpdateAssets.findReleaseAsset(assets, "cfst-gui-update-manifest.json")
         if (
@@ -112,12 +127,22 @@ object AndroidUpdateRelease {
         val apk =
             arm64
                 ?: AndroidUpdateAssets.findReleaseAsset(assets, "cfst-gui-android-release.apk")
-                ?: throw IllegalStateException("GitHub Release 缺少 Android APK 资产。")
+                ?: error(
+                    AndroidLocalization.text(
+                        "GitHub Release 缺少 Android APK 资产。",
+                        "GitHub Release is missing an Android APK asset.",
+                    ),
+                )
         data.put("asset_name", apk.optString("name", "cfst-gui-android-release.apk"))
         data.put("download_url", apk.optString("browser_download_url", ""))
         data.put("sha256", officialAssetSHA256(apk))
         if (data.getString("download_url", "").orEmpty().trim().isEmpty()) {
-            throw IllegalStateException("GitHub Release 的 Android APK 下载地址为空。")
+            error(
+                AndroidLocalization.text(
+                    "GitHub Release 的 Android APK 下载地址为空。",
+                    "GitHub Release Android APK download URL is empty.",
+                ),
+            )
         }
     }
 
@@ -163,7 +188,10 @@ object AndroidUpdateRelease {
     private fun officialAssetSHA256(asset: JSONObject?): String {
         val digest = asset?.optString("digest", "").orEmpty().trim()
         check(digest.startsWith("sha256:", ignoreCase = true)) {
-            "GitHub Release 缺少可信的 APK SHA256。"
+            AndroidLocalization.text(
+                "GitHub Release 缺少可信的 APK SHA256。",
+                "GitHub Release is missing a trusted APK SHA256.",
+            )
         }
         return AndroidUpdateIntegrity.requireSHA256(digest.substringAfter(':'))
     }

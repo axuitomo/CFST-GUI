@@ -120,7 +120,12 @@ object AndroidUpdateInstallFlow {
     ): JSObject {
         val info = payloadReader.updateInstallPayload(appVersion)
         if (info.getBoolean("update_available", false) != true) {
-            return AndroidPluginCommands.command("UPDATE_NOT_AVAILABLE", info, "当前已是最新版本。", true)
+            return AndroidPluginCommands.command(
+                "UPDATE_NOT_AVAILABLE",
+                info,
+                AndroidLocalization.text("当前已是最新版本。", "You are already on the latest version."),
+                true,
+            )
         }
 
         val assetName =
@@ -152,7 +157,12 @@ object AndroidUpdateInstallFlow {
                     permissionSettingsOpener.openSettings(context)
                     Triple(
                         "android_install_permission",
-                        "APK 已下载，请先允许“安装未知应用”权限，返回应用后将自动继续安装。",
+                        AndroidLocalization.text(
+                            "APK 已下载，请先允许“安装未知应用”权限，返回应用后将自动继续安装。",
+                            "The APK has been downloaded. Allow \"Install unknown apps\"" +
+                                "permission first; installation will continue automatically when you" +
+                                "return to the app.",
+                        ),
                         false,
                     )
                 }
@@ -164,7 +174,12 @@ object AndroidUpdateInstallFlow {
                     )
                     Triple(
                         "android_install_on_resume",
-                        "APK 已在后台下载完成，切回应用前台后将自动拉起安装确认。",
+                        AndroidLocalization.text(
+                            "APK 已在后台下载完成，切回应用前台后将自动拉起安装确认。",
+                            "The APK finished downloading in the background. The system" +
+                                "installation prompt will open automatically when you return to the" +
+                                "app.",
+                        ),
                         false,
                     )
                 }
@@ -173,7 +188,10 @@ object AndroidUpdateInstallFlow {
                     installer.startInstall(context, updatePackage.uri)
                     Triple(
                         "android_install_confirmation",
-                        "APK 已下载，请在系统安装确认中继续。",
+                        AndroidLocalization.text(
+                            "APK 已下载，请在系统安装确认中继续。",
+                            "The APK has been downloaded. Continue in the system installation prompt.",
+                        ),
                         true,
                     )
                 }

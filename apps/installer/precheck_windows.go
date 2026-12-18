@@ -11,15 +11,20 @@ import (
 const (
 	webview2GUID    = `{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
 	webview2URL     = "https://developer.microsoft.com/microsoft-edge/webview2/consumer/"
-	webview2Missing = "CFST-GUI 需要 Microsoft Edge WebView2 Runtime。\r\n\r\n" +
-		"当前系统未检测到该运行时。点「确定」打开微软下载页，装好运行时后重新运行本安装程序。"
-	mbOK              = 0x00000000
+	mbOK            = 0x00000000
 	mbIconExclamation = 0x00000030
 	mbIconError       = 0x00000010
 	mbIconQuestion    = 0x00000020
 	mbYesNo           = 0x00000004
 	idYes             = 6
 )
+
+func webview2Missing() string {
+	return it(
+		"CFST-GUI 需要 Microsoft Edge WebView2 Runtime。\r\n\r\n"+"当前系统未检测到该运行时。点「确定」打开微软下载页，装好运行时后重新运行本安装程序。",
+		"CFST-GUI requires the Microsoft Edge WebView2 Runtime.\r\n\r\n"+"The runtime was not found on this system. Click OK to open Microsoft's download page, install the runtime, then run this installer again.",
+	)
+}
 
 // webView2Installed 与原先 NSIS 的判断保持一致：
 // 依次查 HKLM、WOW6432Node、HKCU 的 EdgeUpdate 客户端项，pv 非空且非 0.0.0.0 即视为已安装。

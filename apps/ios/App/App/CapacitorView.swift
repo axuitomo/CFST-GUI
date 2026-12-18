@@ -55,20 +55,43 @@ public final class CfstSurfaceThemeStore: ObservableObject {
     }
 }
 
+// gomobile's Go runtime changes the process working directory to the app bundle
+// during startup. For an empty request path (the initial capacitor://localhost
+// load), Capacitor's stock router resolves URL(fileURLWithPath: "") against that
+// directory and treats the .app extension as a file extension, returning the
+// public directory instead of public/index.html. Normalize empty paths to "/".
+private struct CfstRouter: Router {
+    var basePath: String = ""
+
+    func route(for path: String) -> String {
+        let pathUrl = URL(fileURLWithPath: path.isEmpty ? "/" : path)
+        if pathUrl.pathExtension.isEmpty {
+            return basePath + "/index.html"
+        }
+        return basePath + path
+    }
+}
+
 public final class CfstBridgeViewController: CAPBridgeViewController {
     private var cfstPlugin: CfstPlugin?
     private var lastSystemDark: Bool?
     private var lastNativeSafeArea: NativeSafeAreaInsets?
+    private var webViewLoadingObservation: NSKeyValueObservation?
 
     override public var preferredStatusBarStyle: UIStatusBarStyle {
         let dark = CfstSurfaceThemeStore.shared.effectiveDark(traitStyle: traitCollection.userInterfaceStyle)
         return dark ? .lightContent : .darkContent
     }
 
+    override public func router() -> Router {
+        CfstRouter()
+    }
+
     override public func viewDidLoad() {
         super.viewDidLoad()
         configureWebViewScrollBehavior()
         applyCachedSurfaceAppearance()
+        observeWebViewLoading()
     }
 
     override public func viewDidAppear(_ animated: Bool) {
@@ -134,8 +157,22 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         setNeedsStatusBarAppearanceUpdate()
     }
 
+    private func observeWebViewLoading() {
+        guard webViewLoadingObservation == nil, let webView else { return }
+        webViewLoadingObservation = webView.observe(\.isLoading, options: [.new]) { [weak self] webView, _ in
+            guard !webView.isLoading else { return }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                // 新文档提交完成后清空缓存并重新注入，避免初始空文档上的写入结果吞掉真实页面的变量注入。
+                self.lastNativeSafeArea = nil
+                self.syncNativeSafeAreaVarsIfNeeded()
+            }
+        }
+    }
+
     private func syncNativeSafeAreaVarsIfNeeded() {
         guard let webView else { return }
+        guard !webView.isLoading, let currentURL = webView.url, currentURL.scheme != "about" else { return }
         let insets = view.safeAreaInsets
         let next = NativeSafeAreaInsets(
             top: max(0, Int(insets.top.rounded())),

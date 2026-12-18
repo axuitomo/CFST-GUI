@@ -82,18 +82,18 @@ func closeProcesses(pids []uint32) error {
 			if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
 				continue // 进程已经自行退出
 			}
-			errs = append(errs, fmt.Errorf("打开进程 %d 失败：%w", pid, err))
+			errs = append(errs, fmt.Errorf(it("打开进程 %d 失败：%w", "Failed to open process %d: %w"), pid, err))
 			continue
 		}
 		err = windows.TerminateProcess(handle, 1)
 		_ = windows.CloseHandle(handle)
 		if err != nil && !errors.Is(err, windows.ERROR_INVALID_PARAMETER) && !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
-			errs = append(errs, fmt.Errorf("结束进程 %d 失败：%w", pid, err))
+			errs = append(errs, fmt.Errorf(it("结束进程 %d 失败：%w", "Failed to terminate process %d: %w"), pid, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
 func appRunningError(pids []uint32) error {
-	return fmt.Errorf("检测到 CFST-GUI 正在运行（%d 个进程），请先退出应用后再继续", len(pids))
+	return fmt.Errorf(it("检测到 CFST-GUI 正在运行（%d 个进程），请先退出应用后再继续", "CFST-GUI is running (%d process(es)); exit the application before continuing"), len(pids))
 }

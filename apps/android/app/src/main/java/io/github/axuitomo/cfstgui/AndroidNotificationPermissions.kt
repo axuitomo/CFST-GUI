@@ -98,14 +98,25 @@ object AndroidNotificationPermissions {
             "message",
             if (supported) {
                 if (granted) {
-                    "通知权限已允许。"
+                    AndroidLocalization.text("通知权限已允许。", "Notification permission granted.")
                 } else if (openSettingsRecommended) {
-                    "系统可能已不再显示通知授权弹窗，请到应用通知设置中手动允许。"
+                    AndroidLocalization.text(
+                        "系统可能已不再显示通知授权弹窗，请到应用通知设置中手动允许。",
+                        "The system may no longer show the notification permission prompt. Allow" +
+                            "notifications manually in the app's notification settings.",
+                    )
                 } else {
-                    "Android 13+ 需要允许通知，前台服务和定时任务状态才会稳定显示。"
+                    AndroidLocalization.text(
+                        "Android 13+ 需要允许通知，前台服务和定时任务状态才会稳定显示。",
+                        "Android 13+ requires notification permission to reliably show foreground" +
+                            "service and scheduled task status.",
+                    )
                 }
             } else {
-                "当前 Android 版本无需运行时通知权限。"
+                AndroidLocalization.text(
+                    "当前 Android 版本无需运行时通知权限。",
+                    "This Android version does not require runtime notification permission.",
+                )
             },
         )
         return data
@@ -137,7 +148,12 @@ object AndroidNotificationPermissions {
                 return
             }
         }
-        throw IllegalStateException("系统无法打开通知权限设置。")
+        error(
+            AndroidLocalization.text(
+                "系统无法打开通知权限设置。",
+                "The system cannot open notification settings.",
+            ),
+        )
     }
 
     @JvmStatic

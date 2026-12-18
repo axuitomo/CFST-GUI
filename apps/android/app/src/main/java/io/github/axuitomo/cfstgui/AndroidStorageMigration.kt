@@ -50,7 +50,12 @@ object AndroidStorageMigration {
         }
         result.attempted = true
         if (!targetDir.exists() && !targetDir.mkdirs()) {
-            result.failed.add("创建应用私有目录失败：" + targetDir.absolutePath)
+            result.failed.add(
+                AndroidLocalization.text(
+                    "创建应用私有目录失败：",
+                    "Failed to create the app-private directory: ",
+                ) + targetDir.absolutePath,
+            )
             result.completed = false
             return result
         }
@@ -106,7 +111,7 @@ object AndroidStorageMigration {
                 continue
             }
             if (builder.isNotEmpty()) {
-                builder.append('；')
+                builder.append(AndroidLocalization.text("；", "; "))
             }
             builder.append(normalized)
         }
@@ -129,7 +134,12 @@ object AndroidStorageMigration {
                 return
             }
             if (!target.exists() && !target.mkdirs()) {
-                result.failed.add("$relativePath: 创建目录失败")
+                result.failed.add(
+                    AndroidLocalization.text(
+                        "$relativePath: 创建目录失败",
+                        "$relativePath: failed to create directory",
+                    ),
+                )
                 return
             }
             val children = source.listFiles()
@@ -154,7 +164,12 @@ object AndroidStorageMigration {
         }
         val parent = target.parentFile
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            result.failed.add("$relativePath: 创建父目录失败")
+            result.failed.add(
+                AndroidLocalization.text(
+                    "$relativePath: 创建父目录失败",
+                    "$relativePath: failed to create parent directory",
+                ),
+            )
             return
         }
         try {

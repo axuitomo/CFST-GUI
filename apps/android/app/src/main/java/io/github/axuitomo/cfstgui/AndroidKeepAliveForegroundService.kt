@@ -22,6 +22,7 @@ class AndroidKeepAliveForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        AndroidLocalization.initialize(this)
         ensureNotificationChannel()
         CfstRuntime.registerAuxiliaryListener(uploadNotificationListener)
     }
@@ -63,26 +64,42 @@ class AndroidKeepAliveForegroundService : Service() {
 
     private fun ensureNotificationChannel() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) {
+        if (manager == null) {
+            return
+        }
+        val existing = manager.getNotificationChannel(CHANNEL_ID)
+        if (existing != null) {
+            existing.setName(AndroidNotificationChannels.keepAliveName())
+            existing.setDescription(AndroidNotificationChannels.keepAliveDescription())
+            manager.createNotificationChannel(existing)
             return
         }
         val channel =
             NotificationChannel(
                 CHANNEL_ID,
-                "CFST 后台保活",
+                AndroidNotificationChannels.keepAliveName(),
                 NotificationManager.IMPORTANCE_LOW,
             )
-        channel.description = "保持 CFST Android 后台服务常驻，提高定时任务稳定性。"
+        channel.description = AndroidNotificationChannels.keepAliveDescription()
         manager.createNotificationChannel(channel)
     }
 
     private fun buildNotification(content: String): Notification {
         val openAppIntent = openAppIntent()
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("CFST 后台保活已开启")
+            .setContentTitle(
+                AndroidLocalization.text(
+                    "CFST 后台保活已开启",
+                    "CFST background keep-alive is on",
+                ),
+            )
             .setContentText(content)
             .setContentIntent(openAppIntent)
-            .addAction(android.R.drawable.ic_menu_view, "打开", openAppIntent)
+            .addAction(
+                android.R.drawable.ic_menu_view,
+                AndroidLocalization.text("打开", "Open"),
+                openAppIntent,
+            )
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOnlyAlertOnce(true)
             .setOngoing(true)

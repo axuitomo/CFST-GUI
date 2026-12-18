@@ -24,9 +24,10 @@ object AndroidOpenIntents {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        return Intent.createChooser(shareIntent, "打开文件").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
+        return Intent.createChooser(shareIntent, AndroidLocalization.text("打开文件", "Open file"))
+            .apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
     }
 
     @JvmStatic

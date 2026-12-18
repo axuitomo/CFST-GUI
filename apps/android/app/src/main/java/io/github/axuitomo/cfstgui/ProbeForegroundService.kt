@@ -11,9 +11,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import java.util.Locale
 import java.util.concurrent.Executor
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,6 +24,8 @@ class ProbeForegroundService : Service() {
     }
 
     @Volatile private var currentTaskId = ""
+
+    private var wakeLock: PowerManager.WakeLock? = null
 
     // 阶段汇总是「刚结束那一段」的结论，而下一条进度事件在毫秒内就会到达；只闪一下等于看不到，
     // 所以把它挂在后续进度/测速通知的第二行，直到下一个阶段汇总替换它；新任务启动时清空。
@@ -37,6 +39,7 @@ class ProbeForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        AndroidLocalization.initialize(this)
         ensureNotificationChannel()
         CfstRuntime.registerAuxiliaryListener(notificationListener)
     }
@@ -54,8 +57,15 @@ class ProbeForegroundService : Service() {
             executionGeneration += 1
         }
         if (wasActive) {
-            emitForegroundServiceInterrupted(activeTaskId, "Android 后台探测服务已被系统终止，任务未能继续。")
+            emitForegroundServiceInterrupted(
+                activeTaskId,
+                AndroidLocalization.text(
+                    "Android 后台探测服务已被系统终止，任务未能继续。",
+                    "The Android background probe service was terminated by the system; the task could not continue.",
+                ),
+            )
         }
+        releaseWakeLock()
         CfstRuntime.unregisterAuxiliaryListener(notificationListener)
         super.onDestroy()
     }
@@ -77,7 +87,14 @@ class ProbeForegroundService : Service() {
             executionGeneration += 1
         }
         if (wasActive) {
-            emitForegroundServiceInterrupted(activeTaskId, "Android 前台服务达到系统运行时长上限，任务已自动停止。")
+            emitForegroundServiceInterrupted(
+                activeTaskId,
+                AndroidLocalization.text(
+                    "Android 前台服务达到系统运行时长上限，任务已自动停止。",
+                    "The Android foreground service reached the system runtime limit; the task" +
+                        "was stopped automatically.",
+                ),
+            )
             serviceRuntime.executor().execute {
                 try {
                     serviceRuntime.invoke("probe.cancel", "{}")
@@ -86,6 +103,7 @@ class ProbeForegroundService : Service() {
                 }
             }
         }
+        releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
     }
@@ -181,23 +199,39 @@ class ProbeForegroundService : Service() {
                 startForegroundCompat()
                 foregroundRunning = true
             }
+            acquireWakeLock()
             true
         } catch (error: SecurityException) {
+            releaseWakeLock()
             val stopTargetId = releaseExecutionLocked(generation)
             handleForegroundPromotionFailure(
                 action,
                 taskIdForRun,
                 if (stopTargetId > 0) stopTargetId else startId,
-                "Android 前台服务启动失败，请检查应用通知/前台服务权限后重试。",
+                AndroidLocalization.text(
+                    "Android 前台服务启动失败，请检查应用通知/前台服务权限后重试。",
+                    "Failed to start the Android foreground service. Check" +
+                        "notification/foreground service permissions and try again.",
+                ),
                 error,
             )
             false
         } catch (error: IllegalStateException) {
+            releaseWakeLock()
             val message =
                 if (isForegroundStartNotAllowed(error)) {
-                    "Android 当前受后台限制，无法启动前台服务，请放行省电策略或切回前台重试。"
+                    AndroidLocalization.text(
+                        "Android 当前受后台限制，无法启动前台服务，请放行省电策略或切回前台重试。",
+                        "Android currently restricts starting a foreground service in the" +
+                            "background. Allow battery optimization settings or return to the" +
+                            "foreground and try again.",
+                    )
                 } else {
-                    "Android 前台服务状态异常，无法继续启动任务。"
+                    AndroidLocalization.text(
+                        "Android 前台服务状态异常，无法继续启动任务。",
+                        "The Android foreground service is in an unexpected state and cannot" +
+                            "continue starting the task.",
+                    )
                 }
             val stopTargetId = releaseExecutionLocked(generation)
             handleForegroundPromotionFailure(
@@ -208,6 +242,36 @@ class ProbeForegroundService : Service() {
                 error,
             )
             false
+        }
+    }
+
+    private fun acquireWakeLock() {
+        releaseWakeLock()
+        val manager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        try {
+            val lock =
+                manager.newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK,
+                    "$TAG:ProbeTask",
+                )
+            lock.setReferenceCounted(false)
+            lock.acquire(PROBE_WAKE_LOCK_TIMEOUT_MS)
+            wakeLock = lock
+        } catch (error: SecurityException) {
+            Log.w(TAG, "Unable to acquire probe wake lock.", error)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun releaseWakeLock() {
+        val lock = wakeLock ?: return
+        wakeLock = null
+        try {
+            if (lock.isHeld) {
+                lock.release()
+            }
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Unable to release probe wake lock.", error)
         }
     }
 
@@ -366,6 +430,7 @@ class ProbeForegroundService : Service() {
             val stopTargetId = if (latestStartId > 0) latestStartId else fallbackStartId
             executionActive = false
             foregroundRunning = false
+            releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(stopTargetId)
         }
@@ -405,7 +470,18 @@ class ProbeForegroundService : Service() {
                 )
             val written = status == "written"
             if (message.isEmpty()) {
-                message = if (written) "Android 系统导出文件已写入。" else "Android 系统导出文件失败。"
+                message =
+                    if (written) {
+                        AndroidLocalization.text(
+                            "Android 系统导出文件已写入。",
+                            "Android system export file written.",
+                        )
+                    } else {
+                        AndroidLocalization.text(
+                            "Android 系统导出文件失败。",
+                            "Android system export file failed.",
+                        )
+                    }
             }
 
             val payload = JSONObject()
@@ -438,7 +514,17 @@ class ProbeForegroundService : Service() {
     private fun emitAndroidExportFailure(taskId: String?, exportURI: String?, message: String?) {
         try {
             val payload = JSONObject()
-            payload.put("message", if (message.isNullOrBlank()) "Android 系统导出状态记录失败。" else message)
+            payload.put(
+                "message",
+                if (message.isNullOrBlank()) {
+                    AndroidLocalization.text(
+                        "Android 系统导出状态记录失败。",
+                        "Failed to record the Android system export status.",
+                    )
+                } else {
+                    message
+                },
+            )
             payload.put("recoverable", true)
             payload.put("stage", "export")
             payload.put("target_path", exportURI?.trim().orEmpty())
@@ -453,7 +539,7 @@ class ProbeForegroundService : Service() {
             val payload = JSONObject()
             var message = error?.message.orEmpty()
             if (message.trim().isEmpty()) {
-                message = "后台任务执行失败。"
+                message = AndroidLocalization.text("后台任务执行失败。", "Background task execution failed.")
             }
             payload.put("message", message)
             payload.put("recoverable", false)
@@ -476,16 +562,23 @@ class ProbeForegroundService : Service() {
 
     private fun ensureNotificationChannel() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-        if (manager == null || manager.getNotificationChannel(CHANNEL_ID) != null) {
+        if (manager == null) {
+            return
+        }
+        val existing = manager.getNotificationChannel(CHANNEL_ID)
+        if (existing != null) {
+            existing.setName(AndroidNotificationChannels.probeName())
+            existing.setDescription(AndroidNotificationChannels.probeDescription())
+            manager.createNotificationChannel(existing)
             return
         }
         val channel =
             NotificationChannel(
                 CHANNEL_ID,
-                "CFST 后台任务",
+                AndroidNotificationChannels.probeName(),
                 NotificationManager.IMPORTANCE_LOW,
             )
-        channel.description = "保持 CFST Android 长任务在前台服务中执行。"
+        channel.description = AndroidNotificationChannels.probeDescription()
         manager.createNotificationChannel(channel)
     }
 
@@ -496,7 +589,11 @@ class ProbeForegroundService : Service() {
             .setContentText(content)
             .setStyle(NotificationCompat.BigTextStyle().bigText(content))
             .setContentIntent(openAppIntent)
-            .addAction(android.R.drawable.ic_menu_view, "打开", openAppIntent)
+            .addAction(
+                android.R.drawable.ic_menu_view,
+                AndroidLocalization.text("打开", "Open"),
+                openAppIntent,
+            )
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOnlyAlertOnce(true)
             .setOngoing(true)
@@ -522,7 +619,14 @@ class ProbeForegroundService : Service() {
     }
 
     private fun startForegroundCompat() {
-        val notification = buildNotification("任务运行中", "CFST 正在执行后台任务。")
+        val notification =
+            buildNotification(
+                AndroidLocalization.text("任务运行中", "Task running"),
+                AndroidLocalization.text(
+                    "CFST 正在执行后台任务。",
+                    "CFST is running a background task.",
+                ),
+            )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID,
@@ -540,6 +644,7 @@ class ProbeForegroundService : Service() {
         manager.notify(NOTIFICATION_ID, buildNotification(title, content))
     }
 
+    @Suppress("LongMethod")
     private fun handleProbeEvent(eventJSON: String) {
         try {
             val event = JSONObject(eventJSON)
@@ -554,7 +659,10 @@ class ProbeForegroundService : Service() {
             val payload = event.optJSONObject("payload")
             when (event.optString("event", "")) {
                 "probe.preprocessed" ->
-                    updateNotification("正在准备任务", formatPreprocessContent(payload))
+                    updateNotification(
+                        AndroidLocalization.text("正在准备任务", "Preparing task"),
+                        formatPreprocessContent(payload),
+                    )
                 "probe.progress" ->
                     updateNotification(
                         stageTitle(payload?.optString("stage", "").orEmpty()),
@@ -568,18 +676,49 @@ class ProbeForegroundService : Service() {
                     )
                 }
                 "probe.speed" ->
-                    updateNotification("文件测速中", formatSpeedContent(payload) + stageSummarySuffix())
-                "probe.partial_export" -> updateNotification("结果已落盘", formatExportContent(payload))
+                    updateNotification(
+                        AndroidLocalization.text("文件测速中", "Speed testing files"),
+                        formatSpeedContent(payload) + stageSummarySuffix(),
+                    )
+                "probe.partial_export" ->
+                    updateNotification(
+                        AndroidLocalization.text("结果已落盘", "Results saved"),
+                        formatExportContent(payload),
+                    )
                 "probe.cooling" ->
                     updateNotification(
-                        "任务冷却中",
-                        payload?.optString("reason", "任务正在冷却。") ?: "任务正在等待恢复或安全停止。",
+                        AndroidLocalization.text("任务冷却中", "Task cooling down"),
+                        payload?.optString(
+                            "reason",
+                            AndroidLocalization.text(
+                                "任务正在冷却。",
+                                "Task is cooling down.",
+                            ),
+                        )
+                            ?: AndroidLocalization.text(
+                                "任务正在等待恢复或安全停止。",
+                                "Task is waiting to resume or stop safely.",
+                            ),
                     )
-                "probe.completed" -> updateNotification("任务已完成", formatCompletedContent(payload))
+                "probe.completed" ->
+                    updateNotification(
+                        AndroidLocalization.text("任务已完成", "Task completed"),
+                        formatCompletedContent(payload),
+                    )
                 "probe.failed" ->
                     updateNotification(
-                        "任务失败",
-                        payload?.optString("message", "后台探测任务失败。") ?: "后台探测任务失败。",
+                        AndroidLocalization.text("任务失败", "Task failed"),
+                        payload?.optString(
+                            "message",
+                            AndroidLocalization.text(
+                                "后台探测任务失败。",
+                                "Background probe task failed.",
+                            ),
+                        )
+                            ?: AndroidLocalization.text(
+                                "后台探测任务失败。",
+                                "Background probe task failed.",
+                            ),
                     )
             }
         } catch (error: Exception) {
@@ -589,14 +728,17 @@ class ProbeForegroundService : Service() {
 
     private fun formatPreprocessContent(payload: JSONObject?): String {
         if (payload == null) {
-            return "正在整理输入源与候选 IP。"
+            return AndroidLocalization.text(
+                "正在整理输入源与候选 IP。",
+                "Preparing input sources and candidate IPs.",
+            )
         }
         val accepted = payload.optInt("accepted", 0)
         val filtered = payload.optInt("filtered", 0)
         val invalid = payload.optInt("invalid", 0)
-        return String.format(
-            Locale.ROOT,
+        return AndroidLocalization.textf(
             "候选 %d，通过 %d，过滤 %d。",
+            "Candidates %d, accepted %d, filtered %d.",
             accepted + filtered + invalid,
             accepted,
             filtered + invalid,
@@ -605,23 +747,29 @@ class ProbeForegroundService : Service() {
 
     private fun formatProgressContent(payload: JSONObject?): String {
         if (payload == null) {
-            return "探测任务正在执行。"
+            return AndroidLocalization.text("探测任务正在执行。", "Probe task is running.")
         }
         val processed = payload.optInt("processed", 0)
         val total = payload.optInt("total", 0)
         val passed = payload.optInt("passed", 0)
         val failed = payload.optInt("failed", 0)
         if (total > 0) {
-            return String.format(
-                Locale.ROOT,
+            return AndroidLocalization.textf(
                 "已处理 %d/%d，通过 %d，失败 %d。",
+                "Processed %d/%d, passed %d, failed %d.",
                 processed,
                 total,
                 passed,
                 failed,
             )
         }
-        return String.format(Locale.ROOT, "已处理 %d，通过 %d，失败 %d。", processed, passed, failed)
+        return AndroidLocalization.textf(
+            "已处理 %d，通过 %d，失败 %d。",
+            "Processed %d, passed %d, failed %d.",
+            processed,
+            passed,
+            failed,
+        )
     }
 
     private fun formatSpeedContent(payload: JSONObject?): String {
@@ -630,45 +778,70 @@ class ProbeForegroundService : Service() {
 
     private fun formatExportContent(payload: JSONObject?): String {
         if (payload == null) {
-            return "已有部分结果写入磁盘。"
+            return AndroidLocalization.text(
+                "已有部分结果写入磁盘。",
+                "Partial results have been written to disk.",
+            )
         }
         val written = payload.optInt("written", 0)
         val target = payload.optString("target_path", "")
         return if (target.isEmpty()) {
-            String.format(Locale.ROOT, "已写出 %d 条结果。", written)
+            AndroidLocalization.textf(
+                "已写出 %d 条结果。",
+                "Wrote %d results.",
+                written,
+            )
         } else {
-            String.format(Locale.ROOT, "已写出 %d 条结果到导出文件。", written)
+            AndroidLocalization.textf(
+                "已写出 %d 条结果到导出文件。",
+                "Wrote %d results to the export file.",
+                written,
+            )
         }
     }
 
     private fun formatCompletedContent(payload: JSONObject?): String {
         if (payload == null) {
-            return "后台探测任务已完成。"
+            return AndroidLocalization.text(
+                "后台探测任务已完成。",
+                "Background probe task completed.",
+            )
         }
         val results =
             payload.optInt("result_count", payload.optInt("passed", payload.optInt("exported", 0)))
         return if (results > 0) {
-            String.format(Locale.ROOT, "任务完成，可用结果 %d 条。", results)
+            AndroidLocalization.textf(
+                "任务完成，可用结果 %d 条。",
+                "Task completed with %d results available.",
+                results,
+            )
         } else {
-            "任务完成，但当前没有可用结果。"
+            AndroidLocalization.text(
+                "任务完成，但当前没有可用结果。",
+                "Task completed, but no results are available.",
+            )
         }
     }
 
     // fallback 交给调用方:进度事件用「任务运行中」,阶段汇总用「阶段」。
-    private fun stageTitle(stage: String?, fallback: String = "任务运行中"): String {
+    private fun stageTitle(
+        stage: String?,
+        fallback: String = AndroidLocalization.text("任务运行中", "Task running"),
+    ): String {
         return when (stage?.trim().orEmpty()) {
-            "stage0_pool" -> "输入预处理"
-            "stage1_tcp" -> "TCP测延迟"
+            "stage0_pool" -> AndroidLocalization.text("输入预处理", "Input preprocessing")
+            "stage1_tcp" -> AndroidLocalization.text("TCP测延迟", "TCP latency test")
             "stage2_trace",
-            "stage2_head" -> "追踪探测"
-            "stage3_get" -> "文件测速"
-            "post_probe_push" -> "自动推送"
+            "stage2_head" -> AndroidLocalization.text("追踪探测", "Trace probe")
+            "stage3_get" -> AndroidLocalization.text("文件测速", "File speed test")
+            "post_probe_push" -> AndroidLocalization.text("自动推送", "Auto push")
             else -> fallback
         }
     }
 
     private fun stageSummaryTitle(stage: String): String {
-        return stageTitle(stage, "阶段") + "汇总"
+        val base = stageTitle(stage, AndroidLocalization.text("阶段", "Stage"))
+        return AndroidLocalization.text("${base}汇总", "$base summary")
     }
 
     // 折叠态只显示第一行(实时进度),展开态(BigTextStyle)能看到上一阶段汇总。
@@ -712,6 +885,7 @@ class ProbeForegroundService : Service() {
         private const val EXTRA_PAYLOAD = "payload"
         private const val EXTRA_EXPORT_URI = "export_uri"
         private const val TAG = "ProbeFgService"
+        private const val PROBE_WAKE_LOCK_TIMEOUT_MS = 6L * 60L * 60L * 1000L
         private val startLock = Any()
 
         internal val defaultRuntime: ServiceRuntime =

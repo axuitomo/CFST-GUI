@@ -146,7 +146,7 @@ export function useFileExport(deps: FileExportDeps) {
       if (targetUri) {
         settings.exportTargetUri = targetUri;
         settings.exportTargetDir = "";
-        showToast(L("已选择 Android SAF 导出目录", "Android SAF export directory selected"), "success");
+        showToast(isAndroidApp() ? L("已选择 Android SAF 导出目录", "Android SAF export directory selected") : L("已选择导出目录", "Export directory selected"), "success");
         return;
       }
 

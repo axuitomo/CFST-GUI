@@ -2,6 +2,8 @@
   // 真实运行由 Go 后端通过 /api/* 驱动；带 ?demo=installing 时用假数据渲染，
   // 方便在没有编译整个安装器的机器上比对设计稿。
   const $ = (id) => document.getElementById(id);
+  const I18N = window.__CFST_I18N__ || {};
+  const t = (key) => I18N[key] || key;
   const demo = new URLSearchParams(location.search).get('demo') === 'installing';
   const els = {
     log: $('console'), bar: $('bar'), status: $('statusText'), meta: $('statusMeta'),
@@ -34,12 +36,12 @@
     setPhase('ready');
     els.log.textContent = '';
     els.bar.style.width = '0';
-    els.status.textContent = '等待安装';
+    els.status.textContent = t('status_waiting');
     els.status.style.color = '';
     els.meta.textContent = '';
     els.install.disabled = false;
-    els.install.textContent = '立即安装';
-    els.cancel.textContent = '取消';
+    els.install.textContent = t('install_now');
+    els.cancel.textContent = t('cancel');
   }
 
   function post(path) {
@@ -48,12 +50,12 @@
 
   async function openLegal(name) {
     els.legalOverlay.hidden = false;
-    els.legalBody.textContent = '加载中…';
+    els.legalBody.textContent = t('loading');
     for (const tab of document.querySelectorAll('.legal-tab')) {
       tab.setAttribute('aria-selected', String(tab.dataset.name === name));
     }
     if (demo) {
-      els.legalBody.textContent = '演示模式：安装包构建后在此显示内嵌许可证原文。';
+      els.legalBody.textContent = t('demo_legal');
       return;
     }
     try {
@@ -61,7 +63,7 @@
       if (!res.ok) throw new Error((await res.text()).trim() || ('HTTP ' + res.status));
       els.legalBody.textContent = await res.text();
     } catch (err) {
-      els.legalBody.textContent = '无法读取许可证：' + ((err && err.message) ? err.message : err);
+      els.legalBody.textContent = t('legal_error_prefix') + ((err && err.message) ? err.message : err);
     }
   }
 
@@ -71,13 +73,13 @@
 
   function finish(ok, message) {
     if (stream) { stream.close(); stream = null; }
-    els.status.textContent = ok ? '安装完成' : '安装失败';
+    els.status.textContent = t(ok ? 'status_completed' : 'status_failed');
     els.status.style.color = ok ? '' : 'var(--danger)';
     els.meta.textContent = '';
     els.install.disabled = false;
-    els.install.textContent = '关闭';
+    els.install.textContent = t('close');
     els.install.dataset.action = 'close';
-    if (message) renderLine(message, ok ? '成功' : '失败', ok ? 'ok' : 'warn');
+    if (message) renderLine(message, t(ok ? 'tail_success' : 'tail_failed'), ok ? 'ok' : 'warn');
   }
 
   // 安装前询问：目标程序正在运行时，先征得用户同意再关闭它。
@@ -91,22 +93,22 @@
         els.runningClose.onclick = null;
         resolve(value);
       };
-      els.runningNote.textContent = '安装会先结束该安装目录下的应用进程。';
+      els.runningNote.textContent = t('running_note');
       els.runningConfirm.disabled = false;
       els.runningOverlay.hidden = false;
       els.runningCancel.onclick = () => finishAsk(false);
       els.runningClose.onclick = () => finishAsk(false);
       els.runningConfirm.onclick = async () => {
         els.runningConfirm.disabled = true;
-        els.runningNote.textContent = '正在关闭应用…';
+        els.runningNote.textContent = t('closing_app');
         try {
           const res = await fetch('/api/close-app?dir=' + encodeURIComponent(els.target.value), { method: 'POST' })
             .then((r) => r.json());
-          if (!res || !res.closed) throw new Error((res && res.error) || '未能关闭应用');
+          if (!res || !res.closed) throw new Error((res && res.error) || t('close_app_failed_fallback'));
           finishAsk(true);
         } catch (err) {
           els.runningConfirm.disabled = false;
-          els.runningNote.textContent = '关闭失败：' + ((err && err.message) ? err.message : err) + '。请手动退出应用后重试。';
+          els.runningNote.textContent = t('close_app_failed_prefix') + ((err && err.message) ? err.message : err) + t('retry_manual_suffix');
         }
       };
     });
@@ -129,27 +131,27 @@
     els.install.disabled = true;
     if (!(await closeRunningAppIfNeeded())) {
       els.install.disabled = false;
-      renderLine('已取消安装', '', '');
+      renderLine(t('install_canceled_line'), '', '');
       return;
     }
     setPhase('installing');
-    els.install.textContent = '安装中...';
-    els.status.textContent = '正在安装...';
+    els.install.textContent = t('installing');
+    els.status.textContent = t('installing');
     els.meta.textContent = '';
-    els.cancel.textContent = '取消';
+    els.cancel.textContent = t('cancel');
 
     if (demo) {
       const lines = [
-        ['正在检查 Microsoft Edge WebView2 运行时... ', '正常'],
-        ['正在解压 cfst-gui.exe 到 ' + els.target.value + String.fromCharCode(92), ''],
-        ['正在创建桌面快捷方式... ', '完成'],
-        ['正在写入系统卸载信息... ', '完成'],
+        [t('demo_webview_check'), t('demo_ok')],
+        [t('demo_extract_prefix') + els.target.value + String.fromCharCode(92), ''],
+        [t('demo_shortcut'), t('demo_done')],
+        [t('demo_registry'), t('demo_done')],
       ];
-      lines.forEach(([t, tail], i) => setTimeout(() => {
-        renderLine(t, tail, 'ok');
+      lines.forEach(([text, tail], i) => setTimeout(() => {
+        renderLine(text, tail, 'ok');
         els.bar.style.width = ((i + 1) * 20) + '%';
       }, 90 * i));
-      setTimeout(() => { finish(true, '安装完成'); els.bar.style.width = '100%'; }, 520);
+      setTimeout(() => { finish(true, t('status_completed')); els.bar.style.width = '100%'; }, 520);
       return;
     }
 
@@ -163,9 +165,9 @@
       const data = JSON.parse(event.data);
       if (data.line) renderLine(data.line, '', '');
       if (typeof data.p === 'number') els.bar.style.width = data.p + '%';
-      if (data.done) finish(!!data.ok, data.error || (data.cancelled ? '已取消' : ''));
+      if (data.done) finish(!!data.ok, data.error || (data.cancelled ? t('canceled') : ''));
     };
-    stream.onerror = () => finish(false, '连接中断');
+    stream.onerror = () => finish(false, t('connection_lost'));
   }
 
   els.install.addEventListener('click', () => {

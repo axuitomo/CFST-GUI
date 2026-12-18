@@ -24,17 +24,22 @@ import com.getcapacitor.WebViewListener
 import java.io.File
 import java.util.Locale
 
+@Suppress("TooManyFunctions")
 class MainActivity : BridgeActivity() {
     private var rendererGone = false
     private var resumed = false
     private var canInterceptBack = false
+    private var keepScreenOnRequested = false
     private var lastInjectedNativeInsets: WindowInsetsPadding? = null
+    private var latestNativeInsets: WindowInsetsPadding? = null
+    private var pageLoading = false
     private val windowInsetsState = AndroidWindowInsetsState()
     private var insetHost: View? = null
     private var lastNightModeMask: Int = Configuration.UI_MODE_NIGHT_UNDEFINED
     private lateinit var backCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AndroidLocalization.initialize(this)
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         lastNightModeMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         // 主题必须在 super.onCreate 之前确定；跟随系统模式下直接按系统 uiMode 判定，否则读缓存值。
@@ -68,6 +73,33 @@ class MainActivity : BridgeActivity() {
                     webView.post { rebuildWebViewIfNeeded() }
                     return true
                 }
+
+                override fun onPageStarted(webView: WebView) {
+                    pageLoading = true
+                    // 新文档还没有建立，旧文档注入的 CSS 变量已随导航销毁，必须清空去重缓存。
+                    lastInjectedNativeInsets = null
+                }
+
+                override fun onPageLoaded(webView: WebView) {
+                    pageLoading = false
+                    reinjectNativeSafeAreaFallbackVars(webView)
+                }
+
+                override fun onPageCommitVisible(
+                    webView: WebView,
+                    url: String?,
+                ) {
+                    pageLoading = false
+                    reinjectNativeSafeAreaFallbackVars(webView)
+                }
+
+                override fun onReceivedError(webView: WebView) {
+                    pageLoading = false
+                }
+
+                override fun onReceivedHttpError(webView: WebView) {
+                    pageLoading = false
+                }
             },
         )
         if (webViewDebuggingEnabled) {
@@ -92,6 +124,7 @@ class MainActivity : BridgeActivity() {
         resumed = true
         AndroidUpdateInstaller.setAppForeground(true)
         rebuildWebViewIfNeeded()
+        applyKeepScreenOnFlag()
         refreshSurfaceColors()
         requestWindowInsetsSync()
         AndroidUpdateInstaller.resumePendingInstallIfReady(this)
@@ -165,18 +198,24 @@ class MainActivity : BridgeActivity() {
         val legacyMinDeltaPx =
             AndroidWindowInsetsState.defaultLegacyImeMinDeltaPx(resources.displayMetrics.density)
         ViewCompat.setOnApplyWindowInsetsListener(host) { target, insets ->
-            lastInjectedNativeInsets =
-                applyHostWindowInsets(
-                    target,
-                    insets,
-                    legacyMinDeltaPx,
-                    windowInsetsState,
-                    window.decorView.hasWindowFocus(),
-                    isInMultiWindowMode,
-                    bridge?.webView,
-                    resources.displayMetrics.density,
-                    lastInjectedNativeInsets,
-                )
+            applyHostWindowInsets(
+                target,
+                insets,
+                legacyMinDeltaPx,
+                windowInsetsState,
+                window.decorView.hasWindowFocus(),
+                isInMultiWindowMode,
+            )
+            val nativeInsets = computeNativeSafeAreaInsets(insets, resources.displayMetrics.density)
+            latestNativeInsets = nativeInsets
+            if (!pageLoading) {
+                lastInjectedNativeInsets =
+                    syncNativeSafeAreaFallbackVars(
+                        bridge?.webView,
+                        nativeInsets,
+                        lastInjectedNativeInsets,
+                    )
+            }
             WindowInsetsCompat.Builder(insets)
                 .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
                 .setVisible(WindowInsetsCompat.Type.ime(), false)
@@ -195,9 +234,38 @@ class MainActivity : BridgeActivity() {
         }
     }
 
+    /** 任务运行期间保持屏幕常亮；传 false 恢复系统自动锁屏。 */
+    fun setKeepScreenOnEnabled(enabled: Boolean) {
+        keepScreenOnRequested = enabled
+        runOnUiThread { applyKeepScreenOnFlag() }
+    }
+
+    private fun applyKeepScreenOnFlag() {
+        if (keepScreenOnRequested) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     private fun requestWindowInsetsSync() {
         val host = insetHost ?: return
         host.post { ViewCompat.requestApplyInsets(host) }
+    }
+
+    private fun reinjectNativeSafeAreaFallbackVars(webView: WebView) {
+        if (pageLoading) {
+            return
+        }
+        val insets = latestNativeInsets
+        if (insets == null) {
+            lastInjectedNativeInsets = null
+            requestWindowInsetsSync()
+            return
+        }
+        // 页面加载完成/提交可见时强制重投一次，不依赖与上一文档的缓存比较结果。
+        lastInjectedNativeInsets = null
+        lastInjectedNativeInsets = syncNativeSafeAreaFallbackVars(webView, insets, null)
     }
 
     /** 配置 WebView 颜色与后台让位策略：禁用系统强制深色，并在不可见时让渡 renderer 优先级。 */
@@ -244,10 +312,7 @@ private fun applyHostWindowInsets(
     windowInsetsState: AndroidWindowInsetsState,
     hasWindowFocus: Boolean,
     isInMultiWindowMode: Boolean,
-    webView: WebView?,
-    rawDensity: Float,
-    previousNativeInsets: WindowInsetsPadding?,
-): WindowInsetsPadding? {
+) {
     val systemBarTypes =
         WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
     val stableSystemBars = insets.getInsetsIgnoringVisibility(systemBarTypes)
@@ -282,49 +347,58 @@ private fun applyHostWindowInsets(
     if (update.changed) {
         target.setPadding(0, 0, 0, update.padding.bottom)
     }
-    return syncNativeSafeAreaFallbackVars(
-        webView,
-        rawDensity,
-        stableSystemBars,
-        previousNativeInsets,
+}
+
+private fun computeNativeSafeAreaInsets(
+    insets: WindowInsetsCompat,
+    rawDensity: Float,
+): WindowInsetsPadding {
+    val systemBarTypes =
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+    val systemBars = insets.getInsetsIgnoringVisibility(systemBarTypes)
+    val density = rawDensity.coerceAtLeast(1f)
+    return WindowInsetsPadding(
+        left = (systemBars.left / density).toInt().coerceAtLeast(0),
+        top = (systemBars.top / density).toInt().coerceAtLeast(0),
+        right = (systemBars.right / density).toInt().coerceAtLeast(0),
+        bottom = (systemBars.bottom / density).toInt().coerceAtLeast(0),
     )
 }
 
 private fun syncNativeSafeAreaFallbackVars(
     webView: WebView?,
-    rawDensity: Float,
-    systemBars: Insets,
+    next: WindowInsetsPadding,
     previous: WindowInsetsPadding?,
 ): WindowInsetsPadding? {
     var result = previous
-    if (webView != null) {
-        val density = rawDensity.coerceAtLeast(1f)
-        val next =
-            WindowInsetsPadding(
-                left = (systemBars.left / density).toInt().coerceAtLeast(0),
-                top = (systemBars.top / density).toInt().coerceAtLeast(0),
-                right = (systemBars.right / density).toInt().coerceAtLeast(0),
-                bottom = (systemBars.bottom / density).toInt().coerceAtLeast(0),
+    if (webView != null && previous != next && isNativeSafeAreaInjectableUrl(webView.url)) {
+        val script =
+            String.format(
+                Locale.ROOT,
+                "(function(){var s=document.documentElement.style;" +
+                    "s.setProperty('--cfst-native-safe-top','%dpx');" +
+                    "s.setProperty('--cfst-native-safe-bottom','%dpx');" +
+                    "s.setProperty('--cfst-native-safe-left','%dpx');" +
+                    "s.setProperty('--cfst-native-safe-right','%dpx');})()",
+                next.top,
+                next.bottom,
+                next.left,
+                next.right,
             )
-        if (previous != next) {
-            val script =
-                String.format(
-                    Locale.ROOT,
-                    "(function(){var s=document.documentElement.style;" +
-                        "s.setProperty('--cfst-native-safe-top','%dpx');" +
-                        "s.setProperty('--cfst-native-safe-bottom','%dpx');" +
-                        "s.setProperty('--cfst-native-safe-left','%dpx');" +
-                        "s.setProperty('--cfst-native-safe-right','%dpx');})()",
-                    next.top,
-                    next.bottom,
-                    next.left,
-                    next.right,
-                )
-            webView.post { webView.evaluateJavascript(script, null) }
-            result = next
-        }
+        webView.post { webView.evaluateJavascript(script, null) }
+        result = next
     }
     return result
+}
+
+private fun isNativeSafeAreaInjectableUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) {
+        return false
+    }
+    val lower = url.lowercase(Locale.ROOT)
+    return !lower.startsWith("about:") &&
+        !lower.startsWith("data:") &&
+        !lower.startsWith("javascript:")
 }
 
 private fun createAndroidBackCallback(
