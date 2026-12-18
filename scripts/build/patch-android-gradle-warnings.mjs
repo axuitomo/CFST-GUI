@@ -5,6 +5,8 @@ import path from "node:path";
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const agpVersion = process.env.CFST_ANDROID_GRADLE_PLUGIN_VERSION || "9.5.3";
 const gcsMavenMirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/";
+// 注入过的 Gradle 文件里带这条标记注释，用来判断是否需要再次注入。
+const gcsMavenMirrorMarker = "// CFST GCS Maven mirror";
 const files = [
   "apps/android/app/capacitor.build.gradle",
   "apps/android/capacitor-cordova-android-plugins/build.gradle",
@@ -12,18 +14,20 @@ const files = [
 ];
 
 function injectGcsMavenMirror(source, eol) {
-  return source.replace(/^([ \t]*)mavenCentral\(\)\s*$/gm, (match, indent, offset, full) => {
-    const prefix = full.slice(Math.max(0, offset - 200), offset);
-    if (prefix.includes(gcsMavenMirrorUrl)) {
-      return match;
-    }
-    return [
-      `${indent}maven {`,
-      `${indent}    url = uri("${gcsMavenMirrorUrl}")`,
-      `${indent}}`,
-      `${indent}mavenCentral()`,
-    ].join(eol);
-  });
+  if (source.includes(gcsMavenMirrorMarker)) {
+    return source;
+  }
+  return source.replace(
+    /^([ \t]*)mavenCentral\(\)\s*$/gm,
+    (match, indent) =>
+      [
+        `${indent}maven {`,
+        `${indent}    ${gcsMavenMirrorMarker}`,
+        `${indent}    url = uri("${gcsMavenMirrorUrl}")`,
+        `${indent}}`,
+        `${indent}mavenCentral()`,
+      ].join(eol),
+  );
 }
 
 export function patchGradle(source) {

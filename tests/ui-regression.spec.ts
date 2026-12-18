@@ -258,8 +258,13 @@ for (const mobile of [false, true]) {
       const appearance = page
         .locator("details")
         .filter({ has: page.getByRole("heading", { name: "外观与自动主题", exact: true }) });
-      if ((await appearance.getAttribute("open")) === null)
-        await appearance.locator("summary").click();
+      // 设置页每次进入都会收起上次的分区，折叠的分区不挂载表单内容，所以进页后要先展开再取控件。
+      const openAppearance = async () => {
+        if ((await appearance.getAttribute("open")) === null) {
+          await appearance.locator("summary").click();
+        }
+      };
+      await openAppearance();
       const mode = page.getByRole("combobox", { name: "主题模式" });
       const savedTheme = page.waitForResponse(
         (response) =>
@@ -276,6 +281,7 @@ for (const mobile of [false, true]) {
       await page.reload();
       await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
       await navigate(page, "settings", mobile);
+      await openAppearance();
       await expect(mode).toHaveValue("dark");
       const savedAuto = page.waitForResponse(
         (response) =>

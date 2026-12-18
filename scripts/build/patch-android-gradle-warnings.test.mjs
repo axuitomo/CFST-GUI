@@ -23,7 +23,7 @@ test("patchGradle injects Google Maven Central GCS mirror idempotently before ma
   const once = patchGradle(input);
   assert.match(
     once,
-    /google\(\)\n\s+maven \{\n\s+url = uri\("https:\/\/maven-central\.storage-download\.googleapis\.com\/maven2\/"\)\n\s+\}\n\s+mavenCentral\(\)/,
+    /google\(\)\n\s+maven \{\n\s+\/\/ CFST GCS Maven mirror\n\s+url = uri\("https:\/\/maven-central\.storage-download\.googleapis\.com\/maven2\/"\)\n\s+\}\n\s+mavenCentral\(\)/,
   );
   const mirrorCount = (
     once.match(/maven-central\.storage-download\.googleapis\.com\/maven2\//g) || []

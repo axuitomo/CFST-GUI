@@ -113,6 +113,8 @@ func TestRunningProcessIDsMatchesExactPath(t *testing.T) {
 }
 
 func TestRenderUIFillsEveryPlaceholder(t *testing.T) {
+	// CI 的 Windows runner 是英文系统，这里固定语言，避免断言随 runner 显示语言漂移。
+	t.Setenv("CFST_INSTALLER_LANG", "zh")
 	page := renderUI(Options{Dir: `C:\Program Files\axuitomo\CFST-GUI`, DesktopShortcut: true, Launch: true}, true)
 	if strings.Contains(page, "{{") {
 		t.Fatalf("template placeholder left in output: %s", firstPlaceholder(page))
@@ -139,6 +141,10 @@ func TestRenderUIFillsEveryPlaceholder(t *testing.T) {
 	}
 	if !strings.Contains(missing, `data-state="missing"`) {
 		t.Fatal("expected missing badge state")
+	}
+	t.Setenv("CFST_INSTALLER_LANG", "en")
+	if english := renderUI(Options{Dir: `C:\x`}, true); !strings.Contains(english, "WebView2 runtime: ready") {
+		t.Fatal("expected localized English badge text")
 	}
 }
 
