@@ -1566,7 +1566,8 @@ func TestDownloadHandlerAcceptsIntegrityHeaders(t *testing.T) {
 
 			ip, port, downloadURL := probeServerEndpoint(t, server.URL, "/download.bin")
 			config := downloadTestConfig(downloadURL, port)
-			config.Timeout = 30 * time.Millisecond
+			// 30ms 会让范围探测在 race/慢 runner 上先超时，这里只验证完整性头，给足预算。
+			config.Timeout = 250 * time.Millisecond
 			config.DownloadWarmupDuration = 0
 			engine := NewEngine(config, Hooks{})
 

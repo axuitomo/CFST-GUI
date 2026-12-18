@@ -10,6 +10,7 @@
 - **恢复 CodeQL 的 Java/Kotlin 扫描（Kotlin 2.5.0）**：`.github/workflows/codeql.yml` 的 `github/codeql-action/init` 增加 `tools: ${{ matrix.language == 'java-kotlin' && 'nightly' || '' }}`，仅 `java-kotlin` 使用 CodeQL 2.28 夜间版以支持 Kotlin 2.5.0，其余语言保持稳定通道；同步更新 `apps/android/build.gradle` 中关于 Kotlin 版本上限的注释。稳定版支持 Kotlin 2.5.0 后移除该覆盖。
 - **修复 CI 回归（WebUI E2E 与安装器测试）及 CodeQL URL 子串告警**：`tests/ui-regression.spec.ts` 的「keeps an explicit theme…」用例在 `page.reload()` 后直接查找 `主题模式` 下拉框，但设置页每次进入都会自动收起分区、折叠分区不挂载表单，改为抽出 `openAppearance()` 并在两次进入设置页后调用；`apps/installer/installer_test.go` 的 `TestRenderUIFillsEveryPlaceholder` 固定 `CFST_INSTALLER_LANG=zh` 并补充英文文案断言，修复英文 runner 上按中文徽章文案断言必然失败的问题；`scripts/build/patch-android-gradle-warnings.mjs` 的 GCS 镜像幂等判断改用注入标记注释而非 URL 子串匹配，消除 `js/incomplete-url-substring-sanitization` 告警（`patch-android-gradle-warnings.test.mjs` 同步更新断言正则）。同时记录：CodeQL 夜间版仍只支持 Kotlin < 2.4.30，`java-kotlin` 任务继续失败，暂按现状保留。
 - **修复 `semver` 传递依赖的 ReDoS 漏洞（CVE-2026-137201）**：`pnpm-workspace.yaml` 的 `overrides` 新增 `semver: ^7.8.6` 并重新生成 `pnpm-lock.yaml`，将 `@capacitor/cli` 传递引入的 `semver@7.8.5` 升级到修复版 `7.8.6`（范围解析性能修复）。替代并解决 Dependabot 告警 GHSA-rfgr-cjwv-66j6。
+- **修复下载完整性头测试在 race 检测下偶发失败**：`internal/kernel/domain/probe/task/probe_strategy_test.go` 的 `TestDownloadHandlerAcceptsIntegrityHeaders` 将 `config.Timeout` 从 30ms 放宽到 250ms，避免范围探测在 race/慢 runner 上先超时导致 `speed = 0` 误报失败。
 
 ### 文档
 
