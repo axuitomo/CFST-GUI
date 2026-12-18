@@ -247,7 +247,7 @@ bash scripts/build/build-release.sh android
 
 工作流会把 `CFST_ANDROID_KEYSTORE_BASE64` 解码到 runner 临时目录，再通过 `CFST_ANDROID_KEYSTORE` 传给 Gradle。
 
-macOS 与 iOS 均在 `.github/workflows/release.yml` 的 `macos-15` runner 上构建：iOS 固定输出未签名 `cfst-gui-ios-arm64.ipa`（不需要 iOS 签名证书 Secret）；macOS 在未配置签名 Secret 时自动使用 ad-hoc 签名，如需开启正式 Developer ID 签名与公证，可按需配置 `CFST_MACOS_CERTIFICATE_BASE64`、`CFST_MACOS_CERTIFICATE_PASSWORD`、`CFST_MACOS_SIGNING_IDENTITY`、`CFST_APPLE_ID`、`CFST_APPLE_APP_PASSWORD`、`CFST_APPLE_TEAM_ID`。
+macOS 与 iOS 均在 `.github/workflows/release.yml` 的 `macos-15` runner 上构建：iOS 固定输出 ad-hoc 签名的 `cfst-gui-ios-arm64.ipa`（不需要 iOS 签名证书 Secret）；macOS 在未配置签名 Secret 时自动使用 ad-hoc 签名，如需开启正式 Developer ID 签名与公证，可按需配置 `CFST_MACOS_CERTIFICATE_BASE64`、`CFST_MACOS_CERTIFICATE_PASSWORD`、`CFST_MACOS_SIGNING_IDENTITY`、`CFST_APPLE_ID`、`CFST_APPLE_APP_PASSWORD`、`CFST_APPLE_TEAM_ID`。
 
 ## GHCR 镜像发布
 

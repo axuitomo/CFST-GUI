@@ -2,6 +2,17 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [Unreleased]
+
+### 修复
+
+- **修复 iOS IPA 缺少代码签名段导致自签工具无法安装或重签**：`scripts/build/build-release.sh` 的 `build_ios()` 在 `ditto` 出 `Payload/App.app` 后、`zip` 打包前新增 `codesign --force --deep --sign -` ad-hoc 签名并用 `codesign --verify --deep --strict` 校验，使主二进制 Mach-O 携带 `LC_CODE_SIGNATURE`；打包后再解包 `Payload/App.app/App` 用 `otool -l` 断言该段存在，缺失则构建失败。`.github/workflows/release.yml` 的 iOS 校验步骤同步加入 `LC_CODE_SIGNATURE` 断言，并将 `Build iOS unsigned IPA` / `Verify iOS unsigned IPA` 更名为 ad-hoc 签名表述。`scripts/checks/release-preflight.sh` 增加 ad-hoc 签名命令、签名段断言与工作流断言的基线检查。SideStore / AltStore 报 `bundle ID "io.github.axuitomo.cfstgui" does not match the one specified by the source ("cfst-gui-ios-arm64.i")` 属于调用方把 IPA 文件名当成 `bundleIdentifier`，改用本地 IPA 导入即可绕过。
+- **恢复 CodeQL 的 Java/Kotlin 扫描（Kotlin 2.5.0）**：`.github/workflows/codeql.yml` 的 `github/codeql-action/init` 增加 `tools: ${{ matrix.language == 'java-kotlin' && 'nightly' || '' }}`，仅 `java-kotlin` 使用 CodeQL 2.28 夜间版以支持 Kotlin 2.5.0，其余语言保持稳定通道；同步更新 `apps/android/build.gradle` 中关于 Kotlin 版本上限的注释。稳定版支持 Kotlin 2.5.0 后移除该覆盖。
+
+### 文档
+
+- **明确 iOS 产物为 ad-hoc 签名并说明 LiveContainer 不受支持**：`docs/guide/deployment.md` 的 iOS 小节标题改为「iOS 构建（ad-hoc 签名 IPA）」，补充分步签名与 `LC_CODE_SIGNATURE` 断言说明、真机仍需个人/免费 7 天/企业证书重签、SideStore 本地导入路径，以及 LiveContainer 因 `gomobile` 静态 Go 运行时与 `MH_EXECUTE → MH_DYLIB` + `dlopen()` 共进程模型冲突而不予支持的结论；`README.md`、`docs/guide/docker-env.md`、`docs/reference/external-interfaces.md`、`docs/reference/limits-and-code-location.md` 同步将「未签名 IPA」表述改为 ad-hoc 签名。
+
 ## [2.3.0] - 2026-12-13
 
 本版新增全端中英双语国际化、macOS（`darwin-amd64` / `darwin-arm64`）与 iOS（未签名 `.ipa`）发布构建、设置「关于」页面与结果「复制选项」弹窗，全面修复金丝雀运维全链路隐患及 MCIS / 下载并发稳健性，同步完成 GitHub Actions 安全加固、CodeQL / Dependabot 漏洞修复与 Android / 前端工具链对齐升级。

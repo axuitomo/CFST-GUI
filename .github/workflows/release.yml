@@ -485,12 +485,12 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
           gomobile init
 
-      - name: Build iOS unsigned IPA
+      - name: Build iOS ad-hoc signed IPA
         env:
           CFST_VERSION: ${{ needs.metadata.outputs.version }}
         run: bash scripts/build/build-release.sh ios
 
-      - name: Verify iOS unsigned IPA
+      - name: Verify iOS ad-hoc signed IPA
         shell: bash
         env:
           EXPECTED_VERSION: ${{ needs.metadata.outputs.version }}
@@ -505,6 +505,10 @@ jobs:
           APP_DIR="$VERIFY_DIR/Payload/App.app"
           test -d "$APP_DIR"
           test -x "$APP_DIR/App"
+          if ! otool -l "$APP_DIR/App" | grep -q LC_CODE_SIGNATURE; then
+            echo "iOS IPA main binary has no LC_CODE_SIGNATURE: $IPA" >&2
+            exit 1
+          fi
           test -f "$APP_DIR/Info.plist"
           test -f "$APP_DIR/public/LICENSE"
           test -f "$APP_DIR/public/THIRD-PARTY-NOTICES.md"
@@ -516,7 +520,7 @@ jobs:
             echo "iOS CFBundleShortVersionString mismatch: expected $SHORT_VERSION, got $ACTUAL_VERSION" >&2
             exit 1
           fi
-          echo "Verified iOS unsigned IPA: $IPA (arm64, v$SHORT_VERSION)"
+          echo "Verified iOS ad-hoc signed IPA: $IPA (arm64, v$SHORT_VERSION)"
 
       - name: Upload iOS asset
         uses: actions/upload-artifact@v7

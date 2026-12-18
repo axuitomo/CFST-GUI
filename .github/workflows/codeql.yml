@@ -117,11 +117,13 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          # 稳定版 CodeQL 2.27.x 尚不支持 Kotlin 2.5.0；仅 Java/Kotlin 暂用 2.28 夜间版，
+          # 其余语言保持 Action 默认稳定通道。稳定版支持 Kotlin 2.5.0 后移除此覆盖。
+          tools: ${{ matrix.language == 'java-kotlin' && 'nightly' || '' }}
           # 排除 node_modules 等第三方源码，见配置文件内的说明。
           config-file: ./.github/codeql/codeql-config.yml
 
       # Android's Gradle project lives under apps/android and needs the generated AAR.
-      # Note: apps/android/build.gradle uses Kotlin 2.5.0; CodeQL currently supports < 2.4.30 (tracked until CodeQL updates).
       - name: Build Android project for CodeQL
         if: matrix.build-mode == 'manual'
         shell: bash

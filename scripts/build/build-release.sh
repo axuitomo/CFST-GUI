@@ -646,8 +646,9 @@ ios_build_number() {
 
 build_ios() {
   require_tool "xcodebuild" "Install Xcode on a macOS host to build the iOS archive."
+  require_tool "codesign" "Install Xcode or the Xcode command line tools on a macOS host."
   require_tool "ditto" "macOS packaging requires the system ditto tool."
-  require_tool "zip" "zip is required to package the unsigned iOS IPA."
+  require_tool "zip" "zip is required to package the ad-hoc signed iOS IPA."
   require_tool "unzip" "unzip is required to verify the packaged iOS IPA."
   if [[ ! -x "$GOMOBILE_BIN" ]]; then
     echo "gomobile not found at $GOMOBILE_BIN; run: go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917" >&2
@@ -700,7 +701,12 @@ build_ios() {
     echo "iOS archived app bundle not found: $archived_app" >&2
     exit 1
   fi
-  ditto "$archived_app" "$payload_dir/Payload/App.app"
+  local staged_app="$payload_dir/Payload/App.app"
+  ditto "$archived_app" "$staged_app"
+  # Ad-hoc sign so the Mach-O carries LC_CODE_SIGNATURE; release signing tools
+  # (TrollStore, Sideloadly, SideStore) need the placeholder to re-sign or launch.
+  codesign --force --deep --sign - "$staged_app"
+  codesign --verify --deep --strict --verbose=2 "$staged_app"
   (cd "$payload_dir" && zip -qry "$IOS_RELEASE_ASSET" "Payload")
   require_file "$IOS_RELEASE_ASSET" "iOS IPA output not found"
 
@@ -716,7 +722,16 @@ build_ios() {
       exit 1
     }
   done
+  local sig_check_dir="$ROOT_DIR/build/artifacts/ios/sig-check"
+  rm -rf "$sig_check_dir"
+  mkdir -p "$sig_check_dir"
+  (cd "$sig_check_dir" && unzip -q "$IOS_RELEASE_ASSET" "Payload/App.app/App")
+  if ! otool -l "$sig_check_dir/Payload/App.app/App" | grep -q LC_CODE_SIGNATURE; then
+    echo "iOS IPA main binary has no LC_CODE_SIGNATURE: $IOS_RELEASE_ASSET" >&2
+    exit 1
+  fi
   rm -rf "$payload_dir"
+  rm -rf "$sig_check_dir"
 }
 build_android() {
   require_android_signing

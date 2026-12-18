@@ -15,7 +15,7 @@
 | WebUI 文件访问 | 只能访问 `/data`、`storageRoot()` 和 `CFST_WEBUI_ALLOWED_ROOTS` 指定的受限根目录 |
 | Android 导出 | Android 文件选择、导入和结果保存依赖系统 SAF；在线更新需要新旧 APK 使用同一签名 |
 | Wails 生成代码 | `packages/frontend/bindings` 可能需要通过 `wails3 generate bindings -d packages/frontend/bindings ./apps/desktop` 生成 |
-| 发行版平台 | GitHub Release 发布 Windows amd64 EXE（安装器与便携版）、macOS amd64/arm64 `.app.zip`、Android arm64-v8a Release APK 与未签名 iOS arm64 `.ipa`；Linux amd64/arm64 WebUI 通过 GHCR 镜像发布 |
+| 发行版平台 | GitHub Release 发布 Windows amd64 EXE（安装器与便携版）、macOS amd64/arm64 `.app.zip`、Android arm64-v8a Release APK 与 ad-hoc 签名 iOS arm64 `.ipa`；Linux amd64/arm64 WebUI 通过 GHCR 镜像发布 |
 | Go 工具链 | `go.mod` 固定 `go 1.27.5`，本地与 CI/CD 均要求 Go 1.27.5 |
 | 速度单位 | 后端 `downloadSpeedMb` 按 MB/s 计算；前端文案展示为 MB/s，旧字段名 `download_mbps` 仅作兼容保留 |
 | 追踪延迟 | 阶段 2 GET `/cdn-cgi/trace` 的耗时会进入 `traceDelayMs`，当前结果页展示，CSV 保持旧列格式 |

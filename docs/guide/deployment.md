@@ -115,7 +115,7 @@ Windows 验收默认允许自签名与私有 PKI 证书：`scripts/checks/window
 
 需要签名并公证 macOS 构建时，可配置 Developer ID Application 身份启用 hardened runtime 签名，再通过 Apple `notarytool` 公证并把票据 stapling 到 `.app`。`CFST_REQUIRE_MACOS_SIGNING=1` 或设置 `CFST_MACOS_SIGNING_IDENTITY` 时，`scripts/build/build-release.sh` 会要求 `CFST_MACOS_SIGNING_IDENTITY`、`CFST_APPLE_ID`、`CFST_APPLE_APP_PASSWORD` 和 `CFST_APPLE_TEAM_ID` 全部存在；签名、公证、stapling 或最终 `codesign --verify` 任一步失败都会终止构建。未配置上述签名 Secret 时，`build-release.sh` 与 GitHub Actions Release 会退回 ad-hoc 签名并打包 `cfst-gui-darwin-{amd64,arm64}.app.zip`。
 
-## iOS 构建（未签名 IPA）
+## iOS 构建（ad-hoc 签名 IPA）
 
 `apps/ios` 是基于 Capacitor 9 + Swift 插件（`CfstPlugin.swift`）+ `Mobileapi.xcframework` 的原生 iOS 工程。在 macOS 主机/runner 上可执行：
 
@@ -123,7 +123,11 @@ Windows 验收默认允许自签名与私有 PKI 证书：`scripts/checks/window
 bash scripts/build/build-release.sh ios
 ```
 
-脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.0` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive` 并打包未签名的 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`（供自签名 / Sideloadly / AltStore / TrollStore 等方式安装）。
+脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.0` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive`，再用 `codesign --force --deep --sign -` 对 `Payload/App.app` 做 ad-hoc 签名，最后打包 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`。脚本在打包后会解包主二进制并断言存在 `LC_CODE_SIGNATURE`，缺少该段则构建失败。
+
+ad-hoc 签名只保证产物结构完整、可被重签，**不能直接装到真机**。真机安装仍需用个人开发者证书、免费 7 天证书或企业证书重签，可用 Xcode 直接运行、Sideloadly、SideStore / AltStore（`My Apps → +` 选择本地 `.ipa`）或 TrollStore 等方式完成。若 SideStore 通过 Source JSON 或 `sidestore://install` 深链安装时报 `bundle ID "io.github.axuitomo.cfstgui" does not match the one specified by the source ("cfst-gui-ios-arm64.i")`，那是调用方把 IPA 文件名当成了 `bundleIdentifier`，仓库内并不存在这样的 Source 定义，改用本地 IPA 导入即可绕过校验。
+
+**LiveContainer 容器内运行不受支持。** `gomobile` 模板生成的 `Mobileapi.xcframework` 是静态库，Go 运行时的构造函数会随主二进制一起加载：`dlopen()` 时 Go 会接管进程级信号处理、执行 `initWorkingDir()` 修改工作目录并拉起 `sysmon`/GC 线程，Capacitor 在 `Bundle.main` 下定位不到 `public` 时还会 `fatalLoadError()` → `exit(1)`。两者与 LiveContainer 的 `MH_EXECUTE → MH_DYLIB` 共进程模型存在结构性冲突，闪退不是 IPA 打包缺陷。请改用上段列出的重签方式安装到系统桌面，或在 Xcode 中真机调试。
 
 如需直接用 Xcode 打开 `apps/ios/App/App.xcodeproj`，需先在仓库根目录执行 `pnpm --dir packages/frontend exec cap sync ios` 生成 `apps/ios/App/App/public` 与 `apps/ios/App/CapApp-SPM/symlinks/capacitor-ios`（`Package.swift` 已指向该相对符号链接路径，符号链接目录不纳入版本控制）。
 
@@ -382,7 +386,7 @@ node --test scripts/build/inline-license-notices.test.mjs scripts/build/legal-as
 
 ## GitHub Release
 
-`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.3.0-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows（安装器与便携版）、macOS（`cfst-gui-darwin-{amd64,arm64}.app.zip`）、Android Release APK、iOS 未签名 IPA（`cfst-gui-ios-arm64.ipa`）、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux tar.gz 或 Docker 镜像（Linux WebUI 通过 GHCR 发布）。
+`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.3.0-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows（安装器与便携版）、macOS（`cfst-gui-darwin-{amd64,arm64}.app.zip`）、Android Release APK、iOS ad-hoc 签名 IPA（`cfst-gui-ios-arm64.ipa`）、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux tar.gz 或 Docker 镜像（Linux WebUI 通过 GHCR 发布）。
 
 发布前的质量门禁与 `Quality` 工作流共用 `.github/actions/quality-gate`（同一套工具链版本、同一套检查范围，都基于 `scripts/checks/ci-local.sh`），所以 tag 推送不会重新引入「只在发布时才跑」的检查；要调整门禁只改这个 composite action。`desktop`、`android` 与 `ios` 任务都 `needs: quality`，门禁红即整次发布中止。
 
