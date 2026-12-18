@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	webview2GUID    = `{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
-	webview2URL     = "https://developer.microsoft.com/microsoft-edge/webview2/consumer/"
-	mbOK            = 0x00000000
+	webview2GUID      = `{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+	webview2URL       = "https://developer.microsoft.com/microsoft-edge/webview2/consumer/"
+	mbOK              = 0x00000000
 	mbIconExclamation = 0x00000030
 	mbIconError       = 0x00000010
 	mbIconQuestion    = 0x00000020
