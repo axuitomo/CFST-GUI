@@ -914,7 +914,7 @@ watch(
     </div>
 
     <div v-else class="space-y-3">
-      <div ref="mobileScrollContainer" :class="isMobileVirtualized ? 'max-h-[68vh] overflow-y-auto' : ''" @scroll="onMobileScroll">
+      <div ref="mobileScrollContainer" :class="isMobileVirtualized ? 'max-h-[68dvh] overflow-y-auto overscroll-y-contain' : ''" @scroll="onMobileScroll">
         <div :style="isMobileVirtualized ? { height: `${mobileTotalHeight}px`, position: 'relative' } : undefined">
           <div :style="isMobileVirtualized ? { transform: `translateY(${mobileWindowOffset}px)` } : undefined" class="space-y-3">
             <article v-for="item in visibleMobileRows" :key="resultRowKey(item.row, item.index)" class="ui-card px-4 pt-3.5 pb-2.5">

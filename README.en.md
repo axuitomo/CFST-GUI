@@ -16,11 +16,11 @@ One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/
 
 ## Beginner Guide
 
-New to CFST-GUI? Follow these guides first to configure sources and find fast Cloudflare / CDN IPs in minutes (written in Chinese):
+New to CFST-GUI? Follow these guides first to configure sources and find fast Cloudflare / CDN IPs in minutes:
 
-- **[Complete Beginner Walkthrough (Recommended)](docs/guide/CFST-GUI入门教程.md)**: Full guide covering the COLO dictionary, input sources, MICS sampling, Error 1034 troubleshooting, stage parameter tuning, and starting a test.
-- **[4-Step Quick Start](docs/guide/quick-start.md)**: Minimal checklist for export directory, COLO dictionary, sources, and speed testing.
-- **[Product Overview & Install Advice](docs/guide/介绍产品.md)**: Platform positioning and release artifact selection for Windows, Android, and WebUI.
+- **[Complete Beginner Walkthrough (Recommended)](docs/guide/CFST-GUI入门教程.en.md)**: Full guide covering the COLO dictionary, input sources, MICS sampling, Error 1034 troubleshooting, stage parameter tuning, and starting a test.
+- **[4-Step Quick Start](docs/guide/quick-start.en.md)**: Minimal checklist for export directory, COLO dictionary, sources, and speed testing.
+- **[Product Overview & Install Advice](docs/guide/介绍产品.en.md)**: Platform positioning and release artifact selection for Windows, Android, and WebUI.
 
 ## Current State
 
@@ -47,13 +47,13 @@ Config exports, ZIP archives, WebDAV backups, and local backup files may contain
 
 ## Documentation
 
-Complete usage, deployment, and interface documentation lives in [`docs/`](docs/index.md). These documents are written in Chinese:
+Complete usage, deployment, and interface documentation lives in [`docs/`](docs/index.en.md). The beginner guides are available in English; most in-depth documents are written in Chinese:
 
 | Topic | Document |
 | --- | --- |
-| Beginner walkthrough: adding input sources, handling COLO, setting up trace, starting a test | [docs/guide/CFST-GUI入门教程.md](docs/guide/CFST-GUI入门教程.md) |
-| First use: export directory, COLO dictionary, input sources, and speed test | [docs/guide/quick-start.md](docs/guide/quick-start.md) |
-| Product positioning, release assets, and installation advice | [docs/guide/介绍产品.md](docs/guide/介绍产品.md) |
+| Beginner walkthrough: adding input sources, handling COLO, setting up trace, starting a test | [docs/guide/CFST-GUI入门教程.en.md](docs/guide/CFST-GUI入门教程.en.md) |
+| First use: export directory, COLO dictionary, input sources, and speed test | [docs/guide/quick-start.en.md](docs/guide/quick-start.en.md) |
+| Product positioning, release assets, and installation advice | [docs/guide/介绍产品.en.md](docs/guide/介绍产品.en.md) |
 | Running, deploying, building, and signing | [docs/guide/deployment.md](docs/guide/deployment.md) |
 | Config directory, field defaults, and legacy config compatibility | [docs/guide/configuration.md](docs/guide/configuration.md) |
 | All development, check, and release commands | [docs/dev/commands.md](docs/dev/commands.md) |

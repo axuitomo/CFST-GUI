@@ -1,7 +1,8 @@
 <script setup vapor lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { PhArrowsClockwise, PhCaretDown, PhCloud, PhEye, PhEyeSlash } from "@phosphor-icons/vue";
 import { registerAndroidSubLayer } from "../../composables/useAndroidBackHandler";
+import { closePopover, getActivePopoverId, nextPopoverId, openPopover } from "../../composables/usePopoverLayer";
 import type { DNSSubdomainSnapshot } from "../../lib/bridge";
 import type { CloudflareRoutingRuleForm, DNSProviderKind, DnsProviderForm, SettingsForm } from "../../lib/config/settingsForm";
 import { dnsProviderFormComplete } from "../../lib/dns/providerForm";
@@ -9,6 +10,7 @@ import { DNS_PROVIDER_KINDS, dnsProviderCredentialLabels, dnsProviderDefaultTTL,
 import { appendRegionPresetCodes } from "../../lib/results/regionPresets";
 import { L } from "../../lib/i18n";
 import RegionPresetChips from "../ui/RegionPresetChips.vue";
+import UiPopover from "../ui/UiPopover.vue";
 import { ttlOptions, type SettingsSectionController } from "./types";
 
 const props = defineProps<{
@@ -26,6 +28,12 @@ defineEmits<{
 const collapsedCloudflareRoutingRuleIds = ref(new Set<string>());
 const expandedDnsProviderIds = ref(new Set<string>());
 const visibleDnsProviderSecrets = ref(new Set<string>());
+const subdomainPopoverId = nextPopoverId("dnshe-subdomain");
+const activePopoverId = getActivePopoverId();
+const activeSubdomainProviderId = ref<string | null>(null);
+const activeSubdomainAnchor = ref<HTMLInputElement | null>(null);
+const highlightedSubdomainIndex = ref(-1);
+const showAllSubdomainOptions = ref(false);
 
 let unregisterBackSubLayer: (() => void) | null = null;
 onMounted(() => {
@@ -43,6 +51,7 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => {
+  closeSubdomainSuggestions();
   unregisterBackSubLayer?.();
   unregisterBackSubLayer = null;
 });
@@ -115,7 +124,12 @@ function addDnsProvider(provider: DNSProviderKind) {
 
 function removeDnsProvider(index: number) {
   const [removed] = props.settings.dnsProviders.splice(index, 1);
-  if (removed) expandedDnsProviderIds.value.delete(removed.id);
+  if (removed) {
+    expandedDnsProviderIds.value.delete(removed.id);
+    if (removed.id === activeSubdomainProviderId.value) {
+      closeSubdomainSuggestions();
+    }
+  }
 }
 
 function dnsProviderCardExpanded(id: string) {
@@ -124,8 +138,12 @@ function dnsProviderCardExpanded(id: string) {
 
 function toggleDnsProviderCard(id: string) {
   const expanded = expandedDnsProviderIds.value;
-  if (expanded.has(id)) expanded.delete(id);
-  else expanded.add(id);
+  if (expanded.has(id)) {
+    expanded.delete(id);
+    if (id === activeSubdomainProviderId.value) {
+      closeSubdomainSuggestions();
+    }
+  } else expanded.add(id);
 }
 
 function dnsProviderStatusText(entry: DnsProviderForm) {
@@ -141,6 +159,143 @@ function dnsProviderStatusClass(entry: DnsProviderForm) {
 function dnsSubdomainOptions(providerId: string): DNSSubdomainSnapshot[] {
   return props.dnsSubdomains[providerId] ?? [];
 }
+
+const activeSubdomainEntry = computed(() => {
+  const id = activeSubdomainProviderId.value;
+  if (!id) return null;
+  return props.settings.dnsProviders.find((entry) => entry.id === id) ?? null;
+});
+
+const filteredSubdomainOptions = computed<DNSSubdomainSnapshot[]>(() => {
+  const entry = activeSubdomainEntry.value;
+  if (!entry) return [];
+  const options = dnsSubdomainOptions(entry.id);
+  const query = entry.subdomain.trim().toLowerCase();
+  if (showAllSubdomainOptions.value || !query) return options;
+  return options.filter((item) => item.subdomain.toLowerCase().includes(query) || item.full_domain.toLowerCase().includes(query) || item.rootdomain.toLowerCase().includes(query));
+});
+
+const isSubdomainPopoverOpen = computed(() => Boolean(activeSubdomainEntry.value) && activePopoverId.value === subdomainPopoverId && filteredSubdomainOptions.value.length > 0);
+
+function isSubdomainPopoverOpenFor(providerId: string) {
+  return isSubdomainPopoverOpen.value && activeSubdomainProviderId.value === providerId;
+}
+
+function subdomainOptionDomId(index: number) {
+  return `${subdomainPopoverId}-option-${index}`;
+}
+
+const activeSubdomainOptionId = computed(() => {
+  const idx = highlightedSubdomainIndex.value;
+  return idx >= 0 && idx < filteredSubdomainOptions.value.length ? subdomainOptionDomId(idx) : undefined;
+});
+
+function isSubdomainOptionSelected(entry: DnsProviderForm | null, item: DNSSubdomainSnapshot) {
+  if (!entry) return false;
+  const value = entry.subdomain.trim().toLowerCase();
+  if (!value) return false;
+  return item.subdomain.toLowerCase() === value || item.full_domain.toLowerCase() === value;
+}
+
+function closeSubdomainSuggestions() {
+  activeSubdomainProviderId.value = null;
+  activeSubdomainAnchor.value = null;
+  highlightedSubdomainIndex.value = -1;
+  showAllSubdomainOptions.value = false;
+  closePopover(subdomainPopoverId);
+}
+
+function openSubdomainSuggestions(providerId: string, anchorEl: HTMLInputElement | null, showAll = true) {
+  activeSubdomainProviderId.value = providerId;
+  activeSubdomainAnchor.value = anchorEl;
+  showAllSubdomainOptions.value = showAll;
+  highlightedSubdomainIndex.value = -1;
+  if (filteredSubdomainOptions.value.length > 0) {
+    openPopover(subdomainPopoverId);
+  } else {
+    closePopover(subdomainPopoverId);
+  }
+}
+
+function handleSubdomainInput(providerId: string, anchorEl: HTMLInputElement | null) {
+  openSubdomainSuggestions(providerId, anchorEl, false);
+}
+
+function chooseSubdomainSuggestion(entry: DnsProviderForm | null, item: DNSSubdomainSnapshot) {
+  if (!entry) return;
+  const inputEl = activeSubdomainAnchor.value;
+  entry.subdomain = item.subdomain || item.full_domain;
+  closeSubdomainSuggestions();
+  inputEl?.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function handleSubdomainKeydown(entry: DnsProviderForm, event: KeyboardEvent) {
+  const options = dnsSubdomainOptions(entry.id);
+  if (event.key === "ArrowDown") {
+    if (options.length === 0) return;
+    event.preventDefault();
+    if (!isSubdomainPopoverOpenFor(entry.id)) {
+      openSubdomainSuggestions(entry.id, event.currentTarget as HTMLInputElement, true);
+    }
+    const list = filteredSubdomainOptions.value;
+    if (list.length > 0) {
+      highlightedSubdomainIndex.value = highlightedSubdomainIndex.value < 0 ? 0 : (highlightedSubdomainIndex.value + 1) % list.length;
+    }
+    return;
+  }
+  if (event.key === "ArrowUp") {
+    if (options.length === 0) return;
+    event.preventDefault();
+    if (!isSubdomainPopoverOpenFor(entry.id)) {
+      openSubdomainSuggestions(entry.id, event.currentTarget as HTMLInputElement, true);
+    }
+    const list = filteredSubdomainOptions.value;
+    if (list.length > 0) {
+      highlightedSubdomainIndex.value = highlightedSubdomainIndex.value <= 0 ? list.length - 1 : highlightedSubdomainIndex.value - 1;
+    }
+    return;
+  }
+  if (event.key === "Enter" && isSubdomainPopoverOpenFor(entry.id) && highlightedSubdomainIndex.value >= 0) {
+    const selected = filteredSubdomainOptions.value[highlightedSubdomainIndex.value];
+    if (selected) {
+      event.preventDefault();
+      chooseSubdomainSuggestion(entry, selected);
+    }
+    return;
+  }
+  if (event.key === "Escape" && isSubdomainPopoverOpenFor(entry.id)) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeSubdomainSuggestions();
+    return;
+  }
+  if (event.key === "Tab" && isSubdomainPopoverOpenFor(entry.id)) {
+    closeSubdomainSuggestions();
+  }
+}
+
+watch(filteredSubdomainOptions, (options) => {
+  if (!activeSubdomainEntry.value) {
+    return;
+  }
+  if (highlightedSubdomainIndex.value >= options.length) {
+    highlightedSubdomainIndex.value = -1;
+  }
+  if (options.length > 0 && document.activeElement === activeSubdomainAnchor.value) {
+    openPopover(subdomainPopoverId);
+  } else if (options.length === 0) {
+    closePopover(subdomainPopoverId);
+  }
+});
+
+watch(
+  () => props.sections.isOpen("cloudflare"),
+  (open) => {
+    if (!open) {
+      closeSubdomainSuggestions();
+    }
+  },
+);
 
 function dnsSubdomainSelected(entry: DnsProviderForm): DNSSubdomainSnapshot | undefined {
   const value = entry.subdomain.trim().toLowerCase();
@@ -274,13 +429,26 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                   {{ dnsProviderSecretsVisible(entry.id) ? L("隐藏凭据", "Hide Credentials") : L("显示凭据", "Show Credentials") }}
                 </button>
               </div>
-              <label v-if="dnsProviderSpec(entry.provider).supportsSubdomain" class="md:col-span-2">
-                <span class="ui-label">{{ L("子域名（可选）", "Subdomain (Optional)") }}</span>
+              <div v-if="dnsProviderSpec(entry.provider).supportsSubdomain" class="md:col-span-2">
+                <label :for="`dns-provider-subdomain-${entry.id}`" class="ui-label">{{ L("子域名（可选）", "Subdomain (Optional)") }}</label>
                 <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
-                  <input v-model="entry.subdomain" :list="`dnshe-subdomains-${entry.id}`" class="ui-field font-mono" placeholder="test" type="text" />
-                  <datalist :id="`dnshe-subdomains-${entry.id}`">
-                    <option v-for="item in dnsSubdomainOptions(entry.id)" :key="item.id" :label="`${item.full_domain} · ${item.status}`" :value="item.subdomain" />
-                  </datalist>
+                  <input
+                    :id="`dns-provider-subdomain-${entry.id}`"
+                    v-model="entry.subdomain"
+                    autocomplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    :aria-expanded="isSubdomainPopoverOpenFor(entry.id)"
+                    :aria-controls="isSubdomainPopoverOpenFor(entry.id) ? subdomainPopoverId : undefined"
+                    :aria-activedescendant="isSubdomainPopoverOpenFor(entry.id) ? activeSubdomainOptionId : undefined"
+                    class="ui-field font-mono"
+                    placeholder="test"
+                    type="text"
+                    @focus="openSubdomainSuggestions(entry.id, $event.currentTarget as HTMLInputElement)"
+                    @click="openSubdomainSuggestions(entry.id, $event.currentTarget as HTMLInputElement)"
+                    @input="handleSubdomainInput(entry.id, $event.currentTarget as HTMLInputElement)"
+                    @keydown="handleSubdomainKeydown(entry, $event)"
+                  />
                   <button type="button" class="ui-button ui-button-secondary px-4" :disabled="props.dnsSubdomainsLoading[entry.id]" @click="$emit('load-dns-subdomains', entry.id)">
                     <PhArrowsClockwise :class="{ 'animate-spin': props.dnsSubdomainsLoading[entry.id] }" size="16" />
                     {{ props.dnsSubdomainsLoading[entry.id] ? L("读取中", "Loading") : L("读取子域名", "Load Subdomains") }}
@@ -296,7 +464,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                 </div>
                 <p v-if="dnsSubdomainOptions(entry.id).length > 0" class="mt-2 text-xs text-slate-500">{{ L("已读取 {count} 个子域名，可在输入框中输入标签或从下拉提示中选择。", "Loaded {count} subdomain(s); type a label or pick from the suggestions.", { count: dnsSubdomainOptions(entry.id).length }) }}</p>
                 <p v-if="props.dnsSubdomainErrors[entry.id]" class="mt-2 text-xs text-rose-600">{{ props.dnsSubdomainErrors[entry.id] }}</p>
-              </label>
+              </div>
             </template>
 
             <template v-else>
@@ -447,4 +615,28 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
       </div>
     </div>
   </details>
+
+  <UiPopover :open="isSubdomainPopoverOpen" :anchor-el="activeSubdomainAnchor" :popover-id="subdomainPopoverId" :aria-label="L('DNSHE 子域名建议', 'DNSHE Subdomain Suggestions')" :match-anchor-width="true" :min-width="220" align="start" role="listbox" @close="closeSubdomainSuggestions">
+    <div class="flex flex-col gap-0.5 py-0.5">
+      <button
+        v-for="(item, index) in filteredSubdomainOptions"
+        :id="subdomainOptionDomId(index)"
+        :key="item.id || `${item.full_domain}-${item.subdomain}`"
+        type="button"
+        role="option"
+        :aria-selected="isSubdomainOptionSelected(activeSubdomainEntry, item)"
+        :data-option-active="isSubdomainOptionSelected(activeSubdomainEntry, item) ? 'true' : undefined"
+        class="ui-select-option flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition"
+        :class="[isSubdomainOptionSelected(activeSubdomainEntry, item) ? 'ui-select-option-selected font-medium' : '', highlightedSubdomainIndex === index && !isSubdomainOptionSelected(activeSubdomainEntry, item) ? 'ui-select-option-highlighted' : '']"
+        @mouseenter="highlightedSubdomainIndex = index"
+        @click="chooseSubdomainSuggestion(activeSubdomainEntry, item)"
+      >
+        <span class="min-w-0 flex-1">
+          <span class="block truncate font-mono text-sm">{{ item.full_domain || item.subdomain }}</span>
+          <span class="block truncate text-xs text-slate-500">{{ item.subdomain }} · {{ item.status }}</span>
+        </span>
+        <span v-if="isSubdomainOptionSelected(activeSubdomainEntry, item)" class="shrink-0 text-xs font-bold text-primary">✓</span>
+      </button>
+    </div>
+  </UiPopover>
 </template>

@@ -45,6 +45,8 @@ afterEach(() => {
   cleanup = undefined;
   delete document.documentElement.dataset.cfstAndroid;
   delete document.documentElement.dataset.cfstAndroidKeyboard;
+  delete document.documentElement.dataset.cfstIos;
+  delete document.documentElement.dataset.cfstIosKeyboard;
 });
 
 test("install 标记 Android 视口，pointerdown 仅屏蔽原生交互，click 打开仿真面板并映射选项", () => {
@@ -299,4 +301,41 @@ test("输入框聚焦后在视口稳定时按需无动画滚入可视区，未�
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("uninstall 在未安装跟踪时也会清理残留的 Android 标记（避免 iOS 误标）", () => {
+  document.documentElement.dataset.cfstAndroid = "true";
+  document.documentElement.dataset.cfstAndroidKeyboard = "open";
+  const picker = useAndroidSelectPicker({ isAndroidApp: () => false });
+  picker.uninstallAndroidViewportTracking();
+  expect(document.documentElement.dataset.cfstAndroid).toBeUndefined();
+  expect(document.documentElement.dataset.cfstAndroidKeyboard).toBeUndefined();
+});
+
+test("iOS 模式标记 cfstIos（不标记 cfstAndroid），接管 select 底部抽屉并清理状态", () => {
+  const picker = useAndroidSelectPicker({ isAndroidApp: () => false, isIOSApp: () => true });
+  picker.installAndroidViewportTracking();
+  cleanup = () => {
+    picker.uninstallAndroidViewportTracking();
+    host.replaceChildren();
+  };
+
+  expect(document.documentElement.dataset.cfstIos).toBe("true");
+  expect(document.documentElement.dataset.cfstAndroid).toBeUndefined();
+
+  const select = makeSelect(
+    [
+      { label: "跟随系统", value: "auto" },
+      { label: "固定深色", value: "dark" },
+    ],
+    "auto",
+  );
+  select.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(picker.androidSelectPicker.open).toBe(true);
+  expect(picker.desktopSelectPicker.open).toBe(false);
+  expect(picker.androidSelectPicker.value).toBe("auto");
+
+  picker.uninstallAndroidViewportTracking();
+  expect(document.documentElement.dataset.cfstIos).toBeUndefined();
+  expect(document.documentElement.dataset.cfstIosKeyboard).toBeUndefined();
 });

@@ -196,4 +196,31 @@ describe("useDnsRecords", () => {
     expect(api.dnsSubdomainsByProvider.value["he-1"]?.map((s) => s.subdomain)).toEqual(["new"]);
     expect(api.dnsSubdomainsLoading.value["he-1"]).toBe(false);
   });
+
+  it("进入 settings 页时对已有凭据的启用 DNSHE 自动拉取子域名，缺少凭据时不发请求", async () => {
+    listDnsSubdomains.mockResolvedValue({
+      ok: true,
+      message: "",
+      warnings: [],
+      data: { subdomains: [{ full_domain: "alpha.free.hr", id: 1, rootdomain: "free.hr", status: "active", subdomain: "alpha" }] },
+    });
+
+    const currentView = ref("dashboard");
+    const { deps, settings } = makeDeps({ selectedView: () => currentView.value });
+    settings.dnsProviders = [
+      { ...createDnsProviderForm("dnshe", 0), id: "he-ready", maskedKey: "cfsd_***", maskedSecret: "***", subdomain: "", recordName: "" },
+      { ...createDnsProviderForm("dnshe", 1), id: "he-blank", apiKey: "", apiSecret: "", subdomain: "", recordName: "" },
+    ];
+    const api = useDnsRecords(deps);
+    expect(listDnsSubdomains).not.toHaveBeenCalled();
+
+    currentView.value = "settings";
+    await nextTick();
+    await vi.waitFor(() => {
+      expect(listDnsSubdomains).toHaveBeenCalledTimes(1);
+    });
+    expect(listDnsSubdomains.mock.calls[0][0].provider_id).toBe("he-ready");
+    expect(api.dnsSubdomainsByProvider.value["he-ready"]?.map((s) => s.subdomain)).toEqual(["alpha"]);
+    expect(api.dnsSubdomainsByProvider.value["he-blank"]).toBeUndefined();
+  });
 });

@@ -161,7 +161,7 @@ const appUpdateApi = useAppUpdate({
   settings,
   showToast,
 });
-const { appInfo, isAndroidApp, updateState, refreshAppInfo, applyUpdateProgress, checkOnlineUpdate, autoCheckForUpdatesOnStartup, installOnlineUpdate, openOnlineReleasePage } = appUpdateApi;
+const { appInfo, isAndroidApp, isIOSApp, updateState, refreshAppInfo, applyUpdateProgress, checkOnlineUpdate, autoCheckForUpdatesOnStartup, installOnlineUpdate, openOnlineReleasePage } = appUpdateApi;
 
 const { maskedTokenHint, applyDNSProvidersFromSnapshot, primaryCloudflareProvider, enabledDNSProviders } = useDnsProviders({ settings });
 const { applyThemeMode, detachThemeMediaListener, installThemeTracking, stopThemeRefreshTimer } = useTheme(settings);
@@ -284,6 +284,7 @@ const {
 const { applyViewportPreset, desktopLayout, ensureAdaptiveViewportOnStartup, isViewportRuntimeSupported, scheduleViewportSizeRefresh, stopViewportResizeTimer, viewportAdaptiveActive, viewportSize, viewportSwitching } = useViewport({ appendLog, showToast });
 const { androidSelectPicker, chooseAndroidSelectOption, chooseDesktopSelectOption, closeAndroidSelectPicker, closeDesktopSelectPicker, desktopSelectPicker, installAndroidViewportTracking, installDesktopSelectTracking, uninstallAndroidViewportTracking, uninstallDesktopSelectTracking } = useAndroidSelectPicker({
   isAndroidApp: () => isAndroidApp.value,
+  isIOSApp: () => isIOSApp.value,
 });
 const {
   activeDownloadConcurrency,
@@ -668,9 +669,10 @@ watch(
 );
 
 watch(
-  isAndroidApp,
-  (android) => {
-    if (!android) {
+  [isAndroidApp, isIOSApp],
+  ([android, ios]) => {
+    const mobileNative = android || ios;
+    if (!mobileNative) {
       uninstallAndroidViewportTracking();
       uninstallAndroidBackBridge?.();
       uninstallAndroidBackBridge = null;
@@ -679,6 +681,11 @@ watch(
     }
     uninstallDesktopSelectTracking();
     installAndroidViewportTracking();
+    if (!android) {
+      uninstallAndroidBackBridge?.();
+      uninstallAndroidBackBridge = null;
+      return;
+    }
     void setAndroidBackIntercept(canInterceptAndroidBack.value);
     if (!uninstallAndroidBackBridge) {
       uninstallAndroidBackBridge = installAndroidBackBridge(() =>

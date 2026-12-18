@@ -114,7 +114,7 @@ export {
   openNotificationSettings,
   requestNotificationPermission,
   setAndroidBackIntercept,
-  setAndroidSurfaceTheme,
+  setNativeSurfaceTheme,
   setKeepAliveEnabled,
   showAndroidNotification,
 } from "./client/api/android";

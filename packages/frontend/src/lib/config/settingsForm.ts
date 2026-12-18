@@ -215,6 +215,9 @@ export const MIN_PROBE_PING_TIMES = 2;
 export const DEFAULT_MAX_LOSS_RATE = 0.15;
 export const MAX_LOSS_RATE = 1;
 export const DEFAULT_HTTPING_STATUS_CODE = 200;
+// 与后端 task.MaxTraceRoutines / defaultHeadRoutines 对齐：追踪并发上限 100，默认 6。
+export const DEFAULT_PROBE_TRACE_THREADS = 6;
+export const MAX_PROBE_TRACE_THREADS = 100;
 
 // 与后端 DeriveTraceURL 对齐：把文件测速URL的路径换成 /cdn-cgi/trace。
 // 切换「追踪URL」时用它填入标准模式实际使用的端点，避免切过去只剩空地址。

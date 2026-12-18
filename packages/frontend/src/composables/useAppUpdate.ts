@@ -27,6 +27,7 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     release_url: "",
   });
   const isAndroidApp = computed(() => appInfo.value.platform === "android");
+  const isIOSApp = computed(() => appInfo.value.platform === "ios");
   const updateState = reactive({
     assetName: "",
     bytesDownloaded: 0,
@@ -248,5 +249,5 @@ export function useAppUpdate(deps: AppUpdateDeps) {
     }
   }
 
-  return { appInfo, isAndroidApp, updateState, applyAppInfo, applyUpdateInfo, applyUpdateProgress, refreshAppInfo, checkOnlineUpdate, autoCheckForUpdatesOnStartup, installOnlineUpdate, openOnlineReleasePage };
+  return { appInfo, isAndroidApp, isIOSApp, updateState, applyAppInfo, applyUpdateInfo, applyUpdateProgress, refreshAppInfo, checkOnlineUpdate, autoCheckForUpdatesOnStartup, installOnlineUpdate, openOnlineReleasePage };
 }

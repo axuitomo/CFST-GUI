@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 import { normalizeConfigSnapshot, type ConfigSnapshot } from "../bridge";
 import type { SourceDraft } from "../sources/types";
 import type { SourceGroupIPMode } from "../sources/groups";
-import { DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
+import { DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_TRACE_THREADS, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_PROBE_TRACE_THREADS, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
 import { normalizeUTCOffsetMinutes } from "../app/time";
 import { asCount, asNullableNumber, asNumber, boundedCount, nonNegativeCount, positiveCount, schedulerDailyTimesFromText, schedulerTriggerModeFromSnapshot } from "../app/valueCoerce";
 
@@ -90,7 +90,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.probeDebugLogVerbosity = normalized.probe.debug_log_verbosity || "detailed";
   settings.probeDisableDownload = normalized.probe.strategy === "fast";
   settings.probeConcurrencyStage1 = normalized.probe.concurrency.stage1;
-  settings.probeConcurrencyStage2 = normalized.probe.concurrency.stage2;
+  settings.probeConcurrencyStage2 = positiveCount(normalized.probe.concurrency.stage2, DEFAULT_PROBE_TRACE_THREADS, MAX_PROBE_TRACE_THREADS);
   settings.probeConcurrencyStage3 = positiveCount(normalized.probe.concurrency.stage3, 1, 16);
   settings.probeMCISBudget = normalized.probe.mcis.budget;
   settings.probeMCISConcurrency = normalized.probe.mcis.concurrency;

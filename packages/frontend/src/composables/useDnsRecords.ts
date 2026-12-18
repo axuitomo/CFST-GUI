@@ -241,7 +241,7 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
 
   watch(
     () =>
-      deps.selectedView() === "dns"
+      deps.selectedView() === "dns" || deps.selectedView() === "settings"
         ? settings.dnsProviders
             .filter((entry) => entry.enabled && entry.provider === "dnshe")
             .map((entry) => entry.id)
@@ -252,7 +252,9 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
         return;
       }
       for (const id of ids.split(",")) {
-        if (!dnsSubdomainsByProvider.value[id] && !dnsSubdomainsLoading.value[id]) {
+        const entry = settings.dnsProviders.find((item) => item.id === id);
+        const hasCredentials = Boolean(entry && (entry.apiKey.trim() || entry.maskedKey) && (entry.apiSecret.trim() || entry.maskedSecret));
+        if (hasCredentials && !dnsSubdomainsByProvider.value[id] && !dnsSubdomainsLoading.value[id]) {
           void loadDnsProviderSubdomains(id, true);
         }
       }

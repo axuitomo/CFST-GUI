@@ -27,14 +27,6 @@ export interface CapacitorCfstPlugin {
 
 export const cfstNative = registerPlugin<CapacitorCfstPlugin>("Cfst");
 
-export function isAndroidNativePlatform() {
-  return Capacitor.getPlatform() === "android";
-}
-
-export function isIOSNativePlatform() {
-  return Capacitor.getPlatform() === "ios";
-}
-
 export function isNativePlatform() {
   const platform = Capacitor.getPlatform();
   return platform === "android" || platform === "ios";

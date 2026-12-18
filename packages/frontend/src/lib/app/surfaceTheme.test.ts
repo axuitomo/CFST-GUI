@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const nativeSurface = vi.hoisted(() => ({ setAndroidSurfaceTheme: vi.fn(async () => undefined) }));
+const nativeSurface = vi.hoisted(() => ({ setNativeSurfaceTheme: vi.fn(async () => undefined) }));
 
 vi.mock("../bridge", () => ({
-  setAndroidSurfaceTheme: nativeSurface.setAndroidSurfaceTheme,
+  setNativeSurfaceTheme: nativeSurface.setNativeSurfaceTheme,
 }));
 
 function stubBrowserStorage() {
@@ -21,7 +21,7 @@ function stubBrowserStorage() {
 
 describe("applySurfaceTheme", () => {
   beforeEach(() => {
-    nativeSurface.setAndroidSurfaceTheme.mockClear();
+    nativeSurface.setNativeSurfaceTheme.mockClear();
   });
 
   afterEach(() => {
@@ -36,14 +36,14 @@ describe("applySurfaceTheme", () => {
     applySurfaceTheme("light");
     applySurfaceTheme("light");
 
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenCalledTimes(1);
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenCalledWith(false);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenCalledTimes(1);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenCalledWith(false);
     expect(store.get("cfst.surface-theme")).toBe("light");
 
     applySurfaceTheme("dark");
 
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenCalledTimes(2);
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenLastCalledWith(true);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenCalledTimes(2);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenLastCalledWith(true);
     expect(store.get("cfst.surface-theme")).toBe("dark");
   });
 
@@ -53,7 +53,7 @@ describe("applySurfaceTheme", () => {
 
     applySurfaceTheme("dark");
 
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenCalledWith(true);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenCalledWith(true);
   });
 
   it("records themeMode and passes followSystem flag to Android surface bridge", async () => {
@@ -64,6 +64,6 @@ describe("applySurfaceTheme", () => {
 
     expect(store.get("cfst.surface-theme")).toBe("dark");
     expect(store.get("cfst.theme-mode")).toBe("auto_system_time");
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenLastCalledWith(true, true);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenLastCalledWith(true, true);
   });
 });

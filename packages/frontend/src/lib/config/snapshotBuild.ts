@@ -3,7 +3,21 @@
 // 纯函数化：settings、DNS 提供商快照、源 IP 模式与源载荷由调用方注入；
 // App 保留同名薄包装，25 处调用点零改动。
 import { isMaskedTokenValue, type DNSProviderSnapshot, type ProbeStrategy } from "../bridge";
-import { DEFAULT_CLOUDFLARE_TTL, DEFAULT_DEBUG_LOG_FORMAT, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_LOSS_RATE, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
+import {
+  DEFAULT_CLOUDFLARE_TTL,
+  DEFAULT_DEBUG_LOG_FORMAT,
+  DEFAULT_FILE_TEST_URLS,
+  DEFAULT_HTTPING_STATUS_CODE,
+  DEFAULT_MAX_LOSS_RATE,
+  DEFAULT_PROBE_USER_AGENT,
+  DEFAULT_PROBE_TRACE_THREADS,
+  DEFAULT_SOURCE_POOL_LIMIT,
+  MAX_LOSS_RATE,
+  MAX_PROBE_TRACE_THREADS,
+  MAX_SOURCE_POOL_LIMIT,
+  MIN_PROBE_PING_TIMES,
+  type SettingsForm,
+} from "./settingsForm";
 import { boundedCount, clampedNumber, minimumCount, nonNegativeCount, nonNegativeNumber, normalizeDownloadHTTPProtocol, optionalNumberForPayload, positiveCount, schedulerDailyTimesFromText } from "../app/valueCoerce";
 import { normalizeUTCOffsetMinutes } from "../app/time";
 
@@ -126,7 +140,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
     probe: {
       concurrency: {
         stage1: positiveCount(input.settings.probeConcurrencyStage1, 200, 1000),
-        stage2: Math.max(1, Math.min(30, input.settings.probeConcurrencyStage2)),
+        stage2: positiveCount(input.settings.probeConcurrencyStage2, DEFAULT_PROBE_TRACE_THREADS, MAX_PROBE_TRACE_THREADS),
         stage3: positiveCount(input.settings.probeConcurrencyStage3, 1, 16),
       },
       mcis: {

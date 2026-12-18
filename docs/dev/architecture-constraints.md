@@ -17,7 +17,7 @@
 | 基础设施（L1） | `internal/kernel/infra/{fileio,httpcfg,httpclient,jsoncompat,runtimecleanup,sqliteprobe,utils}` | 纯技术底座（原子文件 IO、HTTP/TLS、代理、JSON 兼容解码、运行时清理、SQLite 驱动验证、CSV/脱敏/调试日志/精度工具），零业务语义。 |
 | Android Go bridge | `apps/android/bridge/{mobileapi,sqlitegate}` | gomobile 薄传输外壳，只公开 `NewService`、`Initialize`、`SetEventSink` 和 `Invoke`，并持有一个 `appcore.Service`。 |
 | Android 原生壳 | `apps/android` | Capacitor、Kotlin Plugin、前台服务、权限、SAF 文件访问和 Gradle 工程。 |
-| 前端 | `packages/frontend/src` | Vue UI、协议契约与编解码（`src/lib/bridge/*`）、平台无关客户端（`src/lib/client/*`）与显式三端适配器（`src/lib/adapters/{desktop,webui,android}`）。 |
+| 前端 | `packages/frontend/src` | Vue UI、协议契约与编解码（`src/lib/bridge/*`）、平台无关客户端（`src/lib/client/*`）与显式三端适配器（`src/lib/adapters/{desktop,webui,native}`）。 |
 
 `internal/adapters` 和 `apps/android/bridge/mobileapi` 只能做传输与平台能力适配，不应复制探测、配置迁移、上传或调度规则。跨端共享行为必须先进入 `internal/kernel/appcore` 或更底层的 `internal/kernel/domain/...` 包，再由平台层调用。
 
@@ -41,7 +41,7 @@
 - `packages/frontend/src/views` 只做页面级编排、状态连接和视图组织。
 - `packages/frontend/src/components` 放可复用 UI 组件；组件不要直接复制 bridge 调用和业务规则。
 - `packages/frontend/src/lib/bridge.ts` 是视图、组件与 composables 的唯一对外门面；`packages/frontend/src/lib/bridge/*` 放纯平台无关的命令信封、数据归一化与配置契约，`packages/frontend/src/lib/client/*` 放跨平台 RPC/事件/文件/能力客户端（`api/*`）；`packages/frontend/src/lib/{app,config,dns,probe,results,sources,startup}/*` 按业务域划分共享纯前端逻辑，禁止向上导入 `views` / `components` / `composables`。
-- `packages/frontend/src/lib/adapters/{desktop,webui,android}` 与 `registry.ts` 是平台运行时与平台通道代码的**唯一允许区**，各自实现统一 `PlatformAdapter` 接口：`@wailsio/runtime`、`window.wails`、`window['wails']`、`_wails`、`wailsjs/`、`@capacitor/`、`Capacitor` 等运行时引用，以及 `/api/...` 端点、`wails.localhost`、`protocol === "wails:"` 等通道引用，都不得出现在 `views`、`components`、`composables` 或适配器外的共享 `lib` 中；该规则由 `.githooks/pre-commit`、`lefthook.yml` 与 `scripts/checks/frontend-boundary.mjs`（Shell/PowerShell 入口为同名 `.sh` / `.ps1`）强制。
+- `packages/frontend/src/lib/adapters/{desktop,webui,native}` 与 `registry.ts` 是平台运行时与平台通道代码的**唯一允许区**，各自实现统一 `PlatformAdapter` 接口：`@wailsio/runtime`、`window.wails`、`window['wails']`、`_wails`、`wailsjs/`、`@capacitor/`、`Capacitor` 等运行时引用，以及 `/api/...` 端点、`wails.localhost`、`protocol === "wails:"` 等通道引用，都不得出现在 `views`、`components`、`composables` 或适配器外的共享 `lib` 中；该规则由 `.githooks/pre-commit`、`lefthook.yml` 与 `scripts/checks/frontend-boundary.mjs`（Shell/PowerShell 入口为同名 `.sh` / `.ps1`）强制。
 - `packages/frontend/src/composables` 放跨页面复用的 Vue 状态逻辑；桌面窗口控制、运行时就绪钩子与拖放事件等平台能力统一通过 `lib/bridge.ts` 访问。
 
 ## 平台通道与控件收敛
@@ -50,7 +50,7 @@
 
 ### 通道判定
 
-- 通道判定只有 `resolveBridgeMode()` 一个入口，由 `packages/frontend/src/main.ts` 在挂载前调用一次，且只按宿主身份判断：Capacitor 原生壳 → `native`（`androidAdapter`）；Wails 运行时已注入 → `wails`（`desktopAdapter`）；页面由 Wails 资源服务托管（`wails.localhost` / `wails:`）→ 等运行时注入后 `wails`；其余 → `webui`（`webUIAdapter`）。挂载路径上不得发起网络请求，也不得为非宿主页面等待宿主：`wails3 dev` 的页面地址同样是 `wails.localhost:<port>`（assetserver 反代 Vite），不会被误判，等下去只会白屏。
+- 通道判定只有 `resolveBridgeMode()` 一个入口，由 `packages/frontend/src/main.ts` 在挂载前调用一次，且只按宿主身份判断：Capacitor 原生壳 → `native`（`nativeAdapter`）；Wails 运行时已注入 → `wails`（`desktopAdapter`）；页面由 Wails 资源服务托管（`wails.localhost` / `wails:`）→ 等运行时注入后 `wails`；其余 → `webui`（`webUIAdapter`）。挂载路径上不得发起网络请求，也不得为非宿主页面等待宿主：`wails3 dev` 的页面地址同样是 `wails.localhost:<port>`（assetserver 反代 Vite），不会被误判，等下去只会白屏。
 - `GET /api/health` 的 `service: "cfst-webui"` 自述字段只用于认定「这是 CFST WebUI 服务」并决定要不要提示访问令牌，不决定通道；探测必须带超时（`AbortSignal.timeout`），否则「接受连接却不回包」的代理会让首个请求永久挂起。静态兜底页不算 WebUI 服务：生产 Wails 资产服务对未知路径直接回 404，dev 下它反代 Vite、Vite 回 200 + `text/html`，普通静态托管也可能如此，只看 HTTP 状态会给出错误的令牌结论。
 - Wails 宿主的运行时（`window._wails.environment`）是在 `navigationCompleted` 之后才注入的（wails v3 `internal/runtime/runtime.go` 的 `runtimeConfigReady`），启动瞬间 `isWailsRuntimeAvailable()` 必然为 false。**不要**把「没有宿主」当成 WebUI：桌面端会因此打到只有 `webui` 适配器才有的 `/api/command/{command}` 并弹出 404 提示，版本号也会停在占位值。
 - 平台差异仅在 `adapters/registry.ts` 经由 `PlatformAdapter` 收口；业务与域 API 层直接调用 `getPlatformAdapter()`，不得在视图里就地判断 `location`、`navigator` 或宿主对象。

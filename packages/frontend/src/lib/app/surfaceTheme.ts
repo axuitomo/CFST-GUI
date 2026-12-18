@@ -1,4 +1,4 @@
-import { setAndroidSurfaceTheme, type ThemeMode } from "../bridge";
+import { setNativeSurfaceTheme, type ThemeMode } from "../bridge";
 
 /**
  * 把解析后的主题同步到 Vue 之外的两层界面：
@@ -27,7 +27,7 @@ export function applySurfaceTheme(mode: SurfaceThemeMode, themeMode?: ThemeMode)
   } catch {
     // 隐私模式等场景下存储不可用：只影响下次冷启动的首帧底色。
   }
-  const syncPromise = themeMode !== undefined ? setAndroidSurfaceTheme(mode === "dark", themeMode === "auto_system_time") : setAndroidSurfaceTheme(mode === "dark");
+  const syncPromise = themeMode !== undefined ? setNativeSurfaceTheme(mode === "dark", themeMode === "auto_system_time") : setNativeSurfaceTheme(mode === "dark");
   void syncPromise.catch(() => {
     if (appliedMode === mode && appliedThemeMode === themeMode) {
       appliedMode = null;

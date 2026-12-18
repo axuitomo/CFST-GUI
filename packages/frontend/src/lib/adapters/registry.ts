@@ -1,5 +1,5 @@
-import { androidAdapter } from "./android/adapter";
-import { isNativePlatform } from "./android/plugin";
+import { nativeAdapter } from "./native/adapter";
+import { isNativePlatform } from "./native/plugin";
 import { desktopAdapter } from "./desktop/adapter";
 import { isWailsDesktopHost, isWailsRuntimeAvailable, waitForWailsRuntime } from "./desktop/runtime";
 import type { BridgeMode, PlatformAdapter } from "./types";
@@ -15,7 +15,7 @@ const WAILS_RUNTIME_WAIT_MS = 3000;
 let bridgeFallback: "wails" | "webui" | null = null;
 
 const adapters: Record<BridgeMode, PlatformAdapter> = {
-  native: androidAdapter,
+  native: nativeAdapter,
   wails: desktopAdapter,
   webui: webUIAdapter,
 };

@@ -136,7 +136,7 @@
 | --- | --- | --- |
 | `strategy` | `ProbeConfig.Strategy` | `fast` 或 `full` |
 | `concurrency.stage1` | `Routines` | TCP并发线程 |
-| `concurrency.stage2` | `HeadRoutines` | 追踪并发线程，归一化后最大为 30 |
+| `concurrency.stage2` | `HeadRoutines` | 追踪并发线程，归一化后最大为 100 |
 | `ping_times` | `PingTimes` | 单 IP 延迟测速次数，最少为 2 |
 | `timeouts.stage1_ms` | `Stage1TimeoutMS` | 阶段 1 单次 TCP 连接超时，单位毫秒 |
 | `timeouts.stage2_ms` | `Stage2TimeoutMS` | 阶段 2 单次追踪请求超时，单位毫秒，默认 1200 |

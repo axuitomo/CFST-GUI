@@ -1,5 +1,7 @@
 # CFST-GUI 入门教程
 
+**简体中文** | [English](./CFST-GUI入门教程.en.md)
+
 本文介绍 CFST-GUI（项目地址：[https://github.com/axuitomo/CFST-GUI](https://github.com/axuitomo/CFST-GUI)）的基本测速流程与常用设置，包括导出目录、COLO 词典、输入源、探测策略（含 Error 1034 说明）、参数参考、任务运行及常见问题处理。如果只需要最简步骤，见 [快速上手](./quick-start.md)。
 
 ## 测速阶段说明

@@ -112,7 +112,7 @@ for (const entry of allProdFiles) {
 }
 
 const adapterPlatformOf = (p) => {
-  const match = /^packages\/frontend\/src\/lib\/adapters\/(desktop|webui|android)\//.exec(p);
+  const match = /^packages\/frontend\/src\/lib\/adapters\/(desktop|webui|native)\//.exec(p);
   return match ? match[1] : null;
 };
 

@@ -18,7 +18,7 @@ const FOCUS_SETTLE_FALLBACK_MS = 180;
 const TEXTAREA_ACTION_BUFFER_PX = 56;
 export const DESKTOP_SELECT_POPOVER_ID = "desktop-select-popover";
 
-export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
+export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean; isIOSApp?: () => boolean }) {
   const androidSelectPicker = reactive({
     open: false,
     options: [] as AndroidSelectOption[],
@@ -46,6 +46,14 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   let pendingFocusTarget: HTMLElement | null = null;
   let suppressNextDesktopClickToggle = false;
 
+  function isIOSNativeApp() {
+    return Boolean(deps.isIOSApp?.());
+  }
+
+  function isMobileNativeApp() {
+    return deps.isAndroidApp() || isIOSNativeApp();
+  }
+
   function focusedTextControl(): HTMLElement | null {
     const active = document.activeElement;
     if (active instanceof HTMLTextAreaElement) {
@@ -69,7 +77,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function applyAndroidViewportState() {
-    if (typeof window === "undefined" || !deps.isAndroidApp()) {
+    if (typeof window === "undefined" || !isMobileNativeApp()) {
       return;
     }
     const visualViewport = window.visualViewport;
@@ -84,9 +92,21 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
       height: nextState.baselineHeight,
       width: nextState.baselineWidth,
     };
-    document.documentElement.dataset.cfstAndroid = "true";
-    if (androidViewportState?.keyboardOpen !== nextState.keyboardOpen) {
-      document.documentElement.dataset.cfstAndroidKeyboard = nextState.keyboardOpen ? "open" : "closed";
+    const keyboardChanged = androidViewportState?.keyboardOpen !== nextState.keyboardOpen;
+    if (deps.isAndroidApp()) {
+      delete document.documentElement.dataset.cfstIos;
+      delete document.documentElement.dataset.cfstIosKeyboard;
+      document.documentElement.dataset.cfstAndroid = "true";
+      if (keyboardChanged) {
+        document.documentElement.dataset.cfstAndroidKeyboard = nextState.keyboardOpen ? "open" : "closed";
+      }
+    } else {
+      delete document.documentElement.dataset.cfstAndroid;
+      delete document.documentElement.dataset.cfstAndroidKeyboard;
+      document.documentElement.dataset.cfstIos = "true";
+      if (keyboardChanged) {
+        document.documentElement.dataset.cfstIosKeyboard = nextState.keyboardOpen ? "open" : "closed";
+      }
     }
     androidViewportState = nextState;
   }
@@ -123,7 +143,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     clearFocusScrollTimers();
     const target = pendingFocusTarget;
     pendingFocusTarget = null;
-    if (!target || !target.isConnected || !deps.isAndroidApp()) {
+    if (!target || !target.isConnected || !isMobileNativeApp()) {
       return;
     }
     if (typeof document === "undefined" || document.visibilityState === "hidden") {
@@ -207,7 +227,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleAndroidSelectPointerDown(event: PointerEvent) {
-    if (!deps.isAndroidApp()) {
+    if (!isMobileNativeApp()) {
       return;
     }
     const selectElement = targetSelectElement(event);
@@ -222,7 +242,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleAndroidSelectClick(event: MouseEvent) {
-    if (!deps.isAndroidApp()) {
+    if (!isMobileNativeApp()) {
       return;
     }
     const selectElement = targetSelectElement(event);
@@ -236,7 +256,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleDesktopSelectMouseDown(event: MouseEvent) {
-    if (deps.isAndroidApp() || event.button !== 0) {
+    if (isMobileNativeApp() || event.button !== 0) {
       return;
     }
     const selectElement = targetSelectElement(event);
@@ -254,7 +274,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleDesktopSelectClick(event: MouseEvent) {
-    if (deps.isAndroidApp()) {
+    if (isMobileNativeApp()) {
       return;
     }
     const selectElement = targetSelectElement(event);
@@ -276,7 +296,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleDesktopSelectKeydown(event: KeyboardEvent) {
-    if (deps.isAndroidApp()) {
+    if (isMobileNativeApp()) {
       return;
     }
     const selectElement = targetSelectElement(event);
@@ -348,7 +368,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   function handleAndroidControlFocus() {
     scheduleAndroidViewportState();
     const target = focusedTextControl();
-    if (!target || !deps.isAndroidApp()) {
+    if (!target || !isMobileNativeApp()) {
       pendingFocusTarget = null;
       clearFocusScrollTimers();
       return;
@@ -359,7 +379,7 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function handleAndroidTextareaInput(event: Event) {
-    if (!deps.isAndroidApp()) {
+    if (!isMobileNativeApp()) {
       return;
     }
     const target = event.target;
@@ -431,6 +451,12 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
   }
 
   function uninstallAndroidViewportTracking() {
+    if (typeof document !== "undefined") {
+      delete document.documentElement.dataset.cfstAndroid;
+      delete document.documentElement.dataset.cfstAndroidKeyboard;
+      delete document.documentElement.dataset.cfstIos;
+      delete document.documentElement.dataset.cfstIosKeyboard;
+    }
     if (!androidViewportTrackingInstalled || typeof window === "undefined") {
       return;
     }
@@ -458,6 +484,8 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean }) {
     androidViewportBaseline = { height: 0, width: 0 };
     delete document.documentElement.dataset.cfstAndroid;
     delete document.documentElement.dataset.cfstAndroidKeyboard;
+    delete document.documentElement.dataset.cfstIos;
+    delete document.documentElement.dataset.cfstIosKeyboard;
     closeAndroidSelectPicker();
   }
 

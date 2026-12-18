@@ -4,11 +4,11 @@ import type { AndroidBatteryStatus, AndroidKeepAliveStatus, AndroidNotificationP
 import { L } from "../../i18n";
 
 async function invokeAndroidCommand<T>(method: string, args: unknown[] | null, code: string, unsupportedMessage: string, nonAndroidMessage = L("当前不是 Android 原生运行环境。", "Not running in an Android native environment.")) {
-  const android = getPlatformAdapter().android;
-  if (!android) {
+  const nativeCapabilities = getPlatformAdapter().native;
+  if (!nativeCapabilities) {
     return commandResult<T | null>(code, null, { message: nonAndroidMessage, ok: false });
   }
-  return android.invokeCommand<T>(method, args, code, unsupportedMessage);
+  return nativeCapabilities.invokeCommand<T>(method, args, code, unsupportedMessage);
 }
 
 export async function getAndroidRuntimeStatus() {
@@ -27,14 +27,14 @@ export async function setKeepAliveEnabled(enabled: boolean) {
   return invokeAndroidCommand<AndroidKeepAliveStatus>("SetKeepAliveEnabled", [{ enabled }], "ANDROID_KEEP_ALIVE_UNSUPPORTED", L("当前环境不支持通知栏保活设置。", "Keep-alive setting is not supported here."));
 }
 
-/** 把当前主题同步给 Android 原生窗口与 WebView 底色；其他运行环境直接跳过。 */
-export async function setAndroidSurfaceTheme(dark: boolean, followSystem?: boolean): Promise<void> {
-  await getPlatformAdapter().android?.setSurfaceTheme(dark, followSystem);
+/** 把当前主题同步给原生窗口与 WebView 底色（Android / iOS）；其他运行环境直接跳过。 */
+export async function setNativeSurfaceTheme(dark: boolean, followSystem?: boolean): Promise<void> {
+  await getPlatformAdapter().native?.setSurfaceTheme(dark, followSystem);
 }
 
 /** 同步 Android 预测性返回拦截开关，仅在有浮层/非首页时开启。 */
 export async function setAndroidBackIntercept(enabled: boolean): Promise<void> {
-  await getPlatformAdapter().android?.setBackIntercept?.(enabled);
+  await getPlatformAdapter().native?.setBackIntercept?.(enabled);
 }
 
 export async function openBatteryOptimizationSettings(mode = "request") {
@@ -50,9 +50,9 @@ export async function requestNotificationPermission() {
 }
 
 export async function showAndroidNotification(title: string, body: string) {
-  const android = getPlatformAdapter().android;
-  if (android) {
-    return android.showNotification(title, body);
+  const nativeCapabilities = getPlatformAdapter().native;
+  if (nativeCapabilities) {
+    return nativeCapabilities.showNotification(title, body);
   }
   return commandResult("ANDROID_NOTIFICATION_UNSUPPORTED", null, { message: L("当前环境不支持 Android 通知。", "Android notifications are not supported here."), ok: false });
 }

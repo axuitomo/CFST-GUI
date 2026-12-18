@@ -44,7 +44,7 @@ export async function ensureNativeBridge() {
   await nativeInitPromise;
 }
 
-export const androidAdapter: PlatformAdapter = {
+export const nativeAdapter: PlatformAdapter = {
   mode: "native",
 
   async invokeCore<T>(command: string, payloadJSON: string) {
@@ -65,7 +65,7 @@ export const androidAdapter: PlatformAdapter = {
     return normalizeCommandResult<T>(normalizeNativePayload(payload ? await fn(payload) : await fn()));
   },
 
-  android: {
+  native: {
     async invokeCommand<T>(method: string, args: unknown[] | null, code: string, unsupportedMessage: string) {
       await ensureNativeBridge();
       const fn = cfstNative[method as keyof CapacitorCfstPlugin] as ((...params: unknown[]) => Promise<unknown>) | undefined;
@@ -95,7 +95,7 @@ export const androidAdapter: PlatformAdapter = {
       if (typeof cfstNative.ShowNotification === "function") {
         return normalizeCommandResult(normalizeNativePayload(await cfstNative.ShowNotification({ title, body, sound: true })));
       }
-      return commandResult("ANDROID_NOTIFICATION_UNSUPPORTED", null, { message: L("当前环境不支持 Android 通知。", "Android notifications are not supported here."), ok: false });
+      return commandResult("PLATFORM_NOTIFICATION_UNSUPPORTED", null, { message: L("当前环境不支持系统通知。", "System notifications are not supported here."), ok: false });
     },
   },
 

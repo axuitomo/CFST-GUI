@@ -30,9 +30,6 @@
           document.documentElement.dataset.theme = "dark";
           document.documentElement.classList.add("dark");
         }
-        if (window.Capacitor && typeof window.Capacitor.getPlatform === "function" && window.Capacitor.getPlatform() === "android") {
-          document.documentElement.dataset.cfstAndroid = "true";
-        }
         var cachedLanguageMode = window.localStorage.getItem("cfst.language-mode");
         var navLang = (Array.isArray(window.navigator.languages) && window.navigator.languages[0]) || window.navigator.language || "zh-CN";
         var systemResolvedLocale = String(navLang).trim().toLowerCase().indexOf("zh") === 0 ? "zh-CN" : "en-US";

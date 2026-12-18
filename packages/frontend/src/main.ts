@@ -27,10 +27,7 @@ initI18n();
 
 void resolveBridgeMode()
   .catch(() => undefined)
-  .then((mode) => {
-    if (mode === "native") {
-      document.documentElement.dataset.cfstAndroid = "true";
-    }
+  .then(() => {
     createVaporApp(App).use(vaporInteropPlugin).mount("#app");
     dismissBootScreen();
   });

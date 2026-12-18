@@ -230,6 +230,8 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         let dark = call.getBool("dark", false)
         let followSystem = call.getBool("followSystem")
         DispatchQueue.main.async { [weak self] in
+            let store = CfstSurfaceThemeStore.shared
+            store.update(dark: dark, followSystem: followSystem)
             guard let self, let vc = self.bridge?.viewController else {
                 call.resolve(Self.commandResponse(code: "IOS_SURFACE_THEME_UPDATED", data: [:], message: "原生窗口底色已同步当前主题。", ok: true))
                 return
@@ -239,12 +241,11 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             } else {
                 vc.overrideUserInterfaceStyle = dark ? .dark : .light
             }
-            let bgColor = dark
-                ? UIColor(red: 15.0 / 255.0, green: 23.0 / 255.0, blue: 42.0 / 255.0, alpha: 1.0)
-                : UIColor(red: 248.0 / 255.0, green: 250.0 / 255.0, blue: 252.0 / 255.0, alpha: 1.0)
+            let bgColor = store.surfaceColor(dark: dark)
             vc.view.backgroundColor = bgColor
             self.webView?.backgroundColor = bgColor
             self.webView?.scrollView.backgroundColor = bgColor
+            vc.setNeedsStatusBarAppearanceUpdate()
             call.resolve(Self.commandResponse(code: "IOS_SURFACE_THEME_UPDATED", data: [:], message: "原生窗口底色已同步当前主题。", ok: true))
         }
     }

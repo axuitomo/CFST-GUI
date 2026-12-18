@@ -6,14 +6,14 @@
   --color-cf: oklab(0.7163455 0.1016349 0.1370831);
   --color-primary: oklab(0.5105731 0.0278995 -0.2283554);
   --color-primaryHover: oklab(0.4567751 0.0262356 -0.2129681);
-  --font-sans: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
 }
 
 :root {
   color-scheme: light;
   color: oklab(0.2076819 -0.0029479 -0.0397151);
   background: oklab(0.9760407 -0.0001771 -0.0069879);
-  font-family: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
   font-size: 16px;
   line-height: 1.5;
   font-synthesis: none;
@@ -38,8 +38,8 @@
   --app-soft-bg: oklab(0.9841519 -0.0012863 -0.003161);
   --app-muted-bg: rgba(241, 245, 249, 0.78);
   --app-muted-strong-bg: oklab(0.9417512 -0.0020417 -0.0160533);
-  --surface-translucent-80: oklab(1 0 0);
-  --surface-translucent-95: oklab(1 0 0);
+  --surface-translucent-80: rgba(255, 255, 255, 0.86);
+  --surface-translucent-95: rgba(255, 255, 255, 0.96);
   --muted-surface-70: oklab(0.9841519 -0.0012863 -0.003161);
   --muted-surface-80: oklab(0.9841519 -0.0012863 -0.003161);
   --shell-bg: oklab(0.9787449 -0.0005465 -0.0057093);
@@ -216,6 +216,7 @@ body {
 }
 
 .task-process-header {
+  background: var(--app-panel-bg);
   background: color-mix(in srgb, var(--app-panel-bg) 92%, var(--app-muted-bg));
   box-shadow: inset 0 -1px 0 var(--border-subtle);
 }
@@ -278,6 +279,7 @@ body {
 }
 
 .dashboard-workbench .task-process-header {
+  background: var(--app-panel-bg);
   background: color-mix(in srgb, var(--app-panel-bg) 92%, var(--app-muted-bg));
   box-shadow: inset 0 -1px 0 var(--dashboard-soft-divider);
 }
@@ -751,12 +753,16 @@ pre {
   .mobile-header {
     min-height: var(--cfst-mobile-header-height);
     padding-top: var(--cfst-safe-top);
+    padding-left: max(1rem, var(--cfst-safe-left));
+    padding-right: max(1rem, var(--cfst-safe-right));
   }
 
   .mobile-main {
     overscroll-behavior-y: contain;
     scroll-padding-block: 1rem;
     scrollbar-gutter: stable both-edges;
+    padding-left: var(--cfst-safe-left);
+    padding-right: var(--cfst-safe-right);
   }
 
   .task-process-scroll {
@@ -1015,26 +1021,50 @@ details.ui-collapse[open]::details-content {
     scroll-margin-bottom: calc(6rem + max(0px, env(safe-area-inset-bottom, 0px), var(--cfst-safe-bottom)));
   }
 
-  html[data-cfst-android="true"] {
+  html[data-cfst-android="true"],
+  html[data-cfst-ios="true"] {
     --cfst-mobile-header-content-height: 4rem;
   }
 
   html[data-cfst-android="true"] select.ui-field,
-  html[data-cfst-android="true"] select.ui-select {
+  html[data-cfst-android="true"] select.ui-select,
+  html[data-cfst-ios="true"] select.ui-field,
+  html[data-cfst-ios="true"] select.ui-select {
     cursor: pointer;
   }
 
-  html[data-cfst-android-keyboard="open"] .theme-nav {
+  html[data-cfst-ios="true"] .mobile-main {
+    scrollbar-gutter: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html[data-cfst-ios="true"] button,
+  html[data-cfst-ios="true"] a,
+  html[data-cfst-ios="true"] summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* iOS WKWebView 会在输入控件字号小于 16px 时触发视口自动放大，破坏固定顶栏与底栏布局。 */
+  html[data-cfst-ios="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  html[data-cfst-ios="true"] textarea {
+    font-size: 16px;
+  }
+
+  html[data-cfst-android-keyboard="open"] .theme-nav,
+  html[data-cfst-ios-keyboard="open"] .theme-nav {
     display: none;
   }
 
-  html[data-cfst-android-keyboard="open"] .mobile-main {
+  html[data-cfst-android-keyboard="open"] .mobile-main,
+  html[data-cfst-ios-keyboard="open"] .mobile-main {
     padding-bottom: 5rem;
   }
 
   /* 横屏或极矮窗口下软键盘弹出时，保留内容滚动区作为唯一可用视口，瞬时隐藏顶栏，避免布局过渡。 */
   @media (max-height: 360px) {
-    html[data-cfst-android-keyboard="open"] .mobile-header {
+    html[data-cfst-android-keyboard="open"] .mobile-header,
+    html[data-cfst-ios-keyboard="open"] .mobile-header {
       display: none;
     }
   }
@@ -1052,7 +1082,7 @@ details.ui-collapse[open]::details-content {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 1rem 0 0;
+  padding: 1rem var(--cfst-safe-right) 0 var(--cfst-safe-left);
   background: rgba(15, 23, 42, 0.4);
 }
 
@@ -1146,6 +1176,7 @@ details.ui-collapse[open]::details-content {
 }
 
 .bg-white\/70 {
+  background-color: var(--muted-surface-70) !important;
   background-color: color-mix(in srgb, var(--app-elevated-bg) 72%, transparent) !important;
 }
 
@@ -1379,4 +1410,9 @@ details.ui-collapse[open]::details-content {
 
 .pb-safe {
   padding-bottom: var(--cfst-safe-bottom);
+}
+
+.px-safe {
+  padding-left: var(--cfst-safe-left);
+  padding-right: var(--cfst-safe-right);
 }

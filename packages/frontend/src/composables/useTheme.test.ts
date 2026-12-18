@@ -3,13 +3,13 @@ import { createDefaultSettingsForm } from "../lib/config/settingsForm";
 
 const nativeSurface = vi.hoisted(() => ({
   getPlatformSystemDarkMode: vi.fn(async () => null as boolean | null),
-  setAndroidSurfaceTheme: vi.fn(async () => undefined),
+  setNativeSurfaceTheme: vi.fn(async () => undefined),
   subscribePlatformSystemTheme: vi.fn<(handler: (dark: boolean) => void) => () => void>(() => () => undefined),
 }));
 
 vi.mock("../lib/bridge", () => ({
   getPlatformSystemDarkMode: nativeSurface.getPlatformSystemDarkMode,
-  setAndroidSurfaceTheme: nativeSurface.setAndroidSurfaceTheme,
+  setNativeSurfaceTheme: nativeSurface.setNativeSurfaceTheme,
   subscribePlatformSystemTheme: nativeSurface.subscribePlatformSystemTheme,
 }));
 
@@ -86,7 +86,7 @@ describe("useTheme", () => {
     vi.useFakeTimers();
     nativeSurface.getPlatformSystemDarkMode.mockReset();
     nativeSurface.getPlatformSystemDarkMode.mockResolvedValue(null);
-    nativeSurface.setAndroidSurfaceTheme.mockClear();
+    nativeSurface.setNativeSurfaceTheme.mockClear();
     nativeSurface.subscribePlatformSystemTheme.mockReset();
     nativeSurface.subscribePlatformSystemTheme.mockReturnValue(() => undefined);
   });
@@ -242,11 +242,11 @@ describe("useTheme", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(dataset.theme).toBe("dark");
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenLastCalledWith(true, true);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenLastCalledWith(true, true);
 
     pushNativeTheme?.(false);
     expect(dataset.theme).toBe("light");
-    expect(nativeSurface.setAndroidSurfaceTheme).toHaveBeenLastCalledWith(false, true);
+    expect(nativeSurface.setNativeSurfaceTheme).toHaveBeenLastCalledWith(false, true);
 
     settings.themeMode = "dark";
     applyThemeMode();

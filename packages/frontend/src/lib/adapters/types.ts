@@ -28,7 +28,7 @@ export interface DesktopPlatformCapabilities {
   onRuntimeReady(handler: () => void): () => void;
 }
 
-export interface AndroidPlatformCapabilities {
+export interface NativePlatformCapabilities {
   invokeCommand<T = unknown>(method: string, args: unknown[] | null, code: string, unsupportedMessage: string): Promise<CommandResult<T | null>>;
   setBackIntercept?(enabled: boolean): Promise<void>;
   setSurfaceTheme(dark: boolean, followSystem?: boolean): Promise<void>;
@@ -51,5 +51,5 @@ export interface PlatformAdapter {
   getSystemDarkMode?(): Promise<boolean | null>;
   subscribeSystemTheme?(handler: (dark: boolean) => void): () => void;
   readonly desktop?: DesktopPlatformCapabilities;
-  readonly android?: AndroidPlatformCapabilities;
+  readonly native?: NativePlatformCapabilities;
 }

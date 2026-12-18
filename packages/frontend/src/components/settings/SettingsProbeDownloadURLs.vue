@@ -22,6 +22,7 @@ const isReorderingTransition = ref(false);
 let dragStartY = 0;
 let dragGhostPointerOffsetY = 0;
 let activePointerId: number | null = null;
+let activePointerTarget: HTMLElement | null = null;
 let didReorderDuringDrag = false;
 let reorderUnlockTimer: number | undefined;
 const flipCleanupTimers = new WeakMap<HTMLElement, number>();
@@ -259,6 +260,16 @@ function stopPointerDrag() {
   window.removeEventListener("pointermove", handlePointerMove);
   window.removeEventListener("pointerup", stopPointerDrag);
   window.removeEventListener("pointercancel", stopPointerDrag);
+  if (activePointerTarget && activePointerId !== null) {
+    try {
+      if (activePointerTarget.hasPointerCapture?.(activePointerId)) {
+        activePointerTarget.releasePointerCapture(activePointerId);
+      }
+    } catch {
+      // Ignore pointer capture release errors on detached elements.
+    }
+  }
+  activePointerTarget = null;
   const reordered = didReorderDuringDrag;
   const finalPreview = dragPreviewList.value;
   didReorderDuringDrag = false;
@@ -327,6 +338,12 @@ function startPointerDrag(url: string, event: PointerEvent, fromHandle: boolean)
   didReorderDuringDrag = false;
   dragStartY = event.clientY;
   activePointerId = event.pointerId;
+  activePointerTarget = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  try {
+    activePointerTarget?.setPointerCapture?.(event.pointerId);
+  } catch {
+    // Ignore pointer capture failures on synthetic or unsupported pointer events.
+  }
   window.addEventListener("pointermove", handlePointerMove, { passive: false });
   window.addEventListener("pointerup", stopPointerDrag);
   window.addEventListener("pointercancel", stopPointerDrag);

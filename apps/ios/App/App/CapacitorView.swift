@@ -1,10 +1,91 @@
+import Combine
 import SwiftUI
 import UIKit
+import WebKit
 import Capacitor
+
+private struct NativeSafeAreaInsets: Equatable {
+    let top: Int
+    let bottom: Int
+    let left: Int
+    let right: Int
+}
+
+public final class CfstSurfaceThemeStore: ObservableObject {
+    public static let shared = CfstSurfaceThemeStore()
+
+    private static let darkKey = "cfst.ios.surface.dark"
+    private static let followSystemKey = "cfst.ios.surface.followSystem"
+
+    @Published public private(set) var colorScheme: ColorScheme?
+    public private(set) var isDark: Bool
+    public private(set) var followSystem: Bool
+
+    private init() {
+        let defaults = UserDefaults.standard
+        let hasFollowSystem = defaults.object(forKey: Self.followSystemKey) != nil
+        let savedFollowSystem = hasFollowSystem ? defaults.bool(forKey: Self.followSystemKey) : true
+        let savedDark = defaults.bool(forKey: Self.darkKey)
+        self.followSystem = savedFollowSystem
+        self.isDark = savedDark
+        self.colorScheme = savedFollowSystem ? nil : (savedDark ? .dark : .light)
+    }
+
+    public func update(dark: Bool, followSystem: Bool?) {
+        let resolvedFollowSystem = followSystem ?? false
+        self.isDark = dark
+        self.followSystem = resolvedFollowSystem
+        self.colorScheme = resolvedFollowSystem ? nil : (dark ? .dark : .light)
+        let defaults = UserDefaults.standard
+        defaults.set(dark, forKey: Self.darkKey)
+        defaults.set(resolvedFollowSystem, forKey: Self.followSystemKey)
+    }
+
+    public func effectiveDark(traitStyle: UIUserInterfaceStyle) -> Bool {
+        if followSystem {
+            return traitStyle == .dark
+        }
+        return isDark
+    }
+
+    public func surfaceColor(dark: Bool) -> UIColor {
+        dark
+            ? UIColor(red: 15.0 / 255.0, green: 23.0 / 255.0, blue: 42.0 / 255.0, alpha: 1.0)
+            : UIColor(red: 248.0 / 255.0, green: 250.0 / 255.0, blue: 252.0 / 255.0, alpha: 1.0)
+    }
+}
 
 public final class CfstBridgeViewController: CAPBridgeViewController {
     private var cfstPlugin: CfstPlugin?
     private var lastSystemDark: Bool?
+    private var lastNativeSafeArea: NativeSafeAreaInsets?
+
+    override public var preferredStatusBarStyle: UIStatusBarStyle {
+        let dark = CfstSurfaceThemeStore.shared.effectiveDark(traitStyle: traitCollection.userInterfaceStyle)
+        return dark ? .lightContent : .darkContent
+    }
+
+    override public func viewDidLoad() {
+        super.viewDidLoad()
+        configureWebViewScrollBehavior()
+        applyCachedSurfaceAppearance()
+    }
+
+    override public func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        configureWebViewScrollBehavior()
+        syncNativeSafeAreaVarsIfNeeded()
+    }
+
+    override public func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        syncNativeSafeAreaVarsIfNeeded()
+    }
+
+    override public func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        syncNativeSafeAreaVarsIfNeeded()
+    }
 
     override public func capacitorDidLoad() {
         super.capacitorDidLoad()
@@ -12,6 +93,9 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         cfstPlugin = plugin
         bridge?.registerPluginInstance(plugin)
         lastSystemDark = (traitCollection.userInterfaceStyle == .dark)
+        configureWebViewScrollBehavior()
+        applyCachedSurfaceAppearance()
+        syncNativeSafeAreaVarsIfNeeded()
 
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: CfstBridgeViewController, _) in
@@ -29,16 +113,60 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         }
     }
 
+    private func configureWebViewScrollBehavior() {
+        guard let scrollView = webView?.scrollView else { return }
+        if scrollView.contentInsetAdjustmentBehavior != .never {
+            scrollView.contentInsetAdjustmentBehavior = .never
+        }
+        scrollView.bounces = false
+        scrollView.alwaysBounceVertical = false
+        scrollView.alwaysBounceHorizontal = false
+    }
+
+    private func applyCachedSurfaceAppearance() {
+        let store = CfstSurfaceThemeStore.shared
+        let dark = store.effectiveDark(traitStyle: traitCollection.userInterfaceStyle)
+        let bgColor = store.surfaceColor(dark: dark)
+        overrideUserInterfaceStyle = store.followSystem ? .unspecified : (dark ? .dark : .light)
+        view.backgroundColor = bgColor
+        webView?.backgroundColor = bgColor
+        webView?.scrollView.backgroundColor = bgColor
+        setNeedsStatusBarAppearanceUpdate()
+    }
+
+    private func syncNativeSafeAreaVarsIfNeeded() {
+        guard let webView else { return }
+        let insets = view.safeAreaInsets
+        let next = NativeSafeAreaInsets(
+            top: max(0, Int(insets.top.rounded())),
+            bottom: max(0, Int(insets.bottom.rounded())),
+            left: max(0, Int(insets.left.rounded())),
+            right: max(0, Int(insets.right.rounded()))
+        )
+        guard lastNativeSafeArea != next else { return }
+        let script = """
+        (function(){var r=document.documentElement;if(!r)return false;var s=r.style;\
+        s.setProperty('--cfst-native-safe-top','\(next.top)px');\
+        s.setProperty('--cfst-native-safe-bottom','\(next.bottom)px');\
+        s.setProperty('--cfst-native-safe-left','\(next.left)px');\
+        s.setProperty('--cfst-native-safe-right','\(next.right)px');return true;})()
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, error in
+            guard error == nil, (result as? Bool) == true else { return }
+            self?.lastNativeSafeArea = next
+        }
+    }
+
     private func emitSystemThemeIfNeeded() {
-        guard overrideUserInterfaceStyle == .unspecified else {
+        guard CfstSurfaceThemeStore.shared.followSystem else {
             return
         }
         let isDark = (traitCollection.userInterfaceStyle == .dark)
-        guard lastSystemDark != isDark else {
-            return
+        if lastSystemDark != isDark {
+            lastSystemDark = isDark
+            cfstPlugin?.notifySystemThemeChanged(dark: isDark)
         }
-        lastSystemDark = isDark
-        cfstPlugin?.notifySystemThemeChanged(dark: isDark)
+        applyCachedSurfaceAppearance()
     }
 }
 

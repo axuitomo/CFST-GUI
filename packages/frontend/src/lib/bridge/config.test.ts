@@ -83,6 +83,13 @@ describe("normalizeConfigSnapshot probe concurrency", () => {
     expect(snapshot.probe.concurrency.stage3).toBe(6);
   });
 
+  it("clamps stage2 trace concurrency against the backend cap of 100", () => {
+    expect(normalizeConfigSnapshot({ probe: { concurrency: { stage2: 0 } } }).probe.concurrency.stage2).toBe(1);
+    expect(normalizeConfigSnapshot({ probe: { concurrency: { stage2: 100 } } }).probe.concurrency.stage2).toBe(100);
+    expect(normalizeConfigSnapshot({ probe: { concurrency: { stage2: 101 } } }).probe.concurrency.stage2).toBe(100);
+    expect(normalizeConfigSnapshot({ probe: { concurrency: { stage2: 60 } } }).probe.concurrency.stage2).toBe(60);
+  });
+
   it("clamps stage3 download concurrency to 1-16", () => {
     expect(normalizeConfigSnapshot({ probe: { concurrency: { stage3: 0 } } }).probe.concurrency.stage3).toBe(1);
     expect(normalizeConfigSnapshot({ probe: { concurrency: { stage3: 99 } } }).probe.concurrency.stage3).toBe(16);

@@ -137,10 +137,10 @@ function applyProbeRegionPreset(codes: readonly string[]) {
               >{{ L("追踪并发线程", "Trace Threads") }}
               <details class="probe-hint">
                 <summary :aria-label="L('追踪并发线程说明', 'Trace threads info')">?</summary>
-                <p>{{ L("后端上限 30；调大能缩短大列表的追踪耗时，但更容易触发边缘限流。", "Backend cap 30; higher values speed up large lists but may trigger edge rate limits.") }}</p>
+                <p>{{ L("后端上限 100；调大能缩短大列表的追踪耗时，但更容易触发边缘限流。", "Backend cap 100; higher values speed up large lists but may trigger edge rate limits.") }}</p>
               </details></span
             >
-            <input v-model.number="settings.probeConcurrencyStage2" min="1" max="30" type="number" class="ui-field" />
+            <input v-model.number="settings.probeConcurrencyStage2" min="1" max="100" type="number" class="ui-field" />
           </label>
           <label>
             <span class="ui-label">{{ L("追踪超时", "Trace Timeout") }}</span>

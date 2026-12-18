@@ -28,7 +28,7 @@ function toneClass(tone: ToastEntry["tone"]) {
 </script>
 
 <template>
-  <div class="pointer-events-none fixed inset-x-4 top-[calc(1rem+var(--cfst-safe-top))] z-[80] flex flex-col gap-2 lg:inset-x-auto lg:right-6 lg:top-auto lg:bottom-6 lg:w-80">
+  <div class="pointer-events-none fixed left-[max(1rem,var(--cfst-safe-left))] right-[max(1rem,var(--cfst-safe-right))] top-[calc(1rem+var(--cfst-safe-top))] z-[80] flex flex-col gap-2 lg:inset-x-auto lg:right-6 lg:top-auto lg:bottom-6 lg:w-80">
     <TransitionGroup name="toast">
       <div v-for="toast in toasts" :key="toast.id" :class="toneClass(toast.tone)" class="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-medium backdrop-blur">
         <span class="min-w-0 flex-1 break-words">{{ toast.message }}</span>
