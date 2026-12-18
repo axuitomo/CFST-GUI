@@ -14,6 +14,7 @@ overrides:
   nanoid: 3.3.20
   postcss: 8.5.34
   re2js: 2.10.0
+  semver: ^7.8.6
   smol-toml: 1.9.1
   tar: ^8.1.5
   uuid: ^11.1.1
@@ -1248,6 +1249,11 @@ packages:
     cpu: [arm64]
     os: [openbsd]
 
+  lefthook-openbsd-x64@2.3.2:
+    resolution: {integrity: sha512-uiUSLXg0ngm7qSdvvgco7s83ypDne1mu+H7fGhIkQWySsSdmAQASyIR+O0wXeMGDXln5BRx4ugN3xvZoQb66lQ==}
+    cpu: [x64]
+    os: [openbsd]
+
   lefthook-windows-arm64@2.3.2:
     resolution: {integrity: sha512-+RuD6z3jEyl0iPbZV3ONGfsQTeRHbH4ppvG6CdrHfgjdqRWjmRr9dsS+QKFDsocPHHGOwEBmGuBIXBXUZjRnHQ==}
     cpu: [arm64]
@@ -1514,8 +1520,8 @@ packages:
     resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
     engines: {node: '>=11.0.0'}
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -1843,7 +1849,7 @@ snapshots:
       plist: 3.1.1
       prompts: 2.4.2
       rimraf: 6.1.3
-      semver: 7.8.5
+      semver: 7.8.6
       tar: 8.1.5
       tslib: 2.8.1
       xcode: 4.0.0
@@ -2702,6 +2708,9 @@ snapshots:
   lefthook-openbsd-arm64@2.3.2:
     optional: true
 
+  lefthook-openbsd-x64@2.3.2:
+    optional: true
+
   lefthook-windows-arm64@2.3.2:
     optional: true
 
@@ -2718,6 +2727,7 @@ snapshots:
       lefthook-linux-arm64: 2.3.2
       lefthook-linux-x64: 2.3.2
       lefthook-openbsd-arm64: 2.3.2
+      lefthook-openbsd-x64: 2.3.2
       lefthook-windows-arm64: 2.3.2
       lefthook-windows-x64: 2.3.2
 
@@ -2984,7 +2994,7 @@ snapshots:
 
   sax@1.6.1: {}
 
-  semver@7.8.5: {}
+  semver@7.8.6: {}
 
   shebang-command@2.0.0:
     dependencies:
