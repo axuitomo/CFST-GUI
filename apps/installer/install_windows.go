@@ -1,10 +1,11 @@
 // Package main 实现 CFST-GUI 的安装器。
 //
 // 结构：
-//   - install.go   纯安装逻辑（解压、注册表、启动），可单测
-//   - shortcut.go  .lnk 创建（WScript.Shell COM）
-//   - precheck.go  WebView2 运行时检测与原生提示
-//   - main.go      参数解析、静默路径、Wails 窗口与 HTTP 接口
+//   - install_windows.go / folder_windows.go / app_running_windows.go：纯安装逻辑（解压、注册表、目录与运行中检查），可单测
+//   - shortcut_windows.go：.lnk 创建（WScript.Shell COM）
+//   - precheck_windows.go：WebView2 运行时检测与原生提示
+//   - safety_windows.go / i18n_windows.go：路径安全校验与安装器双语文本
+//   - main.go：参数解析、静默路径、Wails 窗口与 HTTP 接口
 //
 // 设计约束：
 //   - 安装器自身依赖 WebView2 渲染界面，而它的职责包含检测 WebView2，

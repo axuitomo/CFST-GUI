@@ -46,6 +46,7 @@ const props = defineProps<{
   viewportSize: ViewportSize;
   viewportSwitching: boolean;
   utcOffsetLabel: string;
+  schedulerRunningLevel?: string | null;
 }>();
 
 defineEmits<{
@@ -68,6 +69,7 @@ defineEmits<{
   (event: "auto-save"): void;
   (event: "select-export-target"): void;
   (event: "scheduler-daily-times-blur"): void;
+  (event: "run-scheduler-level", level: string): void;
   (event: "restore-config-webdav"): void;
   (event: "test-webdav"): void;
   (event: "test-doh"): void;
@@ -80,17 +82,17 @@ defineEmits<{
 }>();
 
 const settingsRootRef = ref<HTMLElement | null>(null);
-const { clearHelp, closeLatestSection, isMounted, isOpen, pinnedHelpSection, syncOpen, toggleHelp } = useSettingsSections({
+const { clearHelp, closeLatestSection, isMounted, isOpen, open, pinnedHelpSection, syncOpen, toggleHelp } = useSettingsSections({
   isSectionVisible: (section) => !(section === "viewport" && (props.appInfo.platform === "android" || props.appInfo.platform === "ios")),
 });
 const sections = computed<SettingsSectionController>(() => ({
   isMounted,
   isOpen,
+  open,
   pinnedHelpSection: pinnedHelpSection.value,
   syncOpen,
   toggleHelp,
 }));
-
 function isDetailsVisibleOpen(el: HTMLDetailsElement): boolean {
   if (!el.open) {
     return false;
@@ -227,7 +229,17 @@ onBeforeUnmount(() => {
       @test-github-export="$emit('test-github-export')"
     />
 
-    <SettingsAutomationDomain :app-info="appInfo" :format-timestamp="formatTimestamp" :scheduler-status="schedulerStatus" :sections="sections" :settings="settings" @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur')" @select-export-target="$emit('select-export-target')" />
+    <SettingsAutomationDomain
+      :app-info="appInfo"
+      :format-timestamp="formatTimestamp"
+      :scheduler-running-level="schedulerRunningLevel ?? null"
+      :scheduler-status="schedulerStatus"
+      :sections="sections"
+      :settings="settings"
+      @run-scheduler-level="$emit('run-scheduler-level', $event)"
+      @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur')"
+      @select-export-target="$emit('select-export-target')"
+    />
 
     <SettingsNotifyDomain :loading="loading" :sections="sections" :settings="settings" :show-token="showToken" :telegram-testing="telegramTesting" @test-telegram-notification="$emit('test-telegram-notification')" />
 

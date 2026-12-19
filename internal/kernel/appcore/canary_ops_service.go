@@ -317,15 +317,31 @@ func (s *Service) runCanaryInspection(
 	return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 }
 
+func canarySelectedProviderIDs(selectedIDs []string) []string {
+	ids := make([]string, 0, len(selectedIDs))
+	seen := make(map[string]struct{}, len(selectedIDs))
+	for _, id := range selectedIDs {
+		trimmed := strings.TrimSpace(id)
+		if trimmed == "" {
+			continue
+		}
+		if _, exists := seen[trimmed]; exists {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		ids = append(ids, trimmed)
+	}
+	return ids
+}
+
 func canarySelectedProviders(snapshot map[string]any, selectedIDs []string) []DNSProviderConfig {
-	if len(selectedIDs) == 0 {
+	ids := canarySelectedProviderIDs(selectedIDs)
+	if len(ids) == 0 {
 		return nil
 	}
-	selectedSet := make(map[string]struct{}, len(selectedIDs))
-	for _, id := range selectedIDs {
-		if trimmed := strings.TrimSpace(id); trimmed != "" {
-			selectedSet[trimmed] = struct{}{}
-		}
+	selectedSet := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		selectedSet[id] = struct{}{}
 	}
 	providers := DNSProvidersFromSnapshot(snapshot)
 	result := make([]DNSProviderConfig, 0, len(providers))

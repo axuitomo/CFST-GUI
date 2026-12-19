@@ -329,6 +329,10 @@ func ResolveDueCanaryLevel(now time.Time, status SchedulerStatus, cfg CanaryOpsC
 	if !l1Next.IsZero() && !l1Next.After(now) {
 		return CanaryLevel1
 	}
+	if !l3Next.IsZero() || !l2Next.IsZero() || !l1Next.IsZero() {
+		// 三级下次执行时间均已计算且都未到期：说明本次唤醒早于计划（如手动试跑后旧的定时器/WorkManager 仍在原时间触发），不应回退执行。
+		return ""
+	}
 	switch status.NextRunLevel {
 	case CanaryLevel1, CanaryLevel2, CanaryLevel3:
 		return status.NextRunLevel

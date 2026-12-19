@@ -6,6 +6,7 @@ const config: CapacitorConfig = {
   webDir: "dist",
   android: {
     path: "../../apps/android",
+    minWebViewVersion: 111,
   },
   ios: {
     path: "../../apps/ios",

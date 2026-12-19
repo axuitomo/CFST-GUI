@@ -1,9 +1,12 @@
 package io.github.axuitomo.cfstgui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -13,6 +16,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
@@ -36,6 +40,7 @@ class MainActivity : BridgeActivity() {
     private val windowInsetsState = AndroidWindowInsetsState()
     private var insetHost: View? = null
     private var lastNightModeMask: Int = Configuration.UI_MODE_NIGHT_UNDEFINED
+    private var unsupportedWebView = false
     private lateinit var backCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +59,10 @@ class MainActivity : BridgeActivity() {
         val webViewDebuggingEnabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         WebView.setWebContentsDebuggingEnabled(webViewDebuggingEnabled)
         super.onCreate(savedInstanceState)
+        if (unsupportedWebView) {
+            showUnsupportedWebViewDialog()
+            return
+        }
         bridge?.addWebViewListener(
             object : WebViewListener() {
                 override fun onRenderProcessGone(
@@ -117,6 +126,15 @@ class MainActivity : BridgeActivity() {
         // Capacitor 内置 SystemBars.load() 会向主线程投递一次 setStyle()，
         // 这里在下一帧同步表面色与图标明暗。
         insetHost?.post { refreshSurfaceColors() }
+    }
+
+    protected override fun load() {
+        val info = WebView.getCurrentWebViewPackage()
+        if (!AndroidWebViewSupport.isSupported(info?.packageName, info?.versionName)) {
+            unsupportedWebView = true
+            return
+        }
+        super.load()
     }
 
     override fun onResume() {
@@ -298,6 +316,56 @@ class MainActivity : BridgeActivity() {
             controller.isAppearanceLightNavigationBars = !dark
         }
     }
+
+    private fun showUnsupportedWebViewDialog() {
+        val updatePackage =
+            WebView.getCurrentWebViewPackage()?.packageName ?: "com.google.android.webview"
+        AlertDialog.Builder(this)
+            .setTitle(
+                AndroidLocalization.text(
+                    "需要更新 Android System WebView",
+                    "Android System WebView update required",
+                ),
+            )
+            .setMessage(
+                AndroidLocalization.text(
+                    "当前 WebView 版本过低，CFST-GUI 需要 Android System WebView " +
+                        "${AndroidWebViewSupport.MIN_WEBVIEW_MAJOR} 或更高版本。请在应用商店更新后重试。",
+                    "The installed Android System WebView is too old. CFST-GUI requires " +
+                        "Android System WebView ${AndroidWebViewSupport.MIN_WEBVIEW_MAJOR} or newer. " +
+                        "Update it from the app store and try again.",
+                ),
+            )
+            .setCancelable(false)
+            .setPositiveButton(AndroidLocalization.text("前往更新", "Update")) { _, _ ->
+                openWebViewUpdate(updatePackage)
+                finish()
+            }
+            .setNegativeButton(AndroidLocalization.text("退出", "Exit")) { _, _ -> finish() }
+            .show()
+    }
+
+    private fun openWebViewUpdate(packageName: String) {
+        val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
+        if (tryStartActivity(marketIntent)) {
+            return
+        }
+        val webIntent =
+            Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://play.google.com/store/apps/details?id=$packageName"),
+            )
+        tryStartActivity(webIntent)
+    }
+
+    private fun tryStartActivity(intent: Intent): Boolean =
+        try {
+            startActivity(intent)
+            true
+        } catch (error: ActivityNotFoundException) {
+            Log.w(TAG, "No store or browser available for WebView update", error)
+            false
+        }
 
     companion object {
         private const val TAG = "MainActivity"

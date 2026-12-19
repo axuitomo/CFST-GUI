@@ -7,8 +7,8 @@ import java.util.Locale
 /**
  * Android 原生层（插件、前台服务、通知、安装器流程）的双语文案与语言状态。
  *
- * 前端在应用内切换语言或冷启动同步时调用 `SetLanguage`，把解析后的 locale 写入本对象的 SharedPreferences；进程随后启动的前台服务在 `onCreate`
- * 里调用 [initialize] 恢复缓存。 尚未同步过语言（首次安装、升级后的第一次启动、纯原生测试）时默认中文，前端启动后会立即 调用 `SetLanguage`
+ * 前端在应用内切换语言或冷启动同步时调用 `SetLanguage`，把解析后的 locale 写入本对象的 SharedPreferences； 进程随后启动的前台服务在 `onCreate`
+ * 里调用 [initialize] 恢复缓存。尚未同步过语言（首次安装、升级后的第一次启动、 纯原生测试）时默认中文，前端启动后会立即调用 `SetLanguage`
  * 同步当前解析语言并持久化，后续原生服务按持久化结果输出。
  */
 object AndroidLocalization {

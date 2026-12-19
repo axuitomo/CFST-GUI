@@ -1,4 +1,4 @@
-# Copyright (C) 2026 axuitomo
+﻿# Copyright (C) 2026 axuitomo
 # SPDX-License-Identifier: GPL-3.0-only
 param(
     [Parameter(Mandatory = $true)]

@@ -78,6 +78,13 @@ if [[ -f "$notes" ]]; then
     fail "release notes have too little content: docs/release-notes/v$version.md"
   else
     ok "release notes have real content"
+    for required in "## 最低系统要求" "Windows" "macOS" "Linux" "Android" "iOS"; do
+      if grep -Fq -- "$required" "$notes"; then
+        ok "release notes declare minimum requirement: $required"
+      else
+        fail "release notes missing minimum requirement content ($required): docs/release-notes/v$version.md"
+      fi
+    done
   fi
 else
   fail "release notes missing: docs/release-notes/v$version.md"
@@ -181,6 +188,24 @@ check_contains "$ROOT_DIR/scripts/build/templates/darwin/Info.plist" "CFBundleId
 check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "CfstPlugin" "iOS Capacitor plugin exists"
 check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "SetLanguage" "iOS plugin syncs native language"
 check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "shareddocuments://" "iOS opens the Files directory"
+check_contains "$ROOT_DIR/scripts/lib/common.sh" 'CFST_MIN_WINDOWS_VERSION="10.0.17763"' "Windows minimum supported version baseline"
+check_contains "$ROOT_DIR/scripts/lib/common.sh" 'CFST_MIN_MACOS_VERSION="12.0"' "macOS minimum supported version baseline"
+check_contains "$ROOT_DIR/scripts/lib/common.sh" 'CFST_MIN_ANDROID_API="26"' "Android minimum supported API baseline"
+check_contains "$ROOT_DIR/scripts/lib/common.sh" 'CFST_MIN_IOS_VERSION="16.4"' "iOS minimum supported version baseline"
+check_contains "$ROOT_DIR/apps/android/variables.gradle" "minSdkVersion = 26" "Android minSdk matches declared minimum"
+check_contains "$ROOT_DIR/scripts/build/templates/darwin/Info.plist" "<string>12.0</string>" "macOS LSMinimumSystemVersion matches declared minimum"
+check_contains "$ROOT_DIR/apps/ios/App/App.xcodeproj/project.pbxproj" "IPHONEOS_DEPLOYMENT_TARGET = 16.4" "iOS deployment target matches declared minimum"
+check_contains "$ROOT_DIR/scripts/build/generate-ios-source.mjs" 'IOS_MIN_OS_VERSION = "16.4"' "iOS source JSON minimum OS matches declared minimum"
+# shellcheck disable=SC2016
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" '-iosversion "$CFST_MIN_IOS_VERSION"' "gomobile iOS binding matches declared minimum"
+check_contains "$ROOT_DIR/scripts/build/build-release.sh" "min_os_version" "update manifest declares minimum OS versions"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" 'CFST_MANIFEST_INCLUDE_LINUX: "0"' "release manifest excludes Linux tar.gz assets"
+check_contains "$ROOT_DIR/scripts/build/version-bump.sh" "## 最低系统要求" "release notes template declares minimum system requirements"
+check_contains "$ROOT_DIR/.github/workflows/release.yml" "## 最低系统要求" "release workflow enforces minimum system requirements"
+check_contains "$ROOT_DIR/apps/ios/App/App/Info.plist" "apple-magnifier" "iOS Info.plist declares TrollStore URL scheme query"
+check_contains "$ROOT_DIR/apps/ios/App/App/en.lproj/InfoPlist.strings" "NSLocalNetworkUsageDescription" "iOS English InfoPlist strings exist"
+check_contains "$ROOT_DIR/apps/ios/App/App/zh-Hans.lproj/InfoPlist.strings" "NSLocalNetworkUsageDescription" "iOS Simplified Chinese InfoPlist strings exist"
+check_contains "$ROOT_DIR/apps/ios/App/App/CfstPlugin.swift" "apple-magnifier" "iOS plugin hands downloaded IPA to TrollStore"
 
 if grep -Fq -- "github.com/jchv/go-winloader" "$ROOT_DIR/go.mod"; then
   fail "Windows desktop build must not depend on go-winloader"

@@ -234,6 +234,7 @@
 }
 
 .settings-view-root .settings-summary .ui-pill {
+  display: block;
   max-width: min(44vw, 12rem);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -245,6 +246,7 @@
   font-weight: 500;
   color: var(--text-muted);
   opacity: 0.8;
+  text-align: right;
 }
 
 .settings-view-root .settings-summary::-webkit-details-marker {
@@ -282,7 +284,7 @@
 
 @media (min-width: 640px) {
   .settings-view-root .settings-summary .ui-pill {
-    max-width: none;
+    max-width: min(48vw, 24rem);
   }
 }
 

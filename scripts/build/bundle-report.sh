@@ -56,11 +56,11 @@ cfst_log "Frontend bundle report"
 printf '%-70s %12s %12s\n' "asset" "size" "gzip"
 
 warn=0
-while IFS= read -r -d '' file; do
+while IFS= read -r file; do
   rel="${file#"$ROOT_DIR"/}"
-  size_bytes="$(stat -c '%s' "$file")"
+  size_bytes="$(cfst_file_size_bytes "$file")"
   gzip_bytes="$(gzip -c "$file" | wc -c | awk '{print $1}')"
-  printf '%-70s %12s %12s\n' "$rel" "$(cfst_human_size "$file")" "$(printf '%s' "$gzip_bytes" | numfmt --to=iec --suffix=B 2>/dev/null || printf '%s' "$gzip_bytes")"
+  printf '%-70s %12s %12s\n' "$rel" "$(cfst_human_size "$file")" "$(cfst_format_bytes "$gzip_bytes")"
 
   if ((limit_kb > 0)); then
     case "$file" in
@@ -71,7 +71,7 @@ while IFS= read -r -d '' file; do
         ;;
     esac
   fi
-done < <(find "$dist_dir" -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \) -print0 | sort -z)
+done < <(find "$dist_dir" -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \) -print | sort)
 
 if ((limit_kb > 0 && warn)); then
   printf '\nwarning: one or more JS/CSS assets exceed %s KiB\n' "$limit_kb" >&2

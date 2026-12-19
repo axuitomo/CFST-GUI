@@ -34,6 +34,7 @@ export type SettingsSectionKey = "about" | "updates" | "viewport" | "appearance"
 export interface SettingsSectionController {
   isOpen: (section: SettingsSectionKey) => boolean;
   isMounted: (section: SettingsSectionKey) => boolean;
+  open: (section: SettingsSectionKey) => void;
   syncOpen: (section: SettingsSectionKey, event: Event) => void;
   pinnedHelpSection: string | null;
   toggleHelp: (key: string) => void;
@@ -134,6 +135,24 @@ export function canaryProviderDisplayTitle(entry: DnsProviderForm) {
   return target ? L("{name}（{target}）", "{name} ({target})", { name, target }) : name;
 }
 
+export function canaryProviderTags(entry: DnsProviderForm) {
+  const hasPrimary = Boolean(entry.recordName.trim()) || (entry.provider === "dnshe" && (Boolean(entry.subdomain.trim()) || entry.subdomainId > 0));
+  const routeCount = entry.routingEnabled ? entry.routingRules.filter((rule) => rule.enabled && rule.recordName.trim()).length : 0;
+  let scopeLabel = L("未配置目标域名", "No target domain");
+  if (hasPrimary && routeCount > 0) {
+    scopeLabel = L("主域名 + {count} 分流", "Primary + {count} routing", { count: routeCount });
+  } else if (hasPrimary) {
+    scopeLabel = L("仅主域名", "Primary only");
+  } else if (routeCount > 0) {
+    scopeLabel = L("{count} 条分流", "{count} routing rules", { count: routeCount });
+  }
+  return {
+    cnameLabel: entry.allowCNAME ? L("替换 CNAME", "Replace CNAME") : L("跳过 CNAME", "Skip CNAME"),
+    cnameOverwrite: entry.allowCNAME,
+    scopeLabel,
+  };
+}
+
 export function canaryProviderScopeSummary(entry: DnsProviderForm) {
   const hasPrimary = Boolean(entry.recordName.trim()) || (entry.provider === "dnshe" && (Boolean(entry.subdomain.trim()) || entry.subdomainId > 0));
   const routeCount = entry.routingEnabled ? entry.routingRules.filter((rule) => rule.enabled && rule.recordName.trim()).length : 0;
@@ -148,7 +167,6 @@ export function canaryProviderScopeSummary(entry: DnsProviderForm) {
   const cnameText = entry.allowCNAME ? L("已开启允许修改 CNAME，遇 CNAME 触发 3 级替换", "CNAME overwrite enabled; Level 3 replaces CNAME") : L("未开启允许修改 CNAME，遇 CNAME 跳过", "CNAME overwrite disabled; skips CNAME");
   return `${scopeText} · ${cnameText}`;
 }
-
 export function telegramRecipientModeText(mode: TelegramRecipientMode) {
   const labels: Record<TelegramRecipientMode, string> = {
     both: L("个人+群组/频道", "Personal + Group/Channel"),

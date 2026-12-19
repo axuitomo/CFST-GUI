@@ -353,7 +353,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
 </script>
 
 <template>
-  <details :open="sections.isOpen('cloudflare')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('cloudflare', $event)">
+  <details id="settings-section-cloudflare" :open="sections.isOpen('cloudflare')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('cloudflare', $event)">
     <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
       <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
         <PhCloud class="mr-2 shrink-0 text-cf" size="20" weight="fill" />

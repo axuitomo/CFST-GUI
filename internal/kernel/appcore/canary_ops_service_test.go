@@ -826,3 +826,85 @@ func TestCanaryCommitStatusMergesConcurrentConfigSaveAndChecksPostRunStage(t *te
 		t.Fatalf("stale run re-enabled disabled scheduler: %#v", st)
 	}
 }
+
+func TestCanaryLevel3DNSWriteFollowsSelectedProviders(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, nil)
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				input[0].Colo = "LAX"
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	providers := snapshot["dns_providers"].([]map[string]any)
+	providers[0]["routing_enabled"] = false
+	unselected := cloneAnyMap(providers[0])
+	unselected["id"] = "cf-2"
+	unselected["record_name"] = "other.example.com"
+	snapshot["dns_providers"] = []map[string]any{providers[0], unselected}
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	if !res.OK {
+		t.Fatalf("level3 failed: %#v", res)
+	}
+	fakeCF.mu.Lock()
+	created := append([]cloudflarecore.Record(nil), fakeCF.created...)
+	fakeCF.mu.Unlock()
+	if len(created) == 0 {
+		t.Fatalf("expected level3 to write DNS records for the selected provider")
+	}
+	for _, rec := range created {
+		if rec.Name != "edge.example.com" {
+			t.Fatalf("level3 wrote to unselected provider target %q", rec.Name)
+		}
+	}
+}
+
+func TestCanaryLevel3SkipsDNSWriteWhenNoProviderSelected(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, nil)
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				input[0].Colo = "LAX"
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["canary_ops"])["provider_ids"] = []string{}
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	st := res.Data.(SchedulerStatus)
+	if len(fakeCF.created) != 0 || st.LastDNSStatus != "skipped" {
+		t.Fatalf("expected no DNS write without selected providers, status=%#v created=%v", st, fakeCF.created)
+	}
+}

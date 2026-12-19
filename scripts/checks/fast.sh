@@ -6,6 +6,7 @@ set -euo pipefail
 
 # shellcheck source=scripts/lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
+cfst_require_bash4
 
 cfst_require_cmd go
 cfst_require_cmd node
@@ -204,7 +205,12 @@ else
         [[ -z "$d" ]] && d="."
         [[ "/$d/" == */testdata/* ]] && continue
         if [[ "$d" == "." ]]; then pkgs+=("."); else pkgs+=("./$d"); fi
-      done < <(printf '%s\n' "${changed_files[@]}" | grep '\.go$' | xargs -r -n1 dirname | sort -u)
+      done < <(printf '%s\n' "${changed_files[@]}" | while IFS= read -r f; do
+        [[ "$f" == *.go ]] || continue
+        d="${f%/*}"
+        if [[ "$d" == "$f" ]]; then d="."; fi
+        printf '%s\n' "$d"
+      done | sort -u)
       if ((${#pkgs[@]} > 0)); then
         # 排除仅含 build tag（如 tools.go、非当前 OS 文件）的目录，避免 go test [setup failed]
         listed_raw=""

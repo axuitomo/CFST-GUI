@@ -6,7 +6,7 @@ import type { SourceDraft } from "../sources/types";
 import type { SourceGroupIPMode } from "../sources/groups";
 import { DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_TRACE_THREADS, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_PROBE_TRACE_THREADS, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
 import { normalizeUTCOffsetMinutes } from "../app/time";
-import { asCount, asNullableNumber, asNumber, boundedCount, nonNegativeCount, positiveCount, schedulerDailyTimesFromText, schedulerTriggerModeFromSnapshot } from "../app/valueCoerce";
+import { asCount, asNullableNumber, asNumber, boundedCount, nonNegativeCount, positiveCount, schedulerDailyTimesFromText } from "../app/valueCoerce";
 
 function sameStringList(left: readonly string[], right: readonly string[]) {
   return left.length === right.length && left.every((item, index) => item === right[index]);
@@ -190,8 +190,16 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
     settings.schedulerIntervalMinutesDraft = 60;
   }
   settings.schedulerSkipIfActive = canary.skip_if_active;
-  const hasLowerTierSchedule = canary.level1_interval_minutes > 0 || canary.level2_interval_minutes > 0 || canary.level2_daily_times.length > 0;
-  settings.schedulerTriggerMode = schedulerTriggerModeFromSnapshot(normalized.scheduler, settings.schedulerTriggerMode, hasLowerTierSchedule);
+  if (canary.level3_daily_times.length > 0) {
+    settings.schedulerTriggerMode = "daily";
+  } else if (canary.level3_interval_minutes > 0) {
+    settings.schedulerTriggerMode = "interval";
+  } else if (settings.schedulerTriggerMode === "daily") {
+    // 保留正在编辑中的“每日固定时间”模式与未完草稿文本，避免自动保存把输入框弹回关闭。
+    settings.schedulerTriggerMode = "daily";
+  } else {
+    settings.schedulerTriggerMode = "disabled";
+  }
   settings.autoCheckUpdates = normalized.ui.auto_check_updates;
   settings.sourceAutoDetectName = normalized.ui.auto_detect_source_name;
   settings.hideDnsView = normalized.ui.hide_dns_view;

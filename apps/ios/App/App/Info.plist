@@ -24,8 +24,12 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>apple-magnifier</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>CFST-GUI 需要本地网络权限以执行网络探测与测速。</string>
+	<string>CFST-GUI needs local network access to run network probing and speed tests.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

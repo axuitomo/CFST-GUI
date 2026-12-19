@@ -680,6 +680,24 @@ func TestBuildInstallScripts(t *testing.T) {
 	}
 }
 
+func TestBuildDarwinReplaceScriptUsesDittoAndRollback(t *testing.T) {
+	script := buildDarwinReplaceScript("/Applications/CFST-GUI.app", "/tmp/new/CFST-GUI.app", "/tmp/extract", "/tmp/update.zip")
+	for _, want := range []string{
+		`ditto '/tmp/new/CFST-GUI.app' "$staging"`,
+		`mv "$app_root" "$backup"`,
+		`mv "$staging" "$app_root"`,
+		`mv "$backup" "$app_root"`,
+		`rm -rf '/tmp/extract'`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("darwin replace script missing %q: %s", want, script)
+		}
+	}
+	if strings.Contains(script, "cp -R") {
+		t.Fatalf("darwin replace script must not use cp -R: %s", script)
+	}
+}
+
 func TestEnsureWritableTarget(t *testing.T) {
 	dir := t.TempDir()
 	filePath := filepath.Join(dir, "cfst-gui")

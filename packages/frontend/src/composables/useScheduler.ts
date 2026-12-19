@@ -1,6 +1,6 @@
 // 桌面定时任务域（重构计划 §4.2）：从 App.vue 原样迁出。
 import { ref } from "vue";
-import { loadSchedulerStatus, type SchedulerStatus } from "../lib/bridge";
+import { loadSchedulerStatus, runScheduler, type SchedulerStatus } from "../lib/bridge";
 import { schedulerDailyTimesFromText } from "../lib/app/valueCoerce";
 import { L } from "../lib/i18n";
 import type { SettingsForm } from "../lib/config/settingsForm";
@@ -17,6 +17,7 @@ export interface UseSchedulerDeps {
 export function useScheduler(deps: UseSchedulerDeps) {
   const { settings, appendLog, showToast, pushActivity, flushDraftSave, persistCurrentConfig } = deps;
   const schedulerStatus = ref<SchedulerStatus | null>(null);
+  const runningCanaryLevel = ref<string | null>(null);
 
   async function refreshSchedulerStatus() {
     try {
@@ -65,5 +66,34 @@ export function useScheduler(deps: UseSchedulerDeps) {
     }
   }
 
-  return { schedulerStatus, refreshSchedulerStatus, handleSchedulerDailyTimesBlur };
+  async function runCanaryLevel(level: string) {
+    const normalized = level.trim();
+    if (!normalized || runningCanaryLevel.value) return;
+    runningCanaryLevel.value = normalized;
+    try {
+      await flushDraftSave();
+      const saved = await persistCurrentConfig({
+        redirectOnMaskedToken: false,
+        silentFailure: false,
+        silentSuccess: true,
+        skipIfUnchanged: true,
+      });
+      if (!saved) return;
+      const result = await runScheduler({ level: normalized });
+      appendLog("bridge.run_scheduler", result);
+      if (!result.ok) {
+        showToast(result.message || L("试跑失败。", "Run failed."), "error");
+        return;
+      }
+      showToast(result.message || L("试跑已完成。", "Run completed."));
+    } catch (error) {
+      appendLog("bridge.run_scheduler.failed", error instanceof Error ? error.message : String(error));
+      showToast(L("试跑失败。", "Run failed."), "error");
+    } finally {
+      runningCanaryLevel.value = null;
+      await refreshSchedulerStatus();
+    }
+  }
+
+  return { schedulerStatus, runningCanaryLevel, refreshSchedulerStatus, handleSchedulerDailyTimesBlur, runCanaryLevel };
 }

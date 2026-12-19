@@ -13,3 +13,11 @@
 *.png binary
 *.ico binary
 *.jar binary
+*.icns binary
+*.aar binary
+*.ipa binary
+*.zip binary
+*.so binary
+*.dylib binary
+*.exe binary
+*.woff2 binary

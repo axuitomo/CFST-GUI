@@ -30,6 +30,16 @@ New to CFST-GUI? Follow these guides first to configure sources and find fast Cl
 - iOS: Capacitor 9.2.0 WKWebView + Swift Plugin (`apps/ios`, `CfstPlugin.swift`) + `Mobileapi.xcframework` (`gomobile bind -target=ios`), packaged by CI as ad-hoc signed `cfst-gui-ios-arm64.ipa` plus the official AltStore / SideStore source `cfst-gui-ios-source.json`
 - GitHub Releases publish Windows, macOS (`darwin-amd64` / `darwin-arm64`), Android, and ad-hoc signed iOS (`.ipa` plus `cfst-gui-ios-source.json`) assets alongside `cfst-gui-update-manifest.json`, written under `build/artifacts/release/`; Linux / Docker images publish to GHCR
 
+## Minimum System Requirements
+
+| Platform | Minimum version | Notes |
+| --- | --- | --- |
+| Windows | Windows 10 1809 (10.0.17763) | x64, requires WebView2 Runtime |
+| macOS | 12.0 (Monterey) | amd64 / arm64 |
+| Linux WebUI | Docker Engine + Docker Compose | amd64 / arm64, scratch-based image without glibc dependency |
+| Android | 8.0 (API 26) | arm64; requires Android System WebView 111+ |
+| iOS | 16.4 | arm64, ad-hoc signed IPA requiring re-signing (TrollStore / AltStore / SideStore, etc.) |
+
 ## Features
 
 | Capability | Description |

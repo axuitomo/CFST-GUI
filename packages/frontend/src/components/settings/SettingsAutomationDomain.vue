@@ -10,12 +10,14 @@ import SettingsCanaryOpsSection from "./SettingsCanaryOpsSection.vue";
 const props = defineProps<{
   appInfo: AppInfo;
   formatTimestamp: (value: string, options?: SettingsTimestampFormatOptions) => string;
+  schedulerRunningLevel?: string | null;
   schedulerStatus: SchedulerStatus | null;
   sections: SettingsSectionController;
   settings: SettingsForm;
 }>();
 
 defineEmits<{
+  (event: "run-scheduler-level", level: string): void;
   (event: "scheduler-daily-times-blur"): void;
   (event: "select-export-target"): void;
 }>();
@@ -63,8 +65,16 @@ const exportTargetDisplay = computed(() => {
       </div>
     </div>
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <SettingsCanaryOpsSection :app-info="appInfo" :format-timestamp="formatTimestamp" :scheduler-status="schedulerStatus" :sections="sections" :settings="settings" @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur')" />
-
+      <SettingsCanaryOpsSection
+        :app-info="appInfo"
+        :format-timestamp="formatTimestamp"
+        :running-level="schedulerRunningLevel ?? null"
+        :scheduler-status="schedulerStatus"
+        :sections="sections"
+        :settings="settings"
+        @run-scheduler-level="$emit('run-scheduler-level', $event)"
+        @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur')"
+      />
       <details :open="sections.isOpen('export')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('export', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
@@ -139,7 +149,7 @@ const exportTargetDisplay = computed(() => {
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
             <PhArrowSquareOut class="mr-2 shrink-0 text-emerald-600" size="20" weight="fill" />
-            {{ L("DNS自动推送", "Auto Push") }}
+            {{ L("手动测速后推送", "Push After Manual Probe") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <span class="ui-pill ui-pill-subtle">{{ postPushSummaryLabel }}</span>
@@ -147,7 +157,7 @@ const exportTargetDisplay = computed(() => {
           </div>
         </summary>
         <div v-if="sections.isMounted('postPush')" class="grid gap-4 border-t border-slate-100 p-3 sm:p-4 md:grid-cols-2 lg:p-4">
-          <div class="md:col-span-2 text-sm text-slate-500">{{ L("手动测速完成后按勾选推送；金丝雀运维（3 级）沿用自身调度配置，避免重复。", "Applies after manual probes; Canary Ops (Level 3) uses its own push toggles.") }}</div>
+          <div class="md:col-span-2 text-sm text-slate-500">{{ L("手动测速完成后按勾选推送；自动运维的 DNS 推送由「自动运维」卡片控制，避免重复。", "Applies after manual probes; DNS push for scheduled automation is controlled by the Automation card.") }}</div>
           <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
             <input v-model="settings.postProbePushCloudflareEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
             <span class="min-w-0">

@@ -104,7 +104,7 @@ func validateWebUIConfigSnapshot(snapshot map[string]any, roots []string) error 
 					continue
 				}
 				candidate := trimmed
-				if !filepath.IsAbs(candidate) && !strings.ContainsAny(candidate, "/\\:") {
+				if !filepath.IsAbs(candidate) && filepath.VolumeName(candidate) == "" && !strings.ContainsAny(candidate, "/\\") {
 					if trimmed == "." || trimmed == ".." {
 						return errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", value))
 					}

@@ -92,6 +92,7 @@ export {
   loadColoDictionaryStatus,
   loadConfig,
   loadSchedulerStatus,
+  runScheduler,
   processColoDictionary,
   restoreConfigFromWebDAV,
   saveConfig,

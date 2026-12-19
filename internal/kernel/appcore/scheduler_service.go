@@ -169,6 +169,10 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	}
 
 	level := ResolveDueCanaryLevel(now, status, cfg, request.Level)
+	if level == "" {
+		status.LastMessage = i18n.Text("尚未到下次计划执行时间，本次调度唤醒已忽略。", "The next scheduled run time has not arrived; ignored this scheduler wake-up.")
+		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, nil)
+	}
 	if level == scheduler.CanaryLevel1 || level == scheduler.CanaryLevel2 {
 		return s.runCanaryInspection(ctx, level, snapshot, selection.Source, cfg, status, taskID, now)
 	}
@@ -227,7 +231,11 @@ func (s *Service) runCanaryLevel3(
 		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
 	}
 
-	pushDNS := cfg.AutoDNSPush || wokenUp
+	selectedProviderIDs := canarySelectedProviderIDs(cfg.ProviderIDs)
+	pushDNS := (cfg.AutoDNSPush || wokenUp) && len(selectedProviderIDs) > 0
+	if cfg.AutoDNSPush && len(selectedProviderIDs) == 0 {
+		priorWarnings = append(priorWarnings, i18n.Text("未勾选任何维护平台，3 级 DNS 回写已跳过。", "No managed DNS provider is selected; Level 3 DNS write skipped."))
+	}
 	notifyUpload := pushDNS || cfg.AutoGitHubExport
 	var notificationTopEntries []contracts.UploadNotificationTopEntry
 	var notificationFunnel *contracts.UploadNotificationFunnel
@@ -328,6 +336,7 @@ func (s *Service) runCanaryLevel3(
 		} else {
 			dnsResult := s.PushDNSProviders(ctx, map[string]any{
 				"canary_min_keep_ips": cfg.MinKeepIPs,
+				"provider_ids":        selectedProviderIDs,
 				"config":              snapshot,
 				"results":             probeResult.Results,
 			})

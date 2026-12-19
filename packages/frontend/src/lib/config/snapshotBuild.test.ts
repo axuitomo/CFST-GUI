@@ -63,7 +63,7 @@ describe("buildConfigSnapshot defaults", () => {
     expect(snap.ui.theme_dark_start).toBe("19:00");
     expect(snap.ui.theme_light_start).toBe("07:00");
     expect(snap.scheduler.config_source).toBe("draft_preferred");
-    expect(snap.scheduler.interval_minutes).toBe(60);
+    expect(snap.scheduler.interval_minutes).toBe(0);
     expect(snap.scheduler.daily_times).toEqual([]);
     expect(snap.backup.webdav.remote_path).toBe("cfst-gui-config.zip");
     expect(snap.backup.webdav.timeout_seconds).toBe(30);

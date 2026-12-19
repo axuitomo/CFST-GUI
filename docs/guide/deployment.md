@@ -21,7 +21,21 @@
 本机工具链基准检查：
 `bash scripts/checks/doctor.sh --strict` 用于复现当前 CI 的固定基线，会对 Go、Node.js、pnpm 和 Wails 执行严格版本检查；它不是对“更高版本可用”的一般兼容性承诺。使用高于基线的版本时，应额外运行相关构建和测试，并处理由工具链升级带来的兼容性问题。
 
-本地开发和常规验证统一使用 Windows PowerShell，并从真实 Windows 驱动器路径进入仓库。执行前端命令前先运行 `$PSVersionTable.PSVersion`、`node --version`、`pnpm --version` 和 `go version`；Windows 安装器构建、签名以及 WebView2/SignTool 检查也使用同一原生环境。仓库不要求安装 WSL；现有 `.sh` 发布脚本可从 PowerShell 通过 Git for Windows 的 `bash.exe` 调用。
+本地开发和常规验证统一使用 Windows PowerShell，并从真实 Windows 驱动器路径进入仓库。执行前端命令前先运行 `$PSVersionTable.PSVersion`、`node --version`、`pnpm --version` 和 `go version`；Windows 安装器构建、签名以及 WebView2/SignTool 检查也使用同一原生环境。仓库不要求安装 WSL；现有 `.sh` 发布脚本可从 PowerShell 通过 Git for Windows 的 `bash.exe` 调用。macOS 默认 `bash` 3.2 无法运行包含 `mapfile`/`declare -A` 的门禁脚本，需要先执行 `brew install bash coreutils` 并确保 `PATH` 中优先使用 Homebrew 的 `bash` 4+。
+
+## 平台最低要求
+
+发布产物、`cfst-gui-update-manifest.json` 与每次 GitHub Release 正文统一声明以下最低支持版本（来源：`scripts/lib/common.sh`、`apps/android/variables.gradle`、`scripts/build/templates/darwin/Info.plist`、`apps/ios/App/App.xcodeproj/project.pbxproj`、`scripts/build/generate-ios-source.mjs`）：
+
+| 平台 | 最低支持版本 | 架构与说明 |
+| --- | --- | --- |
+| Windows | Windows 10 1809（10.0.17763） | x64；需要 Microsoft Edge WebView2 Runtime |
+| macOS | 12.0（Monterey） | amd64 / arm64；`LSMinimumSystemVersion=12.0` |
+| Linux WebUI | Docker Engine + Docker Compose | amd64 / arm64；镜像基于 `scratch`，无 glibc 依赖 |
+| Android | 8.0（API 26） | arm64；`minSdkVersion=26`；需要 Android System WebView 111+ |
+| iOS | 16.4 | arm64；`IPHONEOS_DEPLOYMENT_TARGET=16.4`，gomobile `-iosversion 16.4` |
+
+每次发布必须在 `docs/release-notes/v<版本>.md` 中包含 `## 最低系统要求` 小节并列出全部平台；`scripts/checks/release-preflight.sh` 与 `.github/workflows/release.yml` 会校验，缺失则发布失败。
 
 ## 本地开发
 
@@ -123,9 +137,11 @@ Windows 验收默认允许自签名与私有 PKI 证书：`scripts/checks/window
 bash scripts/build/build-release.sh ios
 ```
 
-脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.0` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive`，再用 `codesign --force --deep --sign -` 对 `Payload/App.app` 做 ad-hoc 签名，最后打包 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`，并生成 `build/artifacts/release/ios/cfst-gui-ios-source.json`（AltStore / SideStore Source JSON，`bundleIdentifier` 固定为 `io.github.axuitomo.cfstgui`，`downloadURL` 指向对应 tag 的 IPA）。脚本在打包后会解包主二进制并断言存在 `LC_CODE_SIGNATURE`，缺少该段则构建失败。
+脚本会执行 `cap sync ios`、以 `CGO_ENABLED=1` 运行 `gomobile bind -target=ios -iosversion 16.4` 生成 `apps/ios/App/Frameworks/Mobileapi.xcframework`，随后以 `CODE_SIGNING_ALLOWED=NO` 归档 Release `.xcarchive`，再用 `codesign --force --deep --sign -` 对 `Payload/App.app` 做 ad-hoc 签名，最后打包 `build/artifacts/release/ios/cfst-gui-ios-arm64.ipa`，并生成 `build/artifacts/release/ios/cfst-gui-ios-source.json`（AltStore / SideStore Source JSON，`bundleIdentifier` 固定为 `io.github.axuitomo.cfstgui`，`downloadURL` 指向对应 tag 的 IPA）。脚本在打包后会解包主二进制并断言存在 `LC_CODE_SIGNATURE`，缺少该段则构建失败。
 
 ad-hoc 签名只保证产物结构完整、可被重签，**不能直接装到真机**。真机安装仍需用个人开发者证书、免费 7 天证书或企业证书重签，可用 Xcode 直接运行、Sideloadly、SideStore / AltStore 或 TrollStore 等方式完成。SideStore / AltStore 可添加官方 Source：`https://github.com/axuitomo/CFST-GUI/releases/latest/download/cfst-gui-ios-source.json`，或在 `My Apps → +` 直接选择本地 `.ipa`。若第三方 Source JSON 或 `sidestore://install` 深链安装时报 `bundle ID "io.github.axuitomo.cfstgui" does not match the one specified by the source ("cfst-gui-ios-arm64.i")`，那是该来源把 IPA 文件名当成了 `bundleIdentifier`，改用官方 Source 或本地 IPA 导入即可绕过校验。
+
+**TrollStore 安装与更新。** iOS 最低支持 16.4（arm64），因此仅 iOS 16.4–17.0 的 TrollStore 设备可安装，更低版本会被 `MinimumOSVersion` 拒绝。应用内「下载更新」把 IPA 保存到「文件」的 `CFST-GUI/Updates`；检测到已安装 TrollStore 时自动用 `apple-magnifier://install?url=<本地路径>` 深链交给 TrollStore 安装（`Info.plist` 已声明 `LSApplicationQueriesSchemes`），未检测到时回退为手动在「文件」中选择 IPA 安装。
 
 **LiveContainer 容器内运行不受支持。** `gomobile` 模板生成的 `Mobileapi.xcframework` 是静态库，Go 运行时的构造函数会随主二进制一起加载：`dlopen()` 时 Go 会接管进程级信号处理、执行 `initWorkingDir()` 修改工作目录并拉起 `sysmon`/GC 线程。虽然 `CfstBridgeViewController` 已补充在 `Bundle.main` 找不到 `public` 时改按自身所在 bundle 解析资源与 `capacitor.config.json` 的回退，避免 Capacitor 直接 `exit(1)`，但 Go 静态运行时与 LiveContainer 的 `MH_EXECUTE → MH_DYLIB` 共进程模型仍存在结构性冲突，闪退不是 IPA 打包缺陷。请改用上段列出的重签方式安装到系统桌面，或在 Xcode 中真机调试。
 
@@ -161,6 +177,8 @@ bash scripts/build/build-release.sh linux-arm64
 | `build/artifacts/release/desktop/cfst-gui-linux-arm64.tar.gz` | 可分发压缩包 |
 
 每个 Linux 发行压缩包还附带根目录 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`SOURCE.txt`（构建提交源码与构建说明链接）和 `CA-CERTIFICATES-COPYRIGHT`（随包 CA 证书的版权文本）；scratch 镜像也复制这些文件。
+
+在 Linux 主机上构建时，脚本按 `CFST_CA_CERT_BUNDLE` / `SSL_CERT_FILE` → `/etc/ssl/certs/ca-certificates.crt` → `/etc/ssl/cert.pem` 解析 CA 证书包，并按 `CFST_CA_CERT_COPYRIGHT` → 系统 `ca-certificates` 版权/许可证路径解析版权文本；非 Linux 主机执行默认 `all` 时会跳过 Linux 目标并提示，显式构建 `linux` 目标时需提供上述环境变量或改用 Linux 主机。
 
 手动构建 WebUI 可执行文件时使用：
 
@@ -340,6 +358,8 @@ AndroidX 依赖按最新稳定更新；`androidx.core` 升到 `1.19.1`，因此 
 
 Android 原生代码位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/`，当前以 Kotlin 为唯一主语言；`CfstPlugin.kt` 保持 Capacitor plugin 入口，具体能力拆分到 `Android*` Kotlin 文件并由 `src/test` 下的 Kotlin 单元测试覆盖。
 
+Android 端要求 Android System WebView 111+（Huawei WebView 沿用 Capacitor 默认的最低主版本 10）；启动时 `MainActivity` 会检查当前 WebView 主版本，低于要求时显示原生更新提示并跳转应用商店。
+
 Android Activity 保持 edge-to-edge WebView 布局，但不隐藏状态栏或导航栏；状态栏、导航栏和刘海屏/打孔屏等异形屏由 `viewport-fit=cover`、safe-area padding、`adjustResize` 和 Android P+ display cutout 短边布局共同适配。前端 Android viewport 状态只在键盘 inset 或键盘开闭状态真实变化时写入 DOM，不再驱动 app 根容器高度，也不在输入框聚焦时强制居中滚动，避免安装确认页返回后点击输入框触发重复重排抖动。
 
 Android 原生层关闭 theme force dark、WebView `FORCE_DARK_OFF` 和 Android 13+ algorithmic darkening，避免 WebView 或系统深色策略把按钮背景自动变淡、把按钮文字改成低对比颜色。
@@ -382,11 +402,11 @@ node scripts/build/check-canonical-license.mjs
 node --test scripts/build/inline-license-notices.test.mjs scripts/build/legal-assets.test.mjs
 ```
 
-发布脚本以 `--check` 重新生成并比较清单，Android 构建脚本另校验实时 Gradle 报告，清单过期即失败。Go 扫描器固定为 `github.com/google/go-licenses/v2@v2.0.1`；生成和检查需要相应 Go、npm、Gradle 依赖可用。系统提供、未随应用分发的库不纳入清单；Linux 额外复制的 CA 证书使用构建系统的版权文件，缺失时中止打包。
+发布脚本以 `--check` 重新生成并比较清单，Android 构建脚本另校验实时 Gradle 报告，清单过期即失败。Go 扫描器固定为 `github.com/google/go-licenses/v2@v2.0.1`；生成和检查需要相应 Go、npm、Gradle 依赖可用。系统提供、未随应用分发的库不纳入清单；Linux 额外复制的 CA 证书按 `CFST_CA_CERT_BUNDLE` / `SSL_CERT_FILE` → `/etc/ssl/certs/ca-certificates.crt` → `/etc/ssl/cert.pem` 解析，版权文件按 `CFST_CA_CERT_COPYRIGHT` → 系统 `ca-certificates` 版权/许可证路径解析，缺失时中止打包并提示所需环境变量。
 
 ## GitHub Release
 
-`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.3.0-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows（安装器与便携版）、macOS（`cfst-gui-darwin-{amd64,arm64}.app.zip`）、Android Release APK、iOS ad-hoc 签名 IPA（`cfst-gui-ios-arm64.ipa`）、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux tar.gz 或 Docker 镜像（Linux WebUI 通过 GHCR 发布）。
+`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.3.0-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows（安装器与便携版）、macOS（`cfst-gui-darwin-{amd64,arm64}.app.zip`）、Android Release APK、iOS ad-hoc 签名 IPA（`cfst-gui-ios-arm64.ipa`）、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux tar.gz 或 Docker 镜像（Linux WebUI 通过 GHCR 发布）。本地生成 `cfst-gui-update-manifest.json` 时，仅当 Linux tar.gz 存在且 `CFST_MANIFEST_INCLUDE_LINUX` 不为 `0` 才登记 Linux 条目；CI 发布流程显式设置 `CFST_MANIFEST_INCLUDE_LINUX=0`，与不发布 Linux tar.gz 的资产范围保持一致。
 
 发布前的质量门禁与 `Quality` 工作流共用 `.github/actions/quality-gate`（同一套工具链版本、同一套检查范围，都基于 `scripts/checks/ci-local.sh`），所以 tag 推送不会重新引入「只在发布时才跑」的检查；要调整门禁只改这个 composite action。`desktop`、`android` 与 `ios` 任务都 `needs: quality`，门禁红即整次发布中止。
 

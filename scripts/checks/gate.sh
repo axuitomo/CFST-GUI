@@ -5,6 +5,7 @@ set -euo pipefail
 
 # shellcheck source=scripts/lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
+cfst_require_bash4
 
 cfst_require_cmd go
 cfst_require_cmd node
@@ -111,7 +112,12 @@ if ((has_go)); then
       [[ -z "$d" ]] && d="."
       [[ "/$d/" == */testdata/* ]] && continue
       if [[ "$d" == "." ]]; then vet_pkgs+=("."); else vet_pkgs+=("./$d"); fi
-    done < <(printf '%s\n' "${changed_files[@]}" | grep '\.go$' | xargs -r -n1 dirname | sort -u)
+    done < <(printf '%s\n' "${changed_files[@]}" | while IFS= read -r f; do
+      [[ "$f" == *.go ]] || continue
+      d="${f%/*}"
+      if [[ "$d" == "$f" ]]; then d="."; fi
+      printf '%s\n' "$d"
+    done | sort -u)
     if ((${#vet_pkgs[@]} > 0)); then
       if listed_raw="$(cd "$ROOT_DIR" && go list -e -f '{{.ImportPath}}|{{if .Error}}{{.Error.Err}}{{end}}' "${vet_pkgs[@]}" 2>/dev/null)"; then
         mapfile -t listed <<< "$listed_raw"

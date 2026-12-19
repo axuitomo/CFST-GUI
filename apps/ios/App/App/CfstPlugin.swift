@@ -225,13 +225,16 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 info["download_url"] = downloadURLString
                 info["sha256"] = expectedSHA
                 info["downloaded_path"] = destinationFile.path
-                info["install_started"] = false
-                info["next_action"] = "manual"
+                let trollStoreOpened = self.openTrollStoreInstall(destinationFile)
+                info["install_started"] = trollStoreOpened
+                info["next_action"] = trollStoreOpened ? "trollstore" : "manual"
                 call.resolve(
                     Self.commandResponse(
-                        code: "UPDATE_DOWNLOADED_MANUAL_INSTALL",
+                        code: trollStoreOpened ? "UPDATE_INSTALL_STARTED" : "UPDATE_DOWNLOADED_MANUAL_INSTALL",
                         data: info,
-                        message: Self.localizedText("已下载更新包到“文件”应用（CFST-GUI/Updates），ad-hoc 签名 IPA 请通过侧载工具安装。", "Update package saved to Files (CFST-GUI/Updates). Install the ad-hoc signed IPA with a sideloading tool."),
+                        message: trollStoreOpened
+                            ? Self.localizedText("已下载更新包并交由 TrollStore 安装。", "Update package downloaded and handed to TrollStore.")
+                            : Self.localizedText("已下载更新包到“文件”应用（CFST-GUI/Updates），ad-hoc 签名 IPA 请通过侧载工具安装。", "Update package saved to Files (CFST-GUI/Updates). Install the ad-hoc signed IPA with a sideloading tool."),
                         ok: true
                     )
                 )
@@ -461,6 +464,23 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         DispatchQueue.main.async {
             UIApplication.shared.open(sharedURL)
         }
+    }
+
+    // TrollStore 注册 apple-magnifier://install 深链，可直接安装本地 IPA；
+    // 未安装 TrollStore 时返回 false，调用方回退到手动从「文件」安装。
+    private func openTrollStoreInstall(_ ipaURL: URL) -> Bool {
+        var components = URLComponents()
+        components.scheme = "apple-magnifier"
+        components.host = "install"
+        components.queryItems = [URLQueryItem(name: "url", value: ipaURL.path)]
+        guard let installURL = components.url else { return false }
+        let open: () -> Bool = {
+            guard UIApplication.shared.canOpenURL(installURL) else { return false }
+            UIApplication.shared.open(installURL)
+            return true
+        }
+        if Thread.isMainThread { return open() }
+        return DispatchQueue.main.sync(execute: open)
     }
 
     @objc func OpenReleasePage(_ call: CAPPluginCall) {

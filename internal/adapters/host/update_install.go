@@ -132,7 +132,7 @@ func startDarwinReplacement(downloadedPath string) (string, error) {
 	if appRoot == "" {
 		return "manual", OpenPathDetached(downloadedPath)
 	}
-	if err := ensureWritableTarget(appRoot); err != nil {
+	if err := ensureWritableTarget(filepath.Dir(appRoot)); err != nil {
 		return "manual", OpenPathDetached(downloadedPath)
 	}
 	extractDir, err := os.MkdirTemp(filepath.Dir(downloadedPath), "cfst-darwin-update-*")
@@ -149,14 +149,7 @@ func startDarwinReplacement(downloadedPath string) (string, error) {
 		return "", err
 	}
 	scriptPath := filepath.Join(filepath.Dir(downloadedPath), "cfst-gui-update-"+strconv.FormatInt(time.Now().UnixNano(), 10)+".sh")
-	script := fmt.Sprintf("#!/usr/bin/env sh\nsleep 1\nrm -rf %s\ncp -R %s %s\nopen %s >/dev/null 2>&1 &\nrm -rf %s\nrm -f %s\nrm -- \"$0\"\n",
-		shellQuote(appRoot),
-		shellQuote(replacementApp),
-		shellQuote(appRoot),
-		shellQuote(appRoot),
-		shellQuote(extractDir),
-		shellQuote(downloadedPath),
-	)
+	script := buildDarwinReplaceScript(appRoot, replacementApp, extractDir, downloadedPath)
 	if err := os.WriteFile(scriptPath, []byte(script), 0o700); err != nil {
 		_ = os.RemoveAll(extractDir)
 		return "", err
@@ -165,6 +158,32 @@ func startDarwinReplacement(downloadedPath string) (string, error) {
 		return "", err
 	}
 	return "restart_pending", nil
+}
+
+func buildDarwinReplaceScript(appRoot, replacementApp, extractDir, downloadedPath string) string {
+	return fmt.Sprintf(`#!/usr/bin/env sh
+set -e
+sleep 1
+app_root=%s
+staging="${app_root}.cfst-update-new-$$"
+backup="${app_root}.cfst-update-backup-$$"
+ditto %s "$staging"
+if [ -e "$app_root" ]; then
+  mv "$app_root" "$backup"
+fi
+if mv "$staging" "$app_root"; then
+  open "$app_root" >/dev/null 2>&1 &
+  rm -rf "$backup" || true
+else
+  if [ -e "$backup" ] && [ ! -e "$app_root" ]; then
+    mv "$backup" "$app_root"
+  fi
+  exit 1
+fi
+rm -rf %s
+rm -f %s
+rm -- "$0"
+`, shellQuote(appRoot), shellQuote(replacementApp), shellQuote(extractDir), shellQuote(downloadedPath))
 }
 
 func shellQuote(value string) string {

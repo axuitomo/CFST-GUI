@@ -30,6 +30,7 @@ afterEach(() => {
 function makeSections(open = true): SettingsSectionController {
   return {
     isMounted: () => open,
+    open: vi.fn(),
     isOpen: () => open,
     pinnedHelpSection: null,
     syncOpen: vi.fn(),

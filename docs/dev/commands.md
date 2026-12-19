@@ -32,7 +32,7 @@ pnpm --dir packages/frontend dev
 
 前端命令可在仓库根目录通过 pnpm 脚本执行。当前前端工具链基线为 Node.js 26.12.1、pnpm 12.16.1、Vite 8.4、Tailwind CSS 4.3、TypeScript 6 API 和 `vue-tsc` 3；独立 `pnpm tsc:ts7` 使用 TypeScript 7.0.2 的 `tsc`。Tailwind 由 `@tailwindcss/vite` 接入，生产构建会刷新 `packages/frontend/dist` 中的 hashed assets。
 
-在 Windows PowerShell 的仓库根目录运行 pnpm 脚本：
+在仓库根目录运行 pnpm 脚本（`gate` / `check:gate` / `check:fast` / `check:tests` 由 `scripts/run-script.mjs` 跨平台分发：Windows 调用 PowerShell `.ps1`，macOS/Linux 调用同名 `.sh`）：
 
 ```powershell
 pnpm gate
@@ -53,7 +53,7 @@ pnpm hooks:install
 & .\scripts\checks\ci-local.ps1
 ```
 
-`gate.ps1`（`pnpm gate`）仅校验零网络、高置信核心不变量（边界、Vapor、no-string-code、DNS kind 一致性、类型与 `go vet`），与测试执行解耦；`pnpm check:tests`（即 `check.ps1 -TestsOnly`）仅运行 Go、适配层、前端单测和 Probe Worker 测试；`check.ps1` 执行全量不变量、全套测试与单次生产构建；`lint.ps1` 执行 `go vet`、`golangci-lint`（errcheck/staticcheck/ineffassign/unused/revive/goimports）、shellcheck（>=0.10.0，与 CI 同版本线，旧版本由 `doctor.sh` 报 mismatch）、`actionlint`、`zizmor`（GitHub Actions 安全审计）、前端 Oxlint、`rumdl`（Markdown 校验）、根级 Oxlint 和 Android ktfmt/ktlint/detekt（`ktfmtCheck` + `ktlintMainSourceSetCheck` + `ktlintTestSourceSetCheck` + `detektDebug` + `detektDebugUnitTest`）；`ci-local.ps1` 组合格式、lint、功能测试与生成物一致性检查，外网依赖审计默认拆出（可通过 `-IncludeAudit` 或 `.github/workflows/security-audit.yml` 独立触发）。本地统一工具链版本声明在 `mise.toml`（与 CI `.github/actions/quality-gate/action.yml` 对齐），Git pre-commit 钩子可通过 `pnpm hooks:install`（`lefthook.yml`）安装。`pnpm check:notices` 需要先生成 `packages/frontend/dist`（即先执行 `pnpm build`），用于依赖变化后校验 `THIRD-PARTY-NOTICES.md` 是否过期；CI 的 Windows 兼容任务会在前端构建后执行同一检查。运行前先确认 `node --version` 和 `pnpm --version` 可用；仓库不要求 WSL，跨平台环境仍可使用同名 `.sh` 脚本。
+`gate.ps1` / `gate.sh`（`pnpm gate`，由 `scripts/run-script.mjs` 按平台分发）仅校验零网络、高置信核心不变量（边界、Vapor、no-string-code、DNS kind 一致性、类型与 `go vet`），与测试执行解耦；`pnpm check:tests`（Windows 下 `check.ps1 -TestsOnly`，macOS/Linux 下 `check.sh --tests-only`）仅运行 Go、适配层、前端单测和 Probe Worker 测试；`check.ps1` 执行全量不变量、全套测试与单次生产构建；`lint.ps1` 执行 `go vet`、`golangci-lint`（errcheck/staticcheck/ineffassign/unused/revive/goimports）、shellcheck（>=0.10.0，与 CI 同版本线，旧版本由 `doctor.sh` 报 mismatch）、`actionlint`、`zizmor`（GitHub Actions 安全审计）、前端 Oxlint、`rumdl`（Markdown 校验）、根级 Oxlint 和 Android ktfmt/ktlint/detekt（`ktfmtCheck` + `ktlintMainSourceSetCheck` + `ktlintTestSourceSetCheck` + `detektDebug` + `detektDebugUnitTest`）；`ci-local.ps1` 组合格式、lint、功能测试与生成物一致性检查，外网依赖审计默认拆出（可通过 `-IncludeAudit` 或 `.github/workflows/security-audit.yml` 独立触发）。本地统一工具链版本声明在 `mise.toml`（与 CI `.github/actions/quality-gate/action.yml` 对齐），Git pre-commit 钩子可通过 `pnpm hooks:install`（`lefthook.yml`）安装。`pnpm check:notices` 需要先生成 `packages/frontend/dist`（即先执行 `pnpm build`），用于依赖变化后校验 `THIRD-PARTY-NOTICES.md` 是否过期；CI 的 Windows 兼容任务会在前端构建后执行同一检查。运行前先确认 `node --version` 和 `pnpm --version` 可用；仓库不要求 WSL，跨平台环境仍可使用同名 `.sh` 脚本；macOS 默认 bash 3.2 无法运行包含 `mapfile`/`declare -A` 的门禁脚本，需先 `brew install bash coreutils` 并使用 Homebrew 的 `bash` 4+。
 
 `scripts/dev/audit.sh` / `audit.ps1` 的 `pnpm audit` 默认指向 `https://registry.npmjs.org` 的审计端点，因为 npmmirror 等镜像不实现该接口，会让门禁直接报错而不是执行审计；需要换端点时设置 `CFST_NPM_AUDIT_REGISTRY`，需要调整阻断级别时设置 `CFST_PNPM_AUDIT_LEVEL`（默认 `moderate`），跳过整段依赖审计时设置 `CFST_SKIP_AUDIT=1`。
 

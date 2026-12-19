@@ -2,6 +2,8 @@
 
 桌面端继续使用 Wails。Android 端使用 Vue + Capacitor `9.1.1` + Cordova Android `15.1.0` + AGP 9 内置 Kotlin（顶层 KGP classpath 固定 `2.5.0`）+ gomobile AAR，并通过 `apps/android/bridge/mobileapi`（导出 Java 包 `mobileapi`）复用 Go 探测核心。
 
+Android 端要求 Android System WebView 111+（Huawei WebView 沿用 Capacitor 默认的最低主版本 10）；启动时会检查当前 WebView 主版本，低于要求时弹出原生更新提示并跳转应用商店。
+
 移动端切换底部导航页面时，新页面从顶部显示；重复点击当前页面不会重置滚动位置。
 Android 页面切换不使用整页快照过渡，以减少 WebView 绘制负担；桌面端的页面过渡保持不变。
 展开/收起不做过渡：容器高度瞬时到位，内容不淡入也不位移。淡入（`opacity`）与位移会跟同一帧的布局变化叠成一次闪烁，比硬跳更刺眼；逐帧改高度的过渡又会触发布局、不进合成层。所以折叠面板接受一次瞬时位移，换取不闪。

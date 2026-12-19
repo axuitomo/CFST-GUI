@@ -45,11 +45,7 @@ run_gomobile_bind() {
   clean_gomobile_temp
   export CGO_ENABLED="$GOMOBILE_CGO_ENABLED"
   local -a command=("$GOMOBILE_BIN" bind -androidapi 21 -target=android/arm64 -ldflags "$ANDROID_16K_LDFLAGS" -o "$ANDROID_DIR/app/libs/mobileapi.aar" github.com/axuitomo/CFST-GUI/apps/android/bridge/mobileapi)
-  if command -v timeout >/dev/null 2>&1; then
-    timeout --signal=TERM "${GOMOBILE_TIMEOUT_SECONDS}s" "${command[@]}"
-  else
-    "${command[@]}"
-  fi
+  cfst_run_with_timeout "$GOMOBILE_TIMEOUT_SECONDS" "${command[@]}"
   clean_gomobile_temp
 }
 

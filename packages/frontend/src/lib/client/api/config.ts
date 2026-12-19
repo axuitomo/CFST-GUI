@@ -70,3 +70,7 @@ export async function processColoDictionary(payload: Record<string, unknown> = {
 export async function loadSchedulerStatus() {
   return invokeCore<SchedulerStatus>("scheduler.status");
 }
+
+export async function runScheduler(payload: { level?: string } = {}) {
+  return invokeCore<SchedulerStatus>("scheduler.run", payload);
+}

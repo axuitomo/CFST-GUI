@@ -65,6 +65,13 @@ func (s *Service) PushDNSProviders(ctx context.Context, payload map[string]any) 
 func (s *Service) pushDNSProvidersContext(ctx context.Context, payload map[string]any) CommandResult {
 	snapshot := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
 	onlyID := strings.TrimSpace(stringValue(firstNonNil(payload["provider_id"], payload["providerId"]), ""))
+	providerIDs := stringSliceFromAny(firstNonNil(payload["provider_ids"], payload["providerIds"]))
+	providerIDSet := make(map[string]struct{}, len(providerIDs))
+	for _, id := range providerIDs {
+		if trimmed := strings.TrimSpace(id); trimmed != "" {
+			providerIDSet[trimmed] = struct{}{}
+		}
+	}
 	providers := DNSProvidersFromSnapshot(snapshot)
 	rows := export.ProbeRowsFromAny(firstNonNil(payload["results"], payload["rows"]))
 
@@ -87,7 +94,11 @@ func (s *Service) pushDNSProvidersContext(ctx context.Context, payload map[strin
 	}
 	selectedProviders := make([]DNSProviderConfig, 0, len(providers))
 	for _, provider := range providers {
-		if matched && provider.ID != onlyID {
+		if len(providerIDSet) > 0 {
+			if _, ok := providerIDSet[provider.ID]; !ok {
+				continue
+			}
+		} else if matched && provider.ID != onlyID {
 			continue
 		}
 		if !provider.Enabled {

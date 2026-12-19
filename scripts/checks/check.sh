@@ -3,6 +3,7 @@ set -euo pipefail
 
 # shellcheck source=scripts/lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
+cfst_require_bash4
 
 tests_only=0
 skip_build=0

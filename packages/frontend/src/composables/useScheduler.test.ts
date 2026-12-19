@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { loadSchedulerStatus } = vi.hoisted(() => ({ loadSchedulerStatus: vi.fn() }));
+const { loadSchedulerStatus, runScheduler } = vi.hoisted(() => ({ loadSchedulerStatus: vi.fn(), runScheduler: vi.fn() }));
 
 vi.mock("../lib/bridge", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/bridge")>();
-  return { ...actual, loadSchedulerStatus };
+  return { ...actual, loadSchedulerStatus, runScheduler };
 });
 
 import { createDefaultSettingsForm } from "../lib/config/settingsForm";
@@ -71,6 +71,17 @@ describe("useScheduler", () => {
     await api.handleSchedulerDailyTimesBlur();
     expect(settings.schedulerDailyTimes).toBe("08:00\n20:00");
     expect(deps.persistCurrentConfig).toHaveBeenCalledWith(expect.objectContaining({ skipIfUnchanged: true, silentSuccess: true }));
+    expect(loadSchedulerStatus).toHaveBeenCalled();
+  });
+
+  it("立即试跑：按指定级别调用 scheduler.run 并刷新状态", async () => {
+    runScheduler.mockResolvedValue({ ok: true, message: "已完成", warnings: [], data: { enabled: true } });
+    const { deps } = makeDeps();
+    const api = useScheduler(deps);
+    await api.runCanaryLevel("level1");
+    expect(runScheduler).toHaveBeenCalledWith({ level: "level1" });
+    expect(deps.persistCurrentConfig).toHaveBeenCalled();
+    expect(api.runningCanaryLevel.value).toBeNull();
     expect(loadSchedulerStatus).toHaveBeenCalled();
   });
 });

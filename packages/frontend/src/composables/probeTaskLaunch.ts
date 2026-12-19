@@ -2,6 +2,7 @@
 import type { ComputedRef, Ref } from "vue";
 import { startProbe, type SourceConfig, type SourceIPMode, type TaskTone } from "../lib/bridge";
 import { asRecord, asString } from "../lib/app/valueCoerce";
+import { copyTextToClipboard } from "../lib/app/clipboard";
 import { L } from "../lib/i18n";
 import type { TaskActionKind } from "../lib/app/labels";
 import type { ViewName } from "../lib/app/types";
@@ -297,10 +298,10 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
       return;
     }
 
-    try {
-      await navigator.clipboard.writeText(trimmedAddress);
+    const copied = await copyTextToClipboard(trimmedAddress);
+    if (copied) {
       showToast(L("IP 已复制", "IP copied"), "success");
-    } catch (_error) {
+    } else {
       showToast(L("复制失败，请手动选择该地址", "Copy failed, please select the address manually"), "error");
     }
   }

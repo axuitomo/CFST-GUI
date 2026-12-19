@@ -24,10 +24,7 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             // inside our own ProbeForegroundService, which declares dataSync and calls
             // startForeground with the correct type. The worker only needs to survive
             // long enough to hand off to that service.
-            CfstRuntime.ensureInitialized(
-                context,
-                AndroidStorageState.defaultRuntimeDir(context).absolutePath,
-            )
+            ensureRuntimeInitialized(context)
             val serviceIntent = ProbeForegroundService.startScheduledIntent(context)
             context.startForegroundService(serviceIntent)
             Result.success()
@@ -69,12 +66,16 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
         private const val TAG = "SchedulerWorker"
         private const val UNIQUE_WORK_NAME = "cfst-android-scheduler"
 
-        @JvmStatic
-        fun refresh(context: Context): String {
+        private fun ensureRuntimeInitialized(context: Context) {
             CfstRuntime.ensureInitialized(
                 context,
                 AndroidStorageState.defaultRuntimeDir(context).absolutePath,
             )
+        }
+
+        @JvmStatic
+        fun refresh(context: Context): String {
+            ensureRuntimeInitialized(context)
             val response = CfstRuntime.service().invoke("scheduler.refresh", "{}")
             scheduleFromStatus(context, response)
             return response

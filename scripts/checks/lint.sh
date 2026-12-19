@@ -3,6 +3,7 @@ set -euo pipefail
 
 # shellcheck source=scripts/lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/common.sh"
+cfst_require_bash4
 
 cfst_log "Running go vet"
 mapfile -t go_packages < <(cfst_go_packages)

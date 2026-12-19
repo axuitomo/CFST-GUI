@@ -130,6 +130,14 @@ if ((create_notes)) && [[ ! -f "$notes" ]]; then
 ## 验证
 
 - 待补充。
+
+## 最低系统要求
+
+- Windows：Windows 10 1809（$CFST_MIN_WINDOWS_VERSION）及以上，x64，需要 WebView2 Runtime
+- macOS：$CFST_MIN_MACOS_VERSION（Monterey）及以上，amd64 / arm64
+- Linux WebUI：Linux amd64 / arm64，$CFST_MIN_LINUX_REQUIREMENT（镜像基于 scratch）
+- Android：$CFST_MIN_ANDROID_VERSION（API $CFST_MIN_ANDROID_API）及以上，arm64；需要 Android System WebView 111 及以上
+- iOS：$CFST_MIN_IOS_VERSION 及以上，arm64（ad-hoc 签名 IPA，需重签安装）
 EOF
   printf 'created %s\n' "$notes"
 fi

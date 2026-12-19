@@ -33,6 +33,10 @@ const storageHealthLabel = computed(() => {
 });
 
 const storageDisplayPath = computed(() => props.storage?.display_name || props.storage?.current_dir || L("尚未读取应用数据目录", "App data directory not loaded"));
+
+function clampRetentionDays(value: number) {
+  return Number.isFinite(value) && value >= 1 ? Math.trunc(value) : 7;
+}
 </script>
 
 <template>
@@ -75,6 +79,11 @@ const storageDisplayPath = computed(() => props.storage?.display_name || props.s
             <button type="button" class="ui-button ui-button-ghost" :disabled="loading" @click="$emit('check-storage-health')">{{ L("健康检查", "Health Check") }}</button>
           </div>
           <p class="text-xs text-slate-500">{{ L("存储目录不再支持自定义；导出 CSV 和测速文件请在“结果导出”里设置目录。Android 的调试日志和诊断包会在导出时单独选择 SAF 目录。", "Data directory cannot be customized; set CSV export directory under Export Settings. Android logs/diagnostics prompt separately.") }}</p>
+          <label class="block">
+            <span class="ui-label">{{ L("任务保留天数", "Task Retention (days)") }}</span>
+            <input v-model.number="settings.maintenanceCompletedTaskRetentionDays" min="1" type="number" class="ui-field" @blur="settings.maintenanceCompletedTaskRetentionDays = clampRetentionDays(settings.maintenanceCompletedTaskRetentionDays)" />
+            <p class="mt-1 text-xs text-slate-500">{{ L("自动清理超过保留天数的已完成终态任务（默认 7 天）。", "Automatically removes completed tasks older than this many days (default 7).") }}</p>
+          </label>
         </div>
       </details>
 

@@ -424,7 +424,7 @@ const { storageStatus, applyStorageStatus, statusDetailWithStorage, checkCurrent
 const coloDictionaryApi = useColoDictionary({ appendLog, showToast, setStatus });
 const { coloDictionaryStatus, coloDictionaryProcessing, coloDictionaryUpdating, refreshColoDictionaryStatus, refreshColoDictionary, processLocalColoDictionary } = coloDictionaryApi;
 const schedulerApi = useScheduler({ settings, appendLog, showToast, pushActivity, flushDraftSave: () => configPersistenceApi.flushDraftSave(), persistCurrentConfig: (options) => configPersistenceApi.persistCurrentConfig(options) });
-const { schedulerStatus, refreshSchedulerStatus, handleSchedulerDailyTimesBlur } = schedulerApi;
+const { schedulerStatus, runningCanaryLevel, refreshSchedulerStatus, handleSchedulerDailyTimesBlur, runCanaryLevel } = schedulerApi;
 const configPersistenceApi = useConfigPersistence({
   settings,
   loading,
@@ -1006,6 +1006,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @refresh-colo-dictionary="refreshColoDictionary"
       @open-storage-dir="openStorageDirectory"
       @open-release-page="openOnlineReleasePage"
+      :scheduler-running-level="runningCanaryLevel"
+      @run-scheduler-level="runCanaryLevel"
       @scheduler-daily-times-blur="handleSchedulerDailyTimesBlur"
       @select-export-target="selectExportTarget"
       @restore-config-webdav="restoreFromWebDAV"
@@ -1214,6 +1216,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @refresh-colo-dictionary="refreshColoDictionary"
       @open-storage-dir="openStorageDirectory"
       @open-release-page="openOnlineReleasePage"
+      :scheduler-running-level="runningCanaryLevel"
+      @run-scheduler-level="runCanaryLevel"
       @scheduler-daily-times-blur="handleSchedulerDailyTimesBlur"
       @select-export-target="selectExportTarget"
       @restore-config-webdav="restoreFromWebDAV"

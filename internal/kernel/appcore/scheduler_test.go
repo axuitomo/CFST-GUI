@@ -124,3 +124,22 @@ func TestCanaryScheduleAppliesConfiguredUTCOffsetWhenRuntimeClockIsUTC(t *testin
 		t.Fatalf("NextRunAt = %v, want %v (09:00 at +08:00)", plan.NextRunAt, wantUTC)
 	}
 }
+
+func TestResolveDueCanaryLevelIgnoresEarlyWakeWhenNextRunInFuture(t *testing.T) {
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	status := SchedulerStatus{
+		Level1NextRunAt: now.Add(5 * time.Minute).Format(time.RFC3339),
+		NextRunLevel:    "level1",
+	}
+	cfg := CanaryOpsConfig{Enabled: true, Level1IntervalMinutes: 10}
+	if got := ResolveDueCanaryLevel(now, status, cfg, ""); got != "" {
+		t.Fatalf("ResolveDueCanaryLevel() = %q, want empty for early wake", got)
+	}
+	if got := ResolveDueCanaryLevel(now, status, cfg, "level2"); got != "level2" {
+		t.Fatalf("requested level = %q, want level2", got)
+	}
+	status.Level1NextRunAt = now.Add(-time.Second).Format(time.RFC3339)
+	if got := ResolveDueCanaryLevel(now, status, cfg, ""); got != "level1" {
+		t.Fatalf("due level = %q, want level1", got)
+	}
+}

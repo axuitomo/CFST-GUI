@@ -42,6 +42,7 @@ DEFAULT_ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$DEFAULT_ANDROID_SDK_HOME/ndk/30.0
 ANDROID_16K_LDFLAGS='-linkmode external -extldflags "-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"'
 GOMOBILE_TIMEOUT_SECONDS="${CFST_GOMOBILE_TIMEOUT_SECONDS:-1800}"
 GOMOBILE_CGO_ENABLED="${CFST_GOMOBILE_CGO_ENABLED:-0}"
+SKIPPED_LINUX_TARGETS=0
 
 require_file() {
   local path="$1"
@@ -528,6 +529,28 @@ write_linux_bundle_files() {
   cp "$template_dir/README.md" "$bundle_dir/README.md"
 }
 
+resolve_linux_ca_cert_bundle() {
+  local candidate
+  for candidate in "${CFST_CA_CERT_BUNDLE:-}" "${SSL_CERT_FILE:-}" /etc/ssl/certs/ca-certificates.crt /etc/ssl/cert.pem; do
+    if [[ -n "$candidate" && -f "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+resolve_linux_ca_cert_copyright() {
+  local candidate
+  for candidate in "${CFST_CA_CERT_COPYRIGHT:-}" /usr/share/doc/ca-certificates/copyright /usr/share/licenses/ca-certificates/LICENSE; do
+    if [[ -n "$candidate" && -f "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
 build_linux_arch() {
   cd "$ROOT_DIR"
   local arch="$1"
@@ -547,18 +570,17 @@ build_linux_arch() {
   mkdir -p "$bundle_dir"
   CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags "$LD_FLAGS" -o "$bundle_dir/cfst-webui" ./apps/webui
   require_file "$bundle_dir/cfst-webui" "Linux WebUI build output not found"
-  if [[ -f /etc/ssl/certs/ca-certificates.crt ]]; then
-    cp /etc/ssl/certs/ca-certificates.crt "$bundle_dir/ca-certificates.crt"
-  fi
-  require_file "$bundle_dir/ca-certificates.crt" "CA certificates bundle not found"
-  if [[ -f /usr/share/doc/ca-certificates/copyright ]]; then
-    cp /usr/share/doc/ca-certificates/copyright "$bundle_dir/CA-CERTIFICATES-COPYRIGHT"
-  elif [[ -f /usr/share/licenses/ca-certificates/LICENSE ]]; then
-    cp /usr/share/licenses/ca-certificates/LICENSE "$bundle_dir/CA-CERTIFICATES-COPYRIGHT"
-  else
-    echo "CA certificates copyright notice not found" >&2
+  local ca_bundle ca_copyright
+  if ! ca_bundle="$(resolve_linux_ca_cert_bundle)"; then
+    echo "CA certificates bundle not found. Set CFST_CA_CERT_BUNDLE or SSL_CERT_FILE to a PEM bundle (tried /etc/ssl/certs/ca-certificates.crt and /etc/ssl/cert.pem)." >&2
     exit 1
   fi
+  cp "$ca_bundle" "$bundle_dir/ca-certificates.crt"
+  if ! ca_copyright="$(resolve_linux_ca_cert_copyright)"; then
+    echo "CA certificates copyright notice not found. Set CFST_CA_CERT_COPYRIGHT to the copyright/license file for the selected CA bundle." >&2
+    exit 1
+  fi
+  cp "$ca_copyright" "$bundle_dir/CA-CERTIFICATES-COPYRIGHT"
   write_linux_bundle_files "$bundle_dir"
   tar -C "$(dirname "$bundle_dir")" -czf "$archive_path" "$(basename "$bundle_dir")"
 }
@@ -664,12 +686,8 @@ build_ios() {
 
   mkdir -p "$IOS_DIR/App/Frameworks" "$IOS_RELEASE_DIR"
   rm -rf "$IOS_DIR/App/Frameworks/Mobileapi.xcframework"
-  local -a bind_command=(env CGO_ENABLED=1 "$GOMOBILE_BIN" bind -target=ios -iosversion 16.0 -o "$IOS_DIR/App/Frameworks/Mobileapi.xcframework" github.com/axuitomo/CFST-GUI/apps/android/bridge/mobileapi)
-  if command -v timeout >/dev/null 2>&1; then
-    timeout --signal=TERM "${GOMOBILE_TIMEOUT_SECONDS}s" "${bind_command[@]}"
-  else
-    "${bind_command[@]}"
-  fi
+  local -a bind_command=(env CGO_ENABLED=1 "$GOMOBILE_BIN" bind -target=ios -iosversion "$CFST_MIN_IOS_VERSION" -o "$IOS_DIR/App/Frameworks/Mobileapi.xcframework" github.com/axuitomo/CFST-GUI/apps/android/bridge/mobileapi)
+  cfst_run_with_timeout "$GOMOBILE_TIMEOUT_SECONDS" "${bind_command[@]}"
   clean_gomobile_temp
   require_file "$IOS_DIR/App/Frameworks/Mobileapi.xcframework/Info.plist" "iOS Mobileapi.xcframework was not generated"
 
@@ -759,11 +777,7 @@ build_android() {
   mkdir -p "$ANDROID_DIR/app/libs"
   export CGO_ENABLED="$GOMOBILE_CGO_ENABLED"
   local -a bind_command=("$GOMOBILE_BIN" bind -androidapi 21 -target=android/arm64 -ldflags "$ANDROID_16K_LDFLAGS" -o "$ANDROID_DIR/app/libs/mobileapi.aar" github.com/axuitomo/CFST-GUI/apps/android/bridge/mobileapi)
-  if command -v timeout >/dev/null 2>&1; then
-    timeout --signal=TERM "${GOMOBILE_TIMEOUT_SECONDS}s" "${bind_command[@]}"
-  else
-    "${bind_command[@]}"
-  fi
+  cfst_run_with_timeout "$GOMOBILE_TIMEOUT_SECONDS" "${bind_command[@]}"
   clean_gomobile_temp
   cd "$ANDROID_DIR"
   cfst_run_gradlew_with_retry -I "$ROOT_DIR/scripts/build/android-license-report.init.gradle" --no-configuration-cache :app:generateLicenseReport
@@ -828,17 +842,17 @@ write_manifest() {
   # 只登记桌面安装器：updatecore.MatchManifestAsset 按 goos/goarch 取第一个匹配项，
   # 不区分 install_mode。若把 CLI 产物也写进清单，桌面端在线更新可能选中 CLI 二进制。
   # cfst-gui-windows-amd64-cli.exe 仅作为本地构建产物，不发布到 GitHub Release，也不参与自动更新。
-  assets+=("    {\"goos\":\"windows\",\"goarch\":\"amd64\",\"platform\":\"windows/amd64\",\"name\":\"cfst-gui-windows-amd64.exe\",\"download_url\":\"$(release_asset_download_url "cfst-gui-windows-amd64.exe")\",\"sha256\":\"$(hash_file "$windows")\",\"install_mode\":\"windows_exe\"}")
-  assets+=("    {\"goos\":\"darwin\",\"goarch\":\"amd64\",\"platform\":\"darwin/amd64\",\"name\":\"cfst-gui-darwin-amd64.app.zip\",\"download_url\":\"$(release_asset_download_url "cfst-gui-darwin-amd64.app.zip")\",\"sha256\":\"$(hash_file "$darwin_amd64")\",\"install_mode\":\"replace_app\"}")
-  assets+=("    {\"goos\":\"darwin\",\"goarch\":\"arm64\",\"platform\":\"darwin/arm64\",\"name\":\"cfst-gui-darwin-arm64.app.zip\",\"download_url\":\"$(release_asset_download_url "cfst-gui-darwin-arm64.app.zip")\",\"sha256\":\"$(hash_file "$darwin_arm64")\",\"install_mode\":\"replace_app\"}")
-  if [[ -f "$linux_amd64" ]]; then
-    assets+=("    {\"goos\":\"linux\",\"goarch\":\"amd64\",\"platform\":\"linux/amd64\",\"name\":\"cfst-gui-linux-amd64.tar.gz\",\"download_url\":\"$(release_asset_download_url "cfst-gui-linux-amd64.tar.gz")\",\"sha256\":\"$(hash_file "$linux_amd64")\",\"install_mode\":\"docker_compose\"}")
+  assets+=("    {\"goos\":\"windows\",\"goarch\":\"amd64\",\"platform\":\"windows/amd64\",\"min_os_version\":\"$CFST_MIN_WINDOWS_VERSION\",\"name\":\"cfst-gui-windows-amd64.exe\",\"download_url\":\"$(release_asset_download_url "cfst-gui-windows-amd64.exe")\",\"sha256\":\"$(hash_file "$windows")\",\"install_mode\":\"windows_exe\"}")
+  assets+=("    {\"goos\":\"darwin\",\"goarch\":\"amd64\",\"platform\":\"darwin/amd64\",\"min_os_version\":\"$CFST_MIN_MACOS_VERSION\",\"name\":\"cfst-gui-darwin-amd64.app.zip\",\"download_url\":\"$(release_asset_download_url "cfst-gui-darwin-amd64.app.zip")\",\"sha256\":\"$(hash_file "$darwin_amd64")\",\"install_mode\":\"replace_app\"}")
+  assets+=("    {\"goos\":\"darwin\",\"goarch\":\"arm64\",\"platform\":\"darwin/arm64\",\"min_os_version\":\"$CFST_MIN_MACOS_VERSION\",\"name\":\"cfst-gui-darwin-arm64.app.zip\",\"download_url\":\"$(release_asset_download_url "cfst-gui-darwin-arm64.app.zip")\",\"sha256\":\"$(hash_file "$darwin_arm64")\",\"install_mode\":\"replace_app\"}")
+  if [[ "${CFST_MANIFEST_INCLUDE_LINUX:-1}" != "0" && -f "$linux_amd64" ]]; then
+    assets+=("    {\"goos\":\"linux\",\"goarch\":\"amd64\",\"platform\":\"linux/amd64\",\"min_os_version\":\"$CFST_MIN_LINUX_REQUIREMENT\",\"name\":\"cfst-gui-linux-amd64.tar.gz\",\"download_url\":\"$(release_asset_download_url "cfst-gui-linux-amd64.tar.gz")\",\"sha256\":\"$(hash_file "$linux_amd64")\",\"install_mode\":\"docker_compose\"}")
   fi
-  if [[ -f "$linux_arm64" ]]; then
-    assets+=("    {\"goos\":\"linux\",\"goarch\":\"arm64\",\"platform\":\"linux/arm64\",\"name\":\"cfst-gui-linux-arm64.tar.gz\",\"download_url\":\"$(release_asset_download_url "cfst-gui-linux-arm64.tar.gz")\",\"sha256\":\"$(hash_file "$linux_arm64")\",\"install_mode\":\"docker_compose\"}")
+  if [[ "${CFST_MANIFEST_INCLUDE_LINUX:-1}" != "0" && -f "$linux_arm64" ]]; then
+    assets+=("    {\"goos\":\"linux\",\"goarch\":\"arm64\",\"platform\":\"linux/arm64\",\"min_os_version\":\"$CFST_MIN_LINUX_REQUIREMENT\",\"name\":\"cfst-gui-linux-arm64.tar.gz\",\"download_url\":\"$(release_asset_download_url "cfst-gui-linux-arm64.tar.gz")\",\"sha256\":\"$(hash_file "$linux_arm64")\",\"install_mode\":\"docker_compose\"}")
   fi
-  assets+=("    {\"goos\":\"android\",\"goarch\":\"arm64\",\"platform\":\"android\",\"abi\":\"arm64-v8a\",\"name\":\"cfst-gui-android-arm64-v8a-release.apk\",\"download_url\":\"$(release_asset_download_url "cfst-gui-android-arm64-v8a-release.apk")\",\"sha256\":\"$(hash_file "$android_arm64")\",\"install_mode\":\"android_apk\"}")
-  assets+=("    {\"goos\":\"ios\",\"goarch\":\"arm64\",\"platform\":\"ios\",\"name\":\"cfst-gui-ios-arm64.ipa\",\"download_url\":\"$(release_asset_download_url "cfst-gui-ios-arm64.ipa")\",\"sha256\":\"$(hash_file "$ios_arm64")\",\"install_mode\":\"ios_ipa\"}")
+  assets+=("    {\"goos\":\"android\",\"goarch\":\"arm64\",\"platform\":\"android\",\"abi\":\"arm64-v8a\",\"min_os_version\":\"$CFST_MIN_ANDROID_VERSION (API $CFST_MIN_ANDROID_API)\",\"name\":\"cfst-gui-android-arm64-v8a-release.apk\",\"download_url\":\"$(release_asset_download_url "cfst-gui-android-arm64-v8a-release.apk")\",\"sha256\":\"$(hash_file "$android_arm64")\",\"install_mode\":\"android_apk\"}")
+  assets+=("    {\"goos\":\"ios\",\"goarch\":\"arm64\",\"platform\":\"ios\",\"min_os_version\":\"$CFST_MIN_IOS_VERSION\",\"name\":\"cfst-gui-ios-arm64.ipa\",\"download_url\":\"$(release_asset_download_url "cfst-gui-ios-arm64.ipa")\",\"sha256\":\"$(hash_file "$ios_arm64")\",\"install_mode\":\"ios_ipa\"}")
   {
     printf '{\n  \"docker_image\": \"ghcr.io/axuitomo/cfst-gui:%s\",\n  \"version\": \"%s\",\n  \"assets\": [\n' "$VERSION" "$VERSION"
     for ((i = 0; i < ${#assets[@]}; i++)); do
@@ -858,7 +872,14 @@ build_release_targets() {
   for target in "${targets[@]}"; do
     case "$target" in
       windows) build_windows ;;
-      linux) build_linux ;;
+      linux)
+        if [[ "$(uname -s 2>/dev/null)" != "Linux" && -z "${CFST_RELEASE_TARGETS:-}" ]]; then
+          cfst_warn "Skipping Linux WebUI bundle on non-Linux host; set CFST_RELEASE_TARGETS explicitly and provide CFST_CA_CERT_BUNDLE/CFST_CA_CERT_COPYRIGHT to build it."
+          SKIPPED_LINUX_TARGETS=1
+        else
+          build_linux
+        fi
+        ;;
       android) build_android ;;
       ios) build_ios ;;
       macos) build_macos amd64; build_macos arm64 ;;
@@ -875,7 +896,12 @@ require_release_targets() {
   for target in "${targets[@]}"; do
     case "$target" in
       windows) require_file "$WINDOWS_RELEASE_ASSET" "Windows release asset missing" ;;
-      linux) require_file "$DESKTOP_DIR/cfst-gui-linux-amd64.tar.gz" "Linux amd64 release asset missing"; require_file "$DESKTOP_DIR/cfst-gui-linux-arm64.tar.gz" "Linux arm64 release asset missing" ;;
+      linux)
+        if ((SKIPPED_LINUX_TARGETS == 0)); then
+          require_file "$DESKTOP_DIR/cfst-gui-linux-amd64.tar.gz" "Linux amd64 release asset missing"
+          require_file "$DESKTOP_DIR/cfst-gui-linux-arm64.tar.gz" "Linux arm64 release asset missing"
+        fi
+        ;;
       android) require_file "$ANDROID_RELEASE_DIR/cfst-gui-android-arm64-v8a-release.apk" "Android arm64 release asset missing" ;;
       ios) require_file "$IOS_RELEASE_ASSET" "iOS arm64 release asset missing" ;;
       macos) require_file "$DESKTOP_DIR/cfst-gui-darwin-amd64.app.zip" "macOS amd64 release asset missing"; require_file "$DESKTOP_DIR/cfst-gui-darwin-arm64.app.zip" "macOS arm64 release asset missing" ;;

@@ -73,6 +73,11 @@ export function useSettingsSections(options: SettingsSectionsOptions = {}) {
   function isMounted(section: SettingsSectionKey) {
     return mountedSections.value.has(section) || expandedSections.value[section];
   }
+  function open(section: SettingsSectionKey) {
+    mountedSections.value.add(section);
+    openOrder.value = [...openOrder.value.filter((item) => item !== section), section];
+    expandedSections.value[section] = true;
+  }
 
   function syncOpen(section: SettingsSectionKey, event: Event) {
     const element = event.currentTarget as HTMLDetailsElement;
@@ -122,6 +127,7 @@ export function useSettingsSections(options: SettingsSectionsOptions = {}) {
     isMounted,
     isOpen,
     pinnedHelpSection,
+    open,
     syncOpen,
     toggleHelp,
   };

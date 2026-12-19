@@ -138,7 +138,12 @@ func TestServiceSchedulerRunReportsAbortedWhenProbeCanceled(t *testing.T) {
 	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) { return nil, probecore.ErrProbeCanceled })
 	var events []ProbeEvent
 	service.SetEventSink(EventSinkFunc(func(_ context.Context, event ProbeEvent) { events = append(events, event) }))
-	if _, err := service.SaveConfig(schedulerSnapshotForTest(true)); err != nil {
+	snapshot := schedulerSnapshotForTest(true)
+	canary := mapValue(snapshot["canary_ops"])
+	canary["enabled"] = true
+	canary["provider_ids"] = []string{"cloudflare"}
+	snapshot["canary_ops"] = canary
+	if _, err := service.SaveConfig(snapshot); err != nil {
 		t.Fatal(err)
 	}
 	result := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{TaskID: "scheduled-aborted"})
@@ -189,6 +194,34 @@ func newSchedulerServiceForTest(t *testing.T, runTCP func() (utils.PingDelaySet,
 		},
 	})
 	return service
+}
+
+func TestServiceSchedulerRunSkipsEarlyWakeWhenNextRunInFuture(t *testing.T) {
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) {
+		t.Fatal("probe should not run on early scheduler wake")
+		return nil, nil
+	})
+	snapshot := schedulerSnapshotForTest(true)
+	canary := mapValue(snapshot["canary_ops"])
+	canary["enabled"] = true
+	canary["level1_interval_minutes"] = 10
+	snapshot["canary_ops"] = canary
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	now := service.now()
+	if err := service.SaveSchedulerStatus(SchedulerStatus{
+		Enabled:         true,
+		NextRunAt:       now.Add(10 * time.Minute).Format(time.RFC3339),
+		NextRunLevel:    "level1",
+		Level1NextRunAt: now.Add(10 * time.Minute).Format(time.RFC3339),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	result := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{TaskID: "scheduled-early"})
+	if !result.OK || result.Code != "SCHEDULER_RUN_SKIPPED" {
+		t.Fatalf("result = %#v", result)
+	}
 }
 
 func schedulerSnapshotForTest(enabled bool) map[string]any {

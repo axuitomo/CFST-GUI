@@ -586,6 +586,7 @@ jobs:
       - name: Generate update manifest
         env:
           CFST_VERSION: ${{ needs.metadata.outputs.version }}
+          CFST_MANIFEST_INCLUDE_LINUX: "0"
         run: |
           bash scripts/build/build-release.sh manifest
 
@@ -605,6 +606,13 @@ jobs:
           else
             printf "CFST-GUI %s\n" "$RELEASE_VERSION" > build/artifacts/release/release-notes.md
           fi
+          # 每次发包都必须在 Release 正文声明各平台最低支持版本，缺项直接失败。
+          for required in "## 最低系统要求" "Windows" "macOS" "Linux" "Android" "iOS"; do
+            if ! grep -Fq -- "$required" build/artifacts/release/release-notes.md; then
+              echo "Release notes are missing minimum supported version content ($required): $NOTES" >&2
+              exit 1
+            fi
+          done
           printf '\n\nCorresponding Source (build commit): https://github.com/%s/archive/%s.tar.gz\nRelease tag source: https://github.com/%s/archive/refs/tags/v%s.tar.gz\nBuild instructions: https://github.com/%s/blob/%s/docs/guide/deployment.md\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$RELEASE_VERSION" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> build/artifacts/release/release-notes.md
           cp LICENSE build/artifacts/release/LICENSE
           cp THIRD-PARTY-NOTICES.md build/artifacts/release/THIRD-PARTY-NOTICES.md

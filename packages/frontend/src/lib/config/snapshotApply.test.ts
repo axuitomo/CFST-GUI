@@ -139,7 +139,7 @@ describe("hydration defaults", () => {
 
   it("hydrates all-zero canary schedule as disabled instead of rebounding to interval", () => {
     const { deps, settings } = makeDeps();
-    expect(settings.schedulerTriggerMode).toBe("interval");
+    expect(settings.schedulerTriggerMode).toBe("disabled");
 
     applyConfigSnapshotFrom(
       normalizeConfigSnapshot({

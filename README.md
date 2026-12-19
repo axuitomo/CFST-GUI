@@ -31,6 +31,16 @@
 - iOS Capacitor 9.2.0 WKWebView + Swift Plugin（`apps/ios`、`CfstPlugin.swift`）+ `Mobileapi.xcframework`（gomobile bind `-target=ios`），CI 输出 ad-hoc 签名 `cfst-gui-ios-arm64.ipa` 与 AltStore / SideStore 官方 Source JSON `cfst-gui-ios-source.json`
 - GitHub Release 发布 Windows、macOS（`darwin-amd64` / `darwin-arm64`）、Android 和 iOS（ad-hoc 签名 `.ipa` 与 `cfst-gui-ios-source.json`）资产及 `cfst-gui-update-manifest.json`，统一输出到 `build/artifacts/release/`；Linux / Docker 镜像通过 GHCR 发布
 
+## 最低系统要求
+
+| 平台 | 最低支持版本 | 说明 |
+| --- | --- | --- |
+| Windows | Windows 10 1809（10.0.17763） | x64，需要 WebView2 Runtime |
+| macOS | 12.0（Monterey） | amd64 / arm64 |
+| Linux WebUI | Docker Engine + Docker Compose | amd64 / arm64，镜像基于 scratch，无 glibc 依赖 |
+| Android | 8.0（API 26） | arm64；需要 Android System WebView 111 及以上 |
+| iOS | 16.4 | arm64，ad-hoc 签名 IPA，需重签安装（TrollStore / AltStore / SideStore 等） |
+
 ## 功能概览
 
 | 能力 | 说明 |

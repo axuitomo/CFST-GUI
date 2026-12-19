@@ -59,6 +59,7 @@ type ManifestAsset struct {
 	GoArch      string `json:"goarch"`
 	GoOS        string `json:"goos"`
 	InstallMode string `json:"install_mode"`
+	MinOSVersion string `json:"min_os_version"`
 	Name        string `json:"name"`
 	Platform    string `json:"platform"`
 	SHA256      string `json:"sha256"`

@@ -111,10 +111,10 @@ for apk_path in "$@"; do
   mkdir -p "$apk_so_dir"
   unzip -q "$apk_path" "lib/*/*.so" -d "$apk_so_dir"
   found_so=0
-  while IFS= read -r -d '' apk_so; do
+  while IFS= read -r apk_so; do
     found_so=1
     check_elf_16k_alignment "$apk_so"
-  done < <(find "$apk_so_dir/lib" -type f -name '*.so' -print0 | sort -z)
+  done < <(find "$apk_so_dir/lib" -type f -name '*.so' | sort)
   if [[ "$found_so" -eq 0 ]]; then
     echo "Android APK contains no native .so libraries under lib/: $apk_path" >&2
     exit 1

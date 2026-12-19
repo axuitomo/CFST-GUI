@@ -1,4 +1,4 @@
-# Copyright (C) 2026 axuitomo
+﻿# Copyright (C) 2026 axuitomo
 # SPDX-License-Identifier: GPL-3.0-only
 
 # Go 1.27.5 在 windows/amd64 上有已知运行时缺陷（golang/go#81238）：异常恢复会写到

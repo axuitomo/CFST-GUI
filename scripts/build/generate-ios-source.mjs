@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 export const IOS_BUNDLE_ID = "io.github.axuitomo.cfstgui";
 export const IOS_SOURCE_IDENTIFIER = "io.github.axuitomo.cfstgui.source";
-export const IOS_MIN_OS_VERSION = "16.0";
+export const IOS_MIN_OS_VERSION = "16.4";
 export const IOS_IPA_NAME = "cfst-gui-ios-arm64.ipa";
 const REPO_URL = "https://github.com/axuitomo/CFST-GUI";
 const ICON_URL =
