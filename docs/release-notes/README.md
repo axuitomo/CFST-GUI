@@ -4,6 +4,7 @@
 
 | 版本 | 变更摘要 |
 | --- | --- |
+| [v2.3.1-preview.3](./v2.3.1-preview.3.md)（预览版） | 重构自动运维设置页与 3 级补货托管平台范围，修复立即试跑与提前唤醒调度；支持 iOS TrollStore 一键安装；完成全平台兼容性扫描修复（macOS 脚本、Linux CA/manifest、Android WebView 111、跨平台分发器、剪贴板回退、macOS ditto 更新）并统一声明最低系统要求。 |
 | [v2.3.1-preview.2](./v2.3.1-preview.2.md)（预览版） | 为 iOS IPA 补 ad-hoc 签名与 `LC_CODE_SIGNATURE` 校验并新增 AltStore/SideStore Source JSON；补齐 iOS 运行时、下载临时文件、书签与 64 并发默认值；集中修复日志脱敏、存储健康检查、WebUI 输出路径、前端弹窗/保存/定时、Android 检查脚本、发布资产校验与静默安装器问题。 |
 | [v2.3.1-preview.1](./v2.3.1-preview.1.md)（预览版） | 修复 iOS 启动白屏根因与深色启动闪白，补齐 iOS/Android 任务常亮、Android 安全区重注入、启动图与原生层中英双语、桌面端窗口首帧底色与 Windows 安装器双语本地化，并统一输入源页与系统配置页的面板自动收起。 |
 | [v2.3.0](./v2.3.0.md) | 新增全端中英双语国际化、macOS 与 iOS（未签名 `.ipa`）发布构建、设置「关于」页面与结果「复制选项」弹窗；修复金丝雀运维全链路隐患、MCIS/下载并发稳健性、CodeQL/Dependabot/Actions 安全问题与输入源静默保存状态卡死；升级 Android/Capacitor 9 与前端工具链并同步全量文档与结果页排版。 |
