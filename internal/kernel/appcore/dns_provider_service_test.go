@@ -2,6 +2,7 @@ package appcore
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -350,5 +351,62 @@ func TestPushDNSProvidersConcurrentPlatformsAndSameTargetLock(t *testing.T) {
 	wg.Wait()
 	if got := maxSameTarget.Load(); got != 1 {
 		t.Fatalf("max concurrent same-target requests = %d, want 1", got)
+	}
+}
+
+func TestPushDNSProvidersRoutesDNSHETargetAcrossSubdomains(t *testing.T) {
+	var mu sync.Mutex
+	createdSubdomains := make(map[float64]bool)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Query().Get("endpoint") + "." + r.URL.Query().Get("action") {
+		case "subdomains.list":
+			fmt.Fprint(w, `{"success":true,"subdomains":[{"id":9,"full_domain":"api.example.com"},{"id":10,"full_domain":"hk.example.com"}]}`)
+		case "dns_records.list":
+			fmt.Fprint(w, `{"success":true,"records":[]}`)
+		case "dns_records.create":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("decode create body: %v", err)
+			}
+			id, _ := body["subdomain_id"].(float64)
+			mu.Lock()
+			createdSubdomains[id] = true
+			mu.Unlock()
+			fmt.Fprint(w, `{"success":true,"id":40}`)
+		default:
+			t.Errorf("unexpected dnshe request %s", r.URL.RawQuery)
+		}
+	}))
+	defer server.Close()
+
+	service := NewService(ServiceOptions{
+		DNSHEAPIBaseURL: server.URL,
+		Storage:         StorageLayout{Root: t.TempDir()},
+	})
+	snapshot := map[string]any{
+		"dns_providers": []any{
+			map[string]any{
+				"enabled": true, "id": "he", "provider": "dnshe", "api_key": "key-1", "api_secret": "secret-1",
+				"subdomain": "api.example.com", "record_type": "A", "ttl": 600, "top_n": 1,
+				"routing_enabled": true,
+				"routing_rules": []any{
+					map[string]any{"enabled": true, "name": "hk", "record_name": "hk.example.com", "record_type": "A", "top_n": 1},
+				},
+			},
+		},
+	}
+	result := service.PushDNSProviders(context.Background(), map[string]any{
+		"config":  snapshot,
+		"results": []probecore.ProbeRow{{IP: "1.1.1.1", Colo: "HKG", DownloadSpeedMB: 10}},
+	})
+	if !result.OK || result.Code != "DNS_PUSH_COMPLETED" {
+		t.Fatalf("routing push result = %+v", result)
+	}
+	mu.Lock()
+	created := createdSubdomains[10]
+	mu.Unlock()
+	if !created {
+		t.Fatalf("created subdomain ids = %v, want routing target subdomain 10", createdSubdomains)
 	}
 }

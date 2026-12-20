@@ -105,7 +105,6 @@ export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps
 
 export interface LatestTaskRestoreDeps {
   task: { taskId: string; exportPath: string };
-  taskSnapshot: Ref<TaskSnapshot | null>;
   hasActiveTask: Ref<boolean>;
   finishTaskAction: () => void;
   applyTaskSnapshot: (snapshot: TaskSnapshot) => void;
@@ -120,14 +119,11 @@ export interface LatestTaskRestoreDeps {
 }
 
 export async function restoreLatestTaskState(deps: LatestTaskRestoreDeps) {
-  const { task, taskSnapshot, hasActiveTask, finishTaskAction, applyTaskSnapshot, summarizeFailureSummary, setStatus, pushActivity, updateHistory, summary, reconcileTaskData, navigateTo, appendLog } = deps;
+  const { task, hasActiveTask, finishTaskAction, applyTaskSnapshot, summarizeFailureSummary, setStatus, pushActivity, updateHistory, summary, reconcileTaskData, navigateTo, appendLog } = deps;
   const result = await listTaskSnapshots(1);
   appendLog("bridge.list_task_snapshots", result);
   const latest = result.ok && result.data && Array.isArray(result.data.items) ? result.data.items[0] : null;
   if (!latest?.task_id) {
-    return;
-  }
-  if (task.taskId === latest.task_id && taskSnapshot.value) {
     return;
   }
   if (hasActiveTask.value && task.taskId && task.taskId !== latest.task_id) {

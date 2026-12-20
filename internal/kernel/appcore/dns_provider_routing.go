@@ -145,6 +145,8 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 		route := routes[index]
 		cfg := provider
 		cfg.RecordName, cfg.RecordType, cfg.TopN = route.Rule.RecordName, route.Rule.RecordType, route.Rule.TopN
+		// 分流目标按 record_name 解析所属子域，不继承主目标的子域绑定。
+		cfg.Subdomain, cfg.SubdomainID = "", 0
 		routeRows := notify.FilterRowsForCloudflareRecordType(route.Rows, cfg.RecordType)
 		jobs = append(jobs, routingPushJob{
 			cfg:         cfg,

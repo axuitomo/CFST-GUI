@@ -49,6 +49,7 @@ export function useTaskSync(deps: TaskSyncDeps) {
   let snapshotRefreshInFlight = false;
   let snapshotRefreshPending = false;
   let snapshotRefreshQueuedTaskId = "";
+  let snapshotRefreshPromise: Promise<void> | null = null;
 
   function applyTaskSnapshot(snapshot: TaskSnapshot) {
     taskSnapshot.value = snapshot;
@@ -112,53 +113,58 @@ export function useTaskSync(deps: TaskSyncDeps) {
   async function refreshTaskData(taskId = task.taskId) {
     const normalizedTaskId = taskId.trim() || task.taskId.trim() || "result-file";
 
-    if (snapshotRefreshInFlight) {
+    if (snapshotRefreshInFlight && snapshotRefreshPromise) {
       snapshotRefreshPending = true;
       snapshotRefreshQueuedTaskId = normalizedTaskId;
-      return;
+      return snapshotRefreshPromise;
     }
 
     snapshotRefreshInFlight = true;
     snapshotRefreshQueuedTaskId = normalizedTaskId;
     deps.resultsLoading.value = true;
 
-    try {
-      do {
-        const currentTaskId = snapshotRefreshQueuedTaskId || normalizedTaskId;
-        snapshotRefreshPending = false;
+    const run = (async () => {
+      try {
+        do {
+          const currentTaskId = snapshotRefreshQueuedTaskId || normalizedTaskId;
+          snapshotRefreshPending = false;
+          snapshotRefreshQueuedTaskId = "";
+          const snapshotResult = await getTaskSnapshot(currentTaskId);
+
+          deps.appendLog("bridge.get_task_snapshot", snapshotResult);
+
+          let snapshotForResults: TaskSnapshot | null = null;
+          if (snapshotResult.ok && snapshotResult.data) {
+            snapshotForResults = snapshotResult.data;
+          } else if (taskSnapshot.value && asString(taskSnapshot.value.task_id || "").trim() === currentTaskId) {
+            snapshotForResults = taskSnapshot.value;
+          }
+
+          if (snapshotResult.ok && snapshotResult.data) {
+            applyTaskSnapshot(snapshotResult.data);
+          }
+
+          const resultsResult = await listTaskResults(currentTaskId, deps.resultSortBy.value, deps.resultOrder.value, buildResultFileFallbackPayload(task.exportPath, snapshotForResults), deps.resultIpFilter.value, {
+            limit: deps.resultsPageLimit.value,
+            offset: 0,
+          });
+          deps.appendLog("bridge.list_task_results", resultsResult);
+
+          if (resultsResult.ok && resultsResult.data) {
+            const nextRows = Array.isArray(resultsResult.data.results) ? resultsResult.data.results : [];
+            const totalCount = asCount(resultsResult.data.total_count, nextRows.length);
+            deps.applyCurrentTaskResultWorkspace(currentTaskId, nextRows, totalCount);
+          }
+        } while (snapshotRefreshPending);
+      } finally {
+        snapshotRefreshInFlight = false;
+        snapshotRefreshPromise = null;
+        deps.resultsLoading.value = false;
         snapshotRefreshQueuedTaskId = "";
-        const snapshotResult = await getTaskSnapshot(currentTaskId);
-
-        deps.appendLog("bridge.get_task_snapshot", snapshotResult);
-
-        let snapshotForResults: TaskSnapshot | null = null;
-        if (snapshotResult.ok && snapshotResult.data) {
-          snapshotForResults = snapshotResult.data;
-        } else if (taskSnapshot.value && asString(taskSnapshot.value.task_id || "").trim() === currentTaskId) {
-          snapshotForResults = taskSnapshot.value;
-        }
-
-        if (snapshotResult.ok && snapshotResult.data) {
-          applyTaskSnapshot(snapshotResult.data);
-        }
-
-        const resultsResult = await listTaskResults(currentTaskId, deps.resultSortBy.value, deps.resultOrder.value, buildResultFileFallbackPayload(task.exportPath, snapshotForResults), deps.resultIpFilter.value, {
-          limit: deps.resultsPageLimit.value,
-          offset: 0,
-        });
-        deps.appendLog("bridge.list_task_results", resultsResult);
-
-        if (resultsResult.ok && resultsResult.data) {
-          const nextRows = Array.isArray(resultsResult.data.results) ? resultsResult.data.results : [];
-          const totalCount = asCount(resultsResult.data.total_count, nextRows.length);
-          deps.applyCurrentTaskResultWorkspace(currentTaskId, nextRows, totalCount);
-        }
-      } while (snapshotRefreshPending);
-    } finally {
-      snapshotRefreshInFlight = false;
-      deps.resultsLoading.value = false;
-      snapshotRefreshQueuedTaskId = "";
-    }
+      }
+    })();
+    snapshotRefreshPromise = run;
+    return run;
   }
 
   return {

@@ -360,13 +360,12 @@ func edgeRejectedBatchEvent(taskID string, items []map[string]any) ProbeEvent {
 	return ProbeEvent{Event: "probe.edge_rejected", TaskID: taskID, Payload: payload}
 }
 
-func (s *Service) resetProbeEventState(taskID string) {
-	taskID = strings.TrimSpace(taskID)
+func (s *Service) resetProbeEventState(string) {
 	s.mu.Lock()
-	delete(s.eventSeq, taskID)
-	delete(s.terminalEvents, taskID)
+	s.eventSeq = make(map[string]int)
+	s.terminalEvents = make(map[string]string)
 	s.mu.Unlock()
-	s.forgetTaskSnapshotWrite(taskID)
+	s.clearTaskSnapshotWrites()
 }
 
 func isSharedProbeLifecycleEvent(event string) bool {

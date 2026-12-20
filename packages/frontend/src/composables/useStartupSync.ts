@@ -229,7 +229,6 @@ export function useStartupSync(deps: StartupSyncDeps) {
       summary,
       summarizeFailureSummary,
       task,
-      taskSnapshot,
       updateHistory,
     });
   }

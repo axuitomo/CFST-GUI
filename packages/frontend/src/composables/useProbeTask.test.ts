@@ -147,6 +147,16 @@ describe("useProbeTask", () => {
     expect(deps.navigateTo).toHaveBeenCalledWith("dashboard");
   });
 
+  it("shows the launch failure toast after setting the failed status", async () => {
+    startProbe.mockResolvedValueOnce({ ok: false, message: "引擎拒绝", warnings: [] });
+    const deps = makeDeps({ preparedSources: vi.fn(() => [{} as never]) });
+    const state = useProbeTask(deps);
+    await state.launchProbe();
+    expect(deps.setStatus).toHaveBeenCalledWith(expect.objectContaining({ tone: "failed" }));
+    expect(deps.showToast).toHaveBeenCalledWith("启动探测失败", "error");
+    expect(state.taskActionInFlight.value).toBe(false);
+  });
+
   it("reports a failed pause request and releases the action lock", async () => {
     stopProbe.mockResolvedValueOnce({ ok: false, message: "暂停被拒绝" });
     const deps = makeDeps();

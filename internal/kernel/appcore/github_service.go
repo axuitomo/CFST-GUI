@@ -106,25 +106,30 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 	if err != nil {
 		return NewCommandResult("GITHUB_EXPORT_CONFIG_INVALID", nil, err.Error(), false, stringPtr(taskID), warnings)
 	}
+	config := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
+	probeCfg, _ := s.probeConfigFromSnapshot(config)
+	var rows []probecore.ProbeRow
 	if rawRows := firstNonNil(payload["results"], payload["rows"]); rawRows != nil {
-		rows := export.ProbeRowsFromAny(rawRows)
+		rows = export.ProbeRowsFromAny(rawRows)
 		if len(rows) == 0 {
 			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, i18n.Text("没有可导出的有效探测结果", "no valid probe result rows to export"), false, stringPtr(taskID), warnings)
 		}
-		config := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
-		probeCfg, _ := s.probeConfigFromSnapshot(config)
-		selection, selectErr := notify.BuildUploadSelectionWithColoPaths(config, rows, probeCfg.DownloadSpeedMetric, s.ColoPaths())
-		if selectErr != nil {
-			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, selectErr.Error(), false, stringPtr(taskID), warnings)
+	} else {
+		csvRows, readErr := export.ReadProbeRowsForGitHubFromCSV(s.resolveResultFilePath(payload, probeCfg))
+		if readErr != nil {
+			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, readErr.Error(), false, stringPtr(taskID), warnings)
 		}
-		warnings = append(warnings, selection.Warnings...)
-		if len(selection.GitHubRows) == 0 {
-			return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, i18n.Text("没有可导出的 GitHub 结果。", "No GitHub results to export."), false, stringPtr(taskID), warnings)
-		}
-		payload = cloneAnyMap(payload)
-		payload["results"] = selection.GitHubRows
+		rows = csvRows
 	}
-	body, rowCount, err := s.githubExportBodyFromPayload(payload, cfg)
+	selection, selectErr := notify.BuildUploadSelectionWithColoPaths(config, rows, probeCfg.DownloadSpeedMetric, s.ColoPaths())
+	if selectErr != nil {
+		return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, selectErr.Error(), false, stringPtr(taskID), warnings)
+	}
+	warnings = append(warnings, selection.Warnings...)
+	if len(selection.GitHubRows) == 0 {
+		return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, i18n.Text("没有可导出的 GitHub 结果。", "No GitHub results to export."), false, stringPtr(taskID), warnings)
+	}
+	body, rowCount, err := export.EncodeProbeRowsForGitHub(selection.GitHubRows, cfg)
 	if err != nil {
 		return NewCommandResult("GITHUB_EXPORT_INPUT_INVALID", nil, err.Error(), false, stringPtr(taskID), warnings)
 	}
@@ -135,8 +140,6 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 	if err != nil {
 		return NewCommandResult("GITHUB_EXPORT_FAILED", nil, err.Error(), false, stringPtr(taskID), warnings)
 	}
-	config := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
-	probeCfg, _ := s.probeConfigFromSnapshot(config)
 	selectionCfg := notify.UploadSelectionConfigFromSnapshot(config)
 	targetCount, halfSuccess := dnsTargetHalfSuccess(rowCount, selectionCfg.GitHubTopN, effectiveProbeDownloadLimit(probeCfg), 0)
 	return NewCommandResult("GITHUB_EXPORT_OK", map[string]any{

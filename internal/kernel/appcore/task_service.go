@@ -194,6 +194,12 @@ func (s *Service) forgetTaskSnapshotWrite(taskID string) {
 	s.snapshotWriteMu.Unlock()
 }
 
+func (s *Service) clearTaskSnapshotWrites() {
+	s.snapshotWriteMu.Lock()
+	s.snapshotWriteAt = make(map[string]time.Time)
+	s.snapshotWriteMu.Unlock()
+}
+
 func (s *Service) cacheTaskSnapshot(snapshot TaskSnapshot) error {
 	s.mu.RLock()
 	store := s.taskStore
@@ -254,6 +260,7 @@ func (s *Service) CancelProbe(request ProbeControlRequest) CommandResult {
 	if transition.Unavailable {
 		state := s.runtime.State()
 		if state.CurrentTaskID == "" && taskID != "" && s.runtime.QueueCancel(taskID) {
+			s.publishProbeCancelled(taskID, "", "")
 			return NewCommandResult("PROBE_CANCEL_REQUESTED", nil, i18n.Text("已排队等待终止测速", "probe cancel queued"), true, stringPtr(taskID), nil)
 		}
 		return NewCommandResult("PROBE_CANCEL_UNAVAILABLE", nil, i18n.Text("没有可终止的测速任务", "no cancellable probe task is running"), false, stringPtr(taskID), nil)

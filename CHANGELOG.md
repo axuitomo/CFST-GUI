@@ -21,6 +21,15 @@
 - **定时调度与时间显示改用系统真实时区**：移除 `ui.utc_offset_minutes` 的前端设置字段、快照类型/构建/应用/归一化与后端 `CanaryOpsConfig` 解析、兼容别名和默认值；`internal/kernel/appcore/scheduler/scheduler.go` 直接按传入时间的位置（生产为系统本地时区）计算每日定时与 19:30–01:00 高峰窗口，`packages/frontend/src/lib/app/time.ts`、`useAppTrace.ts`、`useTheme.ts`、`SettingsCanaryOpsSection.vue` 改用浏览器/系统本地时区，`SettingsGeneralDomain.vue` 仅只读展示系统时区；旧配置中的 `utc_offset_minutes` 读入时被静默忽略；同步调整 `scheduler_test.go`、`useAppTrace.test.ts`、`useTheme.test.ts` 与 `settingsForm.test.ts`。
 - **修复首页/全屏白屏**：拆分 `App.vue` 时 `useAppRuntime` 漏调 `useAppPlatformServices`，导致 `desktopLayout`、视口/选择器与 Android 运行时服务未注入，`useAppLifecycle` 的立即监听在 `uninstallAndroidViewportTracking` 处抛错并中断挂载；现已补上平台服务初始化，并新增 `packages/frontend/src/App.browser.test.ts` 挂载冒烟测试防止回归。
 - **修复前端启动与输入源的细节回归**：`packages/frontend/index.html` 启动阶段主题兜底改用系统本地时钟，移除写死的 UTC+8 偏移；`packages/frontend/src/views/sources/useSourceCards.ts` 恢复进入输入源页时清理旧版 `cfst-source-group-expanded` 本地存储的行为。
+- **修复冷启动看板缓存命中后跳过任务恢复**：`packages/frontend/src/lib/startup/taskRestore.ts` 移除缓存 `taskId` 相等即返回的短路，始终以后端最新任务快照为准；`packages/frontend/src/composables/useStartupSync.ts` 移除 `taskSnapshot` 依赖；新增 `packages/frontend/src/lib/startup/taskRestore.test.ts`。
+- **修复测速后置推送未按启用开关过滤**：`internal/kernel/appcore/post_probe_push.go` 在 Cloudflare/DNS/GitHub 自动上传全部关闭时直接返回，零结果分支仅枚举已启用平台，避免误发通知与误列跳过平台；`internal/kernel/appcore/upload_notification_test.go` 新增 `TestProcessPostProbePushNoRowsRespectsProviderSwitches`。
+- **修复 WebUI SSE 历史与缓冲丢失终态事件**：`internal/adapters/webui/event_hub.go` 改为按任务保留事件历史（最多 16 个任务、每任务 512 条），订阅缓冲满时保留 `probe.cancelled`/`probe.completed`/`probe.failed` 并优先丢弃非终态事件；`internal/adapters/webui/event_hub_test.go` 新增对应用例。
+- **修复 DNSHE 分流规则跨子域推送失败**：`internal/kernel/appcore/dns_provider_routing.go` 在生成分流目标时清空继承自主目标的 `Subdomain`/`SubdomainID`，按规则 `record_name` 解析所属子域；`internal/kernel/appcore/dns_provider_service_test.go` 新增 `TestPushDNSProvidersRoutesDNSHETargetAcrossSubdomains`。
+- **修复 GitHub 手动导出只给 CSV 路径时绕过上传筛选与 Top N**：`internal/kernel/appcore/github_service.go` 将纯路径与行数据导出统一经过 `BuildUploadSelectionWithColoPaths` 与 `EncodeProbeRowsForGitHub`，并补充 `half_success`/`target_count`；`internal/kernel/appcore/github_service_test.go` 新增 `TestServiceInvokeGitHubExportFromCSVAppliesSelectionAndTopN`。
+- **修复启动探测失败 Toast 被状态判断短路**：`packages/frontend/src/composables/probeTaskLaunch.ts` 无条件显示启动失败提示；`packages/frontend/src/composables/useProbeTask.test.ts` 补充断言。
+- **修复无运行任务时取消探测不发布事件**：`internal/kernel/appcore/task_service.go` 在排队取消分支发布 `probe.cancelled`；`internal/kernel/appcore/task_service_test.go` 新增 `TestServiceCancelProbeQueuedEmitsCancelledEvent`。
+- **修复并发刷新任务数据排队调用提前返回**：`packages/frontend/src/composables/useTaskSync.ts` 共享同一刷新 Promise，排队调用等待本次刷新完成；`packages/frontend/src/composables/useTaskSync.test.ts` 更新并发断言。
+- **修复任务事件状态映射与快照写入节流表不清理历史**：`internal/kernel/appcore/service.go` 的 `resetProbeEventState` 重置 `eventSeq`、`terminalEvents` 并清理快照写入节流表，`task_service.go` 新增 `clearTaskSnapshotWrites`；`internal/kernel/appcore/task_service_test.go` 新增 `TestServiceResetProbeEventStatePrunesPreviousTasks`。
 
 ### 重构
 

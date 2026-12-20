@@ -13,14 +13,14 @@ func (s *Service) processPostProbePush(ctx context.Context, payload contracts.Pr
 		return ProbePostProcessResult{}
 	}
 	cfg := notify.PostProbePushConfigFromSnapshot(payload.Config)
+	if !cfg.DNSEnabled && !cfg.GitHubEnabled {
+		return ProbePostProcessResult{}
+	}
 	if len(result.Results) == 0 {
 		return s.postProbePushNoRows(ctx, payload.Config, cfg, result, payload.TaskID, checkpoints...)
 	}
 	dnsReady := cfg.DNSEnabled && DNSProviderEnabledFromSnapshot(payload.Config)
 	githubReady := cfg.GitHubEnabled && notify.GitHubProviderEnabledFromSnapshot(payload.Config)
-	if !cfg.DNSEnabled && !cfg.GitHubEnabled {
-		return ProbePostProcessResult{}
-	}
 	var dnsReports []contracts.UploadProviderResult
 	var githubReport *contracts.UploadProviderReport
 	if cfg.DNSEnabled && !dnsReady {
@@ -96,7 +96,11 @@ func (s *Service) postProbePushNoRows(ctx context.Context, snapshot map[string]a
 	if !runPostProbeCheckpoint(ctx, checkpoints) {
 		return ProbePostProcessResult{}
 	}
-	notification := notify.BuildPostProbeNoRowsUploadNotification(cfg, skippedDNSProviderReports(snapshot), notify.UploadNotificationFunnelForProbe(result.Source, result.Summary, 0), result.DurationMS, taskID)
+	var providers []contracts.UploadProviderResult
+	if cfg.DNSEnabled {
+		providers = skippedDNSProviderReports(snapshot)
+	}
+	notification := notify.BuildPostProbeNoRowsUploadNotification(cfg, providers, notify.UploadNotificationFunnelForProbe(result.Source, result.Summary, 0), result.DurationMS, taskID)
 	if notification == nil {
 		return ProbePostProcessResult{}
 	}

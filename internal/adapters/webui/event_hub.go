@@ -9,16 +9,21 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 )
 
-const webUIEventHistoryLimit = 512
+const (
+	webUIEventHistoryLimit     = 512
+	webUIEventHistoryTaskLimit = 16
+)
 
 type webUIEventHub struct {
-	mu          sync.Mutex
-	subscribers map[chan appcore.ProbeEvent]struct{}
-	history     []appcore.ProbeEvent
+	mu           sync.Mutex
+	subscribers  map[chan appcore.ProbeEvent]struct{}
+	history      map[string][]appcore.ProbeEvent
+	historyTasks []string
 }
 
 func newWebUIEventHub() *webUIEventHub {
 	return &webUIEventHub{
+		history:     make(map[string][]appcore.ProbeEvent),
 		subscribers: make(map[chan appcore.ProbeEvent]struct{}),
 	}
 }
@@ -29,12 +34,41 @@ func (h *webUIEventHub) publish(event appcore.ProbeEvent) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.history = append(h.history, event)
-	if len(h.history) > webUIEventHistoryLimit {
-		h.history = append([]appcore.ProbeEvent(nil), h.history[len(h.history)-webUIEventHistoryLimit:]...)
-	}
+	h.appendHistoryLocked(event)
 	for ch := range h.subscribers {
 		enqueueWebUIEvent(ch, event)
+	}
+}
+
+func (h *webUIEventHub) appendHistoryLocked(event appcore.ProbeEvent) {
+	if h.history == nil {
+		h.history = make(map[string][]appcore.ProbeEvent)
+	}
+	taskID := strings.TrimSpace(event.TaskID)
+	entries := append(h.history[taskID], event)
+	if len(entries) > webUIEventHistoryLimit {
+		entries = append([]appcore.ProbeEvent(nil), entries[len(entries)-webUIEventHistoryLimit:]...)
+	}
+	h.history[taskID] = entries
+	for _, existing := range h.historyTasks {
+		if existing == taskID {
+			return
+		}
+	}
+	h.historyTasks = append(h.historyTasks, taskID)
+	if len(h.historyTasks) > webUIEventHistoryTaskLimit {
+		oldest := h.historyTasks[0]
+		h.historyTasks = h.historyTasks[1:]
+		delete(h.history, oldest)
+	}
+}
+
+func isTerminalWebUIEvent(event appcore.ProbeEvent) bool {
+	switch event.Event {
+	case "probe.cancelled", "probe.completed", "probe.failed":
+		return true
+	default:
+		return false
 	}
 }
 
@@ -44,9 +78,34 @@ func enqueueWebUIEvent(ch chan appcore.ProbeEvent, event appcore.ProbeEvent) {
 		return
 	default:
 	}
-	select {
-	case <-ch:
-	default:
+	buffered := make([]appcore.ProbeEvent, 0, cap(ch))
+	for {
+		select {
+		case queued := <-ch:
+			buffered = append(buffered, queued)
+		default:
+			goto drained
+		}
+	}
+drained:
+	drop := -1
+	for index, queued := range buffered {
+		if !isTerminalWebUIEvent(queued) {
+			drop = index
+			break
+		}
+	}
+	if drop < 0 {
+		if !isTerminalWebUIEvent(event) {
+			return
+		}
+		drop = 0
+	}
+	if drop >= 0 && drop < len(buffered) {
+		buffered = append(buffered[:drop], buffered[drop+1:]...)
+	}
+	for _, queued := range buffered {
+		ch <- queued
 	}
 	select {
 	case ch <- event:
@@ -80,8 +139,8 @@ func (h *webUIEventHub) eventsAfterLocked(lastEventID string) []appcore.ProbeEve
 		return nil
 	}
 	replay := make([]appcore.ProbeEvent, 0)
-	for _, event := range h.history {
-		if event.TaskID == taskID && event.Seq > seq {
+	for _, event := range h.history[taskID] {
+		if event.Seq > seq {
 			replay = append(replay, event)
 		}
 	}

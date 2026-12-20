@@ -111,9 +111,15 @@ describe("useTaskSync", () => {
 
     const first = sync.refreshTaskData("task-1");
     const second = sync.refreshTaskData("task-2");
-    expect(await second).toBeUndefined();
+    let secondResolved = false;
+    void second.then(() => {
+      secondResolved = true;
+    });
+    await Promise.resolve();
+    expect(secondResolved).toBe(false);
     releaseFirst({ ok: false });
-    await first;
+    await Promise.all([first, second]);
+    expect(secondResolved).toBe(true);
 
     expect(getTaskSnapshot).toHaveBeenCalledTimes(2);
     expect(getTaskSnapshot).toHaveBeenLastCalledWith("task-2");

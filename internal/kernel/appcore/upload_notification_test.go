@@ -128,6 +128,30 @@ func TestBuildPostProbeNoRowsUploadNotification(t *testing.T) {
 	}
 }
 
+func TestProcessPostProbePushNoRowsRespectsProviderSwitches(t *testing.T) {
+	service := NewService(ServiceOptions{Storage: StorageLayout{Root: t.TempDir()}})
+	disabled := service.ProcessPostProbePush(context.Background(), contracts.ProbePayload{
+		Config: map[string]any{
+			"dns_providers":   []any{map[string]any{"enabled": true, "id": "cf", "provider": "cloudflare", "api_token": "token-1", "zone_id": "zone-1", "record_name": "edge.example.com"}},
+			"post_probe_push": map[string]any{"cloudflare_enabled": false, "github_enabled": false},
+		},
+		TaskID: "no-rows-disabled",
+	}, contracts.ProbeRunResult{})
+	if disabled.Notification != nil || len(disabled.Warnings) != 0 {
+		t.Fatalf("disabled post-probe result = %#v, want no notification", disabled)
+	}
+
+	githubOnly := service.ProcessPostProbePush(context.Background(), contracts.ProbePayload{
+		Config: map[string]any{
+			"dns_providers":   []any{map[string]any{"enabled": true, "id": "cf", "provider": "cloudflare", "api_token": "token-1", "zone_id": "zone-1", "record_name": "edge.example.com"}},
+			"post_probe_push": map[string]any{"cloudflare_enabled": false, "github_enabled": true},
+		},
+		TaskID: "no-rows-github",
+	}, contracts.ProbeRunResult{})
+	if githubOnly.Notification == nil || len(githubOnly.Notification.Providers) != 0 || githubOnly.Notification.GitHubStatus != notify.UploadNotificationStatusSkipped {
+		t.Fatalf("github-only post-probe notification = %#v, want skipped GitHub without DNS providers", githubOnly.Notification)
+	}
+}
 func TestProcessPostProbePushSkipsWorkWhenContextIsCanceled(t *testing.T) {
 	service := NewService(ServiceOptions{Storage: StorageLayout{Root: t.TempDir()}})
 	ctx, cancel := context.WithCancel(context.Background())

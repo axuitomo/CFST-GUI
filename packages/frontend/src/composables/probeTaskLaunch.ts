@@ -163,9 +163,7 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
           });
         }
         pushActivity(L("启动失败", "Start Failed"), result.message || L("桌面端未接受探测任务。", "Backend rejected the probe task."));
-        if (status.tone !== "failed") {
-          showToast(L("启动探测失败", "Failed to start probe"), "error");
-        }
+        showToast(L("启动探测失败", "Failed to start probe"), "error");
         return;
       }
 

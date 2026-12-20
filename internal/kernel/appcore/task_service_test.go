@@ -89,6 +89,42 @@ func TestServiceLifecycleResetAllowsTaskIDReuseAfterTerminalEvent(t *testing.T) 
 	}
 }
 
+func TestServiceCancelProbeQueuedEmitsCancelledEvent(t *testing.T) {
+	service := newTaskServiceForTest(t)
+	events := make(chan ProbeEvent, 1)
+	service.SetEventSink(EventSinkFunc(func(_ context.Context, event ProbeEvent) { events <- event }))
+	result := service.CancelProbe(ProbeControlRequest{TaskID: "queued-task"})
+	if !result.OK || result.Code != "PROBE_CANCEL_REQUESTED" {
+		t.Fatalf("CancelProbe = %#v", result)
+	}
+	select {
+	case event := <-events:
+		if event.Event != "probe.cancelled" || event.TaskID != "queued-task" {
+			t.Fatalf("event = %#v, want queued task cancelled event", event)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timed out waiting for queued cancel event")
+	}
+}
+
+func TestServiceResetProbeEventStatePrunesPreviousTasks(t *testing.T) {
+	service := newTaskServiceForTest(t)
+	if err := service.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.cancelled", TaskID: "old-task"}); err != nil {
+		t.Fatal(err)
+	}
+	service.claimTaskSnapshotWrite("old-task")
+	service.resetProbeEventState("new-task")
+	service.mu.RLock()
+	seqCount, terminalCount := len(service.eventSeq), len(service.terminalEvents)
+	service.mu.RUnlock()
+	service.snapshotWriteMu.Lock()
+	writeCount := len(service.snapshotWriteAt)
+	service.snapshotWriteMu.Unlock()
+	if seqCount != 0 || terminalCount != 0 || writeCount != 0 {
+		t.Fatalf("event state after reset = seq %d, terminal %d, writes %d; want empty", seqCount, terminalCount, writeCount)
+	}
+}
+
 func TestServiceCancelProbeWaitsForPausedTaskAndReportsPending(t *testing.T) {
 	service := NewService(ServiceOptions{
 		CancelTimeout: 10 * time.Millisecond,
