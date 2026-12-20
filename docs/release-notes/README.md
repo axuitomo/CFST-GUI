@@ -4,6 +4,7 @@
 
 | 版本 | 变更摘要 |
 | --- | --- |
+| [v2.3.2-preview.1](./v2.3.2-preview.1.md)（预览版） | 新增第一阶段 TCP 单次抖动阈值与发包策略明示，补齐 iOS / Android 安全区、异形屏及软键盘适配，修复移动端输入法联想组合输入与 iOS 键盘聚焦滚动/浮层定位问题。 |
 | [v2.3.1](./v2.3.1.md) | 汇总预览版改动：修复 iOS / Android 原生启动、常亮、本地化与分发兼容，重构自动运维设置页并修复三级金丝雀调度，完成全平台兼容性扫描修复（macOS 脚本、Linux CA/manifest、Android WebView 111、跨平台分发器、剪贴板回退、macOS ditto 更新）并统一声明最低系统要求。 |
 | [v2.3.1-preview.3](./v2.3.1-preview.3.md)（预览版） | 重构自动运维设置页与 3 级补货托管平台范围，修复立即试跑与提前唤醒调度；支持 iOS TrollStore 一键安装；完成全平台兼容性扫描修复（macOS 脚本、Linux CA/manifest、Android WebView 111、跨平台分发器、剪贴板回退、macOS ditto 更新）并统一声明最低系统要求。 |
 | [v2.3.1-preview.2](./v2.3.1-preview.2.md)（预览版） | 为 iOS IPA 补 ad-hoc 签名与 `LC_CODE_SIGNATURE` 校验并新增 AltStore/SideStore Source JSON；补齐 iOS 运行时、下载临时文件、书签与 64 并发默认值；集中修复日志脱敏、存储健康检查、WebUI 输出路径、前端弹窗/保存/定时、Android 检查脚本、发布资产校验与静默安装器问题。 |
