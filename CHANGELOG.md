@@ -25,6 +25,7 @@
 ### 重构
 
 - **拆分超过 400 行的生产源码**：将 32 个 Go 生产文件按职责拆为同包新文件（`internal/kernel/appcore/*`、`scheduler`、`contracts`、`domain/dns/*`、`probecore`、`task`、`mcis`、`sourceparse`、`infra/*`、`adapters/*`、`apps/installer`），并将 12 个前端生产文件拆为同目录 composable / 子组件 / 数据模块（`App.vue`、`SourcesView.vue`、`ResultsView.vue`、`DashboardView.vue`、`SettingsCanaryOpsSection.vue`、`SettingsDnsProvidersSection.vue`、`SettingsProbeDownloadURLs.vue`、`useSources.ts`、`useAndroidSelectPicker.ts`、`useSourceProfiles.ts`、`useConfigPersistence.ts`、`coloCountry.ts`），拆分后所有生产文件均不超过 400 行；补充 `useResultDisplay.test.ts` 覆盖历史刷新合并与国家筛选重置。
+- **回退 400 行源码拆分并移除重构计划**：将上述 32 个 Go 与 12 个前端生产文件恢复为拆分前的合并单文件实现（保留 `useResultDisplay.test.ts`、DNS 重定向防护、时区统一、迁移竞态修复与首页白屏修复），删除拆分新增的同包/同目录模块与 `docs/dev/refactor-plan.md`，并移除 `scripts/checks/fast.*` 的 >400 行拆分红线警告及相关文档与 pre-commit 引用。
 
 ### 文档
 

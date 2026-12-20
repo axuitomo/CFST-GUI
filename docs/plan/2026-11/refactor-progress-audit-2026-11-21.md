@@ -1,6 +1,6 @@
 # 重构计划进度与执行审计（2026-11-21）
 
-> 对象：[`docs/dev/refactor-plan.md`](../../dev/refactor-plan.md)
+> 对象：原 `docs/dev/refactor-plan.md`（已删除）
 > 基线：HEAD `bf6d5f4`（refactor(frontend): 提取 useTaskSync），工作树含 17 项未提交文档改动
 > 方法：全仓精确行数统计（`(Get-Content).Count`）+ 本轮实测门禁 + 提交历史逐条核对 + 守卫负向注入
 > 说明：本报告只审计，不改动产品代码。

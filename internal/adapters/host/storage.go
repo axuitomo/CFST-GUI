@@ -2,6 +2,9 @@ package host
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -274,4 +277,192 @@ func portableDataDir() (string, bool) {
 		return "", false
 	}
 	return filepath.Join(dir, "data"), true
+}
+
+func checkStorageHealthForPath(path string, portable bool) storageHealth {
+	return checkStorageHealthForPathWithProbe(path, portable, true)
+}
+
+func checkStorageHealthForPathWithProbe(path string, portable, probeWrite bool) storageHealth {
+	path = strings.TrimSpace(path)
+	health := storageHealth{
+		CheckedAt:    time.Now().Format(time.RFC3339),
+		FreeBytes:    -1,
+		Path:         path,
+		PortableMode: portable,
+	}
+	if path == "" {
+		health.Message = i18n.Text("应用数据目录为空。", "Application data directory is empty.")
+		return health
+	}
+	info, statErr := os.Stat(path)
+	if statErr == nil {
+		health.Exists = true
+		health.IsDir = info.IsDir()
+	} else if errors.Is(statErr, os.ErrNotExist) {
+		health.Exists = false
+		health.IsDir = true
+	} else {
+		health.Message = statErr.Error()
+		return health
+	}
+	if !health.IsDir {
+		health.Message = i18n.Text("目标路径不是目录。", "Target path is not a directory.")
+		return health
+	}
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		health.Message = err.Error()
+		return health
+	}
+	if probeWrite {
+		probeFile, err := os.CreateTemp(path, ".cfst-gui-write-test-*")
+		if err != nil {
+			health.Message = err.Error()
+			return health
+		}
+		probePath := probeFile.Name()
+		_, writeErr := probeFile.WriteString("ok")
+		closeErr := probeFile.Close()
+		_ = os.Remove(probePath)
+		if writeErr != nil {
+			health.Message = writeErr.Error()
+			return health
+		}
+		if closeErr != nil {
+			health.Message = closeErr.Error()
+			return health
+		}
+	}
+	health.Exists = true
+	health.Writable = true
+	health.Message = i18n.Text("应用数据目录可用。", "Application data directory is ready.")
+	if free, ok := storageFreeBytes(path); ok {
+		health.FreeBytes = free
+	}
+	return health
+}
+
+func setStorageDirectory(payload map[string]any) (storageStatus, storageMigrationSummary, error) {
+	summary := storageMigrationSummary{}
+	bootstrap, err := readStorageBootstrap()
+	if err != nil {
+		bootstrap = storageBootstrap{}
+	}
+	bootstrap.DisplayName = ""
+	bootstrap.PortableMode = false
+	bootstrap.SchemaVersion = storageSchemaVersion
+	bootstrap.SetupCompleted = true
+	bootstrap.StorageDir = defaultStorageDir()
+	bootstrap.StorageURI = ""
+	if err := writeStorageBootstrap(bootstrap); err != nil {
+		return resolveStorageState(), summary, err
+	}
+	return resolveStorageState(), summary, nil
+}
+
+func migrateStorageFiles(oldRoot, newRoot string) storageMigrationSummary {
+	summary := storageMigrationSummary{}
+	oldRoot = strings.TrimSpace(oldRoot)
+	newRoot = strings.TrimSpace(newRoot)
+	if oldRoot == "" || newRoot == "" || samePath(oldRoot, newRoot) {
+		return summary
+	}
+	entries := []string{
+		"desktop-config.json",
+		desktopDraftFileName,
+		"config.json",
+		"cfip-log.txt",
+		"local-ip-ranges.csv",
+		"cloudflare-colos.csv",
+		"cloudflare-colos-ipv4.csv",
+		"cloudflare-colos-ipv6.csv",
+		"cloudflare-colo-locations.json",
+		"cloudflare-countries.json",
+		"result.csv",
+		sourceProfilesFileName,
+		"exports",
+		"imports",
+		"backups",
+	}
+	for _, name := range entries {
+		src := filepath.Join(oldRoot, name)
+		dst := filepath.Join(newRoot, name)
+		if _, err := os.Stat(src); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			summary.Failed = append(summary.Failed, fmt.Sprintf("%s: %v", name, err))
+			continue
+		}
+		if _, err := os.Stat(dst); err == nil {
+			summary.Skipped = append(summary.Skipped, name)
+			continue
+		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+			summary.Failed = append(summary.Failed, fmt.Sprintf("%s: %v", name, err))
+			continue
+		}
+		if err := copyPath(src, dst); err != nil {
+			summary.Failed = append(summary.Failed, fmt.Sprintf("%s: %v", name, err))
+			continue
+		}
+		summary.Copied = append(summary.Copied, name)
+	}
+	return summary
+}
+
+func copyPath(src, dst string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return filepath.WalkDir(src, func(path string, entry os.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			rel, err := filepath.Rel(src, path)
+			if err != nil {
+				return err
+			}
+			target := filepath.Join(dst, rel)
+			if entry.IsDir() {
+				return os.MkdirAll(target, 0o755)
+			}
+			if _, err := os.Stat(target); err == nil {
+				return nil
+			}
+			return copyFile(path, target)
+		})
+	}
+	return copyFile(src, dst)
+}
+
+func copyFile(src, dst string) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	input, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	output, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer output.Close()
+	_, err = io.Copy(output, input)
+	return err
+}
+
+func samePath(left, right string) bool {
+	leftAbs, leftErr := filepath.Abs(left)
+	rightAbs, rightErr := filepath.Abs(right)
+	if leftErr == nil {
+		left = leftAbs
+	}
+	if rightErr == nil {
+		right = rightAbs
+	}
+	return strings.EqualFold(filepath.Clean(left), filepath.Clean(right))
 }

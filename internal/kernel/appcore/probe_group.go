@@ -3,6 +3,10 @@ package appcore
 import (
 	"context"
 	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -225,6 +229,186 @@ func (s *Service) runProbeGroup(ctx context.Context, request probeGroupRequest) 
 		"completed_stages": completedStages, "task_id": request.TaskID, "warnings": result.Warnings,
 	})
 	return result, nil
+}
+
+func (s *Service) exportProbeResultsNoPause(ctx context.Context, cfg probecore.ProbeConfig, taskID, debugLogPath string, rows []utils.CloudflareIPData) (probecore.WorkflowExportResult, error) {
+	outputFile := currentServiceOutputFile(cfg)
+	if outputFile == "" {
+		return probecore.WorkflowExportResult{}, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(outputFile), 0o755); err != nil {
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("创建导出目录失败：%v", "Failed to create export directory: %v", err)}}, nil
+	}
+	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding, PortPolicy: cfg.CSVPortPolicy}
+	if err := writer.ExportContext(ctx, rows, nil); err != nil {
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("结果导出失败：%v", "Failed to export results: %v", err)}}, nil
+	}
+	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.partial_export", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"target_path": outputFile, "written": len(rows)}, debugLogPath)})
+	s.DebugLogger().Event("probe.export", map[string]any{"counts": map[string]any{"written": len(rows)}, "message": i18n.Text("CSV 提前导出完成。", "Early CSV export completed."), "target_path": outputFile, "task_id": taskID})
+	return probecore.WorkflowExportResult{OutputFile: outputFile}, nil
+}
+
+func (s *Service) exportProbeResults(ctx context.Context, cfg probecore.ProbeConfig, taskID, debugLogPath string, rows []utils.CloudflareIPData) (probecore.WorkflowExportResult, error) {
+	s.waitProbePaused(taskID, "export", "")
+	if s.probeCancelled(ctx, taskID) {
+		return probecore.WorkflowExportResult{}, probecore.ErrProbeCanceled
+	}
+	outputFile := currentServiceOutputFile(cfg)
+	if outputFile == "" {
+		return probecore.WorkflowExportResult{}, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(outputFile), 0o755); err != nil {
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("创建导出目录失败：%v", "Failed to create export directory: %v", err)}}, nil
+	}
+	writer := utils.CSVWriter{Path: outputFile, Append: cfg.ExportAppend, Encoding: cfg.CSVEncoding, PortPolicy: cfg.CSVPortPolicy}
+	if err := writer.ExportContext(ctx, rows, func() { s.waitProbePaused(taskID, "export", "") }); err != nil {
+		if errors.Is(err, context.Canceled) {
+			return probecore.WorkflowExportResult{}, probecore.ErrProbeCanceled
+		}
+		return probecore.WorkflowExportResult{Warnings: []string{i18n.Textf("结果导出失败：%v", "Failed to export results: %v", err)}}, nil
+	}
+	if s.probeCancelled(ctx, taskID) {
+		return probecore.WorkflowExportResult{}, probecore.ErrProbeCanceled
+	}
+	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.partial_export", TaskID: taskID, Payload: withProbeDebugLogPath(map[string]any{"target_path": outputFile, "written": len(rows)}, debugLogPath)})
+	s.DebugLogger().Event("probe.export", map[string]any{"counts": map[string]any{"written": len(rows)}, "message": i18n.Text("CSV 导出完成。", "CSV export completed."), "target_path": outputFile, "task_id": taskID})
+	return probecore.WorkflowExportResult{OutputFile: outputFile}, nil
+}
+
+func (s *Service) probeNormalizeOptions() probecore.ProbeConfigNormalizeOptions {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.options.ProbeConfigOptions.ProbeNormalizeOptions
+}
+
+func (s *Service) runTCP(engine *task.Engine) (utils.PingDelaySet, error) {
+	s.mu.RLock()
+	run := s.options.ProbeHooks.RunTCP
+	s.mu.RUnlock()
+	if run != nil {
+		return run(engine)
+	}
+	ping, err := engine.NewPing()
+	if err != nil {
+		return nil, err
+	}
+	return engine.FilterPingResults(ping.Run()), nil
+}
+
+func (s *Service) runTCPWithMCIS(engine *task.Engine, candidates map[string]probecore.MCISCandidate, sourceIPs []string, reuse bool) (utils.PingDelaySet, error) {
+	if !reuse {
+		return s.runTCP(engine)
+	}
+
+	result := make(utils.PingDelaySet, 0, len(sourceIPs))
+	if strings.TrimSpace(engine.Config().IPText) != "" {
+		measured, err := s.runTCP(engine)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, measured...)
+	}
+	for _, ipText := range sourceIPs {
+		candidate, ok := candidates[ipText]
+		if !ok {
+			continue
+		}
+		sent := candidate.ProbeRounds
+		if sent <= 0 {
+			sent = 1
+		}
+		received := sent
+		result = append(result, utils.CloudflareIPData{
+			PingData:   &utils.PingData{IP: &net.IPAddr{IP: net.ParseIP(candidate.IP)}, Sended: sent, Received: received, Delay: time.Duration(candidate.TotalMS) * time.Millisecond, Colo: candidate.Colo},
+			MCISPrefix: candidate.Prefix, MCISConnectMS: candidate.ConnectMS, MCISTLSMS: candidate.TLSMS,
+			MCISTTFBMS: candidate.TTFBMS, MCISTotalMS: candidate.TotalMS, MCISPrefixSamples: candidate.PrefixSamples,
+			MCISPrefixOK: candidate.PrefixOK, MCISPrefixFail: candidate.PrefixFail,
+		})
+	}
+	slices.SortStableFunc(result, func(left, right utils.CloudflareIPData) int {
+		if left.Delay < right.Delay {
+			return -1
+		}
+		if left.Delay > right.Delay {
+			return 1
+		}
+		return 0
+	})
+	return engine.FilterPingResults(result), nil
+}
+
+func (s *Service) runTrace(engine *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+	s.mu.RLock()
+	run := s.options.ProbeHooks.RunTrace
+	s.mu.RUnlock()
+	if run != nil {
+		return run(engine, input)
+	}
+	return engine.TestTraceAvailability(input)
+}
+
+func (s *Service) runDownload(engine *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+	s.mu.RLock()
+	run := s.options.ProbeHooks.RunDownload
+	s.mu.RUnlock()
+	if run != nil {
+		return run(engine, input)
+	}
+	return engine.TestDownloadSpeed(input)
+}
+
+func (s *Service) configureStageProgress(engine *task.Engine, base task.Hooks, taskID string, info probecore.StageInfo, qualifiedTarget int) {
+	hooks := base
+	switch info.Stage {
+	case probecore.StageTCP:
+		hooks.LatencyProgress = func(processed, passed, failed, _ int) {
+			s.emitProbeProgress(taskID, info.Stage, processed, passed, failed, info.Total, 0)
+		}
+	case probecore.StageTrace:
+		hooks.TraceProgress = func(processed, passed, failed, total int) {
+			s.emitProbeProgress(taskID, info.Stage, processed, passed, failed, total, 0)
+		}
+	case probecore.StageDownload:
+		hooks.DownloadProgress = func(processed, qualified, _ int) {
+			failed := max(0, processed-qualified)
+			s.emitProbeProgressWithURL(taskID, info.Stage, processed, qualified, failed, info.Total, qualifiedTarget, engine.CurrentDownloadURL())
+		}
+		hooks.DownloadSpeedSample = func(sample task.DownloadSpeedSample) { s.emitProbeSpeed(taskID, sample) }
+		hooks.DownloadURLRotated = func(rotation task.DownloadURLRotation) { s.emitDownloadURLRotated(taskID, rotation) }
+	}
+	engine.SetHooks(hooks)
+}
+
+func (s *Service) beforeProbeStage(engine *task.Engine, cfg probecore.ProbeConfig, taskID string, info probecore.StageInfo) {
+	engine.CheckPause(info.Stage, "")
+	if info.Stage != probecore.StageDownload || info.Total > 0 {
+		qualifiedTarget := 0
+		activeURL := ""
+		if info.Stage == probecore.StageDownload {
+			qualifiedTarget = cfg.DownloadSuccessLimit
+			activeURL = engine.CurrentDownloadURL()
+		}
+		s.emitProbeProgressWithURL(taskID, info.Stage, 0, 0, 0, info.Total, qualifiedTarget, activeURL)
+	}
+	s.DebugLogger().Event("stage.start", map[string]any{"counts": map[string]any{"input": info.Input, "total": info.Total}, "message": i18n.Text("开始探测阶段。", "Probe stage started."), "stage": info.Stage, "task_id": taskID, "config": debugProbeConfigSummary(cfg)})
+}
+
+func (s *Service) afterProbeStage(engine *task.Engine, cfg probecore.ProbeConfig, taskID string, info probecore.StageInfo) {
+	stageCounts := debugStageCounts(info.Total, info.Passed, info.Failed)
+	summaryCounts := map[string]any{"failed": info.Failed, "input": info.Input, "passed": info.Passed, "total": info.Total}
+	if info.Stage == probecore.StageDownload || info.Processed > 0 || info.Skipped > 0 {
+		stageCounts["processed"] = info.Processed
+		stageCounts["skipped"] = info.Skipped
+		summaryCounts["processed"] = info.Processed
+		summaryCounts["skipped"] = info.Skipped
+	}
+	s.DebugLogger().Event("stage.complete", map[string]any{"counts": stageCounts, "duration_ms": info.DurationMS, "message": i18n.Text("探测阶段完成。", "Probe stage completed."), "stage": info.Stage, "task_id": taskID})
+	_ = s.PublishProbeEvent(context.Background(), ProbeEvent{Event: "probe.stage_summary", TaskID: taskID, Payload: map[string]any{
+		"counts":      summaryCounts,
+		"duration_ms": info.DurationMS,
+		"reasons":     stageRejectReasonEntries(engine.TakeStageRejectCounts(info.Stage)),
+		"stage":       info.Stage,
+	}})
 }
 
 func effectiveServiceCaptureAddress(cfg probecore.ProbeConfig) string {

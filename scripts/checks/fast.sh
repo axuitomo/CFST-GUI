@@ -289,18 +289,6 @@ if ((gate_only == 0 && tests_only == 0 && ${#frontend_format_files[@]} > 0)); th
   record "format(changed)" "$fmt_start"
 fi
 
-# ---- 拆分红线警告（不阻断） ----
-for f in "${changed_files[@]}"; do
-  case "$f" in
-    *_test.go|*.browser.test.ts|*.spec.ts|*.test.ts) continue ;;
-    *.go|*.ts|*.vue|*.css|*.kt) ;;
-    *) continue ;;
-  esac
-  if [[ -f "$ROOT_DIR/$f" ]]; then
-    n=$(wc -l < "$ROOT_DIR/$f")
-    if ((n > 400)); then cfst_warn "$f: $n lines (>400 拆分红线)"; fi
-  fi
-done
 
 # ---- 汇总 ----
 printf '\n==> fast check timings\n'

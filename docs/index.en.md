@@ -95,8 +95,6 @@ bash scripts/build/build-release.sh linux-arm64
 
 `docs/dev/bridge-trace-ddd-design.md` explains the diagnostic metadata, deduplication, and persistence boundaries of bridge trace instrumentation.
 
-`docs/dev/refactor-plan.md` is the current "de-stringification, small files, second-level validation" refactor plan; §3.6 is directly referenced by the pre-commit and no-string-code guards.
-
 `docs/plan/README.md` is the maintenance record index, archiving repository cleanup and periodic audits by year and month.
 
 `docs/integration/upload-design.md` explains the current unified upload filtering, Cloudflare/GitHub target Top N, post-probe auto push, and compatibility fields.

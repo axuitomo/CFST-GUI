@@ -273,7 +273,7 @@ else {
 }
 
 if ($runGate) {
-    # ---- no-string-code 守卫（refactor-plan §3.6，词法级全仓扫描） ----
+    # ---- no-string-code 守卫（词法级全仓扫描） ----
     $swGuard = [System.Diagnostics.Stopwatch]::StartNew()
     Push-Location $script:CfstRoot
     try { node scripts/checks/no-string-code.mjs } finally { Pop-Location }
@@ -306,16 +306,6 @@ if (-not $GateOnly -and -not $TestsOnly -and $frontendFormatFiles.Count -gt 0) {
     Add-FastTiming "format(changed)" $swFormat.Elapsed.TotalSeconds
 }
 
-# ---- 拆分红线警告（不阻断） ----
-foreach ($f in $changed) {
-    if ($f -match '(_test\.go|\.test\.ts|\.spec\.ts|\.browser\.test\.ts)$') { continue }
-    if ($f -notmatch '\.(go|ts|vue|css|kt)$') { continue }
-    $p = Join-Path $script:CfstRoot $f
-    if (Test-Path -LiteralPath $p) {
-        $n = @(Get-Content -LiteralPath $p).Count
-        if ($n -gt 400) { Write-CfstWarning ("{0}: {1} lines (>400 拆分红线)" -f $f, $n) }
-    }
-}
 
 # ---- 汇总 ----
 $script:FastTotal.Stop()

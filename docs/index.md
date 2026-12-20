@@ -92,8 +92,6 @@ bash scripts/build/build-release.sh linux-arm64
 
 `docs/dev/bridge-trace-ddd-design.md` 说明桥接追踪埋点的诊断元数据、去重与落盘边界。
 
-`docs/dev/refactor-plan.md` 是当前“去字符串化、小文件、秒级校验”重构计划，§3.6 被 pre-commit 与 no-string-code 守卫直接引用。
-
 `docs/plan/README.md` 是维护记录索引，按年月归档仓库整理与阶段性审计。
 
 `docs/integration/upload-design.md` 说明当前统一上传筛选、Cloudflare/GitHub 目标 Top N、测速后自动推送和兼容字段。

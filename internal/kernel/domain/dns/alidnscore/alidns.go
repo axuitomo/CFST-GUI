@@ -5,8 +5,16 @@ package alidnscore
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -256,4 +264,234 @@ func (c *Client) DeleteRecord(ctx context.Context, _ Zone, record dnspush.Record
 	}
 	var response recordIDResponse
 	return c.do(ctx, "DeleteDomainRecord", map[string]string{"RecordId": strings.TrimSpace(record.ID)}, &response)
+}
+
+// Push synchronizes the managed record name with ipsRaw through the shared
+// provider-agnostic reconcile loop. It manages A and AAAA from the given pool;
+// cfg.RecordType is not consulted, so callers must filter the address family.
+func Push(ctx context.Context, client *Client, cfg Config, ipsRaw string) (dnspush.PushResult, error) {
+	if client == nil {
+		client = NewClient(cfg.AccessKeyID, cfg.AccessKeySecret)
+	}
+	desired, ipGroups, ignored := dnspush.DesiredRecords(cfg.RecordName, normalizedTTL(cfg.TTL), ipsRaw)
+	result := dnspush.PushResult{
+		HasInputIPs:    ipGroups.HasIPs(),
+		IgnoredEntries: ignored,
+		RecordsAfter:   []dnspush.Record{},
+		Summary:        dnspush.Summary{Ignored: len(ignored)},
+		Warnings:       []string{},
+	}
+	if !result.HasInputIPs {
+		return result, nil
+	}
+
+	zone, err := client.ResolveZone(ctx, cfg.RecordName)
+	if err != nil {
+		return result, &dnspush.OperationError{Operation: dnspush.OperationList, Err: err}
+	}
+	backend := &pushBackend{client: client, cfg: cfg, zone: zone}
+	reconciled, err := dnspush.ReconcileWithOptions(ctx, backend, desired, dnspush.ReconcileOptions{AllowCNAME: cfg.AllowCNAME})
+	result.Summary.Created = reconciled.Summary.Created
+	result.Summary.Deleted = reconciled.Summary.Deleted
+	result.Summary.Updated = reconciled.Summary.Updated
+	result.Warnings = append(result.Warnings, reconciled.Warnings...)
+	if err != nil {
+		return result, err
+	}
+	recordsAfter, listErr := client.ListRecords(ctx, zone)
+	if listErr != nil {
+		result.Warnings = append(result.Warnings, i18n.Textf("推送完成但刷新 DNS 记录失败：%v", "Push completed, but refreshing DNS records failed: %v", listErr))
+	} else {
+		result.RecordsAfter = recordsAfter
+	}
+	return result, nil
+}
+
+type pushBackend struct {
+	client *Client
+	cfg    Config
+	zone   Zone
+}
+
+func (b *pushBackend) ListRecords(ctx context.Context) ([]dnspush.Record, error) {
+	records, err := b.client.ListRecords(ctx, b.zone)
+	if err != nil {
+		return nil, err
+	}
+	name := normalizeDomain(b.cfg.RecordName)
+	converted := make([]dnspush.Record, 0, len(records))
+	for _, record := range records {
+		if normalizeDomain(record.Name) != name {
+			continue
+		}
+		converted = append(converted, record)
+	}
+	return converted, nil
+}
+
+func (b *pushBackend) CreateRecord(ctx context.Context, record dnspush.Record) (dnspush.Record, error) {
+	created, err := b.client.CreateRecord(ctx, b.zone, record)
+	if err != nil {
+		return record, err
+	}
+	created.Name = record.Name
+	return created, nil
+}
+
+func (b *pushBackend) UpdateRecord(ctx context.Context, record dnspush.Record) (dnspush.Record, error) {
+	updated, err := b.client.UpdateRecord(ctx, b.zone, record)
+	if err != nil {
+		return record, err
+	}
+	updated.Name = record.Name
+	return updated, nil
+}
+
+func (b *pushBackend) DeleteRecord(ctx context.Context, record dnspush.Record) error {
+	return b.client.DeleteRecord(ctx, b.zone, record)
+}
+
+func (b *pushBackend) EquivalentRecord(existing, desired dnspush.Record) bool {
+	return strings.EqualFold(strings.TrimSpace(existing.Type), strings.TrimSpace(desired.Type)) &&
+		normalizeDomain(existing.Name) == normalizeDomain(desired.Name) &&
+		strings.TrimSpace(existing.Content) == strings.TrimSpace(desired.Content) &&
+		existing.TTL == desired.TTL
+}
+
+func fromAPIRecord(zone Zone, item apiRecord) dnspush.Record {
+	return dnspush.Record{
+		Attrs:   map[string]string{"line": strings.TrimSpace(item.Line), "status": strings.TrimSpace(item.Status)},
+		Content: strings.TrimSpace(item.Value),
+		ID:      strings.TrimSpace(item.RecordID),
+		Name:    dnspush.AbsoluteName(zone.Name, item.RR),
+		TTL:     item.TTL,
+		Type:    strings.ToUpper(strings.TrimSpace(item.Type)),
+	}
+}
+
+func relativeName(zone, name string) string {
+	return dnspush.RelativeName(zone, name)
+}
+
+func normalizedTTL(ttl int) int {
+	if ttl <= 0 {
+		return DefaultTTL
+	}
+	return ttl
+}
+
+func normalizeDomain(value string) string {
+	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(value), "."))
+}
+
+// Sign returns the base64 Signature for the given query parameters, using the
+// Alidns RPC SignatureVersion 1.0 rules (RFC3986 encoding, sorted canonical
+// query, HMAC-SHA1 over "GET&%2F&<encoded canonical query>").
+func (c *Client) Sign(params map[string]string) string {
+	return signParams(params, c.accessKeySecret)
+}
+
+func signParams(params map[string]string, secret string) string {
+	keys := make([]string, 0, len(params))
+	for key := range params {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	pairs := make([]string, 0, len(keys))
+	for _, key := range keys {
+		pairs = append(pairs, percentEncode(key)+"="+percentEncode(params[key]))
+	}
+	stringToSign := "GET&" + percentEncode("/") + "&" + percentEncode(strings.Join(pairs, "&"))
+	mac := hmac.New(sha1.New, []byte(secret+"&"))
+	mac.Write([]byte(stringToSign))
+	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
+}
+
+func percentEncode(value string) string {
+	var builder strings.Builder
+	builder.Grow(len(value))
+	for index := 0; index < len(value); index++ {
+		ch := value[index]
+		switch {
+		case ch >= 'A' && ch <= 'Z', ch >= 'a' && ch <= 'z', ch >= '0' && ch <= '9':
+			builder.WriteByte(ch)
+		case ch == '-' || ch == '_' || ch == '.' || ch == '~':
+			builder.WriteByte(ch)
+		default:
+			fmt.Fprintf(&builder, "%%%02X", ch)
+		}
+	}
+	return builder.String()
+}
+
+func (c *Client) do(ctx context.Context, action string, params map[string]string, target any) error {
+	// 不按 len(params) 预分配：params 来自外部配置，长度加法在极端输入下会溢出，
+	// 得到负的分配尺寸；这个 map 只有十来个键，容量提示没有意义。
+	query := make(map[string]string)
+	for key, value := range params {
+		query[key] = value
+	}
+	query["AccessKeyId"] = c.accessKeyID
+	query["Action"] = action
+	query["Format"] = "JSON"
+	query["SignatureMethod"] = signatureMethod
+	now := c.now().UTC()
+	query["SignatureNonce"] = strconv.FormatInt(now.UnixNano(), 10)
+	query["SignatureVersion"] = signatureVersion
+	query["Timestamp"] = now.Format(dateLayout)
+	query["Version"] = apiVersion
+	query["Signature"] = c.Sign(query)
+
+	endpoint, err := url.Parse(c.baseURL + "/")
+	if err != nil {
+		return err
+	}
+	values := endpoint.Query()
+	for key, value := range query {
+		values.Set(key, value)
+	}
+	endpoint.RawQuery = values.Encode()
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Accept", "application/json")
+
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	raw, err := io.ReadAll(response.Body)
+	if err != nil {
+		return err
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return fmt.Errorf("%s: %w", i18n.Textf("阿里云 DNS API 返回状态 %s", "Aliyun DNS API returned status %s", response.Status), parseFailure(raw))
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+	if err := json.Unmarshal(raw, target); err != nil {
+		return err
+	}
+	return nil
+}
+
+func parseFailure(raw []byte) error {
+	failure := &apiError{}
+	if err := json.Unmarshal(raw, failure); err == nil && failure.Error() != "" {
+		return failure
+	}
+	return errors.New(strings.TrimSpace(string(raw)))
+}
+
+// ErrorCode reports the Alidns error code carried by err, if any.
+func ErrorCode(err error) string {
+	var failure *apiError
+	if errors.As(err, &failure) {
+		return strings.TrimSpace(failure.Code)
+	}
+	return ""
 }
