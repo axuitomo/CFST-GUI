@@ -106,10 +106,11 @@ for (const mobile of [false, true]) {
       colorScheme: "light",
       reducedMotion: "reduce",
       locale: "zh-CN",
-      timezoneId: "UTC",
     });
     test.beforeEach(async ({ page }) => {
-      await page.clock.setFixedTime(new Date("2026-11-13T04:00:00Z"));
+      // useTheme 与 index.html 启动兜底均使用系统本地时钟，
+      // 固定到系统本地正午以保持默认 auto_time 主题为浅色。
+      await page.clock.setFixedTime(new Date(2026, 10, 13, 12, 0, 0));
       await sourceBackend(page, [
         normalizeSourceConfig(
           {

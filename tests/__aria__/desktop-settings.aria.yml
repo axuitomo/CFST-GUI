@@ -47,7 +47,7 @@
     - heading "外观与自动主题" [level=3]:
       - img
       - text: ""
-    - text: /时间自动 · UTC\+\d+:\d+/
+    - text: /时间自动 · UTC[+-]\d{2}:\d{2}/
     - img
   - group:
     - heading "COLO 词典" [level=3]:
@@ -128,7 +128,7 @@
     - text: 覆盖写出
     - img
   - group:
-    - heading "DNS自动推送" [level=3]:
+    - heading "手动测速后推送" [level=3]:
       - img
       - text: ""
     - text: 已启用 DNS

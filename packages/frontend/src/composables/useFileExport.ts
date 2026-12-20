@@ -2,6 +2,7 @@
 // 从 App.vue 原样迁出；跨域回调经 deps 注入。
 import { ref, type Ref } from "vue";
 import { currentBridgeMode, exportConfigArchive, exportDebugLog, exportDiagnosticPackage, importConfigArchive, normalizeConfigSnapshot, openLogDirectory, openPath, selectPath, type PathSelectionPayload, type StorageStatus, type TaskTone } from "../lib/bridge";
+import { formatLocalDateCompact } from "../lib/app/time";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import { L } from "../lib/i18n";
 import { requestConfirm } from "./useAppDialog";
@@ -314,7 +315,7 @@ export function useFileExport(deps: FileExportDeps) {
     try {
       const result = await selectPath({
         current_path: storageStatus.value?.current_dir || configPath.value,
-        default_file_name: `cfst-gui-config-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}.zip`,
+        default_file_name: `cfst-gui-config-${formatLocalDateCompact()}.zip`,
         mode: "config_archive_export",
         title: L("导出配置压缩包", "Export Config Archive"),
       });
