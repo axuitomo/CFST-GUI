@@ -4,6 +4,7 @@
 
 | 版本 | 变更摘要 |
 | --- | --- |
+| [v2.3.2-preview.2](./v2.3.2-preview.2.md)（预览版） | 修复 DNS/GitHub 客户端跨主机重定向凭据泄露与启动迁移竞态，统一调度与时间显示为系统真实时区并移除 `ui.utc_offset_minutes` 维护，拆分全部超过 400 行的 Go/前端生产源码，补充结果展示测试与文档修正。 |
 | [v2.3.2-preview.1](./v2.3.2-preview.1.md)（预览版） | 新增第一阶段 TCP 单次抖动阈值与发包策略明示，补齐 iOS / Android 安全区、异形屏及软键盘适配，修复移动端输入法联想组合输入与 iOS 键盘聚焦滚动/浮层定位问题。 |
 | [v2.3.1](./v2.3.1.md) | 汇总预览版改动：修复 iOS / Android 原生启动、常亮、本地化与分发兼容，重构自动运维设置页并修复三级金丝雀调度，完成全平台兼容性扫描修复（macOS 脚本、Linux CA/manifest、Android WebView 111、跨平台分发器、剪贴板回退、macOS ditto 更新）并统一声明最低系统要求。 |
 | [v2.3.1-preview.3](./v2.3.1-preview.3.md)（预览版） | 重构自动运维设置页与 3 级补货托管平台范围，修复立即试跑与提前唤醒调度；支持 iOS TrollStore 一键安装；完成全平台兼容性扫描修复（macOS 脚本、Linux CA/manifest、Android WebView 111、跨平台分发器、剪贴板回退、macOS ditto 更新）并统一声明最低系统要求。 |
