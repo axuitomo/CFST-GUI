@@ -2,7 +2,7 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
-## [Unreleased]
+## [2.3.2] - 2026-12-20
 
 本版新增第一阶段 TCP 单次抖动阈值与发包策略明示，补齐 iOS / Android 安全区、异形屏及软键盘适配，修复移动端输入法联想组合输入与 iOS 键盘聚焦滚动/浮层定位问题。
 
@@ -30,6 +30,7 @@
 - **修复无运行任务时取消探测不发布事件**：`internal/kernel/appcore/task_service.go` 在排队取消分支发布 `probe.cancelled`；`internal/kernel/appcore/task_service_test.go` 新增 `TestServiceCancelProbeQueuedEmitsCancelledEvent`。
 - **修复并发刷新任务数据排队调用提前返回**：`packages/frontend/src/composables/useTaskSync.ts` 共享同一刷新 Promise，排队调用等待本次刷新完成；`packages/frontend/src/composables/useTaskSync.test.ts` 更新并发断言。
 - **修复任务事件状态映射与快照写入节流表不清理历史**：`internal/kernel/appcore/service.go` 的 `resetProbeEventState` 重置 `eventSeq`、`terminalEvents` 并清理快照写入节流表，`task_service.go` 新增 `clearTaskSnapshotWrites`；`internal/kernel/appcore/task_service_test.go` 新增 `TestServiceResetProbeEventStatePrunesPreviousTasks`。
+- **统一配置导出默认文件名与 UI 回归测试的系统本地时钟，并同步设置页 E2E / Aria 快照**：`packages/frontend/src/lib/app/time.ts` 新增 `formatLocalDateCompact`，`packages/frontend/src/composables/useFileExport.ts` 的配置压缩包默认文件名改用系统本地日期而非 UTC；`tests/ui-regression.spec.ts` 移除固定 `timezoneId: "UTC"` 并将 `page.clock.setFixedTime` 改为系统本地正午；`tests/__aria__/desktop-settings.aria.yml` 与 `tests/__aria__/phone-settings.aria.yml` 同步 UTC 偏移正则与「手动测速后推送」标题；`tests/dns-workflow.spec.ts` 对齐「手动测速后推送」及重构后的「自动运维」预设、三级触发规则、排障详情与高级保护设置交互断言。
 
 ### 重构
 

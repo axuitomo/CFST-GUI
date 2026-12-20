@@ -31,7 +31,7 @@ The beginner guides (Beginner Guide, Quick Start, Product Overview) are availabl
 | View unified upload filtering and Cloudflare/GitHub result upload design | [Upload Pipeline Design](./integration/upload-design.md) |
 | Reference entry: capabilities and flows, API contracts, config structures, external interfaces, and code locations | [Reference Documentation](./reference/README.md) |
 | Repository cleanup and periodic audit records | [Maintenance Records](./plan/README.md) |
-| View v2.3.1's automation settings redesign, iOS distribution, and cross-platform compatibility fixes | [v2.3.1 Release Notes](./release-notes/v2.3.1.md) |
+| View v2.3.2's TCP jitter threshold, mobile safe-area/IME fixes, system local timezone, and runtime audit fixes | [v2.3.2 Release Notes](./release-notes/v2.3.2.md) |
 | View release notes for all historical versions | [Release Notes Index](./release-notes/README.md) |
 
 ## Minimal Startup
@@ -101,7 +101,7 @@ bash scripts/build/build-release.sh linux-arm64
 
 `docs/reference/README.md` is the reference entry point; it explains the document boundaries and key entry files and routes by topic to five focused documents: `capabilities-and-flows.md` (capabilities and flows), `api-contracts.md` (backend commands, WebUI API, Bridge, and events), `configuration-and-data.md` (configuration and data structures), `external-interfaces.md` (external interfaces and I/O), and `limits-and-code-location.md` (known limits and code locations).
 
-`docs/release-notes/v2.3.1.md` explains the improvements in this version for the automation settings redesign and 3-tier canary scheduling fixes, iOS/Android native experience and distribution compatibility, cross-platform compatibility fixes, and unified minimum system requirement declarations.
+`docs/release-notes/v2.3.2.md` explains the improvements in this version for the stage-1 TCP jitter threshold, iOS/Android safe-area/keyboard/IME compatibility, redirect and migration security fixes, unified system local timezone, and runtime audit fixes.
 
 `docs/release-notes/README.md` is the release notes index, listing change summaries for every historical version from newest to oldest; see each version file for full content.
 
