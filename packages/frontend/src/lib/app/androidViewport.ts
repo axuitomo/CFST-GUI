@@ -80,3 +80,23 @@ export function shouldScrollFocusedControl(controlRect: FocusVisibilityBounds, c
   const effectiveMargin = Math.min(Math.max(0, marginPx), Math.floor(visibleHeight / 4));
   return controlRect.top < containerRect.top + effectiveMargin || controlRect.bottom > containerRect.bottom - effectiveMargin;
 }
+
+export interface VisibleViewportBounds {
+  bottom: number;
+  top: number;
+}
+
+/**
+ * 计算当前真正可见的视口上下边界。iOS 键盘覆盖在 WebView 上时布局视口不变，需结合
+ * visualViewport 与原生注入的键盘高度读取可见区域；Android 由原生宿主直接缩小 WebView。
+ */
+export function computeVisibleViewportBounds(sample: { innerHeight: number; visualHeight?: number; visualTop?: number }): VisibleViewportBounds {
+  const innerHeight = Number.isFinite(sample.innerHeight) && sample.innerHeight > 0 ? sample.innerHeight : 0;
+  const visualHeight = Number.isFinite(sample.visualHeight) && (sample.visualHeight ?? 0) > 0 ? sample.visualHeight! : 0;
+  const visualTop = Number.isFinite(sample.visualTop) && (sample.visualTop ?? 0) > 0 ? sample.visualTop! : 0;
+  if (visualHeight <= 0) {
+    return { bottom: Math.max(0, innerHeight), top: 0 };
+  }
+  const bottom = Math.max(0, Math.min(innerHeight > 0 ? innerHeight : visualTop + visualHeight, visualTop + visualHeight));
+  return { bottom, top: Math.min(visualTop, bottom) };
+}

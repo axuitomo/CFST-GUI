@@ -303,6 +303,90 @@ test("输入框聚焦后在视口稳定时按需无动画滚入可视区，未�
   }
 });
 
+test("iOS 原生键盘遮挡时按原生键盘高度计算可见区并滚动", () => {
+  vi.useFakeTimers();
+  try {
+    const picker = useAndroidSelectPicker({ isAndroidApp: () => false, isIOSApp: () => true });
+    picker.installAndroidViewportTracking();
+    cleanup = () => {
+      picker.uninstallAndroidViewportTracking();
+      document.documentElement.style.removeProperty("--cfst-native-keyboard-height");
+      host.replaceChildren();
+    };
+    document.documentElement.style.setProperty("--cfst-native-keyboard-height", "300px");
+    const viewportHeight = window.innerHeight;
+    const container = document.createElement("main");
+    container.className = "mobile-main";
+    container.style.height = "420px";
+    container.style.overflowY = "auto";
+    const spacer = document.createElement("div");
+    spacer.style.height = "1200px";
+    const obscuredInput = document.createElement("input");
+    obscuredInput.type = "text";
+    obscuredInput.getBoundingClientRect = () => new DOMRect(16, viewportHeight - 100, 358, 44);
+    const scrollSpy = vi.fn();
+    obscuredInput.scrollIntoView = scrollSpy;
+    container.append(spacer, obscuredInput);
+    host.append(container);
+
+    obscuredInput.focus();
+    window.dispatchEvent(new Event("cfst-native-keyboard"));
+    vi.advanceTimersByTime(80);
+
+    expect(container.scrollTop).toBeGreaterThan(0);
+    expect(scrollSpy).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("iOS 键盘在聚焦回退定时器之后到达时仍会补偿滚动并通知浮层更新", () => {
+  vi.useFakeTimers();
+  try {
+    const picker = useAndroidSelectPicker({ isAndroidApp: () => false, isIOSApp: () => true });
+    picker.installAndroidViewportTracking();
+    cleanup = () => {
+      picker.uninstallAndroidViewportTracking();
+      document.documentElement.style.removeProperty("--cfst-native-keyboard-height");
+      host.replaceChildren();
+    };
+    const viewportHeight = window.innerHeight;
+    const container = document.createElement("main");
+    container.className = "mobile-main";
+    container.style.height = "420px";
+    container.style.overflowY = "auto";
+    const spacer = document.createElement("div");
+    spacer.style.height = "1200px";
+    let inputTop = 300;
+    const obscuredInput = document.createElement("input");
+    obscuredInput.type = "text";
+    obscuredInput.getBoundingClientRect = () => new DOMRect(16, inputTop, 358, 44);
+    const scrollSpy = vi.fn();
+    obscuredInput.scrollIntoView = scrollSpy;
+    container.append(obscuredInput, spacer);
+    host.append(container);
+
+    obscuredInput.focus();
+    vi.advanceTimersByTime(180);
+    expect(container.scrollTop).toBe(0);
+    expect(scrollSpy).not.toHaveBeenCalled();
+
+    inputTop = viewportHeight - 100;
+    document.documentElement.style.setProperty("--cfst-native-keyboard-height", "300px");
+    const viewportEvents = vi.fn();
+    window.addEventListener("cfst-viewport-state", viewportEvents);
+    window.dispatchEvent(new Event("cfst-native-keyboard"));
+    vi.advanceTimersByTime(80);
+    window.removeEventListener("cfst-viewport-state", viewportEvents);
+
+    expect(container.scrollTop).toBeGreaterThan(0);
+    expect(scrollSpy).not.toHaveBeenCalled();
+    expect(viewportEvents).toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("uninstall 在未安装跟踪时也会清理残留的 Android 标记（避免 iOS 误标）", () => {
   document.documentElement.dataset.cfstAndroid = "true";
   document.documentElement.dataset.cfstAndroidKeyboard = "open";

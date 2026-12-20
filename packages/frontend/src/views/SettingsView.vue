@@ -8,6 +8,7 @@ import type { ViewportPreset, ViewportSize } from "../lib/app/types";
 import type { SettingsSectionController, SettingsTimestampFormatOptions, SettingsUpdateState } from "../components/settings/types";
 import { useSettingsSections } from "../components/settings/useSettingsSections";
 import { registerAndroidBackHandler, runAndroidSubLayers } from "../composables/useAndroidBackHandler";
+import { isImeComposing } from "../lib/app/ime";
 import SettingsAboutDomain from "../components/settings/SettingsAboutDomain.vue";
 import SettingsAutomationDomain from "../components/settings/SettingsAutomationDomain.vue";
 import SettingsGeneralDomain from "../components/settings/SettingsGeneralDomain.vue";
@@ -131,7 +132,7 @@ function handleSettingsAndroidBack(): boolean {
 }
 
 function handleSettingsKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape" && pinnedHelpSection.value) {
+  if (!isImeComposing(event) && event.key === "Escape" && pinnedHelpSection.value) {
     event.preventDefault();
     clearHelp();
   }

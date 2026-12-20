@@ -1,7 +1,8 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { registerAndroidGlobalLayer } from "../../composables/useAndroidBackHandler";
-import { closePopover, computePopoverLayout, getActivePopoverId, type PopoverLayout } from "../../composables/usePopoverLayer";
+import { closePopover, computePopoverLayout, getActivePopoverId, readNativeSafeAreaInsets, type PopoverLayout } from "../../composables/usePopoverLayer";
+import { isImeComposing } from "../../lib/app/ime";
 
 const props = withDefaults(
   defineProps<{
@@ -70,6 +71,7 @@ function updatePosition() {
     align: props.align,
     matchAnchorWidth: props.matchAnchorWidth,
     preferredPlacement: props.preferredPlacement,
+    safeArea: readNativeSafeAreaInsets(),
   });
   positioned.value = true;
 }
@@ -103,7 +105,7 @@ function handlePointerDown(event: PointerEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (props.open && event.key === "Escape") {
+  if (props.open && event.key === "Escape" && !isImeComposing(event)) {
     event.preventDefault();
     event.stopPropagation();
     closeSelf();
@@ -116,6 +118,12 @@ function handleScroll(event: Event) {
   }
   const target = event.target;
   if (target instanceof Node && panelRef.value?.contains(target)) {
+    return;
+  }
+  const activeEl = document.activeElement;
+  const editingAnchor = Boolean(props.anchorEl) && activeEl === props.anchorEl && (activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement || (activeEl instanceof HTMLElement && activeEl.isContentEditable));
+  if (editingAnchor) {
+    schedulePositionUpdate();
     return;
   }
   // 触发按钮在视口外被点击时，浏览器可能在 click 之后下一帧派发滞后的 scrollIntoView 事件；
@@ -185,6 +193,7 @@ onMounted(() => {
   window.addEventListener("keydown", handleKeydown, true);
   window.addEventListener("scroll", handleScroll, true);
   window.addEventListener("resize", handleResize);
+  window.addEventListener("cfst-viewport-state", handleResize);
   syncPopoverBackLayer(props.open);
 });
 
@@ -200,6 +209,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleKeydown, true);
   window.removeEventListener("scroll", handleScroll, true);
   window.removeEventListener("resize", handleResize);
+  window.removeEventListener("cfst-viewport-state", handleResize);
 });
 </script>
 

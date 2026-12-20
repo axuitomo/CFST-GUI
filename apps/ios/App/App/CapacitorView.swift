@@ -77,7 +77,9 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
     private var lastSystemDark: Bool?
     private var lastNativeSafeArea: NativeSafeAreaInsets?
     private var webViewLoadingObservation: NSKeyValueObservation?
-
+    private var keyboardObservers: [NSObjectProtocol] = []
+    private var nativeKeyboardHeight = 0
+    private var lastInjectedNativeKeyboardHeight: Int?
     override public var preferredStatusBarStyle: UIStatusBarStyle {
         let dark = CfstSurfaceThemeStore.shared.effectiveDark(traitStyle: traitCollection.userInterfaceStyle)
         return dark ? .lightContent : .darkContent
@@ -108,12 +110,14 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         configureWebViewScrollBehavior()
         applyCachedSurfaceAppearance()
         observeWebViewLoading()
+        registerKeyboardObservers()
     }
 
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         configureWebViewScrollBehavior()
         syncNativeSafeAreaVarsIfNeeded()
+        syncNativeKeyboardHeightIfNeeded()
     }
 
     override public func viewSafeAreaInsetsDidChange() {
@@ -124,6 +128,7 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
     override public func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         syncNativeSafeAreaVarsIfNeeded()
+        syncNativeKeyboardHeightIfNeeded()
     }
 
     override public func capacitorDidLoad() {
@@ -135,6 +140,7 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         configureWebViewScrollBehavior()
         applyCachedSurfaceAppearance()
         syncNativeSafeAreaVarsIfNeeded()
+        syncNativeKeyboardHeightIfNeeded()
 
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: CfstBridgeViewController, _) in
@@ -181,7 +187,9 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
                 guard let self else { return }
                 // 新文档提交完成后清空缓存并重新注入，避免初始空文档上的写入结果吞掉真实页面的变量注入。
                 self.lastNativeSafeArea = nil
+                self.lastInjectedNativeKeyboardHeight = nil
                 self.syncNativeSafeAreaVarsIfNeeded()
+                self.syncNativeKeyboardHeightIfNeeded()
             }
         }
     }
@@ -208,6 +216,64 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
             guard error == nil, (result as? Bool) == true else { return }
             self?.lastNativeSafeArea = next
         }
+    }
+
+    private func registerKeyboardObservers() {
+        guard keyboardObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            UIResponder.keyboardWillChangeFrameNotification,
+            UIResponder.keyboardWillHideNotification,
+        ]
+        for name in names {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
+                self?.handleKeyboardNotification(notification)
+            }
+            keyboardObservers.append(token)
+        }
+    }
+
+    private func handleKeyboardNotification(_ notification: Notification) {
+        if notification.name == UIResponder.keyboardWillHideNotification {
+            updateNativeKeyboardHeight(0)
+            return
+        }
+        guard let endFrame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else {
+            return
+        }
+        let frameInView = view.convert(endFrame, from: nil)
+        guard frameInView.maxY >= view.bounds.maxY - 1 else {
+            updateNativeKeyboardHeight(0)
+            return
+        }
+        let overlap = max(0, view.bounds.maxY - frameInView.minY)
+        updateNativeKeyboardHeight(Int(overlap.rounded()))
+    }
+
+    private func updateNativeKeyboardHeight(_ height: Int) {
+        let next = max(0, height)
+        guard nativeKeyboardHeight != next else { return }
+        nativeKeyboardHeight = next
+        syncNativeKeyboardHeightIfNeeded()
+    }
+
+    private func syncNativeKeyboardHeightIfNeeded() {
+        guard let webView else { return }
+        guard !webView.isLoading, let currentURL = webView.url, currentURL.scheme != "about" else { return }
+        let next = nativeKeyboardHeight
+        guard lastInjectedNativeKeyboardHeight != next else { return }
+        let script = """
+        (function(){var r=document.documentElement;if(!r)return false;r.style.setProperty('--cfst-native-keyboard-height','\(next)px');\
+        window.dispatchEvent(new Event('cfst-native-keyboard'));return true;})()
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, error in
+            guard error == nil, (result as? Bool) == true else { return }
+            self?.lastInjectedNativeKeyboardHeight = next
+        }
+    }
+
+    deinit {
+        keyboardObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     private func emitSystemThemeIfNeeded() {

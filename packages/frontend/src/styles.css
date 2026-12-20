@@ -28,6 +28,7 @@
   --cfst-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--cfst-native-safe-bottom, 0px));
   --cfst-safe-left: max(env(safe-area-inset-left, 0px), var(--cfst-native-safe-left, 0px));
   --cfst-safe-right: max(env(safe-area-inset-right, 0px), var(--cfst-native-safe-right, 0px));
+  --cfst-keyboard-inset: 0px;
   --cfst-mobile-header-content-height: 4rem;
   --cfst-mobile-header-height: calc(var(--cfst-mobile-header-content-height) + var(--cfst-safe-top));
   --app-bg: oklab(0.9760407 -0.0001771 -0.0069879);
@@ -1102,7 +1103,7 @@ details.ui-collapse[open]::details-content {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 1rem var(--cfst-safe-right) 0 var(--cfst-safe-left);
+  padding: max(1rem, var(--cfst-safe-top)) var(--cfst-safe-right) var(--cfst-keyboard-inset, 0px) var(--cfst-safe-left);
   background: rgba(15, 23, 42, 0.4);
 }
 
@@ -1434,5 +1435,21 @@ details.ui-collapse[open]::details-content {
 
 .px-safe {
   padding-left: var(--cfst-safe-left);
+  padding-right: var(--cfst-safe-right);
+}
+
+.safe-overlay-pad {
+  padding: max(1rem, var(--cfst-safe-top)) max(1rem, var(--cfst-safe-right)) max(1rem, var(--cfst-safe-bottom), var(--cfst-keyboard-inset, 0px)) max(1rem, var(--cfst-safe-left));
+}
+
+.desktop-shell-sidebar {
+  padding-top: var(--cfst-safe-top);
+  padding-bottom: var(--cfst-safe-bottom);
+  padding-left: var(--cfst-safe-left);
+}
+
+.desktop-shell-main {
+  padding-top: var(--cfst-safe-top);
+  padding-bottom: var(--cfst-safe-bottom);
   padding-right: var(--cfst-safe-right);
 }

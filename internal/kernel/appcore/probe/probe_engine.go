@@ -30,6 +30,7 @@ func NewProbeEngine(cfg probecore.ProbeConfig, options ProbeEngineOptions) (*tas
 		HeadTimeout:              time.Duration(cfg.Stage2TimeoutMS) * time.Millisecond,
 		PingTimes:                cfg.PingTimes,
 		SkipFirstLatencySample:   cfg.SkipFirstLatency,
+		TCPJitterThreshold:       time.Duration(cfg.TCPJitterThresholdMS) * time.Millisecond,
 		TCPConnectTimeout:        time.Duration(cfg.Stage1TimeoutMS) * time.Millisecond,
 		DownloadRoutines:         cfg.Stage3Concurrency,
 		DownloadGetConcurrency:   cfg.DownloadGetConcurrency,

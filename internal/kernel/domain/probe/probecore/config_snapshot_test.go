@@ -875,3 +875,54 @@ func TestSanitizeConfigSnapshotMigratesLegacySchedulerToCanaryOps(t *testing.T) 
 		t.Fatalf("legacy shared_filter was not cleaned: %#v", migrated["upload"])
 	}
 }
+
+func TestTCPJitterThresholdSnapshotDefaultsAndCompat(t *testing.T) {
+	defaults := DefaultConfigSnapshot(SharedConfigSnapshotOptions())
+	defaultThresholds := testConfigMap(t, testConfigMap(t, defaults["probe"])["thresholds"])
+	if got := defaultThresholds["max_tcp_jitter_ms"]; got != 20 {
+		t.Fatalf("default thresholds.max_tcp_jitter_ms = %#v, want 20", got)
+	}
+	legacy := SanitizeConfigSnapshot(map[string]any{
+		"probe": map[string]any{
+			"strategy":             "full",
+			"tcpJitterThresholdMs": 35,
+		},
+	}, SharedConfigSnapshotOptions())
+	legacyThresholds := testConfigMap(t, testConfigMap(t, legacy["probe"])["thresholds"])
+	if got := legacyThresholds["max_tcp_jitter_ms"]; got != 35 {
+		t.Fatalf("migrated thresholds.max_tcp_jitter_ms = %#v, want 35", got)
+	}
+	legacyAlias := SanitizeConfigSnapshot(map[string]any{
+		"probe": map[string]any{
+			"strategy":       "full",
+			"maxTcpJitterMs": 45,
+		},
+	}, SharedConfigSnapshotOptions())
+	legacyAliasThresholds := testConfigMap(t, testConfigMap(t, legacyAlias["probe"])["thresholds"])
+	if got := legacyAliasThresholds["max_tcp_jitter_ms"]; got != 45 {
+		t.Fatalf("migrated legacy alias thresholds.max_tcp_jitter_ms = %#v, want 45", got)
+	}
+	aliasSnapshot := SanitizeConfigSnapshot(map[string]any{
+		"probe": map[string]any{
+			"strategy": "full",
+			"thresholds": map[string]any{
+				"tcp_jitter_ms": 55,
+			},
+		},
+	}, SharedConfigSnapshotOptions())
+	aliasThresholds := testConfigMap(t, testConfigMap(t, aliasSnapshot["probe"])["thresholds"])
+	if got := aliasThresholds["max_tcp_jitter_ms"]; got != 55 {
+		t.Fatalf("migrated thresholds alias max_tcp_jitter_ms = %#v, want 55", got)
+	}
+	cfg, _ := ConfigSnapshotToProbeConfig(map[string]any{
+		"probe": map[string]any{
+			"strategy": "full",
+			"thresholds": map[string]any{
+				"max_tcp_jitter_ms": 0,
+			},
+		},
+	}, SharedConfigSnapshotOptions())
+	if cfg.TCPJitterThresholdMS != 20 {
+		t.Fatalf("normalized cfg jitter threshold = %d, want 20", cfg.TCPJitterThresholdMS)
+	}
+}

@@ -77,6 +77,7 @@ func ConfigSnapshotToProbeConfig(config map[string]any, options ConfigSnapshotOp
 	cfg.TraceCFColo = configSnapshotStringValue(firstConfigSnapshotNonNil(probe["trace_cf_colo"], probe["traceCfColo"]), cfg.TraceCFColo)
 	cfg.TraceCFColoMode = configSnapshotStringValue(firstConfigSnapshotNonNil(probe["trace_cf_colo_mode"], probe["traceCfColoMode"]), cfg.TraceCFColoMode)
 	cfg.MaxDelayMS = configSnapshotIntValue(thresholds["max_tcp_latency_ms"], cfg.MaxDelayMS)
+	cfg.TCPJitterThresholdMS = configSnapshotIntValue(firstConfigSnapshotNonNil(thresholds["max_tcp_jitter_ms"], thresholds["maxTcpJitterMs"], probe["max_tcp_jitter_ms"], probe["maxTcpJitterMs"], probe["tcpJitterThresholdMs"], probe["tcpJitterThresholdMS"], probe["tcp_jitter_ms"], probe["tcpJitterMs"]), cfg.TCPJitterThresholdMS)
 	cfg.MinDelayMS = configSnapshotIntValue(firstConfigSnapshotNonNil(probe["min_delay_ms"], probe["minDelayMs"]), cfg.MinDelayMS)
 	cfg.MaxLossRate = configSnapshotFloatValue(firstConfigSnapshotNonNil(probe["max_loss_rate"], probe["maxLossRate"]), cfg.MaxLossRate)
 	cfg.MinSpeedMB = configSnapshotFloatValue(firstConfigSnapshotNonNil(thresholds["min_download_mb_s"], thresholds["minDownloadMBs"], thresholds["minDownloadMbs"], thresholds["min_download_mbps"], thresholds["minDownloadMbps"]), cfg.MinSpeedMB)

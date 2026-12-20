@@ -132,6 +132,7 @@ export interface SettingsForm {
   probeTraceCfColo: string;
   probeTraceCfColoMode: ColoFilterMode;
   probePingTimes: number;
+  probeTcpJitterThresholdMs: number;
   probePrintNum: number;
   probePortPolicy: "source_override_global" | "fixed_global";
   probeRetryBackoffMs: number;
@@ -331,6 +332,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     probeTraceCfColo: "",
     probeTraceCfColoMode: "allow",
     probePingTimes: 4,
+    probeTcpJitterThresholdMs: 20,
     probePrintNum: 0,
     probePortPolicy: "fixed_global",
     probeRetryBackoffMs: 0,

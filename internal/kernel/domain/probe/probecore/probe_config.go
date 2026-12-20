@@ -41,6 +41,7 @@ type ProbeConfig struct {
 	HeadRoutines                  int      `json:"headRoutines"`
 	PingTimes                     int      `json:"pingTimes"`
 	SkipFirstLatency              bool     `json:"skipFirstLatencySample"`
+	TCPJitterThresholdMS          int      `json:"tcpJitterThresholdMs"`
 	EventThrottleMS               int      `json:"eventThrottleMs"`
 	DownloadSpeedSampleIntervalMS int      `json:"downloadSpeedSampleIntervalMs"`
 	DownloadGetConcurrency        int      `json:"downloadGetConcurrency"`
@@ -118,6 +119,7 @@ func DefaultProbeConfig() ProbeConfig {
 		HeadRoutines:                  task.MaxTraceRoutines,
 		PingTimes:                     4,
 		SkipFirstLatency:              true,
+		TCPJitterThresholdMS:          20,
 		EventThrottleMS:               defaultProbeEventThrottleMS,
 		DownloadSpeedSampleIntervalMS: defaultProbeDownloadIntervalMS,
 		DownloadGetConcurrency:        1,
@@ -239,6 +241,10 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 	}
 	if !cfg.SkipFirstLatency {
 		cfg.SkipFirstLatency = def.SkipFirstLatency
+	}
+	if cfg.TCPJitterThresholdMS <= 0 {
+		warn("TCP 单次抖动阈值必须大于 0，已改为 %dms。", "TCP single-sample jitter threshold must be greater than 0; changed to %dms.", def.TCPJitterThresholdMS)
+		cfg.TCPJitterThresholdMS = def.TCPJitterThresholdMS
 	}
 	if cfg.DownloadSuccessLimit < 0 {
 		warn("下载测速成功 IP 数不能为负数，已改为关闭。", "Download test success IP limit cannot be negative; disabled.")

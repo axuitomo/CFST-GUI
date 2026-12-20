@@ -164,7 +164,8 @@ const probeMcisSummary = computed(() => {
             <span class="min-w-0">
               <span class="block text-sm font-semibold text-slate-800">{{ L("第一阶段 · TCP 筛选", "Stage 1 · TCP Filter") }}</span>
               <span class="mt-0.5 block truncate text-xs text-slate-500">{{
-                L("端口 {port} · 并发 {threads} · 延迟 {min}–{max} ms · 丢包 ≤ {loss}%", "Port {port} · Threads {threads} · Latency {min}-{max} ms · Loss <= {loss}%", {
+                L("端口 {port} · 并发 {threads} · 延迟 {min}–{max} ms · 抖动 ≤ {jitter} ms · 丢包 ≤ {loss}%", "Port {port} · Threads {threads} · Latency {min}-{max} ms · Jitter <= {jitter} ms · Loss <= {loss}%", {
+                  jitter: settings.probeTcpJitterThresholdMs,
                   loss: probeLossPercent,
                   max: settings.maxTcpLatencyMs || "∞",
                   min: settings.minDelayMs,
@@ -201,13 +202,42 @@ const probeMcisSummary = computed(() => {
 
             <div>
               <span class="ui-label"
-                >{{ L("TCP 发包次数", "TCP Ping Count") }}
+                >{{ L("TCP 发包策略", "TCP Ping Strategy") }}
                 <details class="probe-hint">
-                  <summary :aria-label="L('发包次数说明', 'Ping count info')">?</summary>
-                  <p>{{ L("默认 4 次并跳过首包，只用后续成功样本计算平均延迟和丢包率；次数越多越稳，单 IP 耗时越长。", "Default 4 pings (skips first warmup ping). More pings increase accuracy and total duration.") }}</p>
+                  <summary :aria-label="L('发包策略说明', 'Ping strategy info')">?</summary>
+                  <p>
+                    {{
+                      L("共发 {sent} 包：先丢弃 1 个首包，再用剩余 {effective} 个有效样本计算平均延迟和丢包率；次数越多越稳，单 IP 耗时越长。", "Sends {sent} pings: drops 1 warmup ping, then uses the remaining {effective} valid samples for average latency and loss. More pings increase accuracy and total duration.", {
+                        sent: settings.probePingTimes + 1,
+                        effective: settings.probePingTimes,
+                      })
+                    }}
+                  </p>
                 </details></span
               >
               <input v-model.number="settings.probePingTimes" min="2" type="number" class="ui-field" />
+              <p class="mt-1 text-xs text-slate-500">{{ L("共发 {sent} 包 / {effective} 个有效样本（丢弃首包）", "{sent} pings sent / {effective} valid samples (first dropped)", { sent: settings.probePingTimes + 1, effective: settings.probePingTimes }) }}</p>
+            </div>
+
+            <div>
+              <span class="ui-label"
+                >{{ L("TCP 单次抖动阈值", "TCP Jitter Threshold") }}
+                <details class="probe-hint">
+                  <summary :aria-label="L('单次抖动阈值说明', 'Jitter threshold info')">?</summary>
+                  <p>
+                    {{
+                      L(
+                        "按单个成功样本相对平均延迟的偏差判定；任一成功样本偏差超过此值即淘汰该 IP，不进入追踪阶段。只用于单次样本判定，不参与整体汇总统计。",
+                        "Measures each successful sample's deviation from the average latency; any sample above this threshold eliminates the IP before the trace stage. Not used for aggregate jitter statistics.",
+                      )
+                    }}
+                  </p>
+                </details></span
+              >
+              <span class="ui-input-unit">
+                <input v-model.number="settings.probeTcpJitterThresholdMs" min="1" step="1" type="number" class="ui-field" />
+                <span class="ui-input-unit-label">ms</span>
+              </span>
             </div>
 
             <div class="md:col-span-2">

@@ -18,13 +18,14 @@ import (
 )
 
 const (
-	defaultTCPConnectTimeout = time.Second * 1
-	MinPingTimes             = 2
-	MaxPingTimes             = 100
-	defaultRoutines          = 200
-	MaxRoutines              = 1000
-	defaultPort              = 443
-	defaultPingTimes         = 4
+	defaultTCPConnectTimeout  = time.Second * 1
+	MinPingTimes              = 2
+	MaxPingTimes              = 100
+	defaultRoutines           = 200
+	MaxRoutines               = 1000
+	defaultPort               = 443
+	defaultPingTimes          = 4
+	defaultTCPJitterThreshold = 20 * time.Millisecond
 	// TLS 握手要多个 RTT，不能沿用阶段 1 的 TCP 建连预算。
 	defaultTLSHandshakeTimeout = time.Second * 3
 )
@@ -164,7 +165,7 @@ func (p *Ping) tcpProbeOnce(ip *net.IPAddr, address string) (bool, time.Duration
 }
 
 // pingReceived pingTotalTime
-func (p *Ping) checkConnection(ip *net.IPAddr) (sent, recv int, totalDelay time.Duration, colo string) {
+func (p *Ping) checkConnection(ip *net.IPAddr) (sent, recv int, totalDelay time.Duration, colo string, jitterExceeded bool) {
 	colo = "" // TCPing 不获取 colo
 	address := p.probeAddress(ip)
 	if p.probeEngine().config.SkipFirstLatencySample {
@@ -215,14 +216,32 @@ func (p *Ping) checkConnection(ip *net.IPAddr) (sent, recv int, totalDelay time.
 			totalDelay += delays[i]
 		}
 	}
+	if recv > 0 {
+		average := totalDelay / time.Duration(recv)
+		threshold := engine.config.TCPJitterThreshold
+		for i := 0; i < times; i++ {
+			if !oks[i] {
+				continue
+			}
+			deviation := delays[i] - average
+			if deviation < 0 {
+				deviation = -deviation
+			}
+			if deviation > threshold {
+				jitterExceeded = true
+				break
+			}
+		}
+	}
 	return
 }
 
 // handle tcping
 func (p *Ping) tcpingHandler(index int, ip *net.IPAddr, results utils.PingDelaySet, passed []bool) {
 	probeStartedAt := time.Now()
-	sent, recv, totalDlay, colo := p.checkConnection(ip)
-	if recv != 0 {
+	sent, recv, totalDlay, colo, jitterExceeded := p.checkConnection(ip)
+	accepted := recv != 0 && !jitterExceeded
+	if accepted {
 		p.passed.Add(1)
 	}
 	engine := p.probeEngine()
@@ -247,6 +266,20 @@ func (p *Ping) tcpingHandler(index int, ip *net.IPAddr, results utils.PingDelayS
 			"tcp": map[string]any{
 				"received": recv,
 				"sent":     sent,
+			},
+		})
+		return
+	}
+	if jitterExceeded {
+		p.probeEngine().debugEvent("stage.reject", map[string]any{
+			"ip":      ip.String(),
+			"message": i18n.Text("TCP 测延迟单次抖动超过阈值，淘汰该 IP。", "TCP latency sample jitter exceeded the threshold; IP eliminated."),
+			"reason":  "tcp_jitter_exceeded",
+			"stage":   "stage1_tcp",
+			"tcp": map[string]any{
+				"jitter_threshold_ms": engine.config.TCPJitterThreshold.Milliseconds(),
+				"received":            recv,
+				"sent":                sent,
 			},
 		})
 		return

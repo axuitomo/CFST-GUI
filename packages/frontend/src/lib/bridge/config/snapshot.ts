@@ -2,7 +2,20 @@
 import { clampInteger, clampNumber, isObject, nonNegativeInteger, nonNegativeNumber, positiveInteger, toBoolean, toObjectRecord, toStringArray, toStringValue, toUnknownArray } from "../values";
 import { resolveSourceGroupIPMode } from "../../sources/groups";
 import type { ConfigSnapshot, GitHubConfigSnapshot, SourceProfileUpdatePayload } from "../types";
-import { DEFAULT_CLOUDFLARE_UPLOAD_TOP_N, DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_GITHUB_UPLOAD_TOP_N, DEFAULT_MAX_LOSS_RATE, DEFAULT_SOURCE_POOL_LIMIT, DEFAULT_TELEGRAM_NOTIFICATION_TOP_N, MAX_LOSS_RATE, MAX_SOURCE_POOL_LIMIT, MAX_TELEGRAM_NOTIFICATION_TOP_N, MIN_PROBE_PING_TIMES } from "./defaults";
+import {
+  DEFAULT_CLOUDFLARE_UPLOAD_TOP_N,
+  DEFAULT_DOH_URL,
+  DEFAULT_ECH_DOMAIN,
+  DEFAULT_GITHUB_UPLOAD_TOP_N,
+  DEFAULT_MAX_LOSS_RATE,
+  DEFAULT_SOURCE_POOL_LIMIT,
+  DEFAULT_TELEGRAM_NOTIFICATION_TOP_N,
+  MAX_LOSS_RATE,
+  MAX_SOURCE_POOL_LIMIT,
+  MAX_TELEGRAM_NOTIFICATION_TOP_N,
+  MIN_PROBE_PING_TIMES,
+  DEFAULT_TCP_JITTER_MS,
+} from "./defaults";
 import { normalizeCloudflareRecordType, normalizeCloudflareRoutingRules, normalizeCloudflareTTL, normalizeDNSProviders } from "./dns";
 import {
   downloadSpeedSampleIntervalMs,
@@ -307,6 +320,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       test_all: testAll,
       thresholds: {
         max_tcp_latency_ms: toOptionalPositiveInteger(thresholds.max_tcp_latency_ms ?? thresholds.maxTcpLatencyMs),
+        max_tcp_jitter_ms: positiveInteger(thresholds.max_tcp_jitter_ms ?? thresholds.maxTcpJitterMs ?? thresholds.tcp_jitter_ms ?? thresholds.tcpJitterMs ?? probe.max_tcp_jitter_ms ?? probe.maxTcpJitterMs ?? probe.tcpJitterThresholdMs ?? probe.tcpJitterThresholdMS, DEFAULT_TCP_JITTER_MS),
         min_download_mb_s: nonNegativeNumber(thresholds.min_download_mb_s ?? thresholds.minDownloadMBs ?? thresholds.minDownloadMbs ?? thresholds.min_download_mbps ?? thresholds.minDownloadMbps, 0),
       },
       timeouts: {

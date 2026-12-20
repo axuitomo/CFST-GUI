@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import type { AndroidSelectOption } from "../../composables/useAndroidSelectPicker";
+import { isImeComposing } from "../../lib/app/ime";
 import UiPopover from "./UiPopover.vue";
 
 const props = defineProps<{
@@ -52,7 +53,7 @@ function moveHighlight(step: 1 | -1) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (!props.open) {
+  if (!props.open || isImeComposing(event)) {
     return;
   }
   if (event.key === "ArrowDown") {

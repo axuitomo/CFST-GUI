@@ -5,6 +5,7 @@ import type { TraceColoMode } from "../../lib/bridge";
 import { deriveTraceURL } from "../../lib/config/settingsForm";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import { appendRegionPresetCodes, parseRegionCodes } from "../../lib/results/regionPresets";
+import { isComposingInputEvent, isImeComposing } from "../../lib/app/ime";
 import { L } from "../../lib/i18n";
 import RegionPresetChips from "../ui/RegionPresetChips.vue";
 import { coloModeLabel } from "./types";
@@ -49,7 +50,14 @@ function commitProbeRegionDraft(raw = probeRegionDraft.value) {
 function onProbeRegionInput(event: Event) {
   const value = (event.target as HTMLInputElement).value;
   probeRegionDraft.value = value;
+  if (isComposingInputEvent(event)) return;
   if (/[\s,]/.test(value)) commitProbeRegionDraft(value);
+}
+
+function handleProbeRegionEnter(event: KeyboardEvent) {
+  if (isImeComposing(event)) return;
+  event.preventDefault();
+  commitProbeRegionDraft();
 }
 
 function removeProbeRegionCode(code: string) {
@@ -196,7 +204,7 @@ function applyProbeRegionPreset(codes: readonly string[]) {
             {{ code }}
             <button type="button" :aria-label="L('移除 {code}', 'Remove {code}', { code })" @click="removeProbeRegionCode(code)">×</button>
           </span>
-          <input :value="probeRegionDraft" :placeholder="L('输入地区码后回车，或用逗号分隔批量粘贴', 'Type code and press Enter, or paste comma-separated list')" class="probe-tag-input" @input="onProbeRegionInput" @keydown.enter.prevent="commitProbeRegionDraft()" @blur="commitProbeRegionDraft()" />
+          <input :value="probeRegionDraft" :placeholder="L('输入地区码后回车，或用逗号分隔批量粘贴', 'Type code and press Enter, or paste comma-separated list')" class="probe-tag-input" @input="onProbeRegionInput" @keydown.enter="handleProbeRegionEnter($event)" @blur="commitProbeRegionDraft()" />
         </div>
         <p class="text-xs text-slate-500">{{ L("当前为{mode}模式；国家码遵循 ISO 3166-1 alpha-2，UK 兼容为 GB。", "Current mode: {mode}; ISO 3166-1 alpha-2 (UK maps to GB).", { mode: coloModeLabel(settings.probeTraceCfColoMode) }) }}</p>
       </section>

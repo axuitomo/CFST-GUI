@@ -201,6 +201,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       thresholds: {
         max_tcp_latency_ms: optionalNumberForPayload(input.settings.maxTcpLatencyMs),
         min_download_mb_s: nonNegativeNumber(input.settings.minDownloadMBs, 0),
+        max_tcp_jitter_ms: positiveCount(input.settings.probeTcpJitterThresholdMs, 20),
       },
       timeouts: {
         stage1_ms: positiveCount(input.settings.probeTimeoutStage1Ms, 1000),

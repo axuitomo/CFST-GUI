@@ -47,7 +47,7 @@ func TestTCPCheckConnectionSkipsFirstSample(t *testing.T) {
 		},
 	}
 
-	sent, received, totalDelay, _ := ping.checkConnection(parseTestIP("1.1.1.1"))
+	sent, received, totalDelay, _, _ := ping.checkConnection(parseTestIP("1.1.1.1"))
 	if sent != 4 {
 		t.Fatalf("sent = %d, want 4 measured samples", sent)
 	}
@@ -83,12 +83,61 @@ func TestTCPCheckConnectionSamplesRunConcurrently(t *testing.T) {
 		},
 	}
 
-	sent, received, _, _ := ping.checkConnection(parseTestIP("1.1.1.1"))
+	sent, received, _, _, _ := ping.checkConnection(parseTestIP("1.1.1.1"))
 	if sent != config.PingTimes || received != config.PingTimes {
 		t.Fatalf("sent/received = %d/%d, want %d/%d", sent, received, config.PingTimes, config.PingTimes)
 	}
 	if got := maxInFlight.Load(); got != int32(config.PingTimes) {
 		t.Fatalf("并发采样数 = %d, want %d", got, config.PingTimes)
+	}
+}
+
+func TestTCPCheckConnectionRejectsSampleJitterAboveThreshold(t *testing.T) {
+	config := DefaultConfig()
+	config.PingTimes = 4
+	config.SkipFirstLatencySample = false
+	if config.TCPJitterThreshold != 20*time.Millisecond {
+		t.Fatalf("default TCP jitter threshold = %v, want 20ms", config.TCPJitterThreshold)
+	}
+	run := func(delays []time.Duration, threshold time.Duration) bool {
+		config.TCPJitterThreshold = threshold
+		var index atomic.Int32
+		ping := &Ping{
+			engine: NewEngine(config, Hooks{}),
+			tcpProbe: func(ip *net.IPAddr) (bool, time.Duration) {
+				return true, delays[index.Add(1)-1]
+			},
+		}
+		_, _, _, _, jitterExceeded := ping.checkConnection(parseTestIP("1.1.1.1"))
+		return jitterExceeded
+	}
+	if run([]time.Duration{100 * time.Millisecond, 110 * time.Millisecond, 90 * time.Millisecond, 100 * time.Millisecond}, 20*time.Millisecond) {
+		t.Fatal("stable samples should stay within the 20ms jitter threshold")
+	}
+	if !run([]time.Duration{100 * time.Millisecond, 110 * time.Millisecond, 90 * time.Millisecond, 180 * time.Millisecond}, 20*time.Millisecond) {
+		t.Fatal("a sample deviating from the 120ms average by more than 20ms should be rejected")
+	}
+}
+
+func TestTCPingHandlerEliminatesJitteryIP(t *testing.T) {
+	config := DefaultConfig()
+	config.PingTimes = 4
+	config.SkipFirstLatencySample = false
+	delays := []time.Duration{100 * time.Millisecond, 110 * time.Millisecond, 90 * time.Millisecond, 180 * time.Millisecond}
+	var index atomic.Int32
+	ping := &Ping{
+		engine: NewEngine(config, Hooks{}),
+		bar:    utils.NewBar(1, "", ""),
+		total:  1,
+		tcpProbe: func(ip *net.IPAddr) (bool, time.Duration) {
+			return true, delays[index.Add(1)-1]
+		},
+	}
+	results := make(utils.PingDelaySet, 1)
+	passed := make([]bool, 1)
+	ping.tcpingHandler(0, parseTestIP("1.1.1.1"), results, passed)
+	if passed[0] || ping.passed.Load() != 0 {
+		t.Fatalf("jittery IP passed=%v available=%d, want eliminated before trace", passed[0], ping.passed.Load())
 	}
 }
 

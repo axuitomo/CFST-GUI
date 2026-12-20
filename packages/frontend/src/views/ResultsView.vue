@@ -9,6 +9,7 @@ import { formatResultCopyTarget, normalizeCopyFormatOptions, readResultCopySetti
 import { type ResultCountryOption, type ResultDisplayRow, type ResultTimeRange } from "../lib/results/history";
 import { computeTableWindow } from "../lib/results/tableViewport";
 import { taskActionLabels, taskSessionLabel, taskStageLabel, taskStatusLabel } from "../lib/app/labels";
+import { isComposingInputEvent } from "../lib/app/ime";
 import { L } from "../lib/i18n";
 import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
 
@@ -213,6 +214,7 @@ function updateCloudflarePushProvider(event: Event) {
 }
 
 function updateCloudflareRecordName(event: Event) {
+  if (isComposingInputEvent(event)) return;
   emit("update-cloudflare-push-settings", { recordName: inputValue(event) });
 }
 

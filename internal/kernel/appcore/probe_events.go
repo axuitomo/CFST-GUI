@@ -56,6 +56,8 @@ func stageRejectReasonLabel(reason string) string {
 		return i18n.Text("TCP 延迟低于下限", "TCP latency below minimum")
 	case "tcp_loss_above_limit":
 		return i18n.Text("TCP 丢包超上限", "TCP packet loss above limit")
+	case "tcp_jitter_exceeded":
+		return i18n.Text("TCP 单次抖动超阈", "TCP jitter above limit")
 	case "tcp_worker_panic":
 		return i18n.Text("TCP 探测异常退出", "TCP probe worker panic")
 	// 阶段 3：文件测速（status_mismatch / get_error / rate_limited 等与追踪阶段共用）
@@ -387,7 +389,8 @@ func debugProbeConfigSummary(cfg probecore.ProbeConfig) map[string]any {
 		"download_time_seconds_per_ip": cfg.DownloadTimeSeconds, "download_warmup_seconds": cfg.DownloadWarmupSeconds,
 		"event_throttle_ms": cfg.EventThrottleMS, "max_loss_rate": cfg.MaxLossRate,
 		"max_tcp_latency_ms": cfg.MaxDelayMS, "min_delay_ms": cfg.MinDelayMS, "min_download_mb_s": cfg.MinSpeedMB,
-		"ping_times": cfg.PingTimes, "retry_backoff_ms": cfg.RetryBackoffMS, "retry_max_attempts": cfg.RetryMaxAttempts,
+		"max_tcp_jitter_ms": cfg.TCPJitterThresholdMS,
+		"ping_times":        cfg.PingTimes, "retry_backoff_ms": cfg.RetryBackoffMS, "retry_max_attempts": cfg.RetryMaxAttempts,
 		"routines": cfg.Routines, "skip_first_latency_sample": cfg.SkipFirstLatency, "stage3_limit": cfg.Stage3Limit,
 		"strategy": cfg.Strategy, "tcp_port": cfg.TCPPort, "trace_colo_mode": cfg.TraceColoMode,
 		"trace_url": cfg.TraceURL, "source_colo_filter_phase": cfg.SourceColoFilterPhase,

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from "vue";
 import { PhArrowsClockwise, PhCheck, PhDotsSixVertical, PhPlus, PhTrash } from "@phosphor-icons/vue";
 import { DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL, reorderFileTestURLs, type SettingsForm } from "../../lib/config/settingsForm";
+import { isImeComposing } from "../../lib/app/ime";
 import { L } from "../../lib/i18n";
 
 const props = defineProps<{
@@ -190,6 +191,11 @@ function addDownloadURL() {
   newDownloadURLDraft.value = "";
   newDownloadURLError.value = "";
   emitListChange();
+}
+function handleNewDownloadURLEnter(event: KeyboardEvent) {
+  if (isImeComposing(event)) return;
+  event.preventDefault();
+  addDownloadURL();
 }
 
 function removeDownloadURL(url: string) {
@@ -457,7 +463,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="flex flex-wrap items-center gap-2 pt-1">
-        <input v-model="newDownloadURLDraft" type="url" :placeholder="L('添加新的测速地址，例如 https://example.com/512m', 'Add new speedtest URL, e.g. https://example.com/512m')" class="ui-field min-w-0 flex-1 font-mono text-xs" @keydown.enter.prevent="addDownloadURL" />
+        <input v-model="newDownloadURLDraft" type="url" :placeholder="L('添加新的测速地址，例如 https://example.com/512m', 'Add new speedtest URL, e.g. https://example.com/512m')" class="ui-field min-w-0 flex-1 font-mono text-xs" @keydown.enter="handleNewDownloadURLEnter($event)" />
         <button type="button" class="ui-button ui-button-secondary px-3 py-2 text-xs" @click="addDownloadURL">
           <PhPlus size="14" />
           {{ L("添加地址", "Add URL") }}

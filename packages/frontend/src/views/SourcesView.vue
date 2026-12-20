@@ -4,6 +4,7 @@ import { PhCaretDown, PhCaretUp, PhDatabase, PhDotsThreeVertical, PhDownloadSimp
 import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
 import { requestPrompt } from "../composables/useAppDialog";
 import { closePopover, getActivePopoverId, nextPopoverId, openPopover } from "../composables/usePopoverLayer";
+import { isComposingInputEvent } from "../lib/app/ime";
 import { currentLocale, L } from "../lib/i18n";
 import { sourceUrlCdnSwitch } from "../lib/sources/urls";
 import type { ColoFilterMode, SourceIPMode, SourceKind } from "../lib/bridge";
@@ -235,7 +236,8 @@ function markSourceTouched(sourceId: string) {
   touchedSourceIds.value = next;
 }
 
-function handleSourceTextInput(source: SourceEntry) {
+function handleSourceTextInput(source: SourceEntry, event?: Event) {
+  if (event && isComposingInputEvent(event)) return;
   const hasText = source.kind === "inline" ? Boolean(source.content.trim()) : source.kind === "file" ? Boolean(source.path.trim()) : Boolean(source.url.trim());
   if (hasText) {
     markSourceTouched(source.id);
@@ -248,7 +250,8 @@ function handleSourceTextInput(source: SourceEntry) {
   }
 }
 
-function handleSourceNameInput(source: SourceEntry) {
+function handleSourceNameInput(source: SourceEntry, event?: Event) {
+  if (event && isComposingInputEvent(event)) return;
   emit("source-name-input", source.id);
   emit("auto-save-pending");
 }
@@ -1029,7 +1032,7 @@ function updateActiveSourceProfile() {
           <div class="border-t border-slate-100 pt-3">
             <div class="min-w-0">
               <label class="ui-label">{{ L("名称（可选）", "Name (Optional)") }}</label>
-              <input v-model="source.name" type="text" :placeholder="L('例如：优选远程源 / 自建名单', 'e.g. Remote List / Custom IPs')" class="ui-field" @input="handleSourceNameInput(source)" @blur="handleSourceNameBlur(source)" />
+              <input v-model="source.name" type="text" :placeholder="L('例如：优选远程源 / 自建名单', 'e.g. Remote List / Custom IPs')" class="ui-field" @input="handleSourceNameInput(source, $event)" @blur="handleSourceNameBlur(source)" />
             </div>
 
             <div class="mt-4">
@@ -1040,11 +1043,11 @@ function updateActiveSourceProfile() {
                 rows="6"
                 :placeholder="L('# 支持注释和域名\n1.1.1.1 # inline note\n104.16.0.0/16\nexample.com', '# Supports comments and hostnames\n1.1.1.1 # inline note\n104.16.0.0/16\nexample.com')"
                 class="ui-field min-h-32 font-mono"
-                @input="handleSourceTextInput(source)"
+                @input="handleSourceTextInput(source, $event)"
                 @blur="handleSourceFieldBlur(source)"
               />
               <div v-else-if="source.kind === 'file'" class="flex flex-col gap-3 sm:flex-row">
-                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" />
+                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
                 <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-file', source.id)">
                   <PhFolderOpen size="18" />
                   {{ L("选择文件", "Choose File") }}
@@ -1056,7 +1059,7 @@ function updateActiveSourceProfile() {
                   type="text"
                   :placeholder="L('https://example.com/ips.txt 或 example.com/ips.txt', 'https://example.com/ips.txt or example.com/ips.txt')"
                   class="ui-field h-10 min-w-0 flex-1 font-mono"
-                  @input="handleSourceTextInput(source)"
+                  @input="handleSourceTextInput(source, $event)"
                   @blur="handleSourceFieldBlur(source)"
                   @change="handleSourceFieldBlur(source)"
                 />
@@ -1277,7 +1280,7 @@ function updateActiveSourceProfile() {
           <div class="border-t border-slate-100 pt-3">
             <div class="min-w-0">
               <label class="block text-xs text-slate-500">{{ L("名称（可选）", "Name (Optional)") }}</label>
-              <input v-model="source.name" type="text" :placeholder="L('输入源名称', 'Source name')" class="ui-field mt-1 h-11" @input="handleSourceNameInput(source)" @blur="handleSourceNameBlur(source)" />
+              <input v-model="source.name" type="text" :placeholder="L('输入源名称', 'Source name')" class="ui-field mt-1 h-11" @input="handleSourceNameInput(source, $event)" @blur="handleSourceNameBlur(source)" />
             </div>
 
             <div class="mt-4">
@@ -1288,11 +1291,11 @@ function updateActiveSourceProfile() {
                 rows="5"
                 :placeholder="L('# 支持注释和域名\n1.1.1.1 # inline note\nexample.com', '# Supports comments and hostnames\n1.1.1.1 # inline note\nexample.com')"
                 class="ui-field mt-1 min-h-28 font-mono"
-                @input="handleSourceTextInput(source)"
+                @input="handleSourceTextInput(source, $event)"
                 @blur="handleSourceFieldBlur(source)"
               />
               <div v-else-if="source.kind === 'file'" class="mt-1 flex gap-2">
-                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source)" @blur="handleSourceFieldBlur(source)" />
+                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
                 <button type="button" class="ui-button ui-button-ghost h-11 px-3" @click="$emit('select-file', source.id)">
                   <PhFolderOpen size="18" />
                   {{ L("选择", "Choose") }}
@@ -1304,7 +1307,7 @@ function updateActiveSourceProfile() {
                   type="text"
                   :placeholder="L('https://example.com/ips.txt 或 example.com/ips.txt', 'https://example.com/ips.txt or example.com/ips.txt')"
                   class="ui-field h-11 min-w-0 flex-1 font-mono"
-                  @input="handleSourceTextInput(source)"
+                  @input="handleSourceTextInput(source, $event)"
                   @blur="handleSourceFieldBlur(source)"
                   @change="handleSourceFieldBlur(source)"
                 />

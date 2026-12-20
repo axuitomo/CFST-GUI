@@ -2,7 +2,7 @@
 // Android 端由底部抽屉（AndroidSelectSheet）接管，桌面/WebUI 由浮动列表（DesktopSelectPopover）接管，
 // 避免 WebView2 深色模式与高 DPI 下原生 <select> 弹出菜单样式割裂。
 import { reactive } from "vue";
-import { computeAndroidViewportState, shouldScrollFocusedControl, type AndroidViewportBaseline, type AndroidViewportState } from "../lib/app/androidViewport";
+import { computeAndroidViewportState, computeVisibleViewportBounds, shouldScrollFocusedControl, type AndroidViewportBaseline, type AndroidViewportState } from "../lib/app/androidViewport";
 import { L } from "../lib/i18n";
 import { closePopover, openPopover } from "./usePopoverLayer";
 
@@ -76,22 +76,47 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean; isIO
     }
   }
 
+  function readNativeKeyboardHeight(): number {
+    if (typeof document === "undefined") {
+      return 0;
+    }
+    const value = Number.parseFloat(document.documentElement.style.getPropertyValue("--cfst-native-keyboard-height"));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+  function readKeyboardInset(): number {
+    if (typeof document === "undefined") {
+      return 0;
+    }
+    const value = Number.parseFloat(document.documentElement.style.getPropertyValue("--cfst-keyboard-inset"));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
   function applyAndroidViewportState() {
     if (typeof window === "undefined" || !isMobileNativeApp()) {
       return;
     }
     const visualViewport = window.visualViewport;
-    const nextState = computeAndroidViewportState(androidViewportBaseline, {
+    const visualHeight = visualViewport?.height ?? 0;
+    const visualTop = visualViewport?.offsetTop ?? 0;
+    const baseState = computeAndroidViewportState(androidViewportBaseline, {
       editing: focusedTextControl() !== null,
       innerHeight: window.innerHeight,
       innerWidth: window.innerWidth,
-      visualHeight: visualViewport?.height ?? 0,
-      visualTop: visualViewport?.offsetTop ?? 0,
+      visualHeight,
+      visualTop,
     });
     androidViewportBaseline = {
-      height: nextState.baselineHeight,
-      width: nextState.baselineWidth,
+      height: baseState.baselineHeight,
+      width: baseState.baselineWidth,
     };
+    const nativeKeyboardHeight = readNativeKeyboardHeight();
+    const keyboardOpen = baseState.keyboardOpen || nativeKeyboardHeight > 0;
+    const visualOcclusion = visualHeight > 0 ? Math.max(0, Math.round(window.innerHeight - visualHeight - visualTop)) : 0;
+    // Android WebView 已被原生宿主缩小，只有 iOS 需要把键盘遮挡高度传给 CSS 浮层。
+    const layoutShrink = Math.max(0, baseState.baselineHeight - window.innerHeight);
+    const keyboardInset = deps.isAndroidApp() ? 0 : Math.max(nativeKeyboardHeight - layoutShrink, visualOcclusion);
+    const nextState: AndroidViewportState = { ...baseState, keyboardOpen };
+    document.documentElement.style.setProperty("--cfst-keyboard-inset", `${keyboardOpen ? Math.round(keyboardInset) : 0}px`);
     const keyboardChanged = androidViewportState?.keyboardOpen !== nextState.keyboardOpen;
     if (deps.isAndroidApp()) {
       delete document.documentElement.dataset.cfstIos;
@@ -109,22 +134,34 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean; isIO
       }
     }
     androidViewportState = nextState;
+    window.dispatchEvent(new Event("cfst-viewport-state"));
   }
 
   function scrollTargetWithActionBuffer(target: HTMLElement) {
     const targetRect = target.getBoundingClientRect();
+    const keyboardInset = readKeyboardInset();
+    const viewportBounds = computeVisibleViewportBounds({
+      innerHeight: window.innerHeight,
+      visualHeight: window.visualViewport?.height ?? 0,
+      visualTop: window.visualViewport?.offsetTop ?? 0,
+    });
+    const effectiveViewportBottom = Math.min(viewportBounds.bottom, window.innerHeight - keyboardInset);
     const scrollContainer = target.closest<HTMLElement>(".mobile-main");
-    const containerRect = scrollContainer ? scrollContainer.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+    const containerRect = scrollContainer ? scrollContainer.getBoundingClientRect() : { top: viewportBounds.top, bottom: effectiveViewportBottom };
     const visibleBounds = {
-      top: Math.max(0, containerRect.top),
-      bottom: Math.min(window.innerHeight, containerRect.bottom),
+      top: Math.max(viewportBounds.top, containerRect.top),
+      bottom: Math.min(effectiveViewportBottom, containerRect.bottom),
     };
+    if (visibleBounds.bottom <= visibleBounds.top) {
+      return;
+    }
     const isTextarea = target instanceof HTMLTextAreaElement;
     const effectiveBottom = isTextarea ? targetRect.bottom + TEXTAREA_ACTION_BUFFER_PX : targetRect.bottom;
     if (!shouldScrollFocusedControl({ top: targetRect.top, bottom: effectiveBottom }, visibleBounds)) {
       return;
     }
-    if (scrollContainer && isTextarea) {
+    const keyboardOccludesViewport = keyboardInset > 0 || viewportBounds.bottom < window.innerHeight - 1 || viewportBounds.top > 1;
+    if (scrollContainer && (isTextarea || keyboardOccludesViewport)) {
       const overflowBottom = effectiveBottom - visibleBounds.bottom;
       if (overflowBottom > 0) {
         const maxAdjust = Math.max(0, targetRect.top - visibleBounds.top - 12);
@@ -142,14 +179,15 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean; isIO
   function runSettledFocusCompensation() {
     clearFocusScrollTimers();
     const target = pendingFocusTarget;
-    pendingFocusTarget = null;
     if (!target || !target.isConnected || !isMobileNativeApp()) {
+      pendingFocusTarget = null;
       return;
     }
     if (typeof document === "undefined" || document.visibilityState === "hidden") {
       return;
     }
     if (focusedTextControl() !== target) {
+      pendingFocusTarget = null;
       return;
     }
     applyAndroidViewportState();
@@ -448,10 +486,13 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean; isIO
     document.addEventListener("click", handleAndroidSelectClick, true);
     document.addEventListener("keydown", handleAndroidSelectKeydown);
     window.visualViewport?.addEventListener("resize", handleAndroidViewportResize);
+    window.visualViewport?.addEventListener("scroll", handleAndroidViewportResize);
+    window.addEventListener("cfst-native-keyboard", handleAndroidViewportResize);
   }
 
   function uninstallAndroidViewportTracking() {
     if (typeof document !== "undefined") {
+      document.documentElement.style.removeProperty("--cfst-keyboard-inset");
       delete document.documentElement.dataset.cfstAndroid;
       delete document.documentElement.dataset.cfstAndroidKeyboard;
       delete document.documentElement.dataset.cfstIos;
@@ -474,6 +515,8 @@ export function useAndroidSelectPicker(deps: { isAndroidApp: () => boolean; isIO
     document.removeEventListener("click", handleAndroidSelectClick, true);
     document.removeEventListener("keydown", handleAndroidSelectKeydown);
     window.visualViewport?.removeEventListener("resize", handleAndroidViewportResize);
+    window.visualViewport?.removeEventListener("scroll", handleAndroidViewportResize);
+    window.removeEventListener("cfst-native-keyboard", handleAndroidViewportResize);
     if (androidViewportFrame !== undefined) {
       window.cancelAnimationFrame(androidViewportFrame);
       androidViewportFrame = undefined;

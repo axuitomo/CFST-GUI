@@ -133,7 +133,7 @@ function closeWindow() {
 
 <template>
   <main class="theme-shell app-screen hidden overflow-hidden lg:flex">
-    <aside class="theme-sidebar app-screen sticky top-0 flex shrink-0 flex-col transition-[width] duration-200 ease-out" :class="sidebarCollapsed ? 'w-20' : 'w-56'">
+    <aside class="theme-sidebar app-screen desktop-shell-sidebar sticky top-0 flex shrink-0 flex-col transition-[width] duration-200 ease-out" :class="sidebarCollapsed ? 'w-20' : 'w-56'">
       <div class="relative flex h-14 items-center border-b border-slate-800" :class="sidebarCollapsed ? 'justify-center px-3' : 'justify-between px-5'">
         <div class="flex min-w-0 items-center" :class="sidebarCollapsed ? 'justify-center' : ''">
           <img src="/favicon.png" alt="" class="h-6 w-6 shrink-0 rounded-md" :class="sidebarCollapsed ? '' : 'mr-2.5'" />
@@ -184,7 +184,7 @@ function closeWindow() {
       </div>
     </aside>
 
-    <section class="flex min-w-0 flex-1 flex-col overflow-hidden">
+    <section class="desktop-shell-main flex min-w-0 flex-1 flex-col overflow-hidden">
       <header class="theme-header desktop-drag-region sticky top-0 z-20 flex h-14 items-center justify-between border-b px-6 shadow-sm">
         <div class="flex min-w-0 items-center gap-4">
           <h1 class="min-w-0 truncate text-lg font-semibold text-slate-800">{{ routeTitle }}</h1>

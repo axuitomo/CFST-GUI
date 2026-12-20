@@ -2,6 +2,25 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [Unreleased]
+
+本版新增第一阶段 TCP 单次抖动阈值与发包策略明示，补齐 iOS / Android 安全区、异形屏及软键盘适配，修复移动端输入法联想组合输入与 iOS 键盘聚焦滚动/浮层定位问题。
+
+### 新增
+
+- **新增第一阶段 TCP 单次抖动阈值**：`internal/kernel/domain/probe/probecore/probe_config.go`、`config_snapshot.go`、`config_snapshot_compat.go`、`config_snapshot_mapping.go` 与 `internal/kernel/domain/probe/task/engine.go`、`tcping.go` 新增 `max_tcp_jitter_ms` / `TCPJitterThresholdMS`（默认 20ms），按成功样本相对平均延迟的绝对偏差判定，任一成功样本超阈即淘汰该 IP，仅用于阶段 1 单次样本判定；`internal/kernel/appcore/probe/probe_engine.go`、`probe_events.go` 透传阈值并新增 `tcp_jitter_exceeded` 淘汰原因标签；前端 `lib/bridge/types/probe.ts`、`lib/bridge/config/{defaults,snapshot}.ts`、`lib/config/{settingsForm,snapshotBuild,snapshotApply}.ts` 与 `components/settings/SettingsProbeSection.vue` 接入该配置并补充 `probecore/config_snapshot_test.go`、`task/probe_strategy_test.go`、`lib/bridge/config.test.ts`、`lib/config/{settingsForm,snapshotBuild}.test.ts` 用例。
+
+### 修复
+
+- **明确 TCP 发包策略展示并统一配置归一化**：`SettingsProbeSection.vue` 将「TCP 发包次数」改为「TCP 发包策略」，明示共发 `ping_times + 1` 包、先丢弃 1 个首包后以剩余 `ping_times` 个有效样本统计，保持后端 `ping_times=4` + `skip_first_latency_sample=true` 语义不变；`lib/bridge/config/snapshot.ts` 与 `lib/bridge/config/defaults.ts` 移除与 Go 冲突的 10000ms 上限与 0→1 归一化，改为非法/非正数回落默认 20ms，并补齐 `maxTcpJitterMs`、`tcp_jitter_ms`、`tcpJitterMs`、`tcpJitterThresholdMs`、`tcpJitterThresholdMS` 旧别名迁移；Go 端补齐对应旧键映射并复用 `defaultTCPJitterThreshold`。
+- **补齐 iOS / Android 安全区、异形屏与软键盘适配**：`packages/frontend/src/styles.css` 新增 `.safe-overlay-pad` 并统一弹窗/浮层/选择抽屉四边安全区与键盘避让，`index.html` 为启动骨架补充左右安全区，`AppDialog.vue`、`AboutLegalDialog.vue`、`DesktopShell.vue` 改用安全区约束；`apps/ios/App/App/CapacitorView.swift` 监听系统键盘通知并向 WebView 注入 `--cfst-native-keyboard-height` 与 `cfst-native-keyboard` 事件；`lib/app/androidViewport.ts` 新增 `computeVisibleViewportBounds`，`composables/useAndroidSelectPicker.ts` 与 `usePopoverLayer.ts` 以 `visualViewport`、`--cfst-keyboard-inset` 与原生安全区统一计算聚焦滚动可见区和浮层定位，新增 `androidViewport.test.ts`、`usePopoverLayer.test.ts` 与浏览器回归用例。
+- **修复 iOS 原生键盘聚焦滚动与浮层跟随**：`useAndroidSelectPicker.ts` 在聚焦回退定时器触发后仍保留仍聚焦的 `pendingFocusTarget`，使晚到的 iOS 键盘事件继续触发滚动补偿，并补充 `visualViewport` 的 `scroll` 监听与卸载清理；视口状态更新后派发 `cfst-viewport-state` 事件，`UiPopover.vue` 监听后重新定位，且锚点输入框/文本域/可编辑元素处于聚焦时只重排不因滚动关闭浮层。
+- **修复移动端输入法联想组合输入兼容**：新增 `packages/frontend/src/lib/app/ime.ts`（`isImeComposing`、`isComposingInputEvent`）及 `ime.test.ts`；`AppDialog.vue`、`AboutLegalDialog.vue`、`UiPopover.vue`、`DesktopSelectPopover.vue`、`SettingsView.vue`、`SettingsProbeDownloadURLs.vue`、`SettingsProbeStage2.vue`、`SettingsDnsProvidersSection.vue`、`SourceGroupControls.vue`、`SourcesView.vue`、`ResultsView.vue` 的 keydown/回车/输入处理统一跳过组合输入态，`AppDialog.vue` 阻止候选未确认时提交；`SettingsProbeStage2.vue` 在组合输入期间继续同步草稿但延后分隔符提交。
+
+### 文档
+
+- 同步更新 `docs/guide/configuration.md`、`docs/reference/configuration-and-data.md` 与 `docs/dev/agent-log-observation.md`，补充 TCP 发包策略、`thresholds.max_tcp_jitter_ms` 字段说明与 `tcp_jitter_exceeded` 日志枚举。
+
 ## [2.3.1] - 2026-12-19
 
 本版修复 iOS / Android 原生启动、常亮、本地化与分发兼容，重构自动运维设置页并修复三级金丝雀调度，完成全平台兼容性扫描修复并统一声明最低系统要求。

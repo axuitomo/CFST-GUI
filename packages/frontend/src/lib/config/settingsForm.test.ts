@@ -138,6 +138,7 @@ describe("createDefaultSettingsForm", () => {
         "probeStageLimitStage2": 0,
         "probeStageLimitStage3": 10,
         "probeStrategy": "full",
+        "probeTcpJitterThresholdMs": 20,
         "probeTcpPort": 443,
         "probeTimeoutStage1Ms": 1000,
         "probeTimeoutStage2Ms": 1200,

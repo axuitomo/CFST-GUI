@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANDROID_KEYBOARD_DETECT_THRESHOLD_PX, computeAndroidViewportState, shouldScrollFocusedControl, type AndroidViewportSample } from "./androidViewport";
+import { ANDROID_KEYBOARD_DETECT_THRESHOLD_PX, computeAndroidViewportState, computeVisibleViewportBounds, shouldScrollFocusedControl, type AndroidViewportSample } from "./androidViewport";
 
 function sample(overrides: Partial<AndroidViewportSample>): AndroidViewportSample {
   return { editing: false, innerHeight: 411, innerWidth: 914, visualTop: 0, visualHeight: 411, ...overrides };
@@ -77,5 +77,24 @@ describe("shouldScrollFocusedControl", () => {
   it("returns true when the focused input is clipped or hugging the top edge", () => {
     expect(shouldScrollFocusedControl({ top: 50, bottom: 94 }, container)).toBe(true);
     expect(shouldScrollFocusedControl({ top: 70, bottom: 114 }, container)).toBe(true);
+  });
+});
+
+describe("computeVisibleViewportBounds", () => {
+  it("uses visualViewport bounds when the iOS keyboard overlays the WebView", () => {
+    expect(computeVisibleViewportBounds({ innerHeight: 844, visualHeight: 500, visualTop: 0 })).toEqual({ top: 0, bottom: 500 });
+  });
+
+  it("keeps the full layout viewport when the visual viewport is unavailable", () => {
+    expect(computeVisibleViewportBounds({ innerHeight: 844 })).toEqual({ top: 0, bottom: 844 });
+  });
+
+  it("accounts for visual viewport offset when the page is panned", () => {
+    expect(computeVisibleViewportBounds({ innerHeight: 844, visualHeight: 500, visualTop: 120 })).toEqual({ top: 120, bottom: 620 });
+  });
+
+  it("does not exceed the layout viewport bottom", () => {
+    expect(computeVisibleViewportBounds({ innerHeight: 500, visualHeight: 500, visualTop: 0 })).toEqual({ top: 0, bottom: 500 });
+    expect(computeVisibleViewportBounds({ innerHeight: 500, visualHeight: 400, visualTop: 200 })).toEqual({ top: 200, bottom: 500 });
   });
 });

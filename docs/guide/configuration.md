@@ -252,8 +252,8 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | `concurrency.stage3` | `1` | 文件测速阶段并发，可设 `1-16`。默认 `1` 保证单个 IP 独占带宽的测量口径；调大可缩短大列表的总耗时，但并发下载会互相抢带宽，测得速度偏低。超过 `16` 会归一化为 `16`。 |
 | `mcis.budget` | `0`（自动） | MICS 抽样预算；自动按输入源候选池上限（`source_pool_limit`）×3 计算，正数可手动指定且不设固定最大值。候选数少于预算时按去重后的唯一候选网络收敛，IPv4 按地址、IPv6 按 `/64` 去重。 |
 | `mcis.concurrency` | `0`（自动） | MICS 抽样并发；自动与 TCP 并发线程数同步，正数可手动指定，不按平台设置上限。 |
-| `ping_times` | `4` | 单个 IP TCP 发包次数，最少 `2`。 |
-| `skip_first_latency_sample` | `true` | 是否跳过首个延迟样本。 |
+| `ping_times` | `4` | 单个 IP 参与统计的 TCP 有效样本数，最少 `2`。默认 `4` 且 `skip_first_latency_sample=true` 时实际共发 `5` 包（额外丢弃首包 1 个预热样本）。 |
+| `skip_first_latency_sample` | `true` | 是否额外丢弃首个预热延迟样本；默认 `true` 时实际发包数 = `ping_times` + 1。 |
 | `event_throttle_ms` | `100` | 进度事件推送节流，作用在 `probe.progress` 事件与阶段日志节流上；运行前下发。 |
 | `download_speed_sample_interval_ms` | `1000` | 下载测速实时速率的刷新间隔，最短 1 秒（更小的值按 1 秒执行）；实时速率按最近 1 秒滑动窗口计算，间隔长于 1 秒时按该间隔计算。 |
 
@@ -294,6 +294,7 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | `trace_cf_colo` | 空 | 追踪阶段的地区码过滤，白名单/黑名单由 `trace_cf_colo_mode` 决定。旧键 `httping_cf_colo` 仍兼容读取。 |
 | `trace_cf_colo_mode` | `allow` | 地区码过滤模式，可用 `allow`、`deny`。旧键 `httping_cf_colo_mode` 仍兼容读取。 |
 | `thresholds.max_tcp_latency_ms` | `null` | TCP 延迟上限；空时使用内部默认 `9999` ms。 |
+| `thresholds.max_tcp_jitter_ms` | `20` | TCP 单次抖动阈值（毫秒）：按每个成功样本相对平均延迟的偏差判定，任一成功样本偏差超过该值即淘汰该 IP，不进入追踪阶段；仅用于单次样本判定，不参与整体汇总抖动统计。 |
 | `thresholds.min_download_mb_s` | `0` | 下载速度下限，单位 MB/s；按 `download_speed_metric` 选择平均速率或最高速率判定（兼容旧键 `min_download_mbps`）。 |
 | `min_delay_ms` | `0` | TCP 延迟下限。 |
 | `max_loss_rate` | `0.15` | 丢包率上限，最大 `1.00`。 |

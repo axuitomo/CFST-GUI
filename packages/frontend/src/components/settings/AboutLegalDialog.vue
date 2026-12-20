@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { PhCheck, PhCopy, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue";
 import { registerAndroidGlobalLayer } from "../../composables/useAndroidBackHandler";
 import { copyTextToClipboard } from "../../lib/app/clipboard";
+import { isImeComposing } from "../../lib/app/ime";
 import { L } from "../../lib/i18n";
 import { filterLegalLines, LICENSE_METADATA, type LegalDocumentKind } from "./aboutMetadata";
 
@@ -121,7 +122,7 @@ watch(
 );
 
 function handleKeydown(event: KeyboardEvent) {
-  if (!props.open) {
+  if (!props.open || isImeComposing(event)) {
     return;
   }
   if (event.key === "Escape") {
@@ -148,8 +149,8 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-[1px] sm:p-5" role="presentation" @pointerdown.self="$emit('close')">
-      <section class="ui-card shadow-panel flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl" role="dialog" aria-modal="true" :aria-label="documentTitle">
+    <div v-if="open" class="safe-overlay-pad fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 backdrop-blur-[1px]" role="presentation" @pointerdown.self="$emit('close')">
+      <section class="ui-card shadow-panel flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-2xl" role="dialog" aria-modal="true" :aria-label="documentTitle">
         <header class="flex items-start justify-between gap-3 border-b border-[var(--border-default)] px-4 py-3.5 sm:px-5">
           <div class="min-w-0">
             <h2 class="text-base font-semibold text-[var(--text-primary)]">{{ documentTitle }}</h2>

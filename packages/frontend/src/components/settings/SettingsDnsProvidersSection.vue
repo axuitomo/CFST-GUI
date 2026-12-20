@@ -8,6 +8,7 @@ import type { CloudflareRoutingRuleForm, DNSProviderKind, DnsProviderForm, Setti
 import { dnsProviderFormComplete } from "../../lib/dns/providerForm";
 import { DNS_PROVIDER_KINDS, dnsProviderCredentialLabels, dnsProviderDefaultTTL, dnsProviderPlatformLabel, dnsProviderRecordNameHint, dnsProviderSpec } from "../../lib/dns/providerRegistry";
 import { appendRegionPresetCodes } from "../../lib/results/regionPresets";
+import { isComposingInputEvent, isImeComposing } from "../../lib/app/ime";
 import { L } from "../../lib/i18n";
 import RegionPresetChips from "../ui/RegionPresetChips.vue";
 import UiPopover from "../ui/UiPopover.vue";
@@ -217,7 +218,8 @@ function openSubdomainSuggestions(providerId: string, anchorEl: HTMLInputElement
   }
 }
 
-function handleSubdomainInput(providerId: string, anchorEl: HTMLInputElement | null) {
+function handleSubdomainInput(providerId: string, anchorEl: HTMLInputElement | null, event?: Event) {
+  if (event && isComposingInputEvent(event)) return;
   openSubdomainSuggestions(providerId, anchorEl, false);
 }
 
@@ -230,6 +232,7 @@ function chooseSubdomainSuggestion(entry: DnsProviderForm | null, item: DNSSubdo
 }
 
 function handleSubdomainKeydown(entry: DnsProviderForm, event: KeyboardEvent) {
+  if (isImeComposing(event)) return;
   const options = dnsSubdomainOptions(entry.id);
   if (event.key === "ArrowDown") {
     if (options.length === 0) return;
@@ -446,7 +449,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                     type="text"
                     @focus="openSubdomainSuggestions(entry.id, $event.currentTarget as HTMLInputElement)"
                     @click="openSubdomainSuggestions(entry.id, $event.currentTarget as HTMLInputElement)"
-                    @input="handleSubdomainInput(entry.id, $event.currentTarget as HTMLInputElement)"
+                    @input="handleSubdomainInput(entry.id, $event.currentTarget as HTMLInputElement, $event)"
                     @keydown="handleSubdomainKeydown(entry, $event)"
                   />
                   <button type="button" class="ui-button ui-button-secondary px-4" :disabled="props.dnsSubdomainsLoading[entry.id]" @click="$emit('load-dns-subdomains', entry.id)">

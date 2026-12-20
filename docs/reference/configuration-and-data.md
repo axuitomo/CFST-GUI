@@ -171,6 +171,7 @@
 | `trace_cf_colo` | `TraceCFColo` | 追踪阶段地区码过滤；旧键 `httping_cf_colo` 兼容读取 |
 | `trace_cf_colo_mode` | `TraceCFColoMode` | 地区码过滤模式（`allow` / `deny`）；旧键 `httping_cf_colo_mode` 兼容读取 |
 | `thresholds.max_tcp_latency_ms` | `MaxDelayMS` | TCP 平均延迟上限 |
+| `thresholds.max_tcp_jitter_ms` | `TCPJitterThresholdMS` | TCP 单次抖动阈值，单位毫秒，默认 20；任一成功样本相对平均延迟的偏差超阈即淘汰该 IP，不用于汇总抖动统计 |
 | `min_delay_ms` | `MinDelayMS` | 平均延迟下限 |
 | `max_loss_rate` | `MaxLossRate` | 丢包率上限，默认 0.15，最大 1 |
 | `thresholds.min_download_mb_s` | `MinSpeedMB` | 下载速度下限（单位 MB/s；兼容旧键 `min_download_mbps`） |

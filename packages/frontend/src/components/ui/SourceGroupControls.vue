@@ -1,5 +1,6 @@
 <script setup vapor lang="ts">
 import type { ColoFilterMode, SourceIPMode } from "../../lib/bridge";
+import { isComposingInputEvent } from "../../lib/app/ime";
 import { L } from "../../lib/i18n";
 import type { SourceGroupIPMode } from "../../lib/sources/groups";
 import { appendRegionPresetCodes } from "../../lib/results/regionPresets";
@@ -22,6 +23,7 @@ function changeColoMode(mode: ColoFilterMode) {
   emit("colo-filter-mode-change", mode);
 }
 function changeColoFilter(event: Event) {
+  if (isComposingInputEvent(event)) return;
   emit("colo-filter-change", (event.target as HTMLInputElement).value);
 }
 function applyRegionPreset(codes: readonly string[]) {

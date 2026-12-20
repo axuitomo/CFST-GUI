@@ -113,6 +113,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.probeTraceCfColo = normalized.probe.trace_cf_colo || "";
   settings.probeTraceCfColoMode = normalized.probe.trace_cf_colo_mode || "allow";
   settings.probePingTimes = Math.max(MIN_PROBE_PING_TIMES, normalized.probe.ping_times);
+  settings.probeTcpJitterThresholdMs = Math.max(1, normalized.probe.thresholds.max_tcp_jitter_ms);
   settings.probePrintNum = normalized.probe.print_num;
   settings.probePortPolicy = normalized.probe.port_policy === "source_override_global" ? "source_override_global" : "fixed_global";
   settings.probeRetryBackoffMs = normalized.probe.retry_policy.backoff_ms;

@@ -1,5 +1,6 @@
 // 配置归一化的默认值与上下限常量。
 export const MIN_PROBE_PING_TIMES = 2;
+export const DEFAULT_TCP_JITTER_MS = 20;
 export const DEFAULT_MAX_LOSS_RATE = 0.15;
 export const MAX_LOSS_RATE = 1;
 export const DEFAULT_HTTPING_STATUS_CODE = 200;

@@ -21,6 +21,7 @@ type Config struct {
 	TCPPort                  int
 	PingTimes                int
 	SkipFirstLatencySample   bool
+	TCPJitterThreshold       time.Duration
 	TCPConnectTimeout        time.Duration
 	TestAll                  bool
 	IPFile                   string
@@ -80,6 +81,7 @@ func DefaultConfig() Config {
 		TCPPort:                defaultPort,
 		PingTimes:              defaultPingTimes,
 		SkipFirstLatencySample: true,
+		TCPJitterThreshold:     defaultTCPJitterThreshold,
 		TCPConnectTimeout:      defaultTCPConnectTimeout,
 		IPFile:                 defaultInputFile,
 		TraceStatusCode:        DefaultTraceStatusCode,
@@ -395,6 +397,9 @@ func normalizeConfig(config Config) Config {
 		config.PingTimes = MinPingTimes
 	} else if config.PingTimes > MaxPingTimes {
 		config.PingTimes = MaxPingTimes
+	}
+	if config.TCPJitterThreshold <= 0 {
+		config.TCPJitterThreshold = defaults.TCPJitterThreshold
 	}
 	if config.TCPConnectTimeout <= 0 {
 		config.TCPConnectTimeout = defaults.TCPConnectTimeout

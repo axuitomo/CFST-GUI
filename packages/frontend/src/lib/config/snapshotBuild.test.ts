@@ -45,6 +45,7 @@ describe("buildConfigSnapshot defaults", () => {
     expect(snap.probe.disable_download).toBe(false);
     expect(snap.probe.tcp_port).toBe(443);
     expect(snap.probe.ping_times).toBe(4);
+    expect(snap.probe.thresholds.max_tcp_jitter_ms).toBe(20);
     expect(snap.probe.source_pool_limit).toBe(65536);
     expect(snap.probe.user_agent.length).toBeGreaterThan(0);
     expect(snap.probe.skip_first_latency_sample).toBe(true);

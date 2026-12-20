@@ -119,6 +119,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		"test_all": false,
 		"thresholds": map[string]any{
 			"max_tcp_latency_ms": nil,
+			"max_tcp_jitter_ms":  20,
 			"min_download_mb_s":  0,
 		},
 		"timeouts": map[string]any{

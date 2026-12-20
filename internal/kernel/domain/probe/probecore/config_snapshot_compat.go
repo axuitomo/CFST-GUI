@@ -84,6 +84,7 @@ var configSnapshotFieldAliases = map[string][]string{
 	"max_attempts":                      {"maxAttempts"},
 	"max_loss_rate":                     {"maxLossRate"},
 	"max_tcp_latency_ms":                {"maxTcpLatencyMs"},
+	"max_tcp_jitter_ms":                 {"maxTcpJitterMs", "tcp_jitter_ms", "tcpJitterMs"},
 	"min_delay_ms":                      {"minDelayMs"},
 	"min_download_mb_s":                 {"minDownloadMBs", "minDownloadMbs", "min_download_mbps", "minDownloadMbps"},
 	"name":                              {"label"},
@@ -225,6 +226,7 @@ func applyConfigProbeCompat(snapshot map[string]any, probeSource map[string]any)
 	thresholds := configSnapshotMap(probe["thresholds"])
 	thresholdsSource := configSnapshotMap(firstExistingConfigSnapshotValue(probeSource, "thresholds"))
 	setConfigFieldFromLegacy(thresholds, "max_tcp_latency_ms", thresholdsSource, probeSource, "maxDelayMS", "maxDelayMs")
+	setConfigFieldFromLegacy(thresholds, "max_tcp_jitter_ms", thresholdsSource, probeSource, "tcpJitterThresholdMs", "tcpJitterThresholdMS", "max_tcp_jitter_ms", "maxTcpJitterMs", "tcp_jitter_ms", "tcpJitterMs")
 	setConfigFieldFromLegacy(thresholds, "min_download_mb_s", thresholdsSource, probeSource, "minSpeedMB", "minSpeedMb", "min_download_mbps", "minDownloadMbps")
 	probe["thresholds"] = thresholds
 

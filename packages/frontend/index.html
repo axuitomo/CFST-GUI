@@ -56,6 +56,8 @@
         --boot-border: oklab(0.9287613 -0.0031578 -0.0122172);
         --boot-hint: oklab(0.7106716 -0.0080257 -0.0341849);
         --cfst-boot-safe-top: max(env(safe-area-inset-top, 0px), var(--cfst-native-safe-top, 0px));
+        --cfst-boot-safe-left: max(env(safe-area-inset-left, 0px), var(--cfst-native-safe-left, 0px));
+        --cfst-boot-safe-right: max(env(safe-area-inset-right, 0px), var(--cfst-native-safe-right, 0px));
         --cfst-boot-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--cfst-native-safe-bottom, 0px));
         position: fixed;
         inset: 0;
@@ -120,7 +122,7 @@
         height: 3.5rem;
         align-items: center;
         gap: 0.5rem;
-        padding: 0 1rem;
+        padding: 0 max(1rem, var(--cfst-boot-safe-right)) 0 max(1rem, var(--cfst-boot-safe-left));
         border-bottom: 1px solid var(--boot-border);
         background: var(--boot-header);
         padding-top: var(--cfst-boot-safe-top);
@@ -135,7 +137,7 @@
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
-        padding: 1rem;
+        padding: 1rem max(1rem, var(--cfst-boot-safe-right)) 1rem max(1rem, var(--cfst-boot-safe-left));
       }
       #cfst-boot .boot-card {
         display: flex;
@@ -172,6 +174,8 @@
         border-top: 1px solid var(--boot-border);
         background: var(--boot-tabs);
         padding-bottom: var(--cfst-boot-safe-bottom);
+        padding-left: max(1rem, var(--cfst-boot-safe-left));
+        padding-right: max(1rem, var(--cfst-boot-safe-right));
         box-sizing: content-box;
       }
       @keyframes boot-pulse {
@@ -186,6 +190,9 @@
       @media (min-width: 1024px) {
         #cfst-boot .boot-rail {
           display: flex;
+          padding-top: calc(0.75rem + var(--cfst-boot-safe-top));
+          padding-bottom: calc(0.75rem + var(--cfst-boot-safe-bottom));
+          padding-left: max(0.625rem, var(--cfst-boot-safe-left));
         }
         #cfst-boot .boot-header img {
           display: none;
@@ -195,7 +202,7 @@
         }
         #cfst-boot .boot-content {
           gap: 1.25rem;
-          padding: 1.25rem;
+          padding: 1.25rem max(1.25rem, var(--cfst-boot-safe-right)) max(1.25rem, var(--cfst-boot-safe-bottom)) max(1.25rem, var(--cfst-boot-safe-left));
         }
         #cfst-boot .boot-grid {
           grid-template-columns: repeat(4, minmax(0, 1fr));

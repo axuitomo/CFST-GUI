@@ -2,9 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { appDialogState, resolveAppDialog, setAppDialogMounted } from "../../composables/useAppDialog";
 import { registerAndroidGlobalLayer } from "../../composables/useAndroidBackHandler";
+import { isImeComposing } from "../../lib/app/ime";
 
 const inputRef = ref<HTMLInputElement | null>(null);
 const confirmBtnRef = ref<HTMLButtonElement | null>(null);
+const composingInput = ref(false);
 let previousFocus: HTMLElement | null = null;
 let unregisterAndroidBack: (() => void) | null = null;
 
@@ -39,6 +41,7 @@ watch(
   () => appDialogState.open,
   async (open) => {
     syncDialogBackLayer(open);
+    composingInput.value = false;
     if (open) {
       previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       await nextTick();
@@ -58,7 +61,7 @@ watch(
 );
 
 function handleKeydown(event: KeyboardEvent) {
-  if (!appDialogState.open) {
+  if (!appDialogState.open || isImeComposing(event)) {
     return;
   }
   if (event.key === "Escape") {
@@ -69,6 +72,9 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 function handleSubmit() {
+  if (composingInput.value) {
+    return;
+  }
   resolveAppDialog(true);
 }
 
@@ -88,15 +94,15 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="appDialogState.open" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[1px]" role="presentation" @pointerdown.self="resolveAppDialog(false)">
-      <section class="ui-card shadow-panel w-full max-w-md rounded-2xl p-5" role="dialog" aria-modal="true" :aria-label="appDialogState.title">
+    <div v-if="appDialogState.open" class="safe-overlay-pad fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 backdrop-blur-[1px]" role="presentation" @pointerdown.self="resolveAppDialog(false)">
+      <section class="ui-card shadow-panel max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-5" role="dialog" aria-modal="true" :aria-label="appDialogState.title">
         <h2 class="text-base font-semibold text-slate-900">{{ appDialogState.title }}</h2>
         <p v-if="appDialogState.message" class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
           {{ appDialogState.message }}
         </p>
 
         <form v-if="appDialogState.kind === 'prompt'" class="mt-4" @submit.prevent="handleSubmit">
-          <input ref="inputRef" v-model="appDialogState.inputValue" :type="appDialogState.inputType" :placeholder="appDialogState.placeholder" class="ui-field h-11" autocomplete="off" />
+          <input ref="inputRef" v-model="appDialogState.inputValue" :type="appDialogState.inputType" :placeholder="appDialogState.placeholder" class="ui-field h-11" autocomplete="off" @compositionstart="composingInput = true" @compositionend="composingInput = false" />
           <div class="mt-5 flex justify-end gap-2">
             <button type="button" class="ui-button ui-button-ghost" @click="resolveAppDialog(false)">
               {{ appDialogState.cancelText }}
