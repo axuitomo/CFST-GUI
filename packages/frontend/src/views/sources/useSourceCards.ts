@@ -23,6 +23,14 @@ export function useSourceCards(
   editing: { touchedSourceIds: Ref<Set<string>>; pruneInlineSummaryCache: (knownIds: Set<string>) => void; markSourceTouched: (sourceId: string) => void },
   sectionRef: Ref<HTMLElement | null>,
 ) {
+  // 输入源页每次进入都自动收起上次打开的输入组管理与设置面板；清理旧版持久化状态。
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("cfst-source-group-expanded");
+    }
+  } catch {
+    // Ignore storage failures so source editing remains available.
+  }
   const sourceGroupExpanded = ref(false);
   const sourceProfilesExpanded = ref(false);
   const expandedSourceIds = ref(new Set<string>());

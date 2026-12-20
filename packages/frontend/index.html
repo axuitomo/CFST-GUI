@@ -22,7 +22,7 @@
             initialDark = cachedSurfaceTheme === "dark";
           } else {
             var now = new Date();
-            var mins = (((now.getUTCHours() * 60 + now.getUTCMinutes() + 480) % 1440) + 1440) % 1440;
+            var mins = now.getHours() * 60 + now.getMinutes();
             initialDark = mins >= 19 * 60 || mins < 7 * 60;
           }
         }

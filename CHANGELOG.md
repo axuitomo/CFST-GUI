@@ -20,6 +20,7 @@
 - **修复升级启动时旧配置与调度状态迁移竞态**：`internal/kernel/appcore/storage/storage_migration.go` 将 `config`、`draft`、`scheduler`、`source_profiles` 迁移移入 `RunStorageMigration` 同步段，确保桌面/WebUI 随后执行的 `ReloadSchedulerFromDisk` 读取到迁移结果；`storage_maintenance.go` 的存储健康结果增加 `migration_errors` 字段；删除无行为的 `task-data` 迁移、`DirTaskData`/`WarmTaskDataDir`/`TaskDataPath` 与 `storage_maintenance.go` 空循环，并移除未引用的 `scripts/checks/changed-check.sh`、`update-deps-report.sh`、`validate-results.sh`；`internal/adapters/host/host.go` 的 `GetHealth.ConfigPath` 改为实际 `StorageLayout().ConfigPath()`。
 - **定时调度与时间显示改用系统真实时区**：移除 `ui.utc_offset_minutes` 的前端设置字段、快照类型/构建/应用/归一化与后端 `CanaryOpsConfig` 解析、兼容别名和默认值；`internal/kernel/appcore/scheduler/scheduler.go` 直接按传入时间的位置（生产为系统本地时区）计算每日定时与 19:30–01:00 高峰窗口，`packages/frontend/src/lib/app/time.ts`、`useAppTrace.ts`、`useTheme.ts`、`SettingsCanaryOpsSection.vue` 改用浏览器/系统本地时区，`SettingsGeneralDomain.vue` 仅只读展示系统时区；旧配置中的 `utc_offset_minutes` 读入时被静默忽略；同步调整 `scheduler_test.go`、`useAppTrace.test.ts`、`useTheme.test.ts` 与 `settingsForm.test.ts`。
 - **修复首页/全屏白屏**：拆分 `App.vue` 时 `useAppRuntime` 漏调 `useAppPlatformServices`，导致 `desktopLayout`、视口/选择器与 Android 运行时服务未注入，`useAppLifecycle` 的立即监听在 `uninstallAndroidViewportTracking` 处抛错并中断挂载；现已补上平台服务初始化，并新增 `packages/frontend/src/App.browser.test.ts` 挂载冒烟测试防止回归。
+- **修复前端启动与输入源的细节回归**：`packages/frontend/index.html` 启动阶段主题兜底改用系统本地时钟，移除写死的 UTC+8 偏移；`packages/frontend/src/views/sources/useSourceCards.ts` 恢复进入输入源页时清理旧版 `cfst-source-group-expanded` 本地存储的行为。
 
 ### 重构
 
