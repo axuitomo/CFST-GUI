@@ -25,7 +25,7 @@
 | `mobile-config.json` | Android app 私有数据目录 | Android 当前配置快照，结构与桌面配置快照同构。 |
 | `config.json` | 固定应用数据目录 | 兼容旧桥接结构的配置文件。 |
 | `source-profiles.json` | 固定应用数据目录 | 输入组，包含 `active_profile_id` 和 `items[].sources`。 |
-| `cfip-log.txt` | 固定应用数据目录 | 开启 debug 后写入的调试日志。 |
+| `logs/cfip-log.txt` | 固定应用数据目录下的 `logs/` | 开启 debug 后写入的调试日志。 |
 | `exports/` | 导出目录或固定应用数据目录下的默认导出目录 | CSV、测速文件和调试日志导出结果。 |
 | `imports/` | 固定应用数据目录 | 建议存放导入文件。 |
 | `backups/` | 固定应用数据目录 | 本地配置备份归档目录。 |

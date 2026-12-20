@@ -24,7 +24,6 @@ const (
 	DefaultThemeMode                      = "auto_time"
 	DefaultThemeLightStart                = "07:00"
 	DefaultThemeDarkStart                 = "19:00"
-	DefaultUTCOffsetMinutes               = 8 * 60
 	DefaultSchedulerConfigSource          = "draft_preferred"
 	DefaultSchedulerSourceProfileAction   = "update_recent_run_source_profile"
 	DefaultConfigSnapshotSourceIPLimit    = 500
@@ -154,7 +153,6 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		ui["theme_dark_start"] = options.ThemeDarkStart
 		ui["theme_light_start"] = options.ThemeLightStart
 		ui["theme_mode"] = options.ThemeMode
-		ui["utc_offset_minutes"] = DefaultUTCOffsetMinutes
 	}
 	scheduler := map[string]any{
 		"auto_dns_push":      true,

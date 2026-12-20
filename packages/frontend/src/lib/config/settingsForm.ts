@@ -2,7 +2,6 @@
 // 与设置默认值的唯一来源。App.vue 与 SettingsView.vue 原本各持一份，现统一从这里导入。
 // 字段类型与 bridge/types 逐字一致；DNSProviderKind 只 re-export，不新造副本。
 import type { AppLanguage, ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DNSProviderKind, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, TelegramRecipientMode, TraceColoMode } from "../bridge";
-import { DEFAULT_UTC_OFFSET_MINUTES } from "../app/time";
 
 export type { DNSProviderKind } from "../bridge";
 
@@ -187,7 +186,6 @@ export interface SettingsForm {
   themeDarkStart: string;
   themeLightStart: string;
   themeMode: "light" | "dark" | "auto_system_time" | "auto_time";
-  utcOffsetMinutes: number;
   webdavEnabled: boolean;
   webdavLastBackupAt: string;
   webdavLastRestoreAt: string;
@@ -389,7 +387,6 @@ export function createDefaultSettingsForm(): SettingsForm {
     themeDarkStart: "19:00",
     themeLightStart: "07:00",
     themeMode: "auto_time",
-    utcOffsetMinutes: DEFAULT_UTC_OFFSET_MINUTES,
     webdavEnabled: false,
     webdavLastBackupAt: "",
     webdavLastRestoreAt: "",

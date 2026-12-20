@@ -23,6 +23,7 @@ func TestRunStorageMigrationMovesLogsAndCopiesLegacyFiles(t *testing.T) {
 	mustWrite(layout.LegacyPath(contracts.FileErrorLog), "error\n")
 	mustWrite(layout.LegacyPath(contracts.FileBootstrap), `{"storage_dir":"legacy-root","schema_version":"cfst-gui-storage-v1"}`)
 	mustWrite(layout.LegacyPath(contracts.FileConfig), "config\n")
+	mustWrite(layout.LegacyPath(contracts.FileScheduler), "scheduler\n")
 	if err := os.MkdirAll(layout.LegacyPath(contracts.DirExports), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func TestRunStorageMigrationMovesLogsAndCopiesLegacyFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if state.MigrationSteps["logs_migrated"] != true || state.MigrationSteps["error_logs_migrated"] != true {
+	if state.MigrationSteps["logs_migrated"] != true || state.MigrationSteps["error_logs_migrated"] != true || state.MigrationSteps["config_migrated"] != true || state.MigrationSteps["scheduler_migrated"] != true {
 		t.Fatalf("startup migration steps = %#v", state.MigrationSteps)
 	}
 	if _, err := os.Stat(layout.LegacyPath(contracts.FileDebugLog)); !os.IsNotExist(err) {
@@ -41,6 +42,16 @@ func TestRunStorageMigrationMovesLogsAndCopiesLegacyFiles(t *testing.T) {
 	}
 	if body, err := os.ReadFile(layout.DebugLogPath()); err != nil || string(body) != "debug\n" {
 		t.Fatalf("migrated debug log = %q, err=%v", body, err)
+	}
+	// Config and scheduler must already be visible before RunStorageMigration returns.
+	if body, err := os.ReadFile(layout.ConfigPath()); err != nil || string(body) != "config\n" {
+		t.Fatalf("synchronous config migration = %q, err=%v", body, err)
+	}
+	if body, err := os.ReadFile(layout.SchedulerPath()); err != nil || string(body) != "scheduler\n" {
+		t.Fatalf("synchronous scheduler migration = %q, err=%v", body, err)
+	}
+	if _, err := os.Stat(layout.LegacyPath(contracts.FileConfig)); err != nil {
+		t.Fatalf("legacy config should remain during rollback window: %v", err)
 	}
 	deadline := time.Now().Add(time.Second)
 	var bootstrap []byte

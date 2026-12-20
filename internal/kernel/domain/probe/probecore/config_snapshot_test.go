@@ -64,9 +64,6 @@ func TestDefaultConfigSnapshotPlatformOptions(t *testing.T) {
 	if got := desktopUI["theme_mode"]; got != DefaultThemeMode {
 		t.Fatalf("desktop theme_mode = %#v, want %q", got, DefaultThemeMode)
 	}
-	if got := desktopUI["utc_offset_minutes"]; got != DefaultUTCOffsetMinutes {
-		t.Fatalf("desktop utc_offset_minutes = %#v, want %d", got, DefaultUTCOffsetMinutes)
-	}
 
 	mobile := DefaultConfigSnapshot(ConfigSnapshotOptions{})
 	mobileProbe := testConfigMap(t, mobile["probe"])
@@ -83,9 +80,6 @@ func TestDefaultConfigSnapshotPlatformOptions(t *testing.T) {
 	}
 	if _, ok := mobileUI["theme_mode"]; ok {
 		t.Fatalf("mobile default unexpectedly contains theme_mode")
-	}
-	if _, ok := mobileUI["utc_offset_minutes"]; ok {
-		t.Fatalf("mobile default unexpectedly contains utc_offset_minutes")
 	}
 }
 func TestMCISConfigSnapshotRoundTrip(t *testing.T) {

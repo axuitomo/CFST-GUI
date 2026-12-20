@@ -2,7 +2,7 @@
 // 只负责写入侧，不参与视图渲染；字段与截断阈值、去重键、时间格式均与迁移前逐字一致。
 import { ref, type Ref } from "vue";
 
-import { formatUTCOffsetLabel, formatTimestampWithUTCOffset } from "../lib/app/time";
+import { formatLocalTimeZoneLabel, formatTimestampLocal } from "../lib/app/time";
 import { L } from "../lib/i18n";
 import { shouldRefreshProgress } from "../lib/probe/mobileProgressRefresh";
 import type { ProcessTraceEntry } from "../lib/app/types";
@@ -21,7 +21,6 @@ export interface AppTraceStatus {
 }
 
 export interface AppTraceDeps {
-  settings: { utcOffsetMinutes: number };
   configPath: Ref<string>;
   /** 延迟求值：status 由 useProbeTask 持有，构造期还不能直接解引用。 */
   status: () => AppTraceStatus;
@@ -179,12 +178,12 @@ export function useAppTrace(deps: AppTraceDeps) {
     return parts.join(L("，", ", "));
   }
 
-  function formatAppTimestamp(value: string, options?: Parameters<typeof formatTimestampWithUTCOffset>[2]) {
-    return formatTimestampWithUTCOffset(value, deps.settings.utcOffsetMinutes, options);
+  function formatAppTimestamp(value: string, options?: Parameters<typeof formatTimestampLocal>[1]) {
+    return formatTimestampLocal(value, options);
   }
 
-  function utcOffsetLabel() {
-    return formatUTCOffsetLabel(deps.settings.utcOffsetMinutes);
+  function timeZoneLabel() {
+    return formatLocalTimeZoneLabel();
   }
 
   // Android / iOS 上进度事件很密，按阶段/进度节流，避免 WebView 每帧重排；桌面/WebUI 不节流。
@@ -215,6 +214,6 @@ export function useAppTrace(deps: AppTraceDeps) {
     shouldRefreshProgressUI,
     summarizeFailureSummary,
     updateDownloadSpeedTrace,
-    utcOffsetLabel,
+    timeZoneLabel,
   };
 }

@@ -1,6 +1,7 @@
 package appcore
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sync"
@@ -50,9 +51,6 @@ func (s *Service) runStorageCleanup(policy CleanupPolicy) CleanupResult {
 		result.DeletedTasks += deleted
 		if err != nil {
 			result.Errors = append(result.Errors, err.Error())
-		}
-		for _, entry := range []string{layout.TaskDataPath(".keep")} {
-			_ = entry
 		}
 	}
 	if policy.DiagnosticRetentionDays > 0 {
@@ -104,10 +102,27 @@ func (s *Service) storageHealth(payload map[string]any) map[string]any {
 		total += used
 	}
 	result := map[string]any{"root": layout.Root, "total_used_bytes": total, "estimated_reclaimable_bytes": int64(0), "cached": false, "cached_at": s.now().Format(time.RFC3339), "tiers": tiers}
+	if errors := s.storageMigrationErrors(layout); len(errors) > 0 {
+		result["migration_errors"] = errors
+	}
 	state.mu.Lock()
 	state.health, state.healthAt = result, s.now()
 	state.mu.Unlock()
 	return result
+}
+
+func (s *Service) storageMigrationErrors(layout contracts.StorageLayout) map[string]string {
+	raw, err := os.ReadFile(layout.LegacyPath(contracts.FileBootstrap))
+	if err != nil {
+		return nil
+	}
+	var state struct {
+		MigrationErrors map[string]string `json:"migration_errors"`
+	}
+	if json.Unmarshal(raw, &state) != nil {
+		return nil
+	}
+	return state.MigrationErrors
 }
 
 func (s *Service) storageCleanupStatus() CleanupResult {

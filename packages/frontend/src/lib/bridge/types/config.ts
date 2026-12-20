@@ -233,7 +233,6 @@ export interface ConfigSnapshot {
     theme_dark_start: string;
     theme_light_start: string;
     theme_mode: ThemeMode;
-    utc_offset_minutes: number;
   };
 }
 

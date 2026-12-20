@@ -19,7 +19,6 @@ import {
   type SettingsForm,
 } from "./settingsForm";
 import { boundedCount, clampedNumber, minimumCount, nonNegativeCount, nonNegativeNumber, normalizeDownloadHTTPProtocol, optionalNumberForPayload, positiveCount, schedulerDailyTimesFromText } from "../app/valueCoerce";
-import { normalizeUTCOffsetMinutes } from "../app/time";
 
 export function parseWebhookHeaders(value: string) {
   try {
@@ -227,7 +226,6 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       theme_dark_start: input.settings.themeDarkStart.trim() || "19:00",
       theme_light_start: input.settings.themeLightStart.trim() || "07:00",
       theme_mode: input.settings.themeMode,
-      utc_offset_minutes: normalizeUTCOffsetMinutes(input.settings.utcOffsetMinutes),
     },
     maintenance: {
       completed_task_retention_days: nonNegativeCount(input.settings.maintenanceCompletedTaskRetentionDays, 7),

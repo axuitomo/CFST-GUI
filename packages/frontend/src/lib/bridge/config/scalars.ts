@@ -1,7 +1,7 @@
 // 标量字段（枚举、时间、数值区间）的归一化工具。
-import { clampInteger, positiveInteger, toInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
+import { positiveInteger, toInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
 import type { AppLanguage, ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
-import { DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, DEFAULT_UTC_OFFSET_MINUTES, LEGACY_FILE_TEST_URLS } from "./defaults";
+import { DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, LEGACY_FILE_TEST_URLS } from "./defaults";
 
 export function downloadSpeedSampleIntervalMs(probe: Record<string, unknown>) {
   const msValue = probe.download_speed_sample_interval_ms ?? probe.downloadSpeedSampleIntervalMs;
@@ -63,10 +63,6 @@ export function normalizeLanguageMode(value: unknown): AppLanguage {
     return "en-US";
   }
   return "auto";
-}
-
-export function normalizeUTCOffsetMinutes(value: unknown) {
-  return clampInteger(value, DEFAULT_UTC_OFFSET_MINUTES, -12 * 60, 14 * 60);
 }
 
 export function normalizeSchedulerDailyTime(value: string) {

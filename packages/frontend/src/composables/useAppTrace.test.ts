@@ -5,7 +5,6 @@ import { useAppTrace, type AppTraceDeps } from "./useAppTrace";
 function makeDeps(overrides: Partial<AppTraceDeps> = {}): AppTraceDeps {
   const status = reactive({ title: "", detail: "", tone: "idle" as const });
   return {
-    settings: { utcOffsetMinutes: 480 },
     configPath: ref("C:/config/cfst.json"),
     status: () => status,
     isAndroidApp: () => false,
@@ -131,10 +130,12 @@ describe("useAppTrace", () => {
     expect(trace.summarizeFailureSummary({ duplicate_count: 3, invalid_count: 2 })).toBe("重复 3，非法 2");
   });
 
-  it("formats timestamps with the configured UTC offset", () => {
-    const trace = useAppTrace(makeDeps({ settings: { utcOffsetMinutes: 480 } }));
-    expect(trace.utcOffsetLabel()).toBe("UTC+08:00");
-    expect(trace.formatAppTimestamp("2026-01-01T00:00:00Z", { includeSeconds: false, includeOffset: true })).toBe("2026-01-01 08:00 UTC+08:00");
+  it("formats timestamps in the system time zone", () => {
+    const trace = useAppTrace(makeDeps());
+    const local = new Date(2026, 0, 1, 8, 5, 30);
+    expect(trace.timeZoneLabel()).toMatch(/^UTC[+-]\d{2}:\d{2}$/);
+    expect(trace.formatAppTimestamp(local.toISOString(), { includeOffset: true })).toBe(`2026-01-01 08:05:30 ${trace.timeZoneLabel()}`);
+    expect(trace.formatAppTimestamp(local.toISOString(), { includeSeconds: false })).toBe("2026-01-01 08:05");
     expect(trace.formatAppTimestamp("not-a-time", { fallback: "-" })).toBe("not-a-time");
   });
 

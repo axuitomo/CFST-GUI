@@ -16,10 +16,18 @@
 - **补齐 iOS / Android 安全区、异形屏与软键盘适配**：`packages/frontend/src/styles.css` 新增 `.safe-overlay-pad` 并统一弹窗/浮层/选择抽屉四边安全区与键盘避让，`index.html` 为启动骨架补充左右安全区，`AppDialog.vue`、`AboutLegalDialog.vue`、`DesktopShell.vue` 改用安全区约束；`apps/ios/App/App/CapacitorView.swift` 监听系统键盘通知并向 WebView 注入 `--cfst-native-keyboard-height` 与 `cfst-native-keyboard` 事件；`lib/app/androidViewport.ts` 新增 `computeVisibleViewportBounds`，`composables/useAndroidSelectPicker.ts` 与 `usePopoverLayer.ts` 以 `visualViewport`、`--cfst-keyboard-inset` 与原生安全区统一计算聚焦滚动可见区和浮层定位，新增 `androidViewport.test.ts`、`usePopoverLayer.test.ts` 与浏览器回归用例。
 - **修复 iOS 原生键盘聚焦滚动与浮层跟随**：`useAndroidSelectPicker.ts` 在聚焦回退定时器触发后仍保留仍聚焦的 `pendingFocusTarget`，使晚到的 iOS 键盘事件继续触发滚动补偿，并补充 `visualViewport` 的 `scroll` 监听与卸载清理；视口状态更新后派发 `cfst-viewport-state` 事件，`UiPopover.vue` 监听后重新定位，且锚点输入框/文本域/可编辑元素处于聚焦时只重排不因滚动关闭浮层。
 - **修复移动端输入法联想组合输入兼容**：新增 `packages/frontend/src/lib/app/ime.ts`（`isImeComposing`、`isComposingInputEvent`）及 `ime.test.ts`；`AppDialog.vue`、`AboutLegalDialog.vue`、`UiPopover.vue`、`DesktopSelectPopover.vue`、`SettingsView.vue`、`SettingsProbeDownloadURLs.vue`、`SettingsProbeStage2.vue`、`SettingsDnsProvidersSection.vue`、`SourceGroupControls.vue`、`SourcesView.vue`、`ResultsView.vue` 的 keydown/回车/输入处理统一跳过组合输入态，`AppDialog.vue` 阻止候选未确认时提交；`SettingsProbeStage2.vue` 在组合输入期间继续同步草稿但延后分隔符提交。
+- **修复 DNS 推送与 GitHub 客户端跨主机重定向泄露凭据**：`internal/kernel/infra/httpclient/redirect.go` 新增 `SameHostRedirect`，限制仅同主机重定向且最多 10 跳；DNSHE、阿里云 DNS、Cloudflare、DNSPod 与 GitHub 客户端在 `NewClientWithOptions` 中接入，避免 `X-API-Key`、`Authorization` 或查询串签名被转发到第三方主机；新增 `httpclient/redirect_test.go` 覆盖跨主机拦截与同主机放行。
+- **修复升级启动时旧配置与调度状态迁移竞态**：`internal/kernel/appcore/storage/storage_migration.go` 将 `config`、`draft`、`scheduler`、`source_profiles` 迁移移入 `RunStorageMigration` 同步段，确保桌面/WebUI 随后执行的 `ReloadSchedulerFromDisk` 读取到迁移结果；`storage_maintenance.go` 的存储健康结果增加 `migration_errors` 字段；删除无行为的 `task-data` 迁移、`DirTaskData`/`WarmTaskDataDir`/`TaskDataPath` 与 `storage_maintenance.go` 空循环，并移除未引用的 `scripts/checks/changed-check.sh`、`update-deps-report.sh`、`validate-results.sh`；`internal/adapters/host/host.go` 的 `GetHealth.ConfigPath` 改为实际 `StorageLayout().ConfigPath()`。
+- **定时调度与时间显示改用系统真实时区**：移除 `ui.utc_offset_minutes` 的前端设置字段、快照类型/构建/应用/归一化与后端 `CanaryOpsConfig` 解析、兼容别名和默认值；`internal/kernel/appcore/scheduler/scheduler.go` 直接按传入时间的位置（生产为系统本地时区）计算每日定时与 19:30–01:00 高峰窗口，`packages/frontend/src/lib/app/time.ts`、`useAppTrace.ts`、`useTheme.ts`、`SettingsCanaryOpsSection.vue` 改用浏览器/系统本地时区，`SettingsGeneralDomain.vue` 仅只读展示系统时区；旧配置中的 `utc_offset_minutes` 读入时被静默忽略；同步调整 `scheduler_test.go`、`useAppTrace.test.ts`、`useTheme.test.ts` 与 `settingsForm.test.ts`。
+
+### 重构
+
+- **拆分超过 400 行的生产源码**：将 32 个 Go 生产文件按职责拆为同包新文件（`internal/kernel/appcore/*`、`scheduler`、`contracts`、`domain/dns/*`、`probecore`、`task`、`mcis`、`sourceparse`、`infra/*`、`adapters/*`、`apps/installer`），并将 12 个前端生产文件拆为同目录 composable / 子组件 / 数据模块（`App.vue`、`SourcesView.vue`、`ResultsView.vue`、`DashboardView.vue`、`SettingsCanaryOpsSection.vue`、`SettingsDnsProvidersSection.vue`、`SettingsProbeDownloadURLs.vue`、`useSources.ts`、`useAndroidSelectPicker.ts`、`useSourceProfiles.ts`、`useConfigPersistence.ts`、`coloCountry.ts`），拆分后所有生产文件均不超过 400 行；补充 `useResultDisplay.test.ts` 覆盖历史刷新合并与国家筛选重置。
 
 ### 文档
 
 - 同步更新 `docs/guide/configuration.md`、`docs/reference/configuration-and-data.md` 与 `docs/dev/agent-log-observation.md`，补充 TCP 发包策略、`thresholds.max_tcp_jitter_ms` 字段说明与 `tcp_jitter_exceeded` 日志枚举。
+- 同步更新 `docs/guide/configuration.md`、`docs/reference/configuration-and-data.md`，将调试日志路径修正为数据目录下的 `logs/cfip-log.txt`；`docs/dev/refactor-plan.md` 标注 §0.1 测试基线为 2026-11-21 审计快照。
 
 ## [2.3.1] - 2026-12-19
 

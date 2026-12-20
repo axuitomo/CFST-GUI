@@ -13,11 +13,10 @@ func TestNewStorageLayoutUsesLayeredPaths(t *testing.T) {
 		"logs":     filepath.Join(root, "logs", "cfip-log.txt"),
 		"errors":   filepath.Join(root, "logs", "error-log.txt"),
 		"database": filepath.Join(root, "hot.db"),
-		"task":     filepath.Join(root, "task-data", "task-1.json"),
 	}
 	got := map[string]string{
 		"config": layout.ConfigPath(), "logs": layout.DebugLogPath(), "errors": layout.ErrorLogPath(),
-		"database": layout.HotDB(), "task": layout.TaskDataPath("task-1"),
+		"database": layout.HotDB(),
 	}
 	for name, want := range checks {
 		if got[name] != want {

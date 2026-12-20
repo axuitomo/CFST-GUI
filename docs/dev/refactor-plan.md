@@ -9,13 +9,13 @@
 | 检查项 | 耗时 | 说明 |
 | --- | ---: | --- |
 | `pnpm --dir frontend lint`（oxlint） | 0.1s | 已达标 |
-| `pnpm --dir frontend test`（vitest node，18 文件 87 用例） | 1.0s | 已达标 |
+| `pnpm --dir frontend test`（vitest node，审计时 18 文件 87 用例） | 1.0s | 已达标 |
 | `pnpm typecheck`（vue-tsc --noEmit） | 4.5s | 前端闭环的主要瓶颈 |
 | `go test -count=1 ./internal/appcore/` | 5.4s | 定时器/退避测试为主因（sleep 合计仅 80ms，见结论） |
 | `go test -count=1`（全部 Go 包） | 6.6s | task 4.3s / appcore 4.8s / doh 2.1s 占大头，其余包均 <0.5s |
 | `go build`（全部包） | 1.0s | 对纯测试包 `internal/contracttest` 报 exit=1，属工具特性，闭环改用 `go test` 编译即检 |
 
-> 审计复测（2026-11-21，同机 warm，-count=1）：lint 0.6s / vitest 2.8s（内部 1.68s，18 文件 87 用例）/ vue-tsc 7.7s / appcore 7.5s / go 全量 9.8s。上表为最佳 warm 值，机器负载下可上浮 ~40%；闭环验收以复测口径留余量。
+> 审计复测（2026-11-21，同机 warm，-count=1）：lint 0.6s / vitest 2.8s（内部 1.68s，18 文件 87 用例）/ vue-tsc 7.7s / appcore 7.5s / go 全量 9.8s。上表为 2026-11-21 审计快照；用例数随后续开发增长（当前真实数量以实际运行为准）。机器负载下可上浮 ~40%；闭环验收以复测口径留余量。
 
 结论：**秒级闭环可达，但提速关键不在 sleep**。全仓 `time.Sleep` 合计仅 ≈1.1s（appcore 三个文件合计 80ms）；真正大头是三个定时器/退避测试：`doh.TestLookupIPAddrHonorsTimeout` 2.0s（httptest handler 内 `time.After(2s)` 看门狗 + `server.Close` 等待未决请求）、`appcore.TestRunDNSSelfTestDNSHEComposesBareSubdomainTestName` 2.0s（500 响应触发生产重试退避）、`appcore.TestLoadSourceContentRetriesTransientServerErrorOnce` 1.0s（`DefaultProbeConfig` 1s 退避）。`-short` 必须覆盖这三处（见 §2.1），否则 ≤3s 不可达。前端 lint+单测已 ≤1.1s（pnpm 壳另加 ~0.5s/次，fast 脚本直调 node 二进制规避），vue-tsc 4.5s 通过增量编译实验压缩。现有 `scripts/checks/changed-check.sh` 已实现"按变更区域跑检查"，但只有 bash 版、且 Go 侧跑全量测试、无 `-short`，需要补 PowerShell 版并提速。
 

@@ -51,16 +51,27 @@ func RunStorageMigration(layout contracts.StorageLayout, now time.Time) (Migrati
 		return state, err
 	}
 
+	// Small legacy files are migrated before startup continues so the scheduler
+	// and config loaders never observe defaults while a copy is still pending.
 	for _, item := range []struct {
 		step, name, target string
+		move               bool
 	}{
-		{"logs_migrated", contracts.FileDebugLog, layout.DebugLogPath()},
-		{"error_logs_migrated", contracts.FileErrorLog, layout.ErrorLogPath()},
+		{"logs_migrated", contracts.FileDebugLog, layout.DebugLogPath(), true},
+		{"error_logs_migrated", contracts.FileErrorLog, layout.ErrorLogPath(), true},
+		{"config_migrated", contracts.FileConfig, layout.ConfigPath(), false},
+		{"draft_migrated", contracts.FileDesktopDraft, layout.DraftPath(), false},
+		{"scheduler_migrated", contracts.FileScheduler, layout.SchedulerPath(), false},
+		{"source_profiles_migrated", contracts.FileSourceProfiles, layout.SourceProfilesPath(), false},
 	} {
 		if state.MigrationSteps[item.step] {
 			continue
 		}
-		if err := migrateFile(layout.LegacyPath(item.name), item.target, true); err != nil {
+		if item.target == layout.LegacyPath(item.name) {
+			state.MigrationSteps[item.step] = true
+			continue
+		}
+		if err := migrateFile(layout.LegacyPath(item.name), item.target, item.move); err != nil {
 			state.MigrationErrors[item.step] = err.Error()
 			continue
 		}
@@ -91,30 +102,6 @@ func runBackgroundStorageMigration(layout contracts.StorageLayout, now time.Time
 	}
 	if state.MigrationErrors == nil {
 		state.MigrationErrors = map[string]string{}
-	}
-	for _, item := range []struct {
-		step, name, target string
-	}{
-		{"config_migrated", contracts.FileConfig, layout.ConfigPath()},
-		{"draft_migrated", contracts.FileDesktopDraft, layout.DraftPath()},
-		{"scheduler_migrated", contracts.FileScheduler, layout.SchedulerPath()},
-		{"source_profiles_migrated", contracts.FileSourceProfiles, layout.SourceProfilesPath()},
-	} {
-		if state.MigrationSteps[item.step] || item.target == layout.LegacyPath(item.name) {
-			state.MigrationSteps[item.step] = true
-			continue
-		}
-		if err := migrateFile(layout.LegacyPath(item.name), item.target, false); err != nil {
-			state.MigrationErrors[item.step] = err.Error()
-			continue
-		}
-		state.MigrationSteps[item.step] = true
-		delete(state.MigrationErrors, item.step)
-	}
-	if err := migrateDirectoryContents(layout.TasksRoot(), filepath.Join(layout.Root, contracts.DirTaskData)); err != nil {
-		state.MigrationErrors["tasks_migrated"] = err.Error()
-	} else {
-		state.MigrationSteps["tasks_migrated"] = true
 	}
 	if err := migrateDirectoryContents(layout.LegacyPath(contracts.DirExports), layout.ExportsRoot()); err != nil {
 		state.MigrationErrors["exports_migrated"] = err.Error()

@@ -46,7 +46,7 @@ const props = defineProps<{
   viewportRuntimeSupported: boolean;
   viewportSize: ViewportSize;
   viewportSwitching: boolean;
-  utcOffsetLabel: string;
+  timeZoneLabel: string;
   schedulerRunningLevel?: string | null;
 }>();
 
@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
       :sections="sections"
       :settings="settings"
       :update-state="updateState"
-      :utc-offset-label="utcOffsetLabel"
+      :time-zone-label="timeZoneLabel"
       :viewport-adaptive-active="viewportAdaptiveActive"
       :viewport-presets="viewportPresets"
       :viewport-runtime-supported="viewportRuntimeSupported"

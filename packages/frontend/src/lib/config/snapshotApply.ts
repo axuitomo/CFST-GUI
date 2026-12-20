@@ -5,7 +5,6 @@ import { normalizeConfigSnapshot, type ConfigSnapshot } from "../bridge";
 import type { SourceDraft } from "../sources/types";
 import type { SourceGroupIPMode } from "../sources/groups";
 import { DEFAULT_DOH_URL, DEFAULT_ECH_DOMAIN, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_MAX_LOSS_RATE, DEFAULT_PROBE_TRACE_THREADS, DEFAULT_PROBE_USER_AGENT, DEFAULT_SOURCE_POOL_LIMIT, MAX_PROBE_TRACE_THREADS, MAX_SOURCE_POOL_LIMIT, MIN_PROBE_PING_TIMES, type SettingsForm } from "./settingsForm";
-import { normalizeUTCOffsetMinutes } from "../app/time";
 import { asCount, asNullableNumber, asNumber, boundedCount, nonNegativeCount, positiveCount, schedulerDailyTimesFromText } from "../app/valueCoerce";
 
 function sameStringList(left: readonly string[], right: readonly string[]) {
@@ -209,7 +208,6 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.themeDarkStart = normalized.ui.theme_dark_start || "19:00";
   settings.themeLightStart = normalized.ui.theme_light_start || "07:00";
   settings.themeMode = normalized.ui.theme_mode || "auto_time";
-  settings.utcOffsetMinutes = normalizeUTCOffsetMinutes(normalized.ui.utc_offset_minutes);
   settings.webdavEnabled = normalized.backup.webdav.enabled;
   settings.webdavLastBackupAt = normalized.backup.webdav.last_backup_at;
   settings.webdavLastRestoreAt = normalized.backup.webdav.last_restore_at;

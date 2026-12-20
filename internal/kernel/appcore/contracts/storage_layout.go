@@ -19,8 +19,6 @@ const (
 	DirTasks           = "tasks"
 	DirLogs            = "logs"
 	DirConfig          = "config"
-	DirImports         = "imports"
-	DirTaskData        = "task-data"
 	DirExports         = "exports"
 	DirBackups         = "backups"
 	DirDiagnostics     = "diagnostics"
@@ -36,8 +34,6 @@ type StorageLayout struct {
 	HotDBPath          string
 	HotLogsDir         string
 	WarmConfigDir      string
-	WarmImportsDir     string
-	WarmTaskDataDir    string
 	ColdExportsDir     string
 	ColdBackupsDir     string
 	ColdDiagnosticsDir string
@@ -54,8 +50,6 @@ func NewStorageLayout(root string) StorageLayout {
 		HotDBPath:          filepath.Join(root, FileHotDB),
 		HotLogsDir:         filepath.Join(root, DirLogs),
 		WarmConfigDir:      filepath.Join(root, DirConfig),
-		WarmImportsDir:     filepath.Join(root, DirImports),
-		WarmTaskDataDir:    filepath.Join(root, DirTaskData),
 		ColdExportsDir:     filepath.Join(root, DirExports),
 		ColdBackupsDir:     filepath.Join(root, DirBackups),
 		ColdDiagnosticsDir: filepath.Join(root, DirDiagnostics),
@@ -148,14 +142,6 @@ func (layout StorageLayout) DebugLogPath() string {
 
 func (layout StorageLayout) ErrorLogPath() string {
 	return filepath.Join(layout.hotLogsDir(), FileErrorLog)
-}
-
-func (layout StorageLayout) TaskDataPath(taskID string) string {
-	dir := layout.WarmTaskDataDir
-	if dir == "" {
-		dir = filepath.Join(layout.Root, DirTaskData)
-	}
-	return filepath.Join(dir, taskID+".json")
 }
 
 // LegacyPath returns a pre-tiering path during migration.

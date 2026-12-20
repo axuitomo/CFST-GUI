@@ -41,7 +41,6 @@ import {
   normalizeTelegramRecipientMode,
   normalizeThemeMode,
   normalizeTraceColoMode,
-  normalizeUTCOffsetMinutes,
   toOptionalPositiveInteger,
 } from "./scalars";
 import { normalizeSourceConfig, normalizeSourceProfileStore } from "./sources";
@@ -359,7 +358,6 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       theme_dark_start: toStringValue(ui.theme_dark_start ?? ui.themeDarkStart) || "19:00",
       theme_light_start: toStringValue(ui.theme_light_start ?? ui.themeLightStart) || "07:00",
       theme_mode: normalizeThemeMode(ui.theme_mode ?? ui.themeMode),
-      utc_offset_minutes: normalizeUTCOffsetMinutes(ui.utc_offset_minutes ?? ui.utcOffsetMinutes),
     },
   };
 }

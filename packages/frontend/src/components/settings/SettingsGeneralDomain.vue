@@ -18,7 +18,7 @@ const props = defineProps<{
   sections: SettingsSectionController;
   settings: SettingsForm;
   updateState: SettingsUpdateState;
-  utcOffsetLabel: string;
+  timeZoneLabel: string;
   viewportAdaptiveActive: boolean;
   viewportPresets: ViewportPreset[];
   viewportRuntimeSupported: boolean;
@@ -88,7 +88,7 @@ const viewportSummaryLabel = computed(() => {
 const themeSummaryLabel = computed(() => {
   if (props.settings.themeMode === "light") return L("浅色", "Light");
   if (props.settings.themeMode === "dark") return L("深色", "Dark");
-  if (props.settings.themeMode === "auto_time") return L("时间自动 · {offset}", "Scheduled · {offset}", { offset: props.utcOffsetLabel });
+  if (props.settings.themeMode === "auto_time") return L("时间自动 · {offset}", "Scheduled · {offset}", { offset: props.timeZoneLabel });
   return L("系统自动", "System Auto");
 });
 
@@ -288,14 +288,13 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
               <span class="ui-label">{{ L("深色开始时间", "Dark Mode Start") }}</span>
               <input v-model="settings.themeDarkStart" type="time" class="ui-field" />
             </label>
-            <label class="block min-w-0">
-              <span class="mb-1 flex items-center justify-between gap-2">
-                <span class="ui-label mb-0">{{ L("UTC 偏移（分钟）", "UTC Offset (minutes)") }}</span>
-                <span class="font-mono text-xs font-semibold text-slate-600">{{ utcOffsetLabel }}</span>
-              </span>
-              <input v-model.number="settings.utcOffsetMinutes" min="-720" max="840" step="15" type="number" class="ui-field" />
-              <span class="mt-1.5 block text-xs text-slate-500">{{ L("默认 UTC+8 为 480，用于时间显示与定时切换。", "Default UTC+8 is 480; used for timestamps and scheduled switching.") }}</span>
-            </label>
+            <div class="block min-w-0">
+              <span class="ui-label">{{ L("系统时区", "System time zone") }}</span>
+              <div class="ui-field flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-semibold text-slate-600">{{ timeZoneLabel }}</span>
+                <span class="text-xs text-slate-500">{{ L("跟随操作系统", "Follows the OS") }}</span>
+              </div>
+            </div>
           </div>
         </div>
       </details>

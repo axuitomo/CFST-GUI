@@ -483,16 +483,16 @@ func TestCanaryPeakHoursDisableLevel3ReplenishmentAndScheduledMode(t *testing.T)
 	}
 
 	cfg := service.CanaryOpsConfig(snapshot)
-	if !scheduler.IsCanaryPeakHours(time.Date(2026, 12, 6, 19, 30, 0, 0, loc), cfg) {
+	if !scheduler.IsCanaryPeakHours(time.Date(2026, 12, 6, 19, 30, 0, 0, loc)) {
 		t.Fatal("expected 19:30 to be inside peak window")
 	}
-	if !scheduler.IsCanaryPeakHours(time.Date(2026, 12, 7, 0, 59, 0, 0, loc), cfg) {
+	if !scheduler.IsCanaryPeakHours(time.Date(2026, 12, 7, 0, 59, 0, 0, loc)) {
 		t.Fatal("expected 00:59 to be inside peak window")
 	}
-	if scheduler.IsCanaryPeakHours(time.Date(2026, 12, 6, 19, 29, 0, 0, loc), cfg) {
+	if scheduler.IsCanaryPeakHours(time.Date(2026, 12, 6, 19, 29, 0, 0, loc)) {
 		t.Fatal("expected 19:29 to be outside peak window")
 	}
-	if scheduler.IsCanaryPeakHours(time.Date(2026, 12, 7, 1, 0, 0, 0, loc), cfg) {
+	if scheduler.IsCanaryPeakHours(time.Date(2026, 12, 7, 1, 0, 0, 0, loc)) {
 		t.Fatal("expected 01:00 to be outside peak window")
 	}
 

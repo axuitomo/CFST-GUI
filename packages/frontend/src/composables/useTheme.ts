@@ -1,10 +1,10 @@
 // 主题解析与刷新（重构计划 §4.2）：从 App.vue 原样迁出。
-// 解析口径：light/dark 直用；auto_system_time 优先宿主原生系统主题与媒体查询；auto_time 按 UTC 偏移的本地时钟窗口。
+// 解析口径：light/dark 直用；auto_system_time 优先宿主原生系统主题与媒体查询；auto_time 按系统本地时钟窗口。
 // 60s 轮询兜底时钟跨窗；安装/拆卸保持 App 生命周期钩子内的原有语句顺序。
 import { getPlatformSystemDarkMode, subscribePlatformSystemTheme } from "../lib/bridge";
 import { applySurfaceTheme } from "../lib/app/surfaceTheme";
 import type { SettingsForm } from "../lib/config/settingsForm";
-import { currentMinutesInUTCOffset } from "../lib/app/time";
+import { currentLocalMinutes } from "../lib/app/time";
 import { parseClockMinutes } from "../lib/app/valueCoerce";
 
 const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
@@ -31,7 +31,7 @@ export function useTheme(settings: SettingsForm) {
   }
 
   function timeFallbackTheme() {
-    const current = currentMinutesInUTCOffset(settings.utcOffsetMinutes);
+    const current = currentLocalMinutes();
     const lightStart = parseClockMinutes(settings.themeLightStart, 7 * 60);
     const darkStart = parseClockMinutes(settings.themeDarkStart, 19 * 60);
     if (lightStart <= darkStart) {

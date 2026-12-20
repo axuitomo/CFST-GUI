@@ -1,16 +1,8 @@
 package githubcore
 
 import (
-	"bytes"
-	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
 	"net/http"
-	"net/url"
-	"path"
 	"strings"
 	"time"
 
@@ -194,9 +186,10 @@ func NewClientWithOptions(options ClientOptions) *Client {
 	if httpClient == nil {
 		// 仓库上传/检查不是测速阶段：固定直连，不跟随系统代理或环境代理变量。
 		httpClient = httpclient.NewClient(httpclient.Options{
-			DisableProxy: true,
-			Protocol:     httpclient.ProtocolTCP,
-			Timeout:      30 * time.Second,
+			DisableProxy:  true,
+			CheckRedirect: httpclient.SameHostRedirect,
+			Protocol:      httpclient.ProtocolTCP,
+			Timeout:       30 * time.Second,
 		})
 	}
 	return &Client{
@@ -204,214 +197,4 @@ func NewClientWithOptions(options ClientOptions) *Client {
 		httpClient: httpClient,
 		token:      options.Token,
 	}
-}
-
-func (c *Client) CheckRepository(ctx context.Context, cfg Config) error {
-	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo))
-	if err != nil {
-		return err
-	}
-	return c.do(ctx, http.MethodGet, endpoint.String(), nil, nil)
-}
-
-func (c *Client) CheckExportAccess(ctx context.Context, cfg Config) error {
-	if err := c.CheckRepository(ctx, cfg); err != nil {
-		return err
-	}
-	if err := c.CheckBranch(ctx, cfg); err != nil {
-		return err
-	}
-	return c.CheckContentsRead(ctx, cfg, RenderTemplate(cfg.PathTemplate, "test", time.Now()))
-}
-
-func (c *Client) CheckBranch(ctx context.Context, cfg Config) error {
-	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo) + "/branches/" + url.PathEscape(cfg.Branch))
-	if err != nil {
-		return err
-	}
-	return c.do(ctx, http.MethodGet, endpoint.String(), nil, nil)
-}
-
-func (c *Client) CheckContentsRead(ctx context.Context, cfg Config, targetPath string) error {
-	contentPath := path.Dir(strings.Trim(targetPath, "/"))
-	if contentPath == "." {
-		contentPath = ""
-	}
-	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo) + "/contents/" + EscapeContentPath(contentPath))
-	if err != nil {
-		return err
-	}
-	query := endpoint.Query()
-	if cfg.Branch != "" {
-		query.Set("ref", cfg.Branch)
-	}
-	endpoint.RawQuery = query.Encode()
-	err = c.do(ctx, http.MethodGet, endpoint.String(), nil, nil)
-	if errors.Is(err, ErrContentNotFound) {
-		return nil
-	}
-	return err
-}
-
-func (c *Client) GetContentSHA(ctx context.Context, cfg Config, targetPath string) (string, error) {
-	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo) + "/contents/" + EscapeContentPath(targetPath))
-	if err != nil {
-		return "", err
-	}
-	query := endpoint.Query()
-	if cfg.Branch != "" {
-		query.Set("ref", cfg.Branch)
-	}
-	endpoint.RawQuery = query.Encode()
-	var response ContentsResponse
-	err = c.do(ctx, http.MethodGet, endpoint.String(), nil, &response)
-	if err != nil {
-		if errors.Is(err, ErrContentNotFound) {
-			return "", nil
-		}
-		return "", err
-	}
-	return response.SHA, nil
-}
-
-func (c *Client) PutContent(ctx context.Context, cfg Config, targetPath string, message string, body []byte, sha string) (PutContentsResponse, error) {
-	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo) + "/contents/" + EscapeContentPath(targetPath))
-	if err != nil {
-		return PutContentsResponse{}, err
-	}
-	request := ContentsPutRequest{
-		Branch:  cfg.Branch,
-		Content: base64.StdEncoding.EncodeToString(body),
-		Message: message,
-		SHA:     sha,
-	}
-	var response PutContentsResponse
-	if err := c.do(ctx, http.MethodPut, endpoint.String(), request, &response); err != nil {
-		return PutContentsResponse{}, err
-	}
-	return response, nil
-}
-
-func ExportCSV(ctx context.Context, client *Client, cfg Config, taskID string, body []byte, rowCount int, now time.Time) (ExportResult, error) {
-	if rowCount <= 0 || len(body) == 0 {
-		return ExportResult{}, errors.New(i18n.Text("没有可导出的测速结果", "No speed test results to export"))
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-
-	if client == nil {
-		client = NewClient(cfg.Token)
-	}
-	targetPath := RenderTemplate(cfg.PathTemplate, taskID, now)
-	message := RenderTemplate(cfg.CommitMessageTemplate, taskID, now)
-	if message == "" {
-		message = RenderTemplate(DefaultCommitMessageTemplate, taskID, now)
-	}
-	sha, err := client.GetContentSHA(ctx, cfg, targetPath)
-	if err != nil {
-		return ExportResult{}, err
-	}
-	response, err := client.PutContent(ctx, cfg, targetPath, message, body, sha)
-	if err != nil {
-		return ExportResult{}, err
-	}
-	return ExportResult{
-		Branch:      cfg.Branch,
-		CommitSHA:   response.Commit.SHA,
-		ContentSHA:  response.Content.SHA,
-		ExportedAt:  now.Format(time.RFC3339),
-		HTMLURL:     response.Content.HTMLURL,
-		Owner:       cfg.Owner,
-		Path:        response.Content.Path,
-		Repo:        cfg.Repo,
-		WrittenRows: rowCount,
-	}, nil
-}
-
-func (c *Client) endpoint(rawPath string) (*url.URL, error) {
-	parsed, err := url.Parse(c.baseURL)
-	if err != nil {
-		return nil, err
-	}
-	parsed.Path = path.Join(parsed.Path, rawPath)
-	return parsed, nil
-}
-
-func (c *Client) do(ctx context.Context, method, endpoint string, body any, target any) error {
-	var reader io.Reader
-	if body != nil {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	res, err := c.httpClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	raw, err := io.ReadAll(res.Body)
-	if err != nil {
-		return err
-	}
-	if res.StatusCode == http.StatusNotFound && method == http.MethodGet && strings.Contains(endpoint, "/contents") {
-		return ErrContentNotFound
-	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return errors.New(i18n.Textf("GitHub API 返回状态 %s：%s", "GitHub API returned status %s: %s", res.Status, strings.TrimSpace(string(raw))))
-	}
-	if target == nil || len(raw) == 0 {
-		return nil
-	}
-	return json.Unmarshal(raw, target)
-}
-
-func normalizeConfigDefaults(defaults ConfigDefaults) ConfigDefaults {
-	defaults.Owner = strings.TrimSpace(defaults.Owner)
-	defaults.Repo = strings.TrimSpace(defaults.Repo)
-	if defaults.Owner == "" {
-		defaults.Owner = DefaultOwner
-	}
-	if defaults.Repo == "" {
-		defaults.Repo = DefaultRepo
-	}
-	return defaults
-}
-
-func NormalizeAPIBaseURL(raw string) (string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return "", nil
-	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil {
-		return "", fmt.Errorf("%s: %w", i18n.Text("GitHub API Base URL 格式无效", "Invalid GitHub API Base URL format"), err)
-	}
-	scheme := strings.ToLower(strings.TrimSpace(parsed.Scheme))
-	if scheme != "http" && scheme != "https" {
-		return "", errors.New(i18n.Text("GitHub API Base URL 必须使用 http:// 或 https://", "GitHub API Base URL must use http:// or https://"))
-	}
-	if strings.TrimSpace(parsed.Host) == "" {
-		return "", errors.New(i18n.Text("GitHub API Base URL 缺少主机名", "GitHub API Base URL is missing hostname"))
-	}
-	parsed.RawQuery = ""
-	parsed.Fragment = ""
-	return strings.TrimRight(parsed.String(), "/"), nil
-}
-
-func isMaskedSecret(value string) bool {
-	value = strings.TrimSpace(value)
-	return strings.Contains(value, "...") || strings.Contains(value, "***") || strings.Trim(value, "*") == ""
 }

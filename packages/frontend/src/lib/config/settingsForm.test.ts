@@ -173,7 +173,6 @@ describe("createDefaultSettingsForm", () => {
         "themeLightStart": "07:00",
         "themeMode": "auto_time",
         "uploadGitHubTopN": 20,
-        "utcOffsetMinutes": 480,
         "webdavEnabled": false,
         "webdavLastBackupAt": "",
         "webdavLastRestoreAt": "",

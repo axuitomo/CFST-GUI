@@ -160,7 +160,7 @@ func (h *Host) Shutdown() {
 
 func (h *Host) GetHealth() HealthResult {
 	return HealthResult{
-		ConfigPath:     ConfigFilePath(),
+		ConfigPath:     h.Core.StorageLayout().ConfigPath(),
 		Online:         true,
 		SchemaVersion:  appcore.CommandSchemaVersion,
 		Service:        "CFST Wails Bridge",
