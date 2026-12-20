@@ -1,4 +1,4 @@
-// 配置持久化编排（重构计划 §4.2）：保存/草稿/自动保存/签名基线。
+// 配置持久化编排：保存/草稿/自动保存/签名基线。
 // 从 App.vue 原样迁出；跨域回调与共享 ref 经 deps 注入。
 import { computed, ref, type Ref } from "vue";
 import { discardDraft, normalizeConfigSnapshot, saveConfig, saveDraft, type ConfigSnapshot, type TaskTone } from "../lib/bridge";

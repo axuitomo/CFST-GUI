@@ -1,4 +1,4 @@
-// useDnsProviders 行为锁定（重构计划 §4.2）：水合镜像、主平台派生、可用性过滤。
+// useDnsProviders 行为锁定：水合镜像、主平台派生、可用性过滤。
 import { describe, expect, it } from "vitest";
 import { reactive } from "vue";
 import { normalizeConfigSnapshot } from "../lib/bridge";

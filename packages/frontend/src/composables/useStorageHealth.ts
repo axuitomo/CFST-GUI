@@ -1,4 +1,4 @@
-// 存储健康域（重构计划 §4.2）：从 App.vue 原样迁出。
+// 存储健康域：从 App.vue 原样迁出。
 import { ref } from "vue";
 import { checkStorageHealth, openPath, type StorageStatus, type TaskTone } from "../lib/bridge";
 import { L } from "../lib/i18n";

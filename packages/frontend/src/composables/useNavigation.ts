@@ -1,4 +1,4 @@
-// 视图导航（重构计划 §4.2）：从 App.vue 原样迁出。
+// 视图导航：从 App.vue 原样迁出。
 // 离开 sources / settings 时先无阻塞切换视图再后台落盘，避免截图过渡与阻塞保存引发切页抖动闪烁。
 import type { Ref } from "vue";
 import type { ViewName } from "../lib/app/types";

@@ -1,4 +1,4 @@
-// App 级共享 UI 类型（重构计划 §4.1）：App.vue / 壳层 / 视图 / Toast 的唯一类型来源。
+// App 级共享 UI 类型：App.vue / 壳层 / 视图 / Toast 的唯一类型来源。
 // 原本 App.vue 与 DesktopShell / MobileShell / DashboardView / ToastStack / SettingsView
 // 各自持有副本，现统一从这里导入；字段契约与迁移前逐字一致。
 import type { TaskTone } from "../bridge";

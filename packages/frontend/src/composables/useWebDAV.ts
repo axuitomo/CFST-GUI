@@ -1,4 +1,4 @@
-// WebDAV 备份/还原域（重构计划 §4.2）：从 App.vue 原样迁出。
+// WebDAV 备份/还原域：从 App.vue 原样迁出。
 import { backupConfigToWebDAV, restoreConfigFromWebDAV, testWebDAV } from "../lib/bridge";
 import { L } from "../lib/i18n";
 import { requestConfirm } from "./useAppDialog";

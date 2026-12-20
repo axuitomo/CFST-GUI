@@ -1,4 +1,4 @@
-// 值归一化纯函数（重构计划 §4.2）：从 App.vue 原样迁出，零状态、零副作用。
+// 值归一化纯函数：从 App.vue 原样迁出，零状态、零副作用。
 // 配置快照构建 / 应用快照 / 事件处理共用这一套 coercion 口径，避免各写各的边界判定。
 import type { ConfigSnapshot } from "../bridge";
 import type { ResultCloudflareRecordType } from "./types";

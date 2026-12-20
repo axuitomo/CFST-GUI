@@ -1,4 +1,4 @@
-// 启动同步编排（重构计划 §4.2）：兜底计时、生命周期挂载与步骤串联；
+// 启动同步编排：兜底计时、生命周期挂载与步骤串联；
 // 配置读取、任务恢复与看板缓存分别见 lib/startup/*。
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { listenToProbeEvents, onBridgeRuntimeReady, rebindProbeEventListener, subscribeDroppedSources } from "../lib/bridge";

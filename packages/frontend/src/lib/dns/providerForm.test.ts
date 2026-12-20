@@ -1,4 +1,4 @@
-// dnsProviderForm 特征测试（重构计划 §4.2）：表单↔快照往返、脱敏、可用性门控。
+// dnsProviderForm 特征测试：表单↔快照往返、脱敏、可用性门控。
 import { describe, expect, it } from "vitest";
 import { createDnsProviderForm, dnsProviderDefaultTTL, dnsProviderFormComplete, dnsProviderFormFromSnapshot, dnsProviderPlatformLabel, dnsProviderSnapshotFromForm } from "./providerForm";
 

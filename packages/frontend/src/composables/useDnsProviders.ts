@@ -1,4 +1,4 @@
-// DNS 提供商设置绑定（重构计划 §4.2）：水合、主 Cloudflare 派生、可用性过滤。
+// DNS 提供商设置绑定：水合、主 Cloudflare 派生、可用性过滤。
 // 从 App.vue 原样迁出；纯表单转换复用 lib/dnsProviderForm。
 import { ref } from "vue";
 import type { ConfigSnapshot } from "../lib/bridge";

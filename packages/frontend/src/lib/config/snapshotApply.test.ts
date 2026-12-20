@@ -1,4 +1,4 @@
-// configSnapshotApply 特征测试（重构计划 §4.2：persist 链先锁输入→输出）。
+// configSnapshotApply 特征测试（persist 链先锁输入→输出）。
 import { describe, expect, it, vi } from "vitest";
 import { reactive, ref } from "vue";
 import { normalizeConfigSnapshot } from "../bridge";

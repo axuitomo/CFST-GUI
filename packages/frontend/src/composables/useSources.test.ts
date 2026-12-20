@@ -1,4 +1,4 @@
-// useSources 行为锁定（重构计划 §4.2）：草稿创建/分组覆盖/状态映射/预览/签名基线。
+// useSources 行为锁定：草稿创建/分组覆盖/状态映射/预览/签名基线。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSources, type SourcesDeps } from "./useSources";
 

@@ -1,4 +1,4 @@
-// useSourceAutoSave 行为锁定（重构计划 §4.2）：水合守卫、合并保存、跳过日志去重、离开前保存。
+// useSourceAutoSave 行为锁定：水合守卫、合并保存、跳过日志去重、离开前保存。
 import { describe, expect, it, vi } from "vitest";
 import { useSourceAutoSave, type SourceAutoSaveDeps } from "./useSourceAutoSave";
 

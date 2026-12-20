@@ -1,4 +1,4 @@
-// 下载测速展示状态（重构计划 §4.2）：从 App.vue 原样迁出。
+// 下载测速展示状态：从 App.vue 原样迁出。
 // 任务启动时用 captureDownloadSpeedTaskConfig 锁定展示口径，运行中改设置不影响当前任务。
 import { reactive, ref } from "vue";
 import type { ProbeStrategy } from "../lib/bridge";

@@ -1,4 +1,4 @@
-// 输入组档案域（重构计划 §4.2）：sourceProfiles 状态、档案 CRUD 与档案签名。
+// 输入组档案域：sourceProfiles 状态、档案 CRUD 与档案签名。
 // 从 App.vue 原样迁出；sources/分组 ref 与跨域回调经 deps 注入。
 import { requestConfirm, requestPrompt } from "./useAppDialog";
 import { L } from "../lib/i18n";

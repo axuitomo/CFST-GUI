@@ -1,4 +1,4 @@
-// 文件导出/导入域（重构计划 §4.2）：路径选择、日志/诊断包/配置压缩包导出与配置导入。
+// 文件导出/导入域：路径选择、日志/诊断包/配置压缩包导出与配置导入。
 // 从 App.vue 原样迁出；跨域回调经 deps 注入。
 import { ref, type Ref } from "vue";
 import { currentBridgeMode, exportConfigArchive, exportDebugLog, exportDiagnosticPackage, importConfigArchive, normalizeConfigSnapshot, openLogDirectory, openPath, selectPath, type PathSelectionPayload, type StorageStatus, type TaskTone } from "../lib/bridge";

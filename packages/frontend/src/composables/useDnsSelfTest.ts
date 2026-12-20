@@ -1,4 +1,4 @@
-// DNS 自检与 DoH 测试域（重构计划 §4.2）：从 App.vue 原样迁出。
+// DNS 自检与 DoH 测试域：从 App.vue 原样迁出。
 import { computed, ref, type Ref } from "vue";
 import { runDnsSelfTest, testDoH, type DnsSelfTestProviderOption, type DnsSelfTestResult, type TaskTone } from "../lib/bridge";
 import { dnsProviderPlatformLabel } from "../lib/dns/providerForm";

@@ -1,4 +1,4 @@
-// 结果导出域类型契约（重构计划 §4.2 二次拆解）。
+// 结果导出域类型契约。
 import type { Ref } from "vue";
 import type { ProbeResult, TaskTone } from "../../bridge";
 import type { DnsProviderForm, SettingsForm } from "../../config/settingsForm";

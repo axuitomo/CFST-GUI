@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 秒级报错闭环（fast.ps1 的 bash 孪生版，计划 docs/dev/refactor-plan.md §2.3）。
+# 秒级报错闭环（fast.ps1 的 bash 孪生版）。
 # 前端三件套直调 node 二进制并行执行；Go 侧 -short。全量门禁仍用 check.sh / CI。
 
 # shellcheck source=scripts/lib/common.sh
@@ -265,7 +265,7 @@ else
 fi
 
 if ((run_gate)); then
-  # ---- no-string-code 守卫（refactor-plan §3.6，词法级全仓扫描） ----
+  # ---- no-string-code 守卫（词法级全仓扫描） ----
   guard_start=$(date +%s%N)
   guard_code=0
   (cd "$ROOT_DIR" && node scripts/checks/no-string-code.mjs) || guard_code=$?

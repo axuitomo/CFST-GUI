@@ -1,4 +1,4 @@
-// useSourceProfiles 行为锁定（重构计划 §4.2）：档案应用/签名/更新期变更保护/切换守卫。
+// useSourceProfiles 行为锁定：档案应用/签名/更新期变更保护/切换守卫。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { useSourceProfiles, type SourceProfilesDeps } from "./useSourceProfiles";

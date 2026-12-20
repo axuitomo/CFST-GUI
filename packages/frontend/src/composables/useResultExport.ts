@@ -1,4 +1,4 @@
-// 结果导出域编排（重构计划 §4.2）：状态与返回值在这里装配，CSV/GitHub/DNS 推送实现见 lib/resultExport/*。
+// 结果导出域编排：状态与返回值在这里装配，CSV/GitHub/DNS 推送实现见 lib/resultExport/*。
 import { computed, ref } from "vue";
 import { openPath, testTelegramNotification } from "../lib/bridge";
 import { dnsProviderPlatformLabel } from "../lib/dns/providerForm";

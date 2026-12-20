@@ -1,4 +1,4 @@
-// Toast 队列（重构计划 §4.2）：从 App.vue 原样迁出，3200ms 自动消失，id 单调递增。
+// Toast 队列：从 App.vue 原样迁出，3200ms 自动消失，id 单调递增。
 import { ref } from "vue";
 import type { ToastAction, ToastEntry, ToastTone } from "../lib/app/types";
 

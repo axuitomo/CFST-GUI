@@ -1,4 +1,4 @@
-// 输入源页自动保存编排（重构计划 §4.2）：合并保存、离开前保存、跳过日志去重。
+// 输入源页自动保存编排：合并保存、离开前保存、跳过日志去重。
 // 从 App.vue 原样迁出；persistConfig 与签名/基线经 deps 注入。
 import type { ToastTone } from "../lib/app/types";
 import { L } from "../lib/i18n";

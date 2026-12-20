@@ -1,4 +1,4 @@
-// DNS 提供商表单 ↔ 快照纯转换（重构计划 §4.2/§4.3）：从 App.vue 原样迁出。
+// DNS 提供商表单 ↔ 快照纯转换：从 App.vue 原样迁出。
 // 无状态依赖；SettingsView 的 DnsProviderCard 后续复用同一单点。
 import { isMaskedTokenValue, type DNSProviderSnapshot } from "../bridge";
 import { dnsProviderDefaultTTL, dnsProviderPlatformLabel, dnsProviderSpec } from "./providerRegistry";

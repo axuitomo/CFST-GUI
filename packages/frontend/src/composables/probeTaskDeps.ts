@@ -1,4 +1,4 @@
-// 探测任务域的类型契约（重构计划 §4.2 二次拆解）。
+// 探测任务域的类型契约。
 import type { Ref } from "vue";
 import type { SourceConfig, TaskSnapshot, TaskTone } from "../lib/bridge";
 import type { ProcessTraceEntry, ToastTone, ViewName } from "../lib/app/types";

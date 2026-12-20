@@ -1,4 +1,4 @@
-// useConfigPersistence 特征测试（重构计划 §4.2）：
+// useConfigPersistence 特征测试：
 // skipIfUnchanged、脱敏 Token 阻断、成功/失败路径、草稿调度与恢复。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive, ref } from "vue";

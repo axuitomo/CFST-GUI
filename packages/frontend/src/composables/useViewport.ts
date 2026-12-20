@@ -1,4 +1,4 @@
-// 视口尺寸与验收预设（重构计划 §4.2）：从 App.vue 原样迁出。
+// 视口尺寸与验收预设：从 App.vue 原样迁出。
 // 桌面端通过窗口适配器读取原生窗口尺寸并支持固定验收预设；浏览器 / WebUI 回退 innerWidth/innerHeight。
 import { reactive, ref } from "vue";
 import type { ToastTone, ViewportPreset, ViewportSize } from "../lib/app/types";

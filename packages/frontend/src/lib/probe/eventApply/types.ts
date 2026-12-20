@@ -1,4 +1,4 @@
-// 探测事件应用域的类型契约（重构计划 §4.2 二次拆解）：deps 与上下文共享，避免各阶段文件重复声明。
+// 探测事件应用域的类型契约：deps 与上下文共享，避免各阶段文件重复声明。
 import type { Ref } from "vue";
 import type { deriveTaskStateFromProbeEvent, ProbeEventEnvelope, ProbeResult, TaskSnapshot, TaskTone } from "../../bridge";
 import type { DownloadSpeedRow } from "../../results/downloadSpeedRows";

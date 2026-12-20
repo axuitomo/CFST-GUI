@@ -1,4 +1,4 @@
-// 配置快照构建（重构计划 §4.2）：buildConfigSnapshot / stableSnapshotValue /
+// 配置快照构建：buildConfigSnapshot / stableSnapshotValue /
 // snapshotSignature / schedulerIntervalMinutesForSnapshot 从 App.vue 原样迁出。
 // 纯函数化：settings、DNS 提供商快照、源 IP 模式与源载荷由调用方注入；
 // App 保留同名薄包装，25 处调用点零改动。

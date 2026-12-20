@@ -1,4 +1,4 @@
-// 主题解析与刷新（重构计划 §4.2）：从 App.vue 原样迁出。
+// 主题解析与刷新：从 App.vue 原样迁出。
 // 解析口径：light/dark 直用；auto_system_time 优先宿主原生系统主题与媒体查询；auto_time 按系统本地时钟窗口。
 // 60s 轮询兜底时钟跨窗；安装/拆卸保持 App 生命周期钩子内的原有语句顺序。
 import { getPlatformSystemDarkMode, subscribePlatformSystemTheme } from "../lib/bridge";

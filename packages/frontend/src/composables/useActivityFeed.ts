@@ -1,4 +1,4 @@
-// 活动 feed（重构计划 §4.2）：从 App.vue 原样迁出；合并与上限逻辑见 lib/activityFeed。
+// 活动 feed：从 App.vue 原样迁出；合并与上限逻辑见 lib/activityFeed。
 import { ref } from "vue";
 import { appendActivity, type ActivityEntry } from "../lib/results/activityFeed";
 

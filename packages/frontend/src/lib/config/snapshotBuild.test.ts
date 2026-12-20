@@ -1,4 +1,4 @@
-// configSnapshotBuild 特征测试（重构计划 §4.2：先锁输入→输出再动刀）。
+// configSnapshotBuild 特征测试（先锁输入→输出再动刀）。
 // 锁定默认值映射、github 启用门控、masked token 拒绝、webhook 拆分、
 // scheduler interval 的 draft 回退、签名键序无关性。
 import { describe, expect, it } from "vitest";

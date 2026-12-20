@@ -1,4 +1,4 @@
-// 应用信息与在线更新域（重构计划 §4.2）：从 App.vue 原样迁出。
+// 应用信息与在线更新域：从 App.vue 原样迁出。
 import { computed, reactive, ref, watch } from "vue";
 import { checkForUpdates, downloadAndInstallUpdate, getAppInfo, openReleasePage, type AppInfo, type UpdateInfo } from "../lib/bridge";
 import { currentLocale, L } from "../lib/i18n";

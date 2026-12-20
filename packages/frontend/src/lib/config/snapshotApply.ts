@@ -1,4 +1,4 @@
-// 配置快照水合（重构计划 §4.2）：applyConfigSnapshot 从 App.vue 原样迁出。
+// 配置快照水合：applyConfigSnapshot 从 App.vue 原样迁出。
 // 纯函数化：settings/源 ref/DNS 水合回调/任务态与下载速度捕获经 deps 注入。
 import type { Ref } from "vue";
 import { normalizeConfigSnapshot, type ConfigSnapshot } from "../bridge";

@@ -1,4 +1,4 @@
-// 结果工作区域（重构计划 §4.2）：从 App.vue 原样迁出。
+// 结果工作区域：从 App.vue 原样迁出。
 import { computed, ref, type Ref } from "vue";
 import { listTaskResults, mergeResultHistoryBatch, type ProbeResult, type ProbeResultIPFilter, type ProbeResultOrder, type ProbeResultSortBy, type TaskSnapshot } from "../lib/bridge";
 import { L } from "../lib/i18n";

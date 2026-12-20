@@ -1,4 +1,4 @@
-// useAndroidRuntime 行为锁定（重构计划 §4.2）：
+// useAndroidRuntime 行为锁定：
 // 平台守卫、刷新成功/失败、设置返回去重、各操作的 toast 文案。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAndroidRuntime, type AndroidRuntimeDeps } from "./useAndroidRuntime";

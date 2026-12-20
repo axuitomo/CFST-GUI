@@ -1,4 +1,4 @@
-// DNS 记录读取域（重构计划 §4.2）：读取状态/子域名/记录列表/目标标签解析。
+// DNS 记录读取域：读取状态/子域名/记录列表/目标标签解析。
 // 从 App.vue 原样迁出；跨域回调经 deps 注入。
 import { computed, ref, watch } from "vue";
 import { listDnsRecords, listDnsSubdomains, normalizeDnsRecords, type DnsRecordSnapshot, type DNSSubdomainSnapshot, type DnsReadProviderOption, type TaskTone } from "../lib/bridge";

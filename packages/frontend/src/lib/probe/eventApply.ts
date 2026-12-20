@@ -1,4 +1,4 @@
-// 探测事件应用域入口（重构计划 §4.2）：只做序号判定、上下文装配与按事件分发；
+// 探测事件应用域入口：只做序号判定、上下文装配与按事件分发；
 // 各阶段状态映射在 probeEventApply/ 子模块，deps 契约见 ./types。
 import { deriveTaskStateFromProbeEvent, type ProbeEventEnvelope } from "../bridge";
 import { classifyProbeEventSequence } from "./eventSequence";

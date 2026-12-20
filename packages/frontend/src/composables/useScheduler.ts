@@ -1,4 +1,4 @@
-// 桌面定时任务域（重构计划 §4.2）：从 App.vue 原样迁出。
+// 桌面定时任务域：从 App.vue 原样迁出。
 import { ref } from "vue";
 import { loadSchedulerStatus, runScheduler, type SchedulerStatus } from "../lib/bridge";
 import { schedulerDailyTimesFromText } from "../lib/app/valueCoerce";

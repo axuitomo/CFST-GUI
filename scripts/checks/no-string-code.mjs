@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// No-string-code guard (docs/dev/refactor-plan.md §3.6).
+// No-string-code guard.
 //
 // 「字符串里的代码」防回流：HTML/CSS/JS/配置文件必须是真实文件或模板+工具组装，
 // 不得以字符串拼装。正则/词法级不变量扫描（不是 AST 工具/代码生成器），仿照
@@ -18,7 +18,7 @@
 //      .conf/.nsi/.yml/.yaml/.toml/.ini/.properties/.service 等）；usage 帮助
 //      heredoc（cat <<EOF 输出到 stdout）放行。
 //
-// 豁免登记（refactor-plan §3.6）：
+// 豁免登记：
 //   - scripts/build/version-bump.sh 的 notes heredoc 写发布 notes（.md，非配置）。
 //   - Kotlin/mobileapi 当前 0 命中，暂不纳入守卫（边界写明，回流时再扩）。
 //
@@ -273,7 +273,7 @@ const HEREDOC_THEN_REDIRECT = /(?:cat|tee)\s+<<-?\s*(['"]?)([A-Za-z_]\w*)\1\s*>>
 const EXEMPTIONS = [
   {
     file: "scripts/build/version-bump.sh",
-    reason: "发布 notes heredoc 写 docs/release-notes/*.md（非配置文件），refactor-plan §3.6 登记放行。",
+    reason: "发布 notes heredoc 写 docs/release-notes/*.md（非配置文件），登记放行。",
     match: (hit) => /notes/.test(hit.target),
   },
 ];
@@ -308,7 +308,7 @@ if (errors.length > 0) {
   errors.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file.localeCompare(b.file)));
   console.error(`No-string-code check failed: ${errors.length} violation(s).\n`);
   for (const e of errors) console.error(`  ${e.file}:${e.line}: ${e.message}`);
-  console.error("\nSee docs/dev/refactor-plan.md §3.6（字符串代码歼灭与防回流守卫）.");
+  console.error("\n请将模板、配置和代码落到真实文件或通过模板+工具组装；规则见 scripts/checks/no-string-code.mjs 顶部说明。");
   process.exit(1);
 }
 console.log(`No-string-code check passed: ${frontendFiles} frontend file(s), ${goFiles} Go file(s), ${shFiles} build script(s) clean.`);

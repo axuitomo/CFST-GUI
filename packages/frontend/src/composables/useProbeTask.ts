@@ -1,4 +1,4 @@
-// 探测任务域编排（重构计划 §4.2）：状态与派生能力在这里装配；
+// 探测任务域编排：状态与派生能力在这里装配；
 // 启动动作见 probeTaskLaunch，暂停/终止/继续见 probeTaskControl。
 import { computed, reactive, ref, watch } from "vue";
 import type { TaskSnapshot, TaskTone } from "../lib/bridge";

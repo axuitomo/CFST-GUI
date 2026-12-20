@@ -1,4 +1,4 @@
-// COLO 词典域（重构计划 §4.2）：从 App.vue 原样迁出。
+// COLO 词典域：从 App.vue 原样迁出。
 import { ref } from "vue";
 import { loadColoDictionaryStatus, processColoDictionary, updateColoDictionary, type ColoDictionaryStatus, type TaskTone } from "../lib/bridge";
 import type { ToastTone } from "../lib/app/types";
