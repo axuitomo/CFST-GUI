@@ -2,6 +2,30 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [2.3.3] - 2026-12-21
+
+本版聚焦配置包与存储体积管控、全端导入/导出上限、WebUI 响应压缩与慢请求诊断，以及启动/解析热路径瘦身，修复竞速下载排空缺陷与 WebUI 大文件下载中断风险。
+
+### 新增
+
+- **新增本地配置备份保留策略与「立即整理配置包数据」入口**：`internal/kernel/domain/probe/probecore/{config_snapshot,config_snapshot_compat}.go` 新增 `maintenance.backup_retention_days`（默认 `30`）、`maintenance.backup_max_files`（默认 `5`）、`maintenance.backup_max_total_mb`（默认 `16`）及 camelCase 兼容别名与正整数归一化；`internal/kernel/appcore/{storage_maintenance,storage_maintenance_commands,runtime_service,archive_service,config_export_service}.go` 与 `internal/adapters/host/host.go` 在写入备份、启动准备、定期轻清理及 `storage.cleanup` 时自动裁剪旧备份（始终保留最新 1 份未过期备份与 `protectPath`），`runStorageCleanup` 触发 `RuntimeCleanupHook`、跳过空 `ColdDiagnosticsDir`、压紧可缩减的配置/输入组文件并清除过期草稿，`storageHealth` 新增 `backups` / `updates` 层级统计并跳过空路径层级；前端 `lib/bridge.ts`、`lib/client/api/config.ts`、`lib/bridge/config/{defaults,snapshot}.ts`、`lib/bridge/types/config.ts`、`lib/config/{settingsForm,snapshotApply,snapshotBuild}.ts`、`composables/useStorageHealth.ts`、`App.vue`、`views/SettingsView.vue`、`components/settings/SettingsStorageDomain.vue` 接入配置项与一键整理按钮（联动清理过期本地缓存键 `cfst.settings.expandedSections.v1`/`cfst-source-group-expanded`、异常看板缓存和损坏旧历史键，汇总释放字节数并刷新健康检查）；补充 `config_snapshot_test.go`、`archive_service_test.go`、`storage_service_test.go`、`settingsForm.test.ts` 与 `useStorageHealth.test.ts` 用例。
+- **WebUI 命令接口接入 JSON gzip 压缩与慢请求诊断**：`internal/adapters/host/frontend_serve.go` 抽取 `serveWithGzip` 并新增 `WithJSONCompression`（仅压缩 200 `application/json` 响应并附加 `Vary: Accept-Encoding`）；`internal/adapters/webui/server.go` 为 `/api/command/` 接入 gzip 压缩，`webUIRequestLog` 记录耗时与响应字节数并在耗时 `>=200ms` 时输出慢请求日志；补充 `frontend_serve_test.go` 与 `server_test.go` 用例。
+
+### 修复
+
+- **全端统一配置导入/导出体积上限与请求体保护**：`internal/kernel/domain/archivecore/archive.go` 新增 `MaxInlineSourceBytes`（1 MiB）与 `MaxWebDAVErrorBodyBytes`（64 KiB），`ArchivePayloadBytes` 对纯 JSON `content` 改为 8 MiB 上限，`WebDAVRequest` 对成功 GET 强制校验 32 MiB 上限并将非 GET/错误响应体限制为 64 KiB；`internal/kernel/appcore/export/archive.go` 与 `config_export_service.go` 改用紧凑 JSON 序列化、校验 8 MiB JSON / 32 MiB ZIP 上限，`config.export` 指定 `target_path` 落盘时不再在响应体重复返回 `content`；`internal/adapters/desktop/app.go` 的 `SelectPath` 先 `os.Stat` 校验体积上限且不再整包读入内存；`internal/adapters/webui/server.go` 将命令请求体限制为 32 MiB（`archive.import` 为 52 MiB 以容纳 base64 编码），超限返回 HTTP `413`；Android `AndroidPathSelectionResults.kt`、`AndroidPrivateFiles.kt`、`AndroidUpdateDownloads.kt` 与 iOS `CfstPlugin.swift` 统一校验 JSON 8 MiB / 归档 32 MiB 并限制更新错误响应体为 64 KiB；前端 `lib/adapters/webui/files.ts` 在读取前校验 JSON 8 MiB / 归档 32 MiB / 浏览器内联输入源 1 MiB；补充 `archive_test.go`、`config_export_service_test.go`、`server_test.go`、`AndroidPrivateFilesTest.kt` 与新增 `files.test.ts` 用例。
+- **清理非 `inline` 输入源残留正文、截断超长状态文本并防止日志与缓存膨胀**：`internal/kernel/domain/probe/probecore/config_snapshot_compat.go`、`internal/kernel/appcore/sources/{profiles,sources}.go`、`internal/kernel/appcore/export/archive.go`、`config_export_service.go` 与前端 `lib/bridge/config/sources.ts`、`lib/config/snapshotBuild.ts`、`composables/useSources.ts`、`lib/sources/groups.ts` 在归一化、保存、预览、导出与归档时自动清空非 `inline` 输入源残留 `content`（不修改调用方原对象），并对失败/异常中断的 `status_text` 按最多 512 字符截断；`internal/kernel/appcore/diagnostic_service.go` 新增 `readFileTailLimited`（诊断日志尾读 2 MiB、`debug.export` 尾读 10 MiB）、改用紧凑 JSON 并按修改时间倒序仅读取打包最近终态任务快照；前端 `composables/useAppTrace.ts` 新增 `sanitizeLogPayload`（截断超 4096 字符字符串、限制递归深度 3 并省略 `content`/`content_base64`/`config_snapshot`/`source_profiles`/`results`/`rows`/`csv`）；`lib/results/dashboardCache.ts` 新增 64 KiB 上限与 `pruneDashboardCache()`（写入超限时丢弃 `taskSnapshot`）；`lib/results/history.ts` 新增 `pruneCorruptLegacyResultHistory()` 清理损坏或空数组的旧历史键；补充 `source_groups_test.go`、`sources_test.go`、`diagnostic_service_test.go`、`snapshotBuild.test.ts`、`useSources.test.ts`、`useAppTrace.test.ts`、`dashboardCache.test.ts` 与 `history.test.ts` 用例。
+- **清理全端过期更新与导出临时文件并修复竞速下载排空缺陷**：`internal/adapters/host/update_download.go` 新增 `cleanupStaleUpdateFiles`（托管 `updates/` 目录中临时分片/脚本超过 1 小时、更新包超过 24 小时自动删除），SHA256 校验或启动安装失败时删除残留文件，并将 `downloadFileWithProgress` 的候选排空逻辑改为 `drainLosers()` 按实际 `received` 计数完整回收所有候选临时文件；`update_install.go` 在 Linux/macOS 启动替换脚本失败时同步清理 `scriptPath` 与 `extractDir`；Android `CfstPlugin.kt` / `AndroidPrivateFiles.kt` 启动时调用 `cleanupExportCache` 清理过期缓存导出文件；iOS `CfstPlugin.swift` 启动时调用 `cleanupStaleExportTempFiles` 并对 `debug.export`/`diagnostics.export` 使用 `defer` 清理临时文件；`internal/kernel/appcore/archive_service.go` 导入归档成功后调用 `DiscardDraft()` 丢弃旧草稿；补充 `update_test.go`、`archive_service_test.go` 与 `AndroidPrivateFilesTest.kt` 用例。
+- **WebUI 大文件下载改用 Blob Object URL**：`packages/frontend/src/lib/adapters/webui/files.ts` 的 `downloadBase64File` 由 `data:` URI 改为经 `triggerBlobDownload` 使用 Blob Object URL 并延迟 1 秒释放，避免浏览器下载大文件失败或过早撤销 URL 中断下载；新增 `files.test.ts` 断言。
+
+### 优化
+
+- **减少 `config.load`、WebDAV 还原与输入源解析的重复读盘和序列化开销**：`internal/kernel/appcore/{config,draft,source_profiles_service,service}.go` 使 `config.load` 复用已加载快照与输入组、通过 `archiveStorageStateNoProbe()` 跳过写入探测，并在 `draft_status` 中仅对较新草稿回传 `config_snapshot`；`archive_service.go` 抽取 `importConfigArchiveBytes` 使 WebDAV 还原直传原始字节流避免额外 base64 编解码，移除 `export/archive.go` 中未使用的 `WriteLocalArchiveBackup`；`internal/kernel/appcore/sources/profiles.go` 的 `SourcesFromAny` 与 `internal/kernel/domain/probe/probecore/config_snapshot_values.go` 的 `configSnapshotSlice` 增加类型/map 快路径（含重复大小写键与类型不匹配安全回退）；补充 `service_test.go` 与 `sources_test.go` 用例。
+
+### 文档
+
+- 同步更新 `docs/reference/configuration-and-data.md` 与 `docs/guide/configuration.md`，补充配置导入/导出体积上限、非 `inline` 输入源残留清空、错误状态截断、诊断日志尾读、`maintenance.backup_retention_days` / `backup_max_files` / `backup_max_total_mb` 策略及「立即整理配置包数据」说明。
+
 ## [2.3.2] - 2026-12-20
 
 本版新增第一阶段 TCP 单次抖动阈值与发包策略明示，补齐 iOS / Android 安全区、异形屏及软键盘适配，修复移动端输入法联想组合输入与 iOS 键盘聚焦滚动/浮层定位问题。
