@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -43,16 +44,18 @@ func ApplySchedulerSourceProfileAction(store contracts.SourceProfileStore, sourc
 		return store, "unsupported", false
 	}
 	timestamp := now.Format(time.RFC3339)
-	coloFilter, coloFilterMode := SourceGroupColoFilterSettings(sources)
+	cleaned := CloneSources(sources)
+	clearInactiveSourceContents(cleaned)
+	coloFilter, coloFilterMode := SourceGroupColoFilterSettings(cleaned)
 	for index := range store.Items {
 		if store.Items[index].ID != RecentRunSourceProfileID {
 			continue
 		}
 		store.Items[index].Name = i18n.Text(RecentRunSourceProfileName, "Recent Run Sources")
-		store.Items[index].Sources = CloneSources(sources)
+		store.Items[index].Sources = cleaned
 		store.Items[index].ColoFilter = coloFilter
 		store.Items[index].ColoFilterMode = coloFilterMode
-		store.Items[index].IPMode = SourceGroupIPMode("", sources)
+		store.Items[index].IPMode = SourceGroupIPMode("", cleaned)
 		if strings.TrimSpace(store.Items[index].CreatedAt) == "" {
 			store.Items[index].CreatedAt = timestamp
 		}
@@ -63,10 +66,10 @@ func ApplySchedulerSourceProfileAction(store contracts.SourceProfileStore, sourc
 		CreatedAt:      timestamp,
 		ID:             RecentRunSourceProfileID,
 		Name:           i18n.Text(RecentRunSourceProfileName, "Recent Run Sources"),
-		IPMode:         SourceGroupIPMode("", sources),
+		IPMode:         SourceGroupIPMode("", cleaned),
 		ColoFilter:     coloFilter,
 		ColoFilterMode: coloFilterMode,
-		Sources:        CloneSources(sources),
+		Sources:        cleaned,
 		UpdatedAt:      timestamp,
 	})
 	return store, "created", true
@@ -96,6 +99,7 @@ func LoadSourceProfileStore(path string, schemaVersion string) (contracts.Source
 	dedupeSourceProfileIDs(&store)
 	NormalizeSourceProfileIPModes(&store)
 	NormalizeSourceProfileColoFilters(&store)
+	StripInactiveSourceContents(&store)
 	return store, nil
 }
 
@@ -112,6 +116,7 @@ func SaveSourceProfileStoreAt(path string, store contracts.SourceProfileStore, s
 	dedupeSourceProfileIDs(&store)
 	NormalizeSourceProfileIPModes(&store)
 	NormalizeSourceProfileColoFilters(&store)
+	StripInactiveSourceContents(&store)
 	raw, err := json.MarshalIndent(store, "", "  ")
 	if err != nil {
 		return err
@@ -324,6 +329,7 @@ func NormalizeSourceProfileStoreForSave(store contracts.SourceProfileStore, sche
 	}
 	NormalizeSourceProfileIPModes(&store)
 	NormalizeSourceProfileColoFilters(&store)
+	StripInactiveSourceContents(&store)
 	return store
 }
 
@@ -366,6 +372,16 @@ func SourcesFromAny(value any) []contracts.Source {
 	if value == nil {
 		return []contracts.Source{}
 	}
+	if typed, ok := value.([]contracts.Source); ok {
+		sources := CloneSources(typed)
+		for index := range sources {
+			sources[index].IPLimit = -1
+		}
+		return sources
+	}
+	if sources, ok := sourcesFromMaps(value); ok {
+		return sources
+	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return []contracts.Source{}
@@ -386,6 +402,197 @@ func SourcesFromAny(value any) []contracts.Source {
 	return sources
 }
 
+func sourcesFromMaps(value any) ([]contracts.Source, bool) {
+	switch items := value.(type) {
+	case []any:
+		sources := make([]contracts.Source, len(items))
+		for index, item := range items {
+			if item == nil {
+				sources[index].IPLimit = -1
+				continue
+			}
+			entry, ok := item.(map[string]any)
+			if !ok {
+				return nil, false
+			}
+			parsed, ok := sourceFromMap(entry)
+			if !ok {
+				return nil, false
+			}
+			sources[index] = parsed
+		}
+		return sources, true
+	case []map[string]any:
+		sources := make([]contracts.Source, len(items))
+		for index, entry := range items {
+			if entry == nil {
+				sources[index].IPLimit = -1
+				continue
+			}
+			parsed, ok := sourceFromMap(entry)
+			if !ok {
+				return nil, false
+			}
+			sources[index] = parsed
+		}
+		return sources, true
+	default:
+		return nil, false
+	}
+}
+
+func sourceFromMap(entry map[string]any) (contracts.Source, bool) {
+	source := contracts.Source{Enabled: true, IPLimit: -1}
+	var seen uint16
+	for rawKey, val := range entry {
+		var bit uint16
+		switch strings.ToLower(rawKey) {
+		case "colo_filter":
+			bit = 1 << 0
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.ColoFilter = text
+		case "colo_filter_mode":
+			bit = 1 << 1
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.ColoFilterMode = text
+		case "content":
+			bit = 1 << 2
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.Content = text
+		case "enabled":
+			bit = 1 << 3
+			if val != nil {
+				b, ok := val.(bool)
+				if !ok {
+					return contracts.Source{}, false
+				}
+				source.Enabled = b
+			}
+		case "id":
+			bit = 1 << 4
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.ID = text
+		case "ip_limit":
+			bit = 1 << 5
+			if _, ok := optionalSourceInt(val); !ok {
+				return contracts.Source{}, false
+			}
+		case "ip_mode":
+			bit = 1 << 6
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.IPMode = text
+		case "kind":
+			bit = 1 << 7
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.Kind = text
+		case "label":
+			bit = 1 << 8
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.Label = text
+		case "last_fetched_at":
+			bit = 1 << 9
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.LastFetchedAt = text
+		case "last_fetched_count":
+			bit = 1 << 10
+			count, ok := optionalSourceInt(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.LastFetchedCount = count
+		case "name":
+			bit = 1 << 11
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.Name = text
+		case "path":
+			bit = 1 << 12
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.Path = text
+		case "status_text":
+			bit = 1 << 13
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.StatusText = text
+		case "url":
+			bit = 1 << 14
+			text, ok := optionalSourceString(val)
+			if !ok {
+				return contracts.Source{}, false
+			}
+			source.URL = text
+		default:
+			continue
+		}
+		if seen&bit != 0 {
+			return contracts.Source{}, false
+		}
+		seen |= bit
+	}
+	return source, true
+}
+
+func optionalSourceString(val any) (string, bool) {
+	if val == nil {
+		return "", true
+	}
+	text, ok := val.(string)
+	return text, ok
+}
+
+func optionalSourceInt(val any) (int, bool) {
+	if val == nil {
+		return 0, true
+	}
+	switch n := val.(type) {
+	case int:
+		return n, true
+	case int64:
+		if n < math.MinInt32 || n > math.MaxInt32 {
+			return 0, false
+		}
+		return int(n), true
+	case float64:
+		if math.Trunc(n) != n || n < math.MinInt32 || n > math.MaxInt32 {
+			return 0, false
+		}
+		return int(n), true
+	default:
+		return 0, false
+	}
+}
+
 // applyMissingSourceEnabled 兼容没有写 enabled 字段的配置：缺省视为启用，
 // 否则带 name/id/ip_limit 的来源会被静默当成“已停用”。
 func applyMissingSourceEnabled(raw []byte, sources []contracts.Source) {
@@ -400,6 +607,23 @@ func applyMissingSourceEnabled(raw []byte, sources []contracts.Source) {
 		if enabled, present := items[index]["enabled"]; !present || enabled == nil {
 			sources[index].Enabled = true
 		}
+	}
+}
+
+func clearInactiveSourceContents(sources []contracts.Source) {
+	for index := range sources {
+		if SourceKind(sources[index]) != "inline" {
+			sources[index].Content = ""
+		}
+	}
+}
+
+func StripInactiveSourceContents(store *contracts.SourceProfileStore) {
+	if store == nil {
+		return
+	}
+	for index := range store.Items {
+		clearInactiveSourceContents(store.Items[index].Sources)
 	}
 }
 

@@ -28,6 +28,8 @@ const (
 	DefaultWebDAVTimeoutSeconds = 30
 	MaxConfigArchiveBytes       = 32 * 1024 * 1024
 	MaxConfigArchiveJSONBytes   = 8 * 1024 * 1024
+	MaxInlineSourceBytes        = 1 * 1024 * 1024
+	MaxWebDAVErrorBodyBytes     = 64 * 1024
 )
 
 type WebDAVConfig struct {
@@ -127,8 +129,8 @@ func ArchivePayloadBytes(payload map[string]any, options ...PayloadOptions) ([]b
 		return raw, DefaultConfigArchiveName, err
 	}
 	if content := configvalue.String(payload["content"], ""); strings.TrimSpace(content) != "" {
-		if len(content) > MaxConfigArchiveBytes {
-			return nil, "", fmt.Errorf("configuration archive exceeds %d bytes", MaxConfigArchiveBytes)
+		if len(content) > MaxConfigArchiveJSONBytes {
+			return nil, "", fmt.Errorf("configuration JSON exceeds %d bytes", MaxConfigArchiveJSONBytes)
 		}
 		return []byte(content), ConfigArchiveEntryName, nil
 	}
@@ -229,7 +231,17 @@ func WebDAVRequest(ctx context.Context, cfg WebDAVConfig, method, targetURL stri
 		return 0, nil, err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 32*1024*1024))
+	if method == http.MethodGet && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxConfigArchiveBytes+1))
+		if err != nil {
+			return resp.StatusCode, nil, err
+		}
+		if len(raw) > MaxConfigArchiveBytes {
+			return resp.StatusCode, nil, fmt.Errorf("configuration archive exceeds %d bytes", MaxConfigArchiveBytes)
+		}
+		return resp.StatusCode, raw, nil
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, MaxWebDAVErrorBodyBytes))
 	return resp.StatusCode, raw, nil
 }
 

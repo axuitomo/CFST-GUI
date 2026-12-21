@@ -120,6 +120,9 @@ func TestArchivePayloadBytesSupportsBase64ContentAndPath(t *testing.T) {
 	if _, _, err := ArchivePayloadBytes(map[string]any{"path": "content://config.zip"}); err == nil {
 		t.Fatal("ArchivePayloadBytes content URI returned nil error, want unsupported path error")
 	}
+	if _, _, err := ArchivePayloadBytes(map[string]any{"content": strings.Repeat("x", MaxConfigArchiveJSONBytes+1)}); err == nil {
+		t.Fatal("ArchivePayloadBytes oversized content returned nil error, want JSON size limit error")
+	}
 }
 
 func TestWebDAVConfigTargetURLRequestAndErrors(t *testing.T) {
@@ -238,5 +241,34 @@ func TestWebDAVRejectsDisallowedURLAndPathTraversal(t *testing.T) {
 	}
 	if _, err := WebDAVTargetURL(WebDAVConfig{ServerURL: "https://example.com/dav", RemotePath: "../escape.zip"}); err == nil {
 		t.Fatal("WebDAVTargetURL accepted .. traversal path")
+	}
+}
+
+func TestWebDAVRequestCapsErrorBodyAndRejectsOversizedGet(t *testing.T) {
+	errorServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write(bytes.Repeat([]byte("e"), MaxWebDAVErrorBodyBytes+1024))
+	}))
+	defer errorServer.Close()
+
+	status, body, err := WebDAVRequest(context.Background(), WebDAVConfig{TimeoutSeconds: 5}, http.MethodPut, errorServer.URL+"/config.zip", []byte("x"), "CFST-GUI/test")
+	if err != nil {
+		t.Fatalf("WebDAVRequest PUT returned error: %v", err)
+	}
+	if status != http.StatusInternalServerError || len(body) != MaxWebDAVErrorBodyBytes {
+		t.Fatalf("status=%d len(body)=%d, want 500 and %d", status, len(body), MaxWebDAVErrorBodyBytes)
+	}
+
+	oversizedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		chunk := bytes.Repeat([]byte("z"), 1024*1024)
+		for range 33 {
+			_, _ = w.Write(chunk)
+		}
+	}))
+	defer oversizedServer.Close()
+
+	if _, _, err := WebDAVRequest(context.Background(), WebDAVConfig{TimeoutSeconds: 10}, http.MethodGet, oversizedServer.URL+"/config.zip", nil, "CFST-GUI/test"); err == nil {
+		t.Fatal("WebDAVRequest GET accepted oversized archive")
 	}
 }

@@ -29,6 +29,9 @@ const (
 	DefaultConfigSnapshotSourceIPLimit    = 500
 	DefaultConfigSnapshotExportTargetFile = "result.csv"
 	DefaultCompletedTaskRetentionDays     = 7
+	DefaultBackupRetentionDays            = 30
+	DefaultBackupMaxFiles                 = 5
+	DefaultBackupMaxTotalMB               = 16
 	DefaultCanaryLevel1FailThreshold      = 3
 	DefaultCanaryMinKeepIPs               = 1
 	DefaultCanaryCooldownMinutes          = 30
@@ -259,6 +262,9 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		},
 		"maintenance": map[string]any{
 			"completed_task_retention_days": DefaultCompletedTaskRetentionDays,
+			"backup_retention_days":         DefaultBackupRetentionDays,
+			"backup_max_files":              DefaultBackupMaxFiles,
+			"backup_max_total_mb":           DefaultBackupMaxTotalMB,
 		},
 		"notifications": map[string]any{
 			"telegram": map[string]any{

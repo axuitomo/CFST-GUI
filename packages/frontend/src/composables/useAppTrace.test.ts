@@ -174,4 +174,29 @@ describe("useAppTrace", () => {
     trace.clearProcessTrace();
     expect(trace.processTrace.value).toEqual([]);
   });
+
+  it("sanitizes bulky payloads and long strings in appendLog", () => {
+    const trace = useAppTrace(makeDeps());
+    trace.appendLog("bridge.import_config_archive", {
+      ok: true,
+      message: "x".repeat(5000),
+      data: {
+        path: "browser-upload:cfg.zip",
+        content: "1.1.1.1",
+        content_base64: "UEsDBAoAAAAA",
+        config_snapshot: { huge: true },
+        source_profiles: { items: [1, 2, 3] },
+        nested: { deep: { level3: { hidden: true } } },
+      },
+    });
+    const payload = trace.logs[0].payload as { message: string; data: Record<string, unknown> };
+    expect(payload.message.length).toBe(4099);
+    expect(payload.message.endsWith("...")).toBe(true);
+    expect(payload.data.path).toBe("browser-upload:cfg.zip");
+    expect(payload.data.content).toBe("[omitted:7]");
+    expect(payload.data.content_base64).toBe("[omitted:12]");
+    expect(payload.data.config_snapshot).toBe("[omitted]");
+    expect(payload.data.source_profiles).toBe("[omitted]");
+    expect((payload.data.nested as { deep: unknown }).deep).toBe("[object]");
+  });
 });

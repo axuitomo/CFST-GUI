@@ -258,3 +258,39 @@ func TestLoadSourceProfilesSeedsAndBackfillsDefaultV4AndV6Groups(t *testing.T) {
 		t.Fatalf("backfilled items order/names = %#v", backfilled.Items)
 	}
 }
+
+func TestInactiveSourceContentIsClearedAcrossSnapshotAndProfiles(t *testing.T) {
+	sanitized := probecore.SanitizeConfigSnapshot(map[string]any{
+		"sources": []map[string]any{
+			{"id": "u1", "kind": "url", "url": "https://example.com/a.txt", "content": "stale-url"},
+			{"id": "f1", "kind": "file", "path": "/tmp/a.txt", "content": "stale-file"},
+			{"id": "i1", "kind": "inline", "content": "1.1.1.1"},
+		},
+	}, probecore.ConfigSnapshotOptions{})
+	got := sources.SourcesFromAny(sanitized["sources"])
+	if got[0].Content != "" || got[1].Content != "" || got[2].Content != "1.1.1.1" {
+		t.Fatalf("sanitized source contents = %#v", got)
+	}
+
+	path := filepath.Join(t.TempDir(), "profiles.json")
+	store := contracts.SourceProfileStore{
+		ActiveProfileID: "p1",
+		Items: []contracts.SourceProfileItem{{
+			ID: "p1",
+			Sources: []contracts.Source{
+				{ID: "u1", Kind: "url", URL: "https://example.com/a.txt", Content: "stale-url"},
+				{ID: "i1", Kind: "inline", Content: "1.0.0.1"},
+			},
+		}},
+	}
+	if err := sources.SaveSourceProfileStore(path, store, sources.DefaultSourceProfilesSchemaVersion); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := sources.LoadSourceProfileStore(path, sources.DefaultSourceProfilesSchemaVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Items[0].Sources[0].Content != "" || loaded.Items[0].Sources[1].Content != "1.0.0.1" {
+		t.Fatalf("loaded profile contents = %#v", loaded.Items[0].Sources)
+	}
+}

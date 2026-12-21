@@ -12,7 +12,37 @@ import type { TaskTone } from "../lib/bridge";
 
 const MAX_LOG_ENTRIES = 160;
 const MAX_TRACE_ENTRIES = 80;
+const MAX_LOG_STRING_LENGTH = 4096;
+const MAX_LOG_SANITIZE_DEPTH = 3;
+const OMITTED_LOG_KEYS = new Set(["content", "content_base64", "contentBase64", "config_snapshot", "configSnapshot", "source_profiles", "sourceProfiles", "results", "rows", "csv"]);
 const DOWNLOAD_SPEED_TRACE_PREFIX = "download-speed:";
+
+function sanitizeLogPayload(value: unknown, depth = 0): unknown {
+  if (typeof value === "string") {
+    return value.length > MAX_LOG_STRING_LENGTH ? `${value.slice(0, MAX_LOG_STRING_LENGTH)}...` : value;
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return depth >= MAX_LOG_SANITIZE_DEPTH ? `[array:${value.length}]` : value.map((item) => sanitizeLogPayload(item, depth + 1));
+  }
+  if (Object.prototype.toString.call(value) !== "[object Object]") {
+    return value;
+  }
+  if (depth >= MAX_LOG_SANITIZE_DEPTH) {
+    return "[object]";
+  }
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (OMITTED_LOG_KEYS.has(key)) {
+      sanitized[key] = typeof entry === "string" ? `[omitted:${entry.length}]` : "[omitted]";
+      continue;
+    }
+    sanitized[key] = sanitizeLogPayload(entry, depth + 1);
+  }
+  return sanitized;
+}
 
 export interface AppTraceStatus {
   title: string;
@@ -37,7 +67,7 @@ export function useAppTrace(deps: AppTraceDeps) {
   let lastMobileProgressStage = "";
 
   function appendLog(event: string, payload: unknown) {
-    logs.push({ event, payload, ts: new Date().toISOString() });
+    logs.push({ event, payload: sanitizeLogPayload(payload), ts: new Date().toISOString() });
     if (logs.length > MAX_LOG_ENTRIES) {
       logs.splice(0, logs.length - MAX_LOG_ENTRIES);
     }

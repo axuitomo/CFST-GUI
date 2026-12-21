@@ -43,6 +43,8 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     private static let iosAssetName = "cfst-gui-ios-arm64.ipa"
     private static let exportBookmarkKey = "cfst.ios.export.bookmark"
     private static let exportFolderNameKey = "cfst.ios.export.folderName"
+    private static let maxConfigArchiveBytes = 32 * 1024 * 1024
+    private static let maxConfigJSONBytes = 8 * 1024 * 1024
     private static let languageLock = NSLock()
     private static var prefersEnglishStorage: Bool = {
         let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
@@ -79,6 +81,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     override public func load() {
         executor.async { [weak self] in
             guard let self else { return }
+            self.cleanupStaleExportTempFiles()
             do {
                 _ = try self.ensureServiceInitialized()
             } catch {
@@ -521,6 +524,45 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         documentsRootDirectory().appendingPathComponent("Exports", isDirectory: true)
     }
 
+    private func cleanupStaleExportTempFiles(maxAge: TimeInterval = 3600) {
+        let exportDir = exportsDirectory()
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: exportDir,
+            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return
+        }
+        let cutoff = Date().addingTimeInterval(-maxAge)
+        for url in entries {
+            let name = url.lastPathComponent
+            guard name.range(of: #"^\d+-"#, options: .regularExpression) != nil,
+                  let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey]),
+                  values.isRegularFile == true,
+                  let modified = values.contentModificationDate,
+                  modified < cutoff else {
+                continue
+            }
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func ensureFileWithinLimit(_ url: URL, limit: Int) throws {
+        let values = try url.resourceValues(forKeys: [.fileSizeKey])
+        if let size = values.fileSize, size > limit {
+            throw NSError(
+                domain: "CfstPlugin",
+                code: 21,
+                userInfo: [
+                    NSLocalizedDescriptionKey: Self.localizedText(
+                        "所选文件超过 \(limit / (1024 * 1024)) MiB 上限。",
+                        "Selected file exceeds the \(limit / (1024 * 1024)) MiB limit."
+                    ),
+                ]
+            )
+        }
+    }
+
     @discardableResult
     private func ensureServiceInitialized(forceInit: Bool = false) throws -> String {
         let runtimeDir = defaultRuntimeDirectory()
@@ -614,18 +656,32 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已选择导出目录。", "Export directory selected."), ok: true)
 
         case "config_archive_import":
+            let isJSON = displayName.lowercased().hasSuffix(".json") || url.pathExtension.lowercased() == "json"
+            let limit = isJSON ? Self.maxConfigJSONBytes : Self.maxConfigArchiveBytes
+            try ensureFileWithinLimit(url, limit: limit)
             let fileData = try Data(contentsOf: url)
+            if fileData.count > limit {
+                let message = isJSON
+                    ? Self.localizedText("配置文件超过 8 MiB 上限。", "Config JSON exceeds 8 MiB limit.")
+                    : Self.localizedText("配置压缩包超过 32 MiB 上限。", "Config archive exceeds 32 MiB limit.")
+                throw NSError(domain: "CfstPlugin", code: 21, userInfo: [NSLocalizedDescriptionKey: message])
+            }
             data["content_base64"] = fileData.base64EncodedString()
             data["path"] = displayName.isEmpty ? url.path : displayName
             return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已读取配置压缩包。", "Config archive loaded."), ok: true)
 
         case "config_import", "import_config":
+            try ensureFileWithinLimit(url, limit: Self.maxConfigJSONBytes)
             let content = try String(contentsOf: url, encoding: .utf8)
+            if content.utf8.count > Self.maxConfigJSONBytes {
+                throw NSError(domain: "CfstPlugin", code: 21, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("配置文件超过 8 MiB 上限。", "Config JSON exceeds 8 MiB limit.")])
+            }
             data["content"] = content
             data["path"] = displayName.isEmpty ? url.path : displayName
             return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已读取配置文件。", "Config file loaded."), ok: true)
 
         default:
+            try ensureFileWithinLimit(url, limit: Self.maxConfigArchiveBytes)
             let importsDir = defaultRuntimeDirectory().appendingPathComponent("imports", isDirectory: true)
             try FileManager.default.createDirectory(at: importsDir, withIntermediateDirectories: true)
             let safeName = displayName.isEmpty ? "source.txt" : displayName
@@ -653,14 +709,21 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         try? FileManager.default.createDirectory(at: exportDir, withIntermediateDirectories: true)
 
         var requestPayload = payload
+        var tempFileURL: URL?
         if command == "debug.export" || command == "diagnostics.export" {
             let tempFile = exportDir.appendingPathComponent("\(Int(Date().timeIntervalSince1970))-\(fallbackName)")
+            tempFileURL = tempFile
             if var obj = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] {
                 obj["temp_file_path"] = tempFile.path
                 if let encoded = try? JSONSerialization.data(withJSONObject: obj),
                    let str = String(data: encoded, encoding: .utf8) {
                     requestPayload = str
                 }
+            }
+        }
+        defer {
+            if let tempFileURL, FileManager.default.fileExists(atPath: tempFileURL.path) {
+                try? FileManager.default.removeItem(at: tempFileURL)
             }
         }
 

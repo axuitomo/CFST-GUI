@@ -66,6 +66,21 @@ func TestServiceConfigExportOwnsSerializationAndPublishing(t *testing.T) {
 	if raw, err := os.ReadFile(targetPath); err != nil || len(raw) == 0 {
 		t.Fatalf("published file bytes = %d, %v", len(raw), err)
 	}
+	if _, hasContent := mapValue(publishedResult.Data)["content"]; hasContent {
+		t.Fatalf("published export should omit content from response: %#v", publishedResult.Data)
+	}
+	rawPublished, err := os.ReadFile(targetPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rawPublished) > 0 && rawPublished[len(rawPublished)-1] == '\n' {
+		t.Fatalf("published export should be compact JSON, got trailing newline")
+	}
+	for _, b := range rawPublished {
+		if b == '\n' {
+			t.Fatalf("published export should be compact JSON without embedded newlines: %q", string(rawPublished))
+		}
+	}
 }
 
 func TestServiceConfigBackupUsesStorageLayoutAndClock(t *testing.T) {

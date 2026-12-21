@@ -437,6 +437,56 @@ func TestWebUICommandPathSandbox(t *testing.T) {
 	})
 }
 
+func TestWebUICommandGzipCompressionAndByteRecording(t *testing.T) {
+	setConfigHomeForTest(t, t.TempDir())
+	t.Setenv("CFST_GUI_PORTABLE_ROOT", "")
+	app := NewApp()
+	handler := host.WithJSONCompression(http.HandlerFunc(app.handleWebUICommand))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/command/config.load", strings.NewReader(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept-Encoding", "gzip")
+	rawRec := httptest.NewRecorder()
+	rec := &webUIStatusRecorder{ResponseWriter: rawRec, status: http.StatusOK}
+	handler.ServeHTTP(rec, req)
+
+	if rec.status != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.status)
+	}
+	if got := rawRec.Header().Get("Content-Encoding"); got != "gzip" {
+		t.Fatalf("Content-Encoding = %q, want gzip", got)
+	}
+	if rec.bytes != int64(rawRec.Body.Len()) || rec.bytes == 0 {
+		t.Fatalf("recorded bytes = %d, body len = %d", rec.bytes, rawRec.Body.Len())
+	}
+	reader, err := gzip.NewReader(rawRec.Body)
+	if err != nil {
+		t.Fatalf("gzip.NewReader: %v", err)
+	}
+	decoded, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatalf("gunzip: %v", err)
+	}
+	res := decodeWebUICommandForTest(t, string(decoded))
+	if !res.OK {
+		t.Fatalf("config.load result = %#v, want ok=true", res)
+	}
+}
+
+func TestWebUICommandRejectsOversizedBody(t *testing.T) {
+	setConfigHomeForTest(t, t.TempDir())
+	t.Setenv("CFST_GUI_PORTABLE_ROOT", "")
+	app := NewApp()
+	oversized := strings.Repeat("a", (32<<20)+1)
+	req := httptest.NewRequest(http.MethodPost, "/api/command/config.load", strings.NewReader(oversized))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	app.handleWebUICommand(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413 (body=%s)", rec.Code, rec.Body.String())
+	}
+}
+
 func jsonString(value string) string {
 	raw, _ := json.Marshal(value)
 	return string(raw)

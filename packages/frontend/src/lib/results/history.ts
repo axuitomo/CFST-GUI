@@ -113,6 +113,24 @@ export function clearLegacyResultHistory() {
   }
 }
 
+export function pruneCorruptLegacyResultHistory(): number {
+  const store = legacyStorage();
+  if (!store) {
+    return 0;
+  }
+  let raw: string | null = null;
+  try {
+    raw = store.getItem(RESULT_HISTORY_STORAGE_KEY);
+  } catch {
+    return 0;
+  }
+  if (raw === null || parseLegacyResultHistory(raw).length > 0) {
+    return 0;
+  }
+  clearLegacyResultHistory();
+  return raw.length;
+}
+
 /**
  * 一次性迁移:把旧版 localStorage 历史交给后端并删掉旧键。
  * 返回导入命令的结果;没有旧数据时返回 null。失败时保留旧键,下次启动重试,
@@ -121,6 +139,7 @@ export function clearLegacyResultHistory() {
 export async function migrateLegacyResultHistory(): Promise<CommandResult<ResultHistoryMergeResult> | null> {
   const records = readLegacyResultHistory();
   if (records.length === 0) {
+    pruneCorruptLegacyResultHistory();
     return null;
   }
   const result = await importResultHistory(records);

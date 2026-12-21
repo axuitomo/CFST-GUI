@@ -14,6 +14,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/adapters/desktop/wailsruntime"
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/archivecore"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
@@ -216,13 +217,27 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 		if strings.TrimSpace(selected) == "" {
 			return cancel(i18n.Text("已取消导入配置。", "Config import canceled."))
 		}
-		raw, err := os.ReadFile(selected)
+		info, err := os.Stat(selected)
 		if err != nil {
 			return appcore.NewCommandResult("CONFIG_IMPORT_READ_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		data["path"] = selected
 		if mode == "config_archive_import" {
+			if strings.EqualFold(filepath.Ext(selected), ".json") {
+				if info.Size() > archivecore.MaxConfigArchiveJSONBytes {
+					return appcore.NewCommandResult("CONFIG_IMPORT_READ_FAILED", nil, fmt.Sprintf("configuration JSON exceeds %d bytes", archivecore.MaxConfigArchiveJSONBytes), false, nil, nil)
+				}
+			} else if info.Size() > archivecore.MaxConfigArchiveBytes {
+				return appcore.NewCommandResult("CONFIG_IMPORT_READ_FAILED", nil, fmt.Sprintf("configuration archive exceeds %d bytes", archivecore.MaxConfigArchiveBytes), false, nil, nil)
+			}
 			return appcore.NewCommandResult("PATH_SELECTED", data, i18n.Text("已选择配置压缩包。", "Config archive selected."), true, nil, nil)
+		}
+		if info.Size() > archivecore.MaxConfigArchiveJSONBytes {
+			return appcore.NewCommandResult("CONFIG_IMPORT_READ_FAILED", nil, fmt.Sprintf("configuration JSON exceeds %d bytes", archivecore.MaxConfigArchiveJSONBytes), false, nil, nil)
+		}
+		raw, err := os.ReadFile(selected)
+		if err != nil {
+			return appcore.NewCommandResult("CONFIG_IMPORT_READ_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		data["content"] = string(raw)
 		return appcore.NewCommandResult("PATH_SELECTED", data, i18n.Text("已读取配置文件。", "Config file loaded."), true, nil, nil)

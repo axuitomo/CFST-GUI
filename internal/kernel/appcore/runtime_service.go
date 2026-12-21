@@ -80,6 +80,7 @@ func (s *Service) runLightRuntimeCleanup() {
 		s.taskStore.TrimTerminalCache()
 	}
 	s.CleanupExpiredTerminalTaskFiles(s.now())
+	_, _, _ = s.cleanupBackupFiles(s.now(), "")
 }
 
 func (s *Service) runtimeCleanupBusy() bool {

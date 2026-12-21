@@ -13,6 +13,7 @@ import { ACTIVITY_FEED_LIMIT, type ActivityEntry } from "./activityFeed";
  * 没有快照就不显示任务号，避免缓存里的任务号比快照活得更久。
  */
 export const DASHBOARD_CACHE_STORAGE_KEY = "cfst.dashboard.state.v1";
+export const MAX_DASHBOARD_CACHE_BYTES = 64 * 1024;
 
 const TASK_TONES: TaskTone[] = ["idle", "preparing", "running", "partial", "cooling", "warning", "completed", "no_results", "cancelled", "failed"];
 
@@ -107,11 +108,16 @@ export function readDashboardCache(): DashboardCache | null {
   if (!raw) {
     return null;
   }
+  if (raw.length > MAX_DASHBOARD_CACHE_BYTES) {
+    pruneDashboardCache();
+    return null;
+  }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
+    pruneDashboardCache();
     return null;
   }
   if (!isRecord(parsed) || !asText(parsed.updatedAt).trim()) {
@@ -134,9 +140,41 @@ export function readDashboardCache(): DashboardCache | null {
   };
 }
 
+export function pruneDashboardCache(): number {
+  try {
+    const raw = window.localStorage.getItem(DASHBOARD_CACHE_STORAGE_KEY);
+    if (raw === null) {
+      return 0;
+    }
+    let invalid = raw.length > MAX_DASHBOARD_CACHE_BYTES;
+    if (!invalid) {
+      try {
+        JSON.parse(raw);
+      } catch {
+        invalid = true;
+      }
+    }
+    if (!invalid) {
+      return 0;
+    }
+    window.localStorage.removeItem(DASHBOARD_CACHE_STORAGE_KEY);
+    return raw.length;
+  } catch {
+    return 0;
+  }
+}
+
 export function writeDashboardCache(cache: DashboardCache): void {
   try {
-    window.localStorage.setItem(DASHBOARD_CACHE_STORAGE_KEY, JSON.stringify(cache));
+    let serialized = JSON.stringify(cache);
+    if (serialized.length > MAX_DASHBOARD_CACHE_BYTES && cache.taskSnapshot !== null) {
+      serialized = JSON.stringify({ ...cache, taskSnapshot: null });
+    }
+    if (serialized.length > MAX_DASHBOARD_CACHE_BYTES) {
+      window.localStorage.removeItem(DASHBOARD_CACHE_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(DASHBOARD_CACHE_STORAGE_KEY, serialized);
   } catch {
     // 存储不可用或配额不足：只影响下次冷启动的首帧内容。
   }

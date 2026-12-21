@@ -37,6 +37,7 @@ object AndroidUpdateDownloads {
         )
     private const val updateMetadataTimeoutMs = 8000
     private const val maxMetadataBytes = 2 * 1024 * 1024
+    private const val maxErrorBodyBytes = 64 * 1024
     private const val updateDownloadTimeoutMs = 10 * 60 * 1000L
     private const val PROGRESS_EMIT_INTERVAL_MS = 100L
     private const val PERCENT_MAX = 100
@@ -677,7 +678,19 @@ object AndroidUpdateDownloads {
         }
         return use { input ->
             ByteArrayOutputStream().use { output ->
-                copy(input, output)
+                val buffer = ByteArray(BUFFER_SIZE_BYTES)
+                var total = 0
+                while (total < maxErrorBodyBytes) {
+                    throwIfInterrupted()
+                    val read = input.read(buffer, 0, minOf(buffer.size, maxErrorBodyBytes - total))
+                    if (read < 0) {
+                        break
+                    }
+                    if (read > 0) {
+                        output.write(buffer, 0, read)
+                        total += read
+                    }
+                }
                 output.toString(StandardCharsets.UTF_8.name())
             }
         }
@@ -719,20 +732,6 @@ object AndroidUpdateDownloads {
             error(
                 AndroidLocalization.text("下载 APK 超时。", "APK download timed out."),
             )
-        }
-    }
-
-    private fun copy(input: InputStream, output: OutputStream) {
-        val buffer = ByteArray(8192)
-        while (true) {
-            throwIfInterrupted()
-            val read = input.read(buffer)
-            if (read < 0) {
-                return
-            }
-            if (read > 0) {
-                output.write(buffer, 0, read)
-            }
         }
     }
 

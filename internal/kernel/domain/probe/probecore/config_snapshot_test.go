@@ -53,6 +53,15 @@ func TestDefaultConfigSnapshotPlatformOptions(t *testing.T) {
 	if got := desktopMaintenance["completed_task_retention_days"]; got != DefaultCompletedTaskRetentionDays {
 		t.Fatalf("desktop maintenance completed_task_retention_days = %#v, want %d", got, DefaultCompletedTaskRetentionDays)
 	}
+	if got := desktopMaintenance["backup_retention_days"]; got != DefaultBackupRetentionDays {
+		t.Fatalf("desktop maintenance backup_retention_days = %#v, want %d", got, DefaultBackupRetentionDays)
+	}
+	if got := desktopMaintenance["backup_max_files"]; got != DefaultBackupMaxFiles {
+		t.Fatalf("desktop maintenance backup_max_files = %#v, want %d", got, DefaultBackupMaxFiles)
+	}
+	if got := desktopMaintenance["backup_max_total_mb"]; got != DefaultBackupMaxTotalMB {
+		t.Fatalf("desktop maintenance backup_max_total_mb = %#v, want %d", got, DefaultBackupMaxTotalMB)
+	}
 	desktopScheduler := testConfigMap(t, desktop["scheduler"])
 	if got := desktopScheduler["config_source"]; got != DefaultSchedulerConfigSource {
 		t.Fatalf("desktop scheduler config_source = %#v, want %q", got, DefaultSchedulerConfigSource)
@@ -152,11 +161,17 @@ func TestSanitizeConfigSnapshotMaintenanceRetention(t *testing.T) {
 	snapshot := SanitizeConfigSnapshot(map[string]any{
 		"maintenance": map[string]any{
 			"completedTaskRetentionDays": 14,
+			"backupRetentionDays":        45,
+			"backupMaxFiles":             8,
+			"backupMaxTotalMB":           24,
 		},
 	}, ConfigSnapshotOptions{})
 	maintenance := testConfigMap(t, snapshot["maintenance"])
 	if got := maintenance["completed_task_retention_days"]; got != 14 {
 		t.Fatalf("completed_task_retention_days = %#v, want 14", got)
+	}
+	if got := maintenance["backup_retention_days"]; got != 45 || maintenance["backup_max_files"] != 8 || maintenance["backup_max_total_mb"] != 24 {
+		t.Fatalf("backup maintenance = %#v, want 45/8/24", maintenance)
 	}
 	disabled := SanitizeConfigSnapshot(map[string]any{
 		"maintenance": map[string]any{

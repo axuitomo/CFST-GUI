@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import com.getcapacitor.JSObject
+import java.util.Locale
 
 object AndroidPathSelectionResults {
     private const val TAG = "AndroidPathSelection"
@@ -57,7 +58,16 @@ object AndroidPathSelectionResults {
                 )
             }
             AndroidPathSelection.isConfigArchiveImportMode(normalizedMode) -> {
-                data.put("content_base64", AndroidPrivateFiles.readUriBase64(context, uri))
+                val maxBytes =
+                    if (displayName.lowercase(Locale.ROOT).endsWith(".json")) {
+                        AndroidPrivateFiles.MAX_CONFIG_JSON_BYTES
+                    } else {
+                        AndroidPrivateFiles.MAX_CONFIG_ARCHIVE_BYTES
+                    }
+                data.put(
+                    "content_base64",
+                    AndroidPrivateFiles.readUriBase64(context, uri, maxBytes),
+                )
                 data.put("path", displayName.ifEmpty { uri.toString() })
                 AndroidPluginCommands.command(
                     "PATH_SELECTED",

@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { checkStorageHealth, openPath } = vi.hoisted(() => ({ checkStorageHealth: vi.fn(), openPath: vi.fn() }));
+const { checkStorageHealth, cleanupStorage, openPath } = vi.hoisted(() => ({ checkStorageHealth: vi.fn(), cleanupStorage: vi.fn(), openPath: vi.fn() }));
 
 vi.mock("../lib/bridge", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/bridge")>();
-  return { ...actual, checkStorageHealth, openPath };
+  return { ...actual, checkStorageHealth, cleanupStorage, openPath };
 });
 
 import { useStorageHealth, type UseStorageHealthDeps } from "./useStorageHealth";
@@ -23,7 +23,12 @@ describe("useStorageHealth", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     checkStorageHealth.mockResolvedValue({ ok: true, message: "", warnings: [], data: { storage: { current_dir: "C:/data", writable: true, permission_ok: true }, health: { message: "目录健康" } } });
+    cleanupStorage.mockResolvedValue({ ok: true, message: "配置包数据整理完成。", warnings: [], data: { deleted_backups: 2, compacted_config_files: 1, freed_bytes: 2048 } });
     openPath.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("applyStorageStatus：兼容 snake/camel 字段并归一布尔", () => {
@@ -64,5 +69,47 @@ describe("useStorageHealth", () => {
     api.applyStorageStatus({ current_dir: "C:/data" });
     await api.openStorageDirectory();
     expect(openPath).toHaveBeenCalledWith("C:/data");
+  });
+
+  it("立即整理配置包数据：调用 cleanupStorage 并汇总释放结果与刷新健康状态", async () => {
+    const deps = makeDeps();
+    const api = useStorageHealth(deps);
+    api.applyStorageStatus({ current_dir: "C:/data" });
+    await api.cleanupStorageNow({ task_archive_retention_days: 7, backup_retention_days: 30, backup_max_files: 5, backup_max_total_mb: 16 });
+    expect(cleanupStorage).toHaveBeenCalledWith({
+      diagnostic_retention_days: 7,
+      task_archive_retention_days: 7,
+      backup_retention_days: 30,
+      backup_max_files: 5,
+      backup_max_total_mb: 16,
+    });
+    expect(deps.showToast).toHaveBeenCalledWith("已整理：备份 2 份、配置文件 1 个，释放 2.0 KB。", "success");
+    expect(checkStorageHealth).toHaveBeenCalledWith({ path: "C:/data", refresh: true });
+
+    cleanupStorage.mockResolvedValueOnce({ ok: true, message: "ok", warnings: [], data: { deleted_backups: 0, deleted_tasks: 0, deleted_diagnostics: 0, compacted_config_files: 0, freed_bytes: 0 } });
+    await api.cleanupStorageNow({ task_archive_retention_days: 7, backup_retention_days: 30, backup_max_files: 5, backup_max_total_mb: 16 });
+    expect(deps.showToast).toHaveBeenCalledWith("配置包数据已处于整洁状态，无需清理。", "success");
+  });
+
+  it("立即整理配置包数据会顺带清理过期前端缓存键且保留访问令牌", async () => {
+    const store = new Map<string, string>([
+      ["cfst.settings.expandedSections.v1", "{}"],
+      ["cfst-source-group-expanded", "true"],
+      ["cfst-webui-token", "keep-token"],
+    ]);
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        removeItem: (key: string) => store.delete(key),
+      },
+    });
+    cleanupStorage.mockResolvedValueOnce({ ok: true, message: "ok", warnings: [], data: { deleted_backups: 0, deleted_tasks: 0, deleted_diagnostics: 0, compacted_config_files: 0, freed_bytes: 0 } });
+    const deps = makeDeps();
+    const api = useStorageHealth(deps);
+    await api.cleanupStorageNow({ task_archive_retention_days: 7, backup_retention_days: 30, backup_max_files: 5, backup_max_total_mb: 16 });
+    expect(store.has("cfst.settings.expandedSections.v1")).toBe(false);
+    expect(store.has("cfst-source-group-expanded")).toBe(false);
+    expect(store.get("cfst-webui-token")).toBe("keep-token");
+    expect(deps.showToast).toHaveBeenCalledWith("已整理：本地缓存残留，释放 6 B。", "success");
   });
 });

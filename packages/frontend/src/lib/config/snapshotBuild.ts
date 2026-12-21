@@ -229,6 +229,9 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
     },
     maintenance: {
       completed_task_retention_days: nonNegativeCount(input.settings.maintenanceCompletedTaskRetentionDays, 7),
+      backup_retention_days: positiveCount(input.settings.maintenanceBackupRetentionDays, 30),
+      backup_max_files: positiveCount(input.settings.maintenanceBackupMaxFiles, 5),
+      backup_max_total_mb: positiveCount(input.settings.maintenanceBackupMaxTotalMB, 16),
     },
     notifications: {
       telegram: {
@@ -308,10 +311,21 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       skip_if_active: input.settings.schedulerSkipIfActive,
     },
     source_ip_mode: input.sourceIPMode,
-    sources: input.sources.map((source) => ({
-      ...source,
-      status_text: source.status_text.trim(),
-    })),
+    sources: input.sources.map((source) => {
+      const entry = source as S & { content?: unknown; kind?: unknown };
+      const statusText = source.status_text.trim();
+      if (typeof entry.content === "string" && entry.kind !== "inline") {
+        return {
+          ...source,
+          content: "",
+          status_text: statusText,
+        };
+      }
+      return {
+        ...source,
+        status_text: statusText,
+      };
+    }),
   };
 }
 

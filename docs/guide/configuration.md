@@ -58,7 +58,7 @@
 | `export` | 本地 CSV 导出目标、文件名和覆盖策略；旧 `export.github` 仍兼容读取。 |
 | `post_probe_push` | 手动测速完成后的自动推送勾选项。 |
 | `backup.webdav` | WebDAV 配置备份和恢复。 |
-| `maintenance` | 运行时维护策略，例如终态任务快照保留天数。 |
+| `maintenance` | 运行时维护策略，例如终态任务快照与本地配置备份保留策略。 |
 | `probe` | 探测策略、并发、阈值、超时、调试等核心参数。 |
 | `source_ip_mode` | 当前输入组的 IP 模式，统一应用到本组所有来源。 |
 | `sources` | 输入源列表。 |
@@ -226,6 +226,9 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `completed_task_retention_days` | `7` | 终态任务快照和结果文件保留天数；适用于 `completed`、`failed` 和 `no_results`。设为 `0` 时关闭自动清理。 |
+| `backup_retention_days` | `30` | 本地配置备份保留天数（正整数，非法/非正数回落默认 `30`）。 |
+| `backup_max_files` | `5` | 本地配置备份最多保留份数（正整数，非法/非正数回落默认 `5`）。 |
+| `backup_max_total_mb` | `16` | 本地配置备份总量上限（MiB，正整数，非法/非正数回落默认 `16`）；始终至少保留最新 1 份未过期备份。 |
 
 ## `probe`
 

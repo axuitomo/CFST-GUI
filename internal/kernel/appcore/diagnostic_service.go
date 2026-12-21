@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -26,7 +27,7 @@ func (s *Service) invokeDebugExport(payloadJSON string) CommandResult {
 	}
 	layout := s.StorageLayout()
 	sourcePath := layout.DebugLogPath()
-	raw, err := os.ReadFile(sourcePath)
+	raw, err := readFileTailLimited(sourcePath, maxDebugExportBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return NewCommandResult("DEBUG_LOG_EXPORT_NOT_FOUND", nil, "Debug log not found.", false, nil, nil)
@@ -117,7 +118,7 @@ func (s *Service) BuildDiagnosticPackage() ([]byte, []string, error) {
 		return nil
 	}
 	addJSON := func(name string, value any) error {
-		raw, err := json.MarshalIndent(value, "", "  ")
+		raw, err := json.Marshal(value)
 		if err != nil {
 			return err
 		}
@@ -128,7 +129,7 @@ func (s *Service) BuildDiagnosticPackage() ([]byte, []string, error) {
 		{name: "logs/cfip-log.txt", path: filepath.Join(layout.LogsRoot(), "cfip-log.txt")},
 		{name: "logs/error-log.txt", path: filepath.Join(layout.LogsRoot(), "error-log.txt")},
 	} {
-		if raw, err := os.ReadFile(item.path); err == nil {
+		if raw, err := readFileTailLimited(item.path, maxDiagnosticLogBytes); err == nil {
 			if err := addBytes(item.name, raw); err != nil {
 				_ = archive.Close()
 				return nil, nil, err
@@ -274,6 +275,33 @@ func redactDiagnosticConfigSnapshot(snapshot map[string]any) map[string]any {
 	return redacted
 }
 
+const (
+	maxDiagnosticLogBytes int64 = 2 * 1024 * 1024
+	// Match DebugLogger rotation size so normal logs export in full while runaway files cannot OOM.
+	maxDebugExportBytes int64 = 10 * 1024 * 1024
+)
+
+func readFileTailLimited(filePath string, maxBytes int64) ([]byte, error) {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	if maxBytes <= 0 {
+		return io.ReadAll(file)
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > maxBytes {
+		if _, err := file.Seek(info.Size()-maxBytes, io.SeekStart); err != nil {
+			return nil, err
+		}
+	}
+	return io.ReadAll(io.LimitReader(file, maxBytes))
+}
+
 func addRecentTaskSnapshotsToDiagnosticZip(archive *zip.Writer, included *[]string, root string, limit int) error {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -282,9 +310,8 @@ func addRecentTaskSnapshotsToDiagnosticZip(archive *zip.Writer, included *[]stri
 	type taskFile struct {
 		name    string
 		modTime int64
-		raw     []byte
 	}
-	files := make([]taskFile, 0)
+	files := make([]taskFile, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" || strings.HasSuffix(entry.Name(), "-results.json") {
 			continue
@@ -293,7 +320,15 @@ func addRecentTaskSnapshotsToDiagnosticZip(archive *zip.Writer, included *[]stri
 		if err != nil {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(root, entry.Name()))
+		files = append(files, taskFile{name: entry.Name(), modTime: info.ModTime().UnixNano()})
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].modTime > files[j].modTime })
+	added := 0
+	for _, file := range files {
+		if limit > 0 && added >= limit {
+			break
+		}
+		raw, err := os.ReadFile(filepath.Join(root, file.name))
 		if err != nil {
 			continue
 		}
@@ -301,23 +336,17 @@ func addRecentTaskSnapshotsToDiagnosticZip(archive *zip.Writer, included *[]stri
 		if err := json.Unmarshal(raw, &snapshot); err != nil || !taskstate.IsTerminalTaskStatus(snapshot.Status) {
 			continue
 		}
-		files = append(files, taskFile{name: entry.Name(), modTime: info.ModTime().UnixNano(), raw: raw})
-	}
-	sort.Slice(files, func(i, j int) bool { return files[i].modTime > files[j].modTime })
-	for index, file := range files {
-		if limit > 0 && index >= limit {
-			break
-		}
 		name := path.Join("tasks", file.name)
 		writer, err := archive.Create(name)
 		if err != nil {
 			return err
 		}
-		raw := []byte(utils.RedactSensitiveText(string(file.raw)))
+		raw = []byte(utils.RedactSensitiveText(string(raw)))
 		if _, err := writer.Write(raw); err != nil {
 			return err
 		}
 		*included = append(*included, name)
+		added++
 	}
 	return nil
 }

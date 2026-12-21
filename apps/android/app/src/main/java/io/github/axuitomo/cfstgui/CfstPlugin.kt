@@ -89,6 +89,7 @@ class CfstPlugin : Plugin() {
         executor.execute {
             try {
                 AndroidUpdateInstaller.cleanupDownloadedPackages(context)
+                AndroidPrivateFiles.cleanupExportCache(context)
                 val runtimeDir =
                     AndroidStorageState.resolveRuntimeDirectory(
                         context,

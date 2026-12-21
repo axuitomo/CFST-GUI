@@ -66,6 +66,10 @@ func (s *Service) importConfigArchive(payload map[string]any, successMessage str
 	if err != nil {
 		return NewCommandResult("CONFIG_ARCHIVE_IMPORT_READ_FAILED", nil, err.Error(), false, nil, nil)
 	}
+	return s.importConfigArchiveBytes(raw, sourceName, payload, successMessage)
+}
+
+func (s *Service) importConfigArchiveBytes(raw []byte, sourceName string, payload map[string]any, successMessage string) CommandResult {
 	body, err := archivecore.ParseConfigArchive(raw)
 	if err != nil {
 		return NewCommandResult("CONFIG_ARCHIVE_IMPORT_PARSE_FAILED", nil, err.Error(), false, nil, nil)
@@ -121,6 +125,10 @@ func (s *Service) importConfigArchive(payload map[string]any, successMessage str
 	if err := s.writeArchiveSourceProfiles(profiles); err != nil {
 		return archiveImportRollbackFailure("CONFIG_ARCHIVE_IMPORT_SOURCE_PROFILE_SAVE_FAILED", err, rollbackStates)
 	}
+	warnings := archivecore.SensitiveArchiveWarnings()
+	if err := s.DiscardDraft(); err != nil {
+		warnings = append(warnings, i18n.Textf("配置已导入，但清理草稿失败：%v", "Configuration imported, but failed to discard draft: %v", err))
+	}
 	return NewCommandResult("CONFIG_ARCHIVE_IMPORT_OK", map[string]any{
 		"backup_path":     backupPath,
 		"configPath":      layout.ConfigPath(),
@@ -128,7 +136,7 @@ func (s *Service) importConfigArchive(payload map[string]any, successMessage str
 		"file_name":       sourceName,
 		"source_profiles": profiles,
 		"storage":         s.archiveStorageState(),
-	}, successMessage, true, nil, archivecore.SensitiveArchiveWarnings())
+	}, successMessage, true, nil, warnings)
 }
 
 func (s *Service) invokeWebDAVTest(payloadJSON string) CommandResult {
@@ -201,9 +209,8 @@ func (s *Service) invokeWebDAVRestore(payloadJSON string) CommandResult {
 	if status < 200 || status >= 300 {
 		return NewCommandResult("WEBDAV_RESTORE_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage(i18n.Text("WebDAV 还原失败", "WebDAV restore failed"), status, body), false, nil, nil)
 	}
-	payload["content_base64"] = base64.StdEncoding.EncodeToString(body)
 	payload["restored_at"] = s.now().Format(timeRFC3339)
-	result = s.importConfigArchive(payload, i18n.Text("已从 WebDAV 还原配置压缩包。", "Configuration archive restored from WebDAV."))
+	result = s.importConfigArchiveBytes(body, export.DefaultConfigArchiveName, payload, i18n.Text("已从 WebDAV 还原配置压缩包。", "Configuration archive restored from WebDAV."))
 	if result.OK {
 		data := mapValue(result.Data)
 		data["remote_path"] = cfg.RemotePath
@@ -249,6 +256,7 @@ func (s *Service) writeLocalArchiveBackup(snapshot map[string]any, reason string
 	if err := os.WriteFile(targetPath, raw, 0o600); err != nil {
 		return "", err
 	}
+	_, _, _ = s.cleanupBackupFiles(s.now(), targetPath)
 	return targetPath, nil
 }
 
@@ -309,6 +317,16 @@ func (s *Service) archiveStorageState() any {
 	}
 	layout := s.StorageLayout()
 	return map[string]any{"current_dir": layout.Root, "runtime_dir": layout.Root}
+}
+
+func (s *Service) archiveStorageStateNoProbe() any {
+	s.mu.RLock()
+	provider := s.options.ArchiveStorageStateNoProbe
+	s.mu.RUnlock()
+	if provider != nil {
+		return provider()
+	}
+	return s.archiveStorageState()
 }
 
 func (s *Service) archiveAppVersion() string {

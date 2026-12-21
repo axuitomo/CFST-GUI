@@ -341,6 +341,54 @@ func TestSourcesFromAnyDefaultsMissingEnabledToEnabled(t *testing.T) {
 	}
 }
 
+func TestSourcesFromAnyFastPathsAndFallbacks(t *testing.T) {
+	t.Run("typed slice clones and clears ip_limit", func(t *testing.T) {
+		input := []contracts.Source{{ID: "s1", Enabled: false, IPLimit: 99, URL: "https://example.com/a.txt"}}
+		got := SourcesFromAny(input)
+		if len(got) != 1 || got[0].IPLimit != -1 || got[0].Enabled {
+			t.Fatalf("got = %#v", got)
+		}
+		got[0].ID = "mutated"
+		if input[0].ID != "s1" {
+			t.Fatal("SourcesFromAny mutated caller slice")
+		}
+	})
+
+	t.Run("map slice handles nil entry and nil enabled", func(t *testing.T) {
+		got := SourcesFromAny([]any{
+			nil,
+			map[string]any{"id": "s2", "enabled": nil, "ip_limit": float64(50), "last_fetched_count": float64(7)},
+		})
+		if len(got) != 2 {
+			t.Fatalf("len = %d, want 2", len(got))
+		}
+		if got[0].Enabled || got[0].IPLimit != -1 {
+			t.Fatalf("nil entry = %#v, want disabled with ip_limit=-1", got[0])
+		}
+		if !got[1].Enabled || got[1].IPLimit != -1 || got[1].LastFetchedCount != 7 {
+			t.Fatalf("second entry = %#v", got[1])
+		}
+	})
+
+	t.Run("duplicate case-insensitive keys fall back cleanly", func(t *testing.T) {
+		got := SourcesFromAny([]map[string]any{
+			{"id": "s3", "URL": "https://upper.example", "url": "https://lower.example"},
+		})
+		if len(got) != 1 || got[0].URL != "https://lower.example" {
+			t.Fatalf("got = %#v, want sorted JSON fallback value", got)
+		}
+	})
+
+	t.Run("typed-mismatch map falls back without panicking", func(t *testing.T) {
+		got := SourcesFromAny([]any{
+			map[string]any{"id": "s4", "last_fetched_count": "not-an-int"},
+		})
+		if len(got) != 0 {
+			t.Fatalf("got = %#v, want empty slice on JSON unmarshal error", got)
+		}
+	})
+}
+
 func TestProcessSourceFailureKeepsLastSuccessMetadata(t *testing.T) {
 	now := time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC)
 	result, err := ProcessSource(contracts.Source{
@@ -357,6 +405,23 @@ func TestProcessSourceFailureKeepsLastSuccessMetadata(t *testing.T) {
 	}
 	if !strings.Contains(result.Status.StatusText, "network down") {
 		t.Fatalf("status text = %q, want failure reason", result.Status.StatusText)
+	}
+}
+
+func TestProcessSourceTruncatesOverlongStatusText(t *testing.T) {
+	now := time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC)
+	result, err := ProcessSource(contracts.Source{ID: "source-long"}, probecore.DefaultProbeConfig(), nil, now,
+		func(contracts.Source, probecore.ProbeConfig, *http.Client) (SourceContentResult, error) {
+			return SourceContentResult{}, errors.New(strings.Repeat("错", 900))
+		}, nil)
+	if err == nil {
+		t.Fatal("ProcessSource() error = nil, want failure")
+	}
+	if got := len([]rune(result.Status.StatusText)); got > maxSourceStatusTextRunes+3 {
+		t.Fatalf("status text rune length = %d, want <= %d", got, maxSourceStatusTextRunes+3)
+	}
+	if !strings.HasSuffix(result.Status.StatusText, "...") {
+		t.Fatalf("status text = %q, want ellipsis suffix", result.Status.StatusText)
 	}
 }
 

@@ -196,6 +196,61 @@ func TestRedactDiagnosticConfigSnapshotRedactsCamelCaseSecrets(t *testing.T) {
 	}
 }
 
+func TestReadFileTailLimitedAndRecentTerminalTaskLimit(t *testing.T) {
+	root := t.TempDir()
+	logPath := filepath.Join(root, "big.log")
+	prefix := bytes.Repeat([]byte("a"), int(maxDiagnosticLogBytes)+128)
+	tail := []byte("TAIL_MARKER\n")
+	if err := os.WriteFile(logPath, append(prefix, tail...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readFileTailLimited(logPath, maxDiagnosticLogBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int64(len(got)) != maxDiagnosticLogBytes || !bytes.HasSuffix(got, tail) {
+		t.Fatalf("tail len=%d suffix=%q, want len=%d ending with %q", len(got), string(got[len(got)-len(tail):]), maxDiagnosticLogBytes, string(tail))
+	}
+
+	tasksDir := filepath.Join(root, "tasks")
+	if err := os.MkdirAll(tasksDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	baseTime := time.Date(2026, time.August, 10, 0, 0, 0, 0, time.UTC)
+	for _, spec := range []struct {
+		name   string
+		status string
+		offset time.Duration
+	}{
+		{"old-done.json", "completed", 1 * time.Minute},
+		{"mid-done.json", "failed", 2 * time.Minute},
+		{"new-done.json", "completed", 3 * time.Minute},
+		{"newest-running.json", "running", 4 * time.Minute},
+	} {
+		path := filepath.Join(tasksDir, spec.name)
+		body, _ := json.Marshal(TaskSnapshot{TaskID: spec.name, Status: spec.status})
+		if err := os.WriteFile(path, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stamp := baseTime.Add(spec.offset)
+		if err := os.Chtimes(path, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	var included []string
+	if err := addRecentTaskSnapshotsToDiagnosticZip(zw, &included, tasksDir, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if len(included) != 2 || included[0] != "tasks/new-done.json" || included[1] != "tasks/mid-done.json" {
+		t.Fatalf("included = %v, want [tasks/new-done.json tasks/mid-done.json]", included)
+	}
+}
+
 func unzipDiagnosticEntries(t *testing.T, body []byte) map[string][]byte {
 	t.Helper()
 	reader, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))

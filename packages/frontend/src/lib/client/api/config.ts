@@ -27,6 +27,10 @@ export async function checkStorageHealth(payload: Record<string, unknown> = {}) 
   return invokeCore("storage.health", payload);
 }
 
+export async function cleanupStorage(payload: Record<string, unknown> = {}) {
+  return invokeCore("storage.cleanup", payload);
+}
+
 export async function exportConfig(payload: Record<string, unknown>) {
   return triggerExportDownload(await invokeCore("config.export", payload), "cfst-gui-config.json", "application/json", "utf8");
 }

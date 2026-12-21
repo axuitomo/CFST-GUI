@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DASHBOARD_CACHE_STORAGE_KEY, readDashboardCache, writeDashboardCache, type DashboardCache } from "./dashboardCache";
+import { DASHBOARD_CACHE_STORAGE_KEY, MAX_DASHBOARD_CACHE_BYTES, readDashboardCache, writeDashboardCache, type DashboardCache } from "./dashboardCache";
 
 function stubBrowserStorage() {
   const store = new Map<string, string>();
@@ -82,5 +82,25 @@ describe("dashboardCache", () => {
 
     expect(readDashboardCache()).toBeNull();
     expect(() => writeDashboardCache(sample)).not.toThrow();
+  });
+
+  it("prunes malformed or oversized entries and drops bulky taskSnapshot on write", () => {
+    const store = stubBrowserStorage();
+
+    store.set(DASHBOARD_CACHE_STORAGE_KEY, "{not json");
+    expect(readDashboardCache()).toBeNull();
+    expect(store.has(DASHBOARD_CACHE_STORAGE_KEY)).toBe(false);
+
+    store.set(DASHBOARD_CACHE_STORAGE_KEY, "x".repeat(MAX_DASHBOARD_CACHE_BYTES + 1));
+    expect(readDashboardCache()).toBeNull();
+    expect(store.has(DASHBOARD_CACHE_STORAGE_KEY)).toBe(false);
+
+    writeDashboardCache({
+      ...sample,
+      taskSnapshot: { status: "completed", task_id: "huge", updated_at: "2026-08-06T00:00:00Z", failure_summary: { message: "b".repeat(MAX_DASHBOARD_CACHE_BYTES) } } as never,
+    });
+    const saved = readDashboardCache();
+    expect(saved?.taskSnapshot).toBeNull();
+    expect(saved?.status).toEqual(sample.status);
   });
 });

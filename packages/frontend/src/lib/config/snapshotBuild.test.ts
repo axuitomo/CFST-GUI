@@ -162,3 +162,19 @@ describe("custom github api base url & startup auto-update preferences", () => {
     expect(snap.ui.skipped_update_version).toBe("2.4.0");
   });
 });
+
+describe("buildConfigSnapshot source content stripping", () => {
+  it("clears stale content on non-inline sources while keeping inline content", () => {
+    const snap = buildConfigSnapshot(
+      makeInput({
+        sources: [
+          { id: "s1", name: "url", enabled: true, kind: "url", url: "https://example.com/a.txt", path: "", content: "stale-url-content", ip_limit: -1, ip_mode: "traverse", colo_filter: "", colo_filter_mode: "allow", last_fetched_at: "", last_fetched_count: 0, status_text: " ok " },
+          { id: "s2", name: "inline", enabled: true, kind: "inline", url: "", path: "", content: "1.1.1.1", ip_limit: -1, ip_mode: "traverse", colo_filter: "", colo_filter_mode: "allow", last_fetched_at: "", last_fetched_count: 0, status_text: "" },
+        ],
+      }),
+    );
+    expect(snap.sources[0].content).toBe("");
+    expect(snap.sources[0].status_text).toBe("ok");
+    expect(snap.sources[1].content).toBe("1.1.1.1");
+  });
+});

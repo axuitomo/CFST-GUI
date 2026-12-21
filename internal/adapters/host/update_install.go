@@ -107,6 +107,7 @@ func startLinuxReplacement(downloadedPath string) (string, error) {
 	}
 	if err := exec.Command("sh", scriptPath).Start(); err != nil {
 		_ = os.Remove(replacementPath)
+		_ = os.Remove(scriptPath)
 		return "", err
 	}
 	return "restart_pending", nil
@@ -155,6 +156,8 @@ func startDarwinReplacement(downloadedPath string) (string, error) {
 		return "", err
 	}
 	if err := exec.Command("sh", scriptPath).Start(); err != nil {
+		_ = os.RemoveAll(extractDir)
+		_ = os.Remove(scriptPath)
 		return "", err
 	}
 	return "restart_pending", nil

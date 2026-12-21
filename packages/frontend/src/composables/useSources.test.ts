@@ -65,6 +65,17 @@ describe("drafts and group overrides", () => {
     expect(payload.ip_limit).toBe(-1);
   });
 
+  it("sourcePayloads clears content when kind is not inline", () => {
+    const { deps } = makeDeps();
+    const api = useSources(deps);
+    api.addSource("inline");
+    api.sources.value[0].content = "1.1.1.1\n1.0.0.1";
+    expect(api.sourcePayloads.value[0].content).toBe("1.1.1.1\n1.0.0.1");
+    api.sources.value[0].kind = "url";
+    api.sources.value[0].url = "https://a.example/ip.txt";
+    expect(api.sourcePayloads.value[0].content).toBe("");
+  });
+
   it("preparedSources/noSources reflect enabled + usable input", () => {
     const { deps } = makeDeps();
     const api = useSources(deps);

@@ -7,17 +7,18 @@ import { normalizeColoFilterMode, normalizeSourceIPMode, normalizeSourceKind } f
 
 export function normalizeSourceConfig(input: unknown, index: number): SourceConfig {
   const source = toObjectRecord(input);
+  const kind = normalizeSourceKind(source.kind ?? source.type);
 
   return {
     colo_filter: toStringValue(source.colo_filter ?? source.coloFilter),
     colo_filter_mode: normalizeColoFilterMode(source.colo_filter_mode ?? source.coloFilterMode),
-    content: toStringValue(source.content),
+    content: kind === "inline" ? toStringValue(source.content) : "",
     enabled: toBoolean(source.enabled, true),
     id: toStringValue(source.id) || `source-${index + 1}`,
     // 输入源的 IP 上限已从界面移除，一律按“不限量”下发，实际由 probe.source_pool_limit 收敛。
     ip_limit: -1,
     ip_mode: normalizeSourceIPMode(source.ip_mode ?? source.ipMode),
-    kind: normalizeSourceKind(source.kind ?? source.type),
+    kind,
     last_fetched_at: toStringValue(source.last_fetched_at ?? source.lastFetchedAt),
     last_fetched_count: Math.max(0, toInteger(source.last_fetched_count ?? source.lastFetchedCount, 0)),
     name: toStringValue(source.name) || L(`输入源 ${index + 1}`, `Source ${index + 1}`),

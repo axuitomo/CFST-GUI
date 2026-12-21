@@ -7,6 +7,7 @@ import { L } from "../../lib/i18n";
 import { formatSettingsTimestamp, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
 
 const props = defineProps<{
+  cleaningStorage?: boolean;
   formatTimestamp: (value: string, options?: SettingsTimestampFormatOptions) => string;
   loading: boolean;
   sections: SettingsSectionController;
@@ -17,6 +18,7 @@ const props = defineProps<{
 defineEmits<{
   (event: "backup-config-webdav"): void;
   (event: "check-storage-health"): void;
+  (event: "cleanup-storage"): void;
   (event: "export-config"): void;
   (event: "import-config"): void;
   (event: "open-storage-dir"): void;
@@ -34,8 +36,8 @@ const storageHealthLabel = computed(() => {
 
 const storageDisplayPath = computed(() => props.storage?.display_name || props.storage?.current_dir || L("尚未读取应用数据目录", "App data directory not loaded"));
 
-function clampRetentionDays(value: number) {
-  return Number.isFinite(value) && value >= 1 ? Math.trunc(value) : 7;
+function clampPositive(value: number, fallback: number) {
+  return Number.isFinite(value) && value >= 1 ? Math.trunc(value) : fallback;
 }
 </script>
 
@@ -75,15 +77,36 @@ function clampRetentionDays(value: number) {
             <p v-if="storage?.health?.message" class="mt-2 text-xs text-slate-500">{{ storage.health.message }}</p>
           </div>
           <div class="grid gap-2 sm:flex sm:flex-wrap sm:gap-3">
-            <button type="button" class="ui-button ui-button-ghost" :disabled="loading" @click="$emit('open-storage-dir')">{{ L("打开目录", "Open Folder") }}</button>
-            <button type="button" class="ui-button ui-button-ghost" :disabled="loading" @click="$emit('check-storage-health')">{{ L("健康检查", "Health Check") }}</button>
+            <button type="button" class="ui-button ui-button-ghost" :disabled="loading || cleaningStorage" @click="$emit('open-storage-dir')">{{ L("打开目录", "Open Folder") }}</button>
+            <button type="button" class="ui-button ui-button-ghost" :disabled="loading || cleaningStorage" @click="$emit('check-storage-health')">{{ L("健康检查", "Health Check") }}</button>
+            <button type="button" class="ui-button ui-button-secondary" :disabled="loading || cleaningStorage" @click="$emit('cleanup-storage')">{{ cleaningStorage ? L("整理中...", "Cleaning...") : L("立即整理配置包数据", "Clean Config Data Now") }}</button>
           </div>
           <p class="text-xs text-slate-500">{{ L("存储目录不再支持自定义；导出 CSV 和测速文件请在“结果导出”里设置目录。Android 的调试日志和诊断包会在导出时单独选择 SAF 目录。", "Data directory cannot be customized; set CSV export directory under Export Settings. Android logs/diagnostics prompt separately.") }}</p>
-          <label class="block">
-            <span class="ui-label">{{ L("任务保留天数", "Task Retention (days)") }}</span>
-            <input v-model.number="settings.maintenanceCompletedTaskRetentionDays" min="1" type="number" class="ui-field" @blur="settings.maintenanceCompletedTaskRetentionDays = clampRetentionDays(settings.maintenanceCompletedTaskRetentionDays)" />
-            <p class="mt-1 text-xs text-slate-500">{{ L("自动清理超过保留天数的已完成终态任务（默认 7 天）。", "Automatically removes completed tasks older than this many days (default 7).") }}</p>
-          </label>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="block">
+              <span class="ui-label">{{ L("任务保留天数", "Task Retention (days)") }}</span>
+              <input v-model.number="settings.maintenanceCompletedTaskRetentionDays" min="1" type="number" class="ui-field" @blur="settings.maintenanceCompletedTaskRetentionDays = clampPositive(settings.maintenanceCompletedTaskRetentionDays, 7)" />
+              <p class="mt-1 text-xs text-slate-500">{{ L("自动清理超过保留天数的已完成终态任务（默认 7 天）。", "Automatically removes completed tasks older than this many days (default 7).") }}</p>
+            </label>
+            <label class="block">
+              <span class="ui-label">{{ L("备份保留天数", "Backup Retention (days)") }}</span>
+              <input v-model.number="settings.maintenanceBackupRetentionDays" min="1" type="number" class="ui-field" @blur="settings.maintenanceBackupRetentionDays = clampPositive(settings.maintenanceBackupRetentionDays, 30)" />
+              <p class="mt-1 text-xs text-slate-500">{{ L("自动清理超过保留天数的本地配置备份（默认 30 天）。", "Automatically removes local config backups older than this many days (default 30).") }}</p>
+            </label>
+            <label class="block">
+              <span class="ui-label">{{ L("最多保留备份份数", "Max Backup Files") }}</span>
+              <input v-model.number="settings.maintenanceBackupMaxFiles" min="1" type="number" class="ui-field" @blur="settings.maintenanceBackupMaxFiles = clampPositive(settings.maintenanceBackupMaxFiles, 5)" />
+              <p class="mt-1 text-xs text-slate-500">{{ L("超出份数时自动删除较旧备份（默认 5 份）。", "Prunes oldest backups when count exceeds this limit (default 5).") }}</p>
+            </label>
+            <label class="block">
+              <span class="ui-label">{{ L("备份总量上限（MiB）", "Backup Size Cap (MiB)") }}</span>
+              <input v-model.number="settings.maintenanceBackupMaxTotalMB" min="1" type="number" class="ui-field" @blur="settings.maintenanceBackupMaxTotalMB = clampPositive(settings.maintenanceBackupMaxTotalMB, 16)" />
+              <p class="mt-1 text-xs text-slate-500">{{ L("至少保留最新 1 份未过期备份（默认 16 MiB）。", "Always keeps at least the newest non-expired backup (default 16 MiB).") }}</p>
+            </label>
+          </div>
+          <p class="text-xs text-slate-500">
+            {{ L("立即整理会按上述策略清理过期备份、已归档任务、临时更新残留、失效草稿与过期本地缓存，并压紧可缩减的配置/输入组文件。", "Clean Config Data Now prunes expired backups, archived tasks, stale update temps, obsolete drafts, and stale browser caches, and compacts shrinkable config/source-profile files.") }}
+          </p>
         </div>
       </details>
 

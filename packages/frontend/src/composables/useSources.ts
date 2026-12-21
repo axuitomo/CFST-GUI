@@ -83,7 +83,7 @@ export function useSources(deps: SourcesDeps) {
       .map((source, index) => ({
         colo_filter: sourceGroupColoFilterMode.value ? sourceGroupColoFilter.value.trim() : source.colo_filter.trim(),
         colo_filter_mode: sourceGroupColoFilterMode.value || source.colo_filter_mode,
-        content: source.content.trim(),
+        content: source.kind === "inline" ? source.content.trim() : "",
         enabled: source.enabled,
         id: source.id,
         ip_limit: -1,
@@ -452,7 +452,7 @@ export function useSources(deps: SourcesDeps) {
         ...source,
         colo_filter: sourceGroupColoFilterMode.value ? sourceGroupColoFilter.value.trim() : source.colo_filter.trim(),
         colo_filter_mode: sourceGroupColoFilterMode.value || source.colo_filter_mode,
-        content: source.content.trim(),
+        content: source.kind === "inline" ? source.content.trim() : "",
         ip_mode: sourceGroupIPMode.value || source.ip_mode,
         name: sourceNameForPayload(source, sourceIndex),
         path: source.path.trim(),
@@ -462,7 +462,7 @@ export function useSources(deps: SourcesDeps) {
         previewSource({
           config: buildConfigSnapshot(),
           preview_limit: 16,
-          source: { ...payloadSource, content: source.content.trim(), name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
+          source: { ...payloadSource, content: source.kind === "inline" ? source.content.trim() : "", name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
         }),
         new Promise<never>((_, reject) => {
           timeoutId = setTimeout(() => reject(new Error(L("输入源检查与预览超时（15 秒），请稍后重试。", "Source preview timed out after 15s. Please try again."))), SOURCE_PREVIEW_TIMEOUT_MS);

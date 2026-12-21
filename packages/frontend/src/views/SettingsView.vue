@@ -19,6 +19,7 @@ import SettingsStorageDomain from "../components/settings/SettingsStorageDomain.
 
 const props = defineProps<{
   appInfo: AppInfo;
+  cleaningStorage?: boolean;
   coloDictionaryProcessing: boolean;
   coloDictionaryStatus: ColoDictionaryStatus | null;
   coloDictionaryUpdating: boolean;
@@ -58,6 +59,7 @@ defineEmits<{
   (event: "request-notification-permission"): void;
   (event: "backup-config-webdav"): void;
   (event: "check-storage-health"): void;
+  (event: "cleanup-storage"): void;
   (event: "check-update"): void;
   (event: "export-config"): void;
   (event: "export-debug-log"): void;
@@ -199,6 +201,7 @@ onBeforeUnmount(() => {
     />
 
     <SettingsStorageDomain
+      :cleaning-storage="cleaningStorage"
       :format-timestamp="formatTimestamp"
       :loading="loading"
       :sections="sections"
@@ -206,6 +209,7 @@ onBeforeUnmount(() => {
       :storage="storage"
       @backup-config-webdav="$emit('backup-config-webdav')"
       @check-storage-health="$emit('check-storage-health')"
+      @cleanup-storage="$emit('cleanup-storage')"
       @export-config="$emit('export-config')"
       @import-config="$emit('import-config')"
       @open-storage-dir="$emit('open-storage-dir')"

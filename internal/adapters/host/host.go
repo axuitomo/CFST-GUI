@@ -68,8 +68,9 @@ func NewHost(opts Options) *Host {
 	}
 	host := &Host{
 		Core: appcore.NewService(appcore.ServiceOptions{
-			AppVersion:          version,
-			ArchiveStorageState: func() any { return resolveStorageState() },
+			AppVersion:                 version,
+			ArchiveStorageState:        func() any { return resolveStorageState() },
+			ArchiveStorageStateNoProbe: func() any { return resolveStorageStateWithProbe(false) },
 			SchedulerDefaults: appcore.SchedulerConfig{
 				AutoDNSPush:                true,
 				AutoGitHubExport:           true,
@@ -109,6 +110,7 @@ func NewHost(opts Options) *Host {
 		return appcore.SchedulerStageActive(host.CurrentSchedulerStatus().WorkflowStage)
 	}, func() {
 		closeUpdateIdleConnections()
+		cleanupStaleUpdateFiles(filepath.Join(storageRoot(), "updates"), time.Now())
 	})
 	host.Core.SetConfigSavedHook(func(snapshot map[string]any) {
 		i18n.ApplySnapshotLanguage(snapshot)
@@ -145,7 +147,10 @@ func (h *Host) installMode() string {
 // PrepareRuntime 是桌面与 WebUI 共用的启动准备：迁移数据目录、启动运行时清理、检查 COLO 词典。
 // 托盘和调度器各自留在调用方，测试可以只跑这一段而不创建系统托盘。
 func (h *Host) PrepareRuntime(ctx context.Context) {
-	_, _ = appcore.RunStorageMigration(h.Core.StorageLayout(), time.Now())
+	now := time.Now()
+	_, _ = appcore.RunStorageMigration(h.Core.StorageLayout(), now)
+	_, _, _ = h.Core.CleanupBackups(now)
+	cleanupStaleUpdateFiles(filepath.Join(storageRoot(), "updates"), now)
 	if loaded, err := h.Core.LoadConfig(); err == nil {
 		i18n.ApplySnapshotLanguage(loaded.Snapshot)
 	}

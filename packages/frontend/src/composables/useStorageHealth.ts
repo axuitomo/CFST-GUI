@@ -1,9 +1,13 @@
 // 存储健康域：从 App.vue 原样迁出。
 import { ref } from "vue";
-import { checkStorageHealth, openPath, type StorageStatus, type TaskTone } from "../lib/bridge";
+import { checkStorageHealth, cleanupStorage, openPath, type StorageStatus, type TaskTone } from "../lib/bridge";
+import { pruneDashboardCache } from "../lib/results/dashboardCache";
+import { pruneCorruptLegacyResultHistory } from "../lib/results/history";
 import { L } from "../lib/i18n";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import type { ToastTone } from "../lib/app/types";
+
+const LEGACY_BROWSER_CACHE_KEYS = ["cfst.settings.expandedSections.v1", "cfst-source-group-expanded"];
 export interface UseStorageHealthDeps {
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
@@ -13,6 +17,14 @@ export interface UseStorageHealthDeps {
 export function useStorageHealth(deps: UseStorageHealthDeps) {
   const { appendLog, showToast, setStatus, commandDiagnosticPayload } = deps;
   const storageStatus = ref<StorageStatus | null>(null);
+  const cleaningStorage = ref(false);
+
+  function formatFreedBytes(bytes: number) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+    if (bytes < 1024) return `${Math.trunc(bytes)} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
 
   function applyStorageStatus(value: unknown) {
     const source = asRecord(value);
@@ -116,5 +128,81 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
     }
   }
 
-  return { storageStatus, applyStorageStatus, storageContextDetail, statusDetailWithStorage, storageStatusTone, checkCurrentStorageHealth, openStorageDirectory };
+  function cleanupBrowserLocalCache() {
+    let freedBytes = pruneDashboardCache() + pruneCorruptLegacyResultHistory();
+    if (typeof window !== "undefined") {
+      try {
+        for (const key of LEGACY_BROWSER_CACHE_KEYS) {
+          const raw = window.localStorage?.getItem(key);
+          if (raw !== null && raw !== undefined) {
+            freedBytes += raw.length;
+            window.localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        // 隐私模式或禁用本地存储时不阻塞后端整理。
+      }
+    }
+    return freedBytes;
+  }
+
+  async function cleanupStorageNow(policy: { task_archive_retention_days: number; backup_retention_days: number; backup_max_files: number; backup_max_total_mb: number }) {
+    if (cleaningStorage.value) {
+      return;
+    }
+    cleaningStorage.value = true;
+    try {
+      const browserFreedBytes = cleanupBrowserLocalCache();
+      const result = await cleanupStorage({ diagnostic_retention_days: 7, ...policy });
+      appendLog("bridge.storage_cleanup", commandDiagnosticPayload(result));
+      if (!result.ok) {
+        const message = result.message || L("整理配置包数据失败", "Failed to clean config package data");
+        setStatus({ detail: statusDetailWithStorage(message, storageStatus.value), title: L("配置包整理失败", "Config Cleanup Failed"), tone: "failed" });
+        showToast(message, "error");
+        return;
+      }
+      const data = asRecord(result.data);
+      const deletedBackups = Number(data.deleted_backups || 0);
+      const deletedTasks = Number(data.deleted_tasks || 0);
+      const deletedDiagnostics = Number(data.deleted_diagnostics || 0);
+      const compactedFiles = Number(data.compacted_config_files || 0);
+      const freedBytes = Number(data.freed_bytes || 0) + browserFreedBytes;
+      const errors = Array.isArray(data.errors) ? data.errors.map((item) => asString(item)).filter(Boolean) : [];
+      const parts: string[] = [];
+      if (deletedBackups > 0) parts.push(L("备份 {count} 份", "{count} backup(s)", { count: deletedBackups }));
+      if (deletedTasks > 0) parts.push(L("归档任务 {count} 条", "{count} archived task(s)", { count: deletedTasks }));
+      if (deletedDiagnostics > 0) parts.push(L("诊断 {count} 份", "{count} diagnostic(s)", { count: deletedDiagnostics }));
+      if (compactedFiles > 0) parts.push(L("配置文件 {count} 个", "{count} config file(s)", { count: compactedFiles }));
+      if (browserFreedBytes > 0) parts.push(L("本地缓存残留", "stale local cache"));
+      const message =
+        parts.length === 0
+          ? L("配置包数据已处于整洁状态，无需清理。", "Config package data is already clean.")
+          : L("已整理：{items}，释放 {freed}。", "Cleaned: {items}, freed {freed}.", {
+              items: parts.join(L("、", ", ")),
+              freed: formatFreedBytes(freedBytes),
+            });
+      const detail = errors.length > 0 ? `${message} ${L("部分项目清理失败：{err}", "Some items failed: {err}", { err: errors[0] })}` : message;
+      setStatus({
+        detail: statusDetailWithStorage(detail, storageStatus.value),
+        title: errors.length > 0 ? L("配置包已部分整理", "Config Partially Cleaned") : L("配置包整理完成", "Config Cleanup Complete"),
+        tone: errors.length > 0 ? "warning" : "idle",
+      });
+      showToast(detail, errors.length > 0 ? "info" : "success");
+      try {
+        const refreshed = await checkStorageHealth({ path: storageStatus.value?.current_dir || "", refresh: true });
+        if (refreshed.ok) {
+          applyStorageStatus(asRecord(asRecord(refreshed.data).storage));
+        }
+      } catch {
+        // 清理已成功，静默忽略紧随其后的健康检查刷新失败。
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : L("整理配置包数据失败", "Failed to clean config package data");
+      showToast(message, "error");
+    } finally {
+      cleaningStorage.value = false;
+    }
+  }
+
+  return { storageStatus, cleaningStorage, applyStorageStatus, storageContextDetail, statusDetailWithStorage, storageStatusTone, checkCurrentStorageHealth, cleanupStorageNow, openStorageDirectory };
 }

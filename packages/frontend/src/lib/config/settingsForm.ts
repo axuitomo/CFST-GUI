@@ -178,6 +178,9 @@ export interface SettingsForm {
   schedulerSkipIfActive: boolean;
   schedulerTriggerMode: SchedulerTriggerMode;
   maintenanceCompletedTaskRetentionDays: number;
+  maintenanceBackupRetentionDays: number;
+  maintenanceBackupMaxFiles: number;
+  maintenanceBackupMaxTotalMB: number;
   autoCheckUpdates: boolean;
   hideDnsView: boolean;
   language: AppLanguage;
@@ -379,6 +382,9 @@ export function createDefaultSettingsForm(): SettingsForm {
     schedulerSkipIfActive: true,
     schedulerTriggerMode: "disabled",
     maintenanceCompletedTaskRetentionDays: 7,
+    maintenanceBackupRetentionDays: 30,
+    maintenanceBackupMaxFiles: 5,
+    maintenanceBackupMaxTotalMB: 16,
     autoCheckUpdates: true,
     hideDnsView: false,
     language: "auto",

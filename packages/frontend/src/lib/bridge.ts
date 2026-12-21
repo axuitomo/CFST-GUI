@@ -85,6 +85,7 @@ export {
   backupConfigToWebDAV,
   backupCurrentConfig,
   checkStorageHealth,
+  cleanupStorage,
   discardDraft,
   exportConfig,
   exportConfigArchive,

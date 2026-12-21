@@ -81,6 +81,9 @@ var configSnapshotFieldAliases = map[string][]string{
 	"last_fetched_count":                {"lastFetchedCount"},
 	"last_restore_at":                   {"lastRestoreAt"},
 	"completed_task_retention_days":     {"completedTaskRetentionDays"},
+	"backup_retention_days":             {"backupRetentionDays"},
+	"backup_max_files":                  {"backupMaxFiles"},
+	"backup_max_total_mb":               {"backupMaxTotalMB", "backupMaxTotalMb"},
 	"max_attempts":                      {"maxAttempts"},
 	"max_loss_rate":                     {"maxLossRate"},
 	"max_tcp_latency_ms":                {"maxTcpLatencyMs"},
@@ -409,6 +412,21 @@ func applyConfigMaintenanceCompat(snapshot map[string]any) {
 		retentionDays = DefaultCompletedTaskRetentionDays
 	}
 	maintenance["completed_task_retention_days"] = retentionDays
+	backupRetentionDays := configSnapshotIntValue(maintenance["backup_retention_days"], DefaultBackupRetentionDays)
+	if backupRetentionDays <= 0 {
+		backupRetentionDays = DefaultBackupRetentionDays
+	}
+	maintenance["backup_retention_days"] = backupRetentionDays
+	backupMaxFiles := configSnapshotIntValue(maintenance["backup_max_files"], DefaultBackupMaxFiles)
+	if backupMaxFiles <= 0 {
+		backupMaxFiles = DefaultBackupMaxFiles
+	}
+	maintenance["backup_max_files"] = backupMaxFiles
+	backupMaxTotalMB := configSnapshotIntValue(maintenance["backup_max_total_mb"], DefaultBackupMaxTotalMB)
+	if backupMaxTotalMB <= 0 {
+		backupMaxTotalMB = DefaultBackupMaxTotalMB
+	}
+	maintenance["backup_max_total_mb"] = backupMaxTotalMB
 	snapshot["maintenance"] = maintenance
 }
 
@@ -452,7 +470,11 @@ func sanitizeConfigSnapshotSources(value any, options ConfigSnapshotOptions) []m
 	sources := make([]map[string]any, 0, len(items))
 	for index, item := range items {
 		source := configSnapshotMap(item)
-		sources = append(sources, sanitizeConfigSnapshotMap(defaultConfigSourceConfig(index, options), source, options))
+		sanitized := sanitizeConfigSnapshotMap(defaultConfigSourceConfig(index, options), source, options)
+		if !strings.EqualFold(strings.TrimSpace(configSnapshotStringValue(sanitized["kind"], "")), "inline") {
+			sanitized["content"] = ""
+		}
+		sources = append(sources, sanitized)
 	}
 	return sources
 }

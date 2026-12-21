@@ -75,6 +75,9 @@ export interface ConfigSnapshot {
   github: GitHubConfigSnapshot;
   maintenance: {
     completed_task_retention_days: number;
+    backup_retention_days: number;
+    backup_max_files: number;
+    backup_max_total_mb: number;
   };
   notifications: {
     telegram: {

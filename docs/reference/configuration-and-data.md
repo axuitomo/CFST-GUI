@@ -213,9 +213,11 @@
 
 ## 4. 配置归档和敏感信息
 
-配置 JSON 导出包含 `app_version`、`schema_version`、`exported_at`、`config_snapshot`、`source_profiles` 和 `storage`。ZIP 配置归档固定包含 `cfst-gui-config.json`，用于本地下载、WebDAV 备份、Android SAF 导出和跨端还原。
+配置 JSON 导出包含 `app_version`、`schema_version`、`exported_at`、`config_snapshot`、`source_profiles` 和 `storage`（紧凑 JSON 序列化；指定 `target_path` 落盘时响应体不再重复返回 `content`）。ZIP 配置归档固定包含 `cfst-gui-config.json`，用于本地下载、WebDAV 备份、Android SAF 导出和跨端还原。导出与导入共用同一体积上限：JSON 不超过 8 MiB，ZIP 不超过 32 MiB；WebUI 浏览器上传内联输入源文件限制为 1 MiB，WebUI 命令请求体上限为 32 MiB（`archive.import` 为 52 MiB 以容纳 base64 编码），超限返回 HTTP `413`。
 
-导入归档前，后端会先把当前配置写入 `backups/` 作为 `pre-import` 备份；导入包缺少 `source_profiles` 时，会从导入快照中的 `sources` 生成默认输入组。
+非 `inline` 输入源（`url` / `file`）在归一化、保存输入组、构建归档与配置导出时会自动清空残留 `content` 字段，避免大文本跨输入组放大。输入源失败或中断原因写入 `status_text` 前按最多 512 个字符截断；诊断包单份日志仅取末尾 2 MiB，任务快照按修改时间倒序仅打包最近的终态记录。
+
+导入归档前，后端会先把当前配置写入 `backups/` 作为 `pre-import` 备份，导入成功后丢弃旧草稿；导入包缺少 `source_profiles` 时，会从导入快照中的 `sources` 生成默认输入组。`backups/` 会在每次写入备份、启动准备、定期清理与 `storage.cleanup` 时自动裁剪，策略可在“设置 → 应用数据目录”中配置（`maintenance.backup_retention_days` 默认 30 天、`maintenance.backup_max_files` 默认 5 份、`maintenance.backup_max_total_mb` 默认 16 MiB，始终至少保留最新 1 份未过期备份）。该页面也提供“立即整理配置包数据”入口，可立即执行 `storage.cleanup` 清理过期备份、已归档任务、临时更新残留与失效草稿，并压紧可缩减的配置/输入组文件。桌面/WebUI 托管的 `updates/` 临时分片与脚本会在超过 1 小时后自动清理，已下载更新包超过 24 小时自动清理；Android 与 iOS 启动时会清理过期的导出临时文件。
 
 配置导出、ZIP 归档和 WebDAV 备份可能包含完整 Cloudflare API Token、WebDAV 密码、导出路径和输入源路径，必须只保存到可信位置。
 

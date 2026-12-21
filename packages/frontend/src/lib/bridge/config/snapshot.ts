@@ -167,6 +167,9 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
     github: normalizedGitHub,
     maintenance: {
       completed_task_retention_days: nonNegativeInteger(maintenance.completed_task_retention_days ?? maintenance.completedTaskRetentionDays, 7),
+      backup_retention_days: positiveInteger(maintenance.backup_retention_days ?? maintenance.backupRetentionDays, 30),
+      backup_max_files: positiveInteger(maintenance.backup_max_files ?? maintenance.backupMaxFiles, 5),
+      backup_max_total_mb: positiveInteger(maintenance.backup_max_total_mb ?? maintenance.backupMaxTotalMB ?? maintenance.backupMaxTotalMb, 16),
     },
     notifications: {
       telegram: {

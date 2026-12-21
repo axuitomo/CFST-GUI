@@ -40,7 +40,7 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 			warnings = append(warnings, i18n.Text("检测到配置文件尾部存在残留内容，已自动忽略。建议重新保存配置。", "Trailing content was found in the config file and ignored. Please re-save your configuration."))
 		}
 		warnings = append(warnings, s.configSnapshotWarnings(loaded.Snapshot)...)
-		profiles := s.LoadSourceProfiles()
+		profiles := s.loadSourceProfilesWithConfig(loaded.Snapshot)
 		if !profiles.OK {
 			warnings = append(warnings, profiles.Message)
 		} else if !loaded.Existed && len(sources.SourcesFromAny(loaded.Snapshot["sources"])) == 0 {
@@ -53,9 +53,9 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		data := map[string]any{
 			"configPath":      loaded.Path,
 			"config_snapshot": loaded.Snapshot,
-			"draft_status":    s.DraftStatus().Payload(),
+			"draft_status":    s.draftStatusWithConfig(loaded, true).Payload(),
 			"source_profiles": profiles.Data,
-			"storage":         s.archiveStorageState(),
+			"storage":         s.archiveStorageStateNoProbe(),
 		}
 		code, message := "CONFIG_READ_OK", i18n.Text("配置已加载。", "Configuration loaded.")
 		if !loaded.Existed {
@@ -82,7 +82,7 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		if err := s.DiscardDraft(); err != nil {
 			return NewCommandResult("CONFIG_WRITE_FAILED", nil, i18n.Textf("配置已保存，但清理草稿失败：%v", "Configuration saved, but failed to discard draft: %v", err), false, nil, nil)
 		}
-		profiles := s.readSourceProfiles()
+		profiles := s.readSourceProfilesWithConfig(snapshot)
 		warnings := s.configSnapshotWarnings(snapshot)
 		if !profiles.OK {
 			warnings = append(warnings, profiles.Message)

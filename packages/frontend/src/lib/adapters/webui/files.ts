@@ -1,4 +1,5 @@
 import { commandResult } from "../../bridge/command";
+import { MAX_CONFIG_ARCHIVE_BYTES, MAX_CONFIG_JSON_BYTES, MAX_INLINE_SOURCE_BYTES } from "../../bridge/config/defaults";
 import type { CommandResult, PathSelectionPayload } from "../../bridge/types";
 import { toStringValue } from "../../bridge/values";
 import { L } from "../../i18n";
@@ -16,23 +17,33 @@ function arrayBufferToBase64(buffer: ArrayBuffer) {
   return btoa(binary);
 }
 
-export function downloadBase64File(fileName: string, contentBase64: string, mimeType = "application/octet-stream") {
+function triggerBlobDownload(fileName: string, blob: Blob) {
   const link = document.createElement("a");
-  link.href = `data:${mimeType};base64,${contentBase64}`;
+  const objectURL = URL.createObjectURL(blob);
+  link.href = objectURL;
   link.download = fileName || "download";
   document.body.appendChild(link);
   link.click();
   link.remove();
+  // Defer revocation so browsers do not abort large downloads before reading the Blob.
+  globalThis.setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
+}
+
+function base64ToUint8Array(contentBase64: string) {
+  const binary = atob(contentBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+export function downloadBase64File(fileName: string, contentBase64: string, mimeType = "application/octet-stream") {
+  triggerBlobDownload(fileName, new Blob([base64ToUint8Array(contentBase64)], { type: mimeType }));
 }
 
 export function downloadBlobFile(fileName: string, content: string, mimeType = "application/octet-stream") {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([content], { type: mimeType }));
-  link.download = fileName || "download";
-  document.body.appendChild(link);
-  link.click();
-  URL.revokeObjectURL(link.href);
-  link.remove();
+  triggerBlobDownload(fileName, new Blob([content], { type: mimeType }));
 }
 
 async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelectionPayload>> {
@@ -47,6 +58,19 @@ async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelect
     return commandResult("PATH_SELECTION_CANCELED", { canceled: true, mode }, { message: L("已取消选择文件。", "File selection canceled.") });
   }
   if (mode === "config_archive_import") {
+    const isJSON = file.name.toLowerCase().endsWith(".json") || file.type === "application/json";
+    const maxBytes = isJSON ? MAX_CONFIG_JSON_BYTES : MAX_CONFIG_ARCHIVE_BYTES;
+    if (file.size > maxBytes) {
+      const limitMiB = maxBytes / (1024 * 1024);
+      return commandResult(
+        "CONFIG_ARCHIVE_TOO_LARGE",
+        { canceled: false, mode },
+        {
+          message: isJSON ? L(`配置文件超过 ${limitMiB} MiB 上限。`, `Config file exceeds ${limitMiB} MiB limit.`) : L(`配置压缩包超过 ${limitMiB} MiB 上限。`, `Config archive exceeds ${limitMiB} MiB limit.`),
+          ok: false,
+        },
+      );
+    }
     return commandResult(
       "PATH_SELECTED",
       {
@@ -58,6 +82,16 @@ async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelect
         path: `browser-upload:${file.name}`,
       },
       { message: L("已选择配置压缩包。", "Selected configuration archive.") },
+    );
+  }
+  if (file.size > MAX_INLINE_SOURCE_BYTES) {
+    return commandResult(
+      "SOURCE_FILE_TOO_LARGE",
+      { canceled: false, mode },
+      {
+        message: L(`浏览器内联输入源超过 ${MAX_INLINE_SOURCE_BYTES / (1024 * 1024)} MiB 上限，请改用 URL 来源或服务端本地文件。`, `Inline source exceeds ${MAX_INLINE_SOURCE_BYTES / (1024 * 1024)} MiB limit; use a URL source or server-side local file instead.`),
+        ok: false,
+      },
     );
   }
   return commandResult(

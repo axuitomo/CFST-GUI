@@ -138,6 +138,17 @@ describe("resultHistory", () => {
     expect(importResultHistory).not.toHaveBeenCalled();
   });
 
+  it("损坏或空数组的旧历史键会在迁移检查时被清除", async () => {
+    store[RESULT_HISTORY_STORAGE_KEY] = "{broken";
+    expect(await migrateLegacyResultHistory()).toBeNull();
+    expect(store[RESULT_HISTORY_STORAGE_KEY]).toBeUndefined();
+
+    store[RESULT_HISTORY_STORAGE_KEY] = "[]";
+    expect(await migrateLegacyResultHistory()).toBeNull();
+    expect(store[RESULT_HISTORY_STORAGE_KEY]).toBeUndefined();
+    expect(importResultHistory).not.toHaveBeenCalled();
+  });
+
   it("跨批次合并后按最新时间保留同一 IP 并统计出现次数", () => {
     const display = buildResultDisplay(
       displayOptions({

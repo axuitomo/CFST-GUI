@@ -3,15 +3,11 @@ package export
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
-	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/archivecore"
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
-	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 )
 
 type WebDAVConfig = archivecore.WebDAVConfig
@@ -23,21 +19,29 @@ const (
 )
 
 func BuildConfigArchive(snapshot map[string]any, sourceProfiles contracts.SourceProfileStore, storage any, appVersion, schemaVersion string, exportedAt string) ([]byte, map[string]any, error) {
+	cleanProfiles := sources.CloneSourceProfileStore(sourceProfiles)
+	sources.StripInactiveSourceContents(&cleanProfiles)
 	body := map[string]any{
 		"app_version":     appVersion,
 		"config_snapshot": snapshot,
 		"exported_at":     exportedAt,
 		"schema_version":  schemaVersion,
-		"source_profiles": sourceProfiles,
+		"source_profiles": cleanProfiles,
 		"storage":         storage,
 	}
-	raw, err := json.MarshalIndent(body, "", "  ")
+	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, nil, err
+	}
+	if len(raw) > archivecore.MaxConfigArchiveJSONBytes {
+		return nil, nil, fmt.Errorf("configuration JSON exceeds %d bytes", archivecore.MaxConfigArchiveJSONBytes)
 	}
 	archive, err := archivecore.ZipSingleFile(ConfigArchiveEntryName, raw)
 	if err != nil {
 		return nil, nil, err
+	}
+	if len(archive) > archivecore.MaxConfigArchiveBytes {
+		return nil, nil, fmt.Errorf("configuration archive exceeds %d bytes", archivecore.MaxConfigArchiveBytes)
 	}
 	return archive, body, nil
 }
@@ -72,20 +76,4 @@ func SourceProfilesForArchiveImport(body map[string]any, snapshot map[string]any
 		store = sources.DefaultSourceProfileStoreFromSnapshot(snapshot, defaultSnapshot(), schemaVersion)
 	}
 	return sources.NormalizeSourceProfileStoreForSave(store, schemaVersion, now, nil)
-}
-
-func WriteLocalArchiveBackup(root string, snapshot map[string]any, reason string, build func(map[string]any) ([]byte, map[string]any, error)) (string, error) {
-	raw, _, err := build(snapshot)
-	if err != nil {
-		return "", err
-	}
-	name := fmt.Sprintf("cfst-gui-%s-%s.zip", probecore.SanitizeTemplateFileName(reason), time.Now().Format("20060102-150405"))
-	targetPath := filepath.Join(root, "backups", name)
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(targetPath, raw, 0o600); err != nil {
-		return "", err
-	}
-	return targetPath, nil
 }

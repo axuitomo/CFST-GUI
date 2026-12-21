@@ -48,10 +48,35 @@ func (s *Service) readSourceProfiles() CommandResult {
 	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, i18n.Text("输入组已加载。", "Source groups loaded."), true, nil, nil)
 }
 
+func (s *Service) readSourceProfilesWithConfig(snapshot map[string]any) CommandResult {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	store, result := s.loadSourceProfileStore(snapshot)
+	if !result.OK {
+		return result
+	}
+	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, i18n.Text("输入组已加载。", "Source groups loaded."), true, nil, nil)
+}
+
 func (s *Service) LoadSourceProfiles() CommandResult {
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
 	_, store, result := s.loadSourceProfileContext()
+	if !result.OK {
+		return result
+	}
+	if sources.EnsureDefaultSourceProfiles(&store, s.now().Format(time.RFC3339)) {
+		if err := s.saveSourceProfiles(store); err != nil {
+			return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
+		}
+	}
+	return NewCommandResult("SOURCE_PROFILE_LOAD_OK", store, i18n.Text("输入组已加载。", "Source groups loaded."), true, nil, nil)
+}
+
+func (s *Service) loadSourceProfilesWithConfig(snapshot map[string]any) CommandResult {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	store, result := s.loadSourceProfileStore(snapshot)
 	if !result.OK {
 		return result
 	}
@@ -323,16 +348,24 @@ func (s *Service) loadSourceProfileContext() (map[string]any, contracts.SourcePr
 	if err != nil {
 		return nil, contracts.SourceProfileStore{}, NewCommandResult("SOURCE_PROFILE_LOAD_FAILED", nil, err.Error(), false, nil, nil)
 	}
+	store, result := s.loadSourceProfileStore(config.Snapshot)
+	if !result.OK {
+		return nil, contracts.SourceProfileStore{}, result
+	}
+	return config.Snapshot, store, CommandResult{OK: true}
+}
+
+func (s *Service) loadSourceProfileStore(snapshot map[string]any) (contracts.SourceProfileStore, CommandResult) {
 	store, err := sources.LoadSourceProfileStore(s.StorageLayout().SourceProfilesPath(), sources.DefaultSourceProfilesSchemaVersion)
 	if err != nil {
-		return nil, contracts.SourceProfileStore{}, NewCommandResult("SOURCE_PROFILE_LOAD_FAILED", nil, err.Error(), false, nil, nil)
+		return contracts.SourceProfileStore{}, NewCommandResult("SOURCE_PROFILE_LOAD_FAILED", nil, err.Error(), false, nil, nil)
 	}
 	if len(store.Items) == 0 {
-		store = sources.DefaultSourceProfileStoreFromSnapshot(config.Snapshot, nil, sources.DefaultSourceProfilesSchemaVersion)
+		store = sources.DefaultSourceProfileStoreFromSnapshot(snapshot, nil, sources.DefaultSourceProfilesSchemaVersion)
 	} else if strings.TrimSpace(store.ActiveProfileID) == "" {
 		store.ActiveProfileID = store.Items[0].ID
 	}
-	return config.Snapshot, store, CommandResult{OK: true}
+	return store, CommandResult{OK: true}
 }
 
 func (s *Service) saveSourceProfiles(store contracts.SourceProfileStore) error {

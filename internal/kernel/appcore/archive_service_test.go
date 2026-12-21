@@ -1,20 +1,25 @@
 package appcore
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/export"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/archivecore"
 )
 
 func TestServiceArchiveExportSupportsFileAndPublishingTargets(t *testing.T) {
@@ -216,6 +221,152 @@ func TestServiceWebDAVTestBackupAndRestore(t *testing.T) {
 	}
 	if stringValue(mapValue(mapValue(loaded.Snapshot["backup"])["webdav"])["last_restore_at"], "") == "" {
 		t.Fatalf("restore timestamp missing: %#v", loaded.Snapshot)
+	}
+}
+
+func TestBuildConfigArchiveCompactsJSONStripsInactiveContentAndEnforcesLimit(t *testing.T) {
+	store := contracts.SourceProfileStore{
+		ActiveProfileID: "p1",
+		Items: []contracts.SourceProfileItem{{
+			ID: "p1",
+			Sources: []contracts.Source{
+				{ID: "url-1", Kind: "url", URL: "https://example.com/ip.txt", Content: "stale-payload"},
+				{ID: "inline-1", Kind: "inline", Content: "1.1.1.1"},
+			},
+		}},
+	}
+	archive, _, err := export.BuildConfigArchive(archiveSnapshotForTest("result.csv", ""), store, nil, "test", contracts.ConfigSchemaVersion, "2026-08-09T13:00:00Z")
+	if err != nil {
+		t.Fatalf("BuildConfigArchive error: %v", err)
+	}
+	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := reader.File[0].Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawJSON, err := io.ReadAll(entry)
+	_ = entry.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(rawJSON, []byte("\n  ")) {
+		t.Fatal("archive JSON must be compact without pretty-print indentation")
+	}
+	if bytes.Contains(rawJSON, []byte("stale-payload")) {
+		t.Fatal("inactive url source content leaked into config archive")
+	}
+	if store.Items[0].Sources[0].Content != "stale-payload" {
+		t.Fatal("BuildConfigArchive mutated caller source profile store")
+	}
+
+	oversized := archiveSnapshotForTest("result.csv", "")
+	oversized["blob"] = strings.Repeat("a", archivecore.MaxConfigArchiveJSONBytes)
+	if _, _, err := export.BuildConfigArchive(oversized, contracts.SourceProfileStore{}, nil, "test", contracts.ConfigSchemaVersion, "2026-08-09T13:00:00Z"); err == nil {
+		t.Fatal("BuildConfigArchive accepted JSON exceeding MaxConfigArchiveJSONBytes")
+	}
+}
+
+func TestCleanupBackupFilesEnforcesRetentionCountAndProtectedPath(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 12, 0, 0, 0, time.UTC)
+	service := newArchiveServiceForTest(t, ServiceOptions{
+		Clock: func() time.Time { return now },
+	})
+	backupsDir := service.StorageLayout().BackupsRoot()
+	if err := os.MkdirAll(backupsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeBackup := func(name string, age time.Duration, size int) string {
+		path := filepath.Join(backupsDir, name)
+		if err := os.WriteFile(path, bytes.Repeat([]byte("b"), size), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stamp := now.Add(-age)
+		if err := os.Chtimes(path, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	writeBackup("expired.zip", 31*24*time.Hour, 10)
+	for i := range 6 {
+		writeBackup(fmt.Sprintf("recent-%d.zip", i), time.Duration(i+1)*time.Hour, 10)
+	}
+	protected := writeBackup("protected-old.zip", 40*24*time.Hour, 10)
+	deleted, _, errs := service.cleanupBackupFiles(now, protected)
+	if len(errs) > 0 {
+		t.Fatalf("cleanup errs = %v", errs)
+	}
+	if deleted != 3 {
+		t.Fatalf("deleted = %d, want 3 (expired + 2 oldest beyond max 5 including protected)", deleted)
+	}
+	if _, err := os.Stat(protected); err != nil {
+		t.Fatalf("protected backup removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(backupsDir, "expired.zip")); !os.IsNotExist(err) {
+		t.Fatalf("expired backup still exists: %v", err)
+	}
+}
+
+func TestCleanupBackupFilesKeepsNewestOversizedNonExpiredBackup(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 12, 0, 0, 0, time.UTC)
+	service := newArchiveServiceForTest(t, ServiceOptions{Clock: func() time.Time { return now }})
+	backupsDir := service.StorageLayout().BackupsRoot()
+	if err := os.MkdirAll(backupsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	newest := filepath.Join(backupsDir, "newest.zip")
+	if err := os.WriteFile(newest, make([]byte, maxBackupTotalBytes+1024), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	older := filepath.Join(backupsDir, "older.zip")
+	if err := os.WriteFile(older, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Chtimes(newest, now.Add(-time.Minute), now.Add(-time.Minute))
+	_ = os.Chtimes(older, now.Add(-time.Hour), now.Add(-time.Hour))
+
+	deleted, _, errs := service.cleanupBackupFiles(now, "")
+	if len(errs) > 0 || deleted != 1 {
+		t.Fatalf("deleted=%d errs=%v, want 1 deleted and 0 errs", deleted, errs)
+	}
+	if _, err := os.Stat(newest); err != nil {
+		t.Fatalf("newest backup should be preserved even when exceeding total cap: %v", err)
+	}
+	if _, err := os.Stat(older); !os.IsNotExist(err) {
+		t.Fatalf("older backup should be pruned: %v", err)
+	}
+}
+
+func TestServiceArchiveImportDiscardsStaleDraft(t *testing.T) {
+	service := newArchiveServiceForTest(t, ServiceOptions{})
+	current := archiveSnapshotForTest("local.csv", "")
+	if _, err := service.SaveConfig(current); err != nil {
+		t.Fatal(err)
+	}
+	draftSnapshot := archiveSnapshotForTest("draft.csv", "")
+	draftSnapshot["marker"] = "stale-draft"
+	if _, err := service.SaveDraft(draftSnapshot); err != nil {
+		t.Fatal(err)
+	}
+	if status := service.DraftStatus(); !status.Exists {
+		t.Fatalf("expected draft before import, status=%#v", status)
+	}
+	incoming := archiveSnapshotForTest("restored.csv", "")
+	archive, _, err := export.BuildConfigArchive(incoming, contracts.SourceProfileStore{}, nil, "test", contracts.ConfigSchemaVersion, time.Now().Format(time.RFC3339))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := service.Invoke("archive.import", encodeArchivePayload(t, map[string]any{
+		"content_base64":          base64.StdEncoding.EncodeToString(archive),
+		"current_config_snapshot": current,
+	}))
+	if !result.OK {
+		t.Fatalf("archive import failed: %#v", result)
+	}
+	if status := service.DraftStatus(); status.Exists {
+		t.Fatalf("expected draft discarded after import, status=%#v", status)
 	}
 }
 

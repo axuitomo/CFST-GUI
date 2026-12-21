@@ -51,6 +51,10 @@ func (status DraftStatus) Payload() map[string]any {
 }
 
 func (s *Service) DraftStatus() DraftStatus {
+	return s.draftStatusWithConfig(ConfigLoadResult{}, false)
+}
+
+func (s *Service) draftStatusWithConfig(config ConfigLoadResult, hasConfig bool) DraftStatus {
 	draft, draftErr := s.LoadDraft()
 	status := DraftStatus{
 		Exists: draft.Existed,
@@ -63,15 +67,21 @@ func (s *Service) DraftStatus() DraftStatus {
 	if !draft.Existed {
 		return status
 	}
-	status.ConfigSnapshot = draft.Snapshot
 	if !draft.SavedAt.IsZero() {
 		status.SavedAt = draft.SavedAt.Format(time.RFC3339)
 	}
-	config, configErr := s.LoadConfig()
+	var configErr error
+	if !hasConfig {
+		config, configErr = s.LoadConfig()
+	}
 	if configErr == nil && !config.SavedAt.IsZero() {
 		status.ConfigSavedAt = config.SavedAt.Format(time.RFC3339)
 	}
 	status.IsNewerThanSaved = !draft.SavedAt.IsZero() && (config.SavedAt.IsZero() || draft.SavedAt.After(config.SavedAt))
+	// Omit stale draft snapshots so config.load does not echo redundant copies the UI ignores.
+	if status.IsNewerThanSaved {
+		status.ConfigSnapshot = draft.Snapshot
+	}
 	return status
 }
 

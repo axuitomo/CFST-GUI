@@ -141,7 +141,7 @@ func ProcessSource(
 	if err != nil {
 		// 失败只改状态文本：last_fetched_at/count 表示最后一次成功读取，
 		// 失败时覆盖会让一次网络抖动抹掉历史可用信息。
-		status.StatusText = i18n.Textf("最近读取失败 · %s", "Last load failed · %s", err.Error())
+		status.StatusText = truncateStatusText(i18n.Textf("最近读取失败 · %s", "Last load failed · %s", err.Error()), maxSourceStatusTextRunes)
 		return SourceProcessResult{Status: status}, err
 	}
 
@@ -153,7 +153,7 @@ func ProcessSource(
 	invalidCount := buildResult.InvalidCount
 	warnings = append(content.Warnings, warnings...)
 	if err != nil {
-		status.StatusText = i18n.Textf("最近读取失败 · %s", "Last load failed · %s", err.Error())
+		status.StatusText = truncateStatusText(i18n.Textf("最近读取失败 · %s", "Last load failed · %s", err.Error()), maxSourceStatusTextRunes)
 		return SourceProcessResult{
 			InvalidCount:     invalidCount,
 			ColoFilterActive: buildResult.ColoFilterActive,
@@ -234,7 +234,10 @@ func PrepareSources(options PrepareSourcesOptions) PreparedSources {
 					return
 				}
 				outcomes[index].result = SourceProcessResult{
-					Status: contracts.SourceStatus{ID: strings.TrimSpace(source.ID), StatusText: i18n.Textf("读取异常中断 · %v", "Load aborted abnormally · %v", recovered)},
+					Status: contracts.SourceStatus{
+						ID:         strings.TrimSpace(source.ID),
+						StatusText: truncateStatusText(i18n.Textf("读取异常中断 · %v", "Load aborted abnormally · %v", recovered), maxSourceStatusTextRunes),
+					},
 				}
 				outcomes[index].err = errors.New(i18n.Textf("输入源读取异常：%v", "Source load panic: %v", recovered))
 			}()
@@ -376,6 +379,20 @@ func isMissingColoFileError(err error) bool {
 	}
 	msg := err.Error()
 	return strings.Contains(msg, "COLO 文件不存在") || strings.Contains(msg, "COLO file does not exist") || strings.Contains(msg, "COLO file not found")
+}
+
+const maxSourceStatusTextRunes = 512
+
+func truncateStatusText(value string, maxRunes int) string {
+	value = strings.TrimSpace(value)
+	if maxRunes <= 0 {
+		return value
+	}
+	runes := []rune(value)
+	if len(runes) <= maxRunes {
+		return value
+	}
+	return string(runes[:maxRunes]) + "..."
 }
 
 func dedupeSourceStrings(values []string) []string {

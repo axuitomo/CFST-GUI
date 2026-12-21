@@ -90,6 +90,7 @@ type gzipResponseWriter struct {
 	zw          *gzip.Writer
 	wroteHeader bool
 	compressing bool
+	jsonOnly    bool
 }
 
 func (w *gzipResponseWriter) WriteHeader(status int) {
@@ -97,12 +98,29 @@ func (w *gzipResponseWriter) WriteHeader(status int) {
 		return
 	}
 	w.wroteHeader = true
-	if status == http.StatusOK {
+	if status == http.StatusOK && (!w.jsonOnly || isJSONContentType(w.Header().Get("Content-Type"))) {
 		w.compressing = true
 		w.Header().Del("Content-Length")
 		w.Header().Set("Content-Encoding", "gzip")
 	}
 	w.ResponseWriter.WriteHeader(status)
+}
+
+func isJSONContentType(contentType string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(contentType)), "application/json")
+}
+
+func serveWithGzip(w http.ResponseWriter, r *http.Request, next http.Handler, jsonOnly bool) {
+	zw := gzipWriterPool.Get().(*gzip.Writer)
+	zw.Reset(w)
+	gw := &gzipResponseWriter{ResponseWriter: w, zw: zw, jsonOnly: jsonOnly}
+	defer func() {
+		if gw.compressing {
+			_ = zw.Close()
+		}
+		gzipWriterPool.Put(zw)
+	}()
+	next.ServeHTTP(gw, r)
 }
 
 func (w *gzipResponseWriter) Write(p []byte) (int, error) {
@@ -130,16 +148,20 @@ func withFrontendCompression(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		zw := gzipWriterPool.Get().(*gzip.Writer)
-		zw.Reset(w)
-		gw := &gzipResponseWriter{ResponseWriter: w, zw: zw}
-		defer func() {
-			if gw.compressing {
-				_ = zw.Close()
-			}
-			gzipWriterPool.Put(zw)
-		}()
-		next.ServeHTTP(gw, r)
+		serveWithGzip(w, r, next, false)
+	})
+}
+
+// withJSONCompression compresses 200 application/json responses for API endpoints
+// (such as config.load and task.results) when the client accepts gzip.
+func withJSONCompression(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "Accept-Encoding")
+		if r.Method == http.MethodHead || r.Header.Get("Range") != "" || !acceptsGzip(r.Header.Get("Accept-Encoding")) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		serveWithGzip(w, r, next, true)
 	})
 }
 
@@ -175,6 +197,7 @@ func logFrontendSource() {
 var (
 	WithFrontendCacheHeaders = withFrontendCacheHeaders
 	WithFrontendCompression  = withFrontendCompression
+	WithJSONCompression      = withJSONCompression
 	VerifyEmbeddedFrontend   = verifyEmbeddedFrontend
 	FrontendUsesDevServer    = frontendUsesDevServer
 	LogFrontendSource        = logFrontendSource

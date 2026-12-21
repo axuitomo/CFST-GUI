@@ -55,6 +55,25 @@ func configSnapshotSlice(value any) ([]any, bool) {
 	if value == nil {
 		return nil, false
 	}
+	switch typed := value.(type) {
+	case []any:
+		if typed == nil {
+			return []any{}, true
+		}
+		return typed, true
+	case []string:
+		result := make([]any, len(typed))
+		for index, item := range typed {
+			result[index] = item
+		}
+		return result, true
+	case []map[string]any:
+		result := make([]any, len(typed))
+		for index, item := range typed {
+			result[index] = item
+		}
+		return result, true
+	}
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return nil, false

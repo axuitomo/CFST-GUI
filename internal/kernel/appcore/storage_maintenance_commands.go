@@ -9,8 +9,14 @@ func (s *Service) invokeStorageMaintenance(command, payloadJSON string) CommandR
 	}
 	switch command {
 	case "storage.cleanup":
-		policy := CleanupPolicy{TaskArchiveRetentionDays: intValue(firstNonNil(payload["task_archive_retention_days"], payload["taskArchiveRetentionDays"]), 30), DiagnosticRetentionDays: intValue(firstNonNil(payload["diagnostic_retention_days"], payload["diagnosticRetentionDays"]), 7)}
-		return NewCommandResult("STORAGE_CLEANUP_STARTED", s.runStorageCleanup(policy), i18n.Text("存储清理已完成。", "Storage cleanup completed."), true, nil, nil)
+		policy := CleanupPolicy{
+			TaskArchiveRetentionDays: intValue(firstNonNil(payload["task_archive_retention_days"], payload["taskArchiveRetentionDays"]), 30),
+			DiagnosticRetentionDays:  intValue(firstNonNil(payload["diagnostic_retention_days"], payload["diagnosticRetentionDays"]), 7),
+			BackupRetentionDays:      intValue(firstNonNil(payload["backup_retention_days"], payload["backupRetentionDays"]), 0),
+			BackupMaxFiles:           intValue(firstNonNil(payload["backup_max_files"], payload["backupMaxFiles"]), 0),
+			BackupMaxTotalMB:         intValue(firstNonNil(payload["backup_max_total_mb"], payload["backupMaxTotalMB"]), 0),
+		}
+		return NewCommandResult("STORAGE_CLEANUP_STARTED", s.runStorageCleanup(policy), i18n.Text("配置包数据整理已完成。", "Config package data cleanup completed."), true, nil, nil)
 	case "storage.cleanup_status":
 		return NewCommandResult("STORAGE_CLEANUP_STATUS_READY", s.storageCleanupStatus(), i18n.Text("存储清理状态已读取。", "Storage cleanup status loaded."), true, nil, nil)
 	case "storage.force_clean_legacy":

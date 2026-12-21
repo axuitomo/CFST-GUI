@@ -196,3 +196,89 @@ func TestServiceDraftCommandsUseSharedSchemaAndInjectedClock(t *testing.T) {
 		t.Fatalf("discarded status = %#v", status)
 	}
 }
+
+func TestConfigLoadReusesLoadedSnapshotAndSkipsWriteProbe(t *testing.T) {
+	root := t.TempDir()
+	savedAt := time.Date(2026, time.August, 8, 10, 0, 0, 0, time.UTC)
+	draftAt := savedAt.Add(2 * time.Minute)
+	configJSON := `{"schema_version":"cfst-gui-config-v2","saved_at":"` + savedAt.Format(time.RFC3339) + `","config_snapshot":{"probe":{"tcp_port":443}}}`
+	draftJSON := `{"schema_version":"cfst-gui-config-v2","saved_at":"` + draftAt.Format(time.RFC3339) + `","config_snapshot":{"probe":{"tcp_port":8443}}}`
+	if err := os.WriteFile(filepath.Join(root, "desktop-config.json"), []byte(configJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "desktop-draft.json"), []byte(draftJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	sanitizeCalls := 0
+	probeCalls := 0
+	noProbeCalls := 0
+	service := NewService(ServiceOptions{
+		Clock: func() time.Time { return draftAt },
+		Storage: StorageLayout{
+			Root:               root,
+			ConfigFileName:     "desktop-config.json",
+			DraftFileName:      "desktop-draft.json",
+			SourceProfilesFile: "source-profiles.json",
+		},
+		ArchiveStorageState: func() any {
+			probeCalls++
+			return map[string]any{"probed": true}
+		},
+		ArchiveStorageStateNoProbe: func() any {
+			noProbeCalls++
+			return map[string]any{"probed": false}
+		},
+		ConfigPolicy: ConfigPolicy{
+			DefaultSnapshot: func() map[string]any { return map[string]any{} },
+			SanitizeSnapshot: func(snapshot map[string]any) map[string]any {
+				sanitizeCalls++
+				return snapshot
+			},
+		},
+	})
+
+	result := service.Invoke("config.load", `{}`)
+	if !result.OK || result.Code != "CONFIG_READ_OK" {
+		t.Fatalf("config.load = %#v", result)
+	}
+	// Expect exactly 2 sanitize passes: 1 for desktop-config.json and 1 for desktop-draft.json.
+	if sanitizeCalls != 2 {
+		t.Fatalf("SanitizeSnapshot calls = %d, want 2", sanitizeCalls)
+	}
+	if probeCalls != 0 || noProbeCalls != 1 {
+		t.Fatalf("storage providers: probe=%d noProbe=%d, want 0 and 1", probeCalls, noProbeCalls)
+	}
+	data := result.Data.(map[string]any)
+	draftStatus := data["draft_status"].(map[string]any)
+	if draftStatus["exists"] != true || draftStatus["is_newer_than_saved"] != true {
+		t.Fatalf("draft_status = %#v", draftStatus)
+	}
+	if draftStatus["config_saved_at"] != savedAt.Format(time.RFC3339) {
+		t.Fatalf("config_saved_at = %#v, want %s", draftStatus["config_saved_at"], savedAt.Format(time.RFC3339))
+	}
+	if _, ok := draftStatus["config_snapshot"]; !ok {
+		t.Fatal("newer draft should include config_snapshot")
+	}
+	storage := data["storage"].(map[string]any)
+	if storage["probed"] != false {
+		t.Fatalf("storage = %#v, want non-probed provider result", storage)
+	}
+
+	// Older draft must not echo its full config_snapshot in config.load.
+	olderDraftJSON := `{"schema_version":"cfst-gui-config-v2","saved_at":"` + savedAt.Add(-time.Minute).Format(time.RFC3339) + `","config_snapshot":{"probe":{"tcp_port":2053}}}`
+	if err := os.WriteFile(filepath.Join(root, "desktop-draft.json"), []byte(olderDraftJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	staleResult := service.Invoke("config.load", `{}`)
+	if !staleResult.OK {
+		t.Fatalf("stale config.load = %#v", staleResult)
+	}
+	staleDraft := staleResult.Data.(map[string]any)["draft_status"].(map[string]any)
+	if staleDraft["exists"] != true || staleDraft["is_newer_than_saved"] != false {
+		t.Fatalf("stale draft_status = %#v", staleDraft)
+	}
+	if _, leaked := staleDraft["config_snapshot"]; leaked {
+		t.Fatal("stale draft leaked config_snapshot in config.load response")
+	}
+}

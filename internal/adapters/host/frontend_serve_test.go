@@ -201,3 +201,78 @@ func TestWithFrontendCompression(t *testing.T) {
 		}
 	})
 }
+
+func TestWithJSONCompression(t *testing.T) {
+	jsonBody := `{"ok":true,"payload":"` + strings.Repeat("a", 500) + `"}`
+	handler := withJSONCompression(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ok":
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Content-Length", strconv.Itoa(len(jsonBody)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, jsonBody)
+		case "/forbidden":
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Length", strconv.Itoa(len(jsonBody)))
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, jsonBody)
+		default:
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, "plain")
+		}
+	}))
+
+	t.Run("compresses 200 JSON POST", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/ok", strings.NewReader(`{}`))
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != "gzip" {
+			t.Fatalf("Content-Encoding = %q, want gzip", got)
+		}
+		if got := rec.Header().Get("Content-Length"); got != "" {
+			t.Fatalf("Content-Length = %q, want removed", got)
+		}
+		if got := rec.Header().Get("Vary"); !strings.Contains(got, "Accept-Encoding") {
+			t.Fatalf("Vary = %q, want Accept-Encoding", got)
+		}
+		reader, err := gzip.NewReader(rec.Body)
+		if err != nil {
+			t.Fatalf("gzip.NewReader: %v", err)
+		}
+		decoded, err := io.ReadAll(reader)
+		if err != nil {
+			t.Fatalf("gunzip: %v", err)
+		}
+		if string(decoded) != jsonBody {
+			t.Fatalf("decoded len = %d, want %d", len(decoded), len(jsonBody))
+		}
+	})
+
+	t.Run("skips non-200 JSON", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/forbidden", strings.NewReader(`{}`))
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != "" {
+			t.Fatalf("Content-Encoding = %q, want empty", got)
+		}
+		if got := rec.Header().Get("Content-Length"); got != strconv.Itoa(len(jsonBody)) {
+			t.Fatalf("Content-Length = %q, want preserved", got)
+		}
+	})
+
+	t.Run("skips non-JSON response", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/text", strings.NewReader(`{}`))
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != "" {
+			t.Fatalf("Content-Encoding = %q, want empty", got)
+		}
+		if rec.Body.String() != "plain" {
+			t.Fatalf("body = %q, want plain", rec.Body.String())
+		}
+	})
+}

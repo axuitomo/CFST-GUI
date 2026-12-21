@@ -5,6 +5,7 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,5 +53,37 @@ class AndroidPrivateFilesTest {
             "ip,latency",
             String(Files.readAllBytes(copied.toPath()), StandardCharsets.UTF_8),
         )
+    }
+
+    @Test
+    fun cleanupExportCacheDeletesOnlyExpiredFiles() {
+        val context = RuntimeEnvironment.getApplication()
+        val exportDir = File(context.cacheDir, "export").apply { mkdirs() }
+        val expired =
+            File(exportDir, "old.zip").apply {
+                writeText("old")
+                setLastModified(1_000L)
+            }
+        val fresh =
+            File(exportDir, "fresh.zip").apply {
+                writeText("fresh")
+                setLastModified(100_000_000L)
+            }
+
+        val deleted =
+            AndroidPrivateFiles.cleanupExportCache(context, nowMs = 100_000_000L + 60_000L)
+
+        assertEquals(1, deleted)
+        assertFalse(expired.exists())
+        assertTrue(fresh.exists())
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun readUriBase64RejectsFilesExceedingCustomLimit() {
+        val context = RuntimeEnvironment.getApplication()
+        val source = File(context.cacheDir, "oversized.json")
+        Files.write(source.toPath(), "123456789".toByteArray(StandardCharsets.UTF_8))
+
+        AndroidPrivateFiles.readUriBase64(context, Uri.fromFile(source), maxBytes = 4L)
     }
 }

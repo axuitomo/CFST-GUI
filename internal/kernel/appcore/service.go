@@ -27,16 +27,17 @@ type RuntimeLimits struct {
 }
 
 type ServiceOptions struct {
-	ArchiveSaveSourceProfiles func(contracts.SourceProfileStore) error
-	ArchiveStorageState       func() any
-	ArchiveWriteConfig        func(map[string]any) error
-	AliyunAPIBaseURL          string
-	AppVersion                string
-	CancelTimeout             time.Duration
-	Clock                     contracts.Clock
-	CloudflareAPIBaseURL      string
-	DNSHEAPIBaseURL           string
-	ColoPaths                 colodict.Paths
+	ArchiveSaveSourceProfiles  func(contracts.SourceProfileStore) error
+	ArchiveStorageState        func() any
+	ArchiveStorageStateNoProbe func() any
+	ArchiveWriteConfig         func(map[string]any) error
+	AliyunAPIBaseURL           string
+	AppVersion                 string
+	CancelTimeout              time.Duration
+	Clock                      contracts.Clock
+	CloudflareAPIBaseURL       string
+	DNSHEAPIBaseURL            string
+	ColoPaths                  colodict.Paths
 	// ColoDictionaryRefresh 覆盖启动自检时补词典的动作；nil 表示走真实的
 	// 本地重建 / 下载流程。测试用它避开网络。
 	ColoDictionaryRefresh func(ctx context.Context, paths colodict.Paths) (colodict.UpdateResult, error)

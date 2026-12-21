@@ -138,6 +138,9 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.probeUserAgent = normalized.probe.user_agent || DEFAULT_PROBE_USER_AGENT;
   settings.proxied = false;
   settings.maintenanceCompletedTaskRetentionDays = nonNegativeCount(normalized.maintenance.completed_task_retention_days, 7);
+  settings.maintenanceBackupRetentionDays = positiveCount(normalized.maintenance.backup_retention_days, 30);
+  settings.maintenanceBackupMaxFiles = positiveCount(normalized.maintenance.backup_max_files, 5);
+  settings.maintenanceBackupMaxTotalMB = positiveCount(normalized.maintenance.backup_max_total_mb, 16);
   const canary = normalized.canary_ops;
   settings.canaryProviderIds = [...canary.provider_ids];
   settings.canaryLevel1IntervalMinutes = nonNegativeCount(canary.level1_interval_minutes, 0);

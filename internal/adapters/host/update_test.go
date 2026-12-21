@@ -962,6 +962,40 @@ func TestUntarSkipsEscapingEntries(t *testing.T) {
 	}
 }
 
+func TestCleanupStaleUpdateFilesRemovesExpiredArtifactsAndKeepsFreshOnes(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, time.December, 21, 12, 0, 0, 0, time.UTC)
+	writeFile := func(name string, age time.Duration) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stamp := now.Add(-age)
+		if err := os.Chtimes(path, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	oldPart := writeFile("cfst-gui.zip.0.part", 2*time.Hour)
+	oldScript := writeFile("cfst-gui-update-123.sh", 2*time.Hour)
+	freshPart := writeFile("cfst-gui.zip.1.part", 10*time.Minute)
+	oldPkg := writeFile("cfst-gui-old.exe", 25*time.Hour)
+	freshPkg := writeFile("cfst-gui-new.exe", 2*time.Hour)
+
+	cleanupStaleUpdateFiles(dir, now)
+
+	for _, removed := range []string{oldPart, oldScript, oldPkg} {
+		if _, err := os.Stat(removed); !os.IsNotExist(err) {
+			t.Fatalf("expected %s to be deleted, stat err=%v", removed, err)
+		}
+	}
+	for _, kept := range []string{freshPart, freshPkg} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Fatalf("expected %s to be kept, stat err=%v", kept, err)
+		}
+	}
+}
+
 type roundTripFunc func(req *http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {

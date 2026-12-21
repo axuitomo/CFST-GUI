@@ -70,7 +70,7 @@ func runWebUI() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", app.handleWebUIHealth)
 	mux.Handle("/api/platform/", app.webUIAuth(http.HandlerFunc(app.handleWebUIPlatformCommand)))
-	mux.Handle("/api/command/", app.webUIAuth(http.HandlerFunc(app.handleWebUICommand)))
+	mux.Handle("/api/command/", app.webUIAuth(host.WithJSONCompression(http.HandlerFunc(app.handleWebUICommand))))
 	mux.Handle("/api/events/probe", app.webUIAuth(http.HandlerFunc(app.handleWebUIProbeEvents)))
 	mux.Handle("/api/files/list", app.webUIAuth(http.HandlerFunc(app.handleWebUIFileList)))
 	mux.Handle("/api/files/download", app.webUIAuth(http.HandlerFunc(app.handleWebUIFileDownload)))
@@ -89,15 +89,19 @@ func runWebUI() error {
 	return server.ListenAndServe()
 }
 
+const webUISlowRequestThreshold = 200 * time.Millisecond
+
 // webUIRequestLog 记录每个 WebUI 请求的方法、路径与响应状态，用于诊断客户端
-// 调用错误（如 method not allowed 405）与服务问题。只记录方法、路径与状态码，
-// 不读取请求体或查询串，避免把令牌等敏感配置写进日志。
+// 调用错误（如 method not allowed 405）、慢请求与服务问题。只记录方法、路径、
+// 状态码、耗时与响应字节数，不读取请求体或查询串，避免把令牌等敏感配置写进日志。
 func webUIRequestLog(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
 		rec := &webUIStatusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		if rec.status >= 400 || r.URL.Path == "/" {
-			log.Printf("webui %s %s -> %d", r.Method, r.URL.Path, rec.status)
+		duration := time.Since(started)
+		if rec.status >= 400 || r.URL.Path == "/" || duration >= webUISlowRequestThreshold {
+			log.Printf("webui %s %s -> %d (%dms, %dB)", r.Method, r.URL.Path, rec.status, duration.Milliseconds(), rec.bytes)
 		}
 	})
 }
@@ -105,11 +109,18 @@ func webUIRequestLog(next http.Handler) http.Handler {
 type webUIStatusRecorder struct {
 	http.ResponseWriter
 	status int
+	bytes  int64
 }
 
 func (w *webUIStatusRecorder) WriteHeader(status int) {
 	w.status = status
 	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *webUIStatusRecorder) Write(p []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(p)
+	w.bytes += int64(n)
+	return n, err
 }
 
 // Flush 透传 http.Flusher，保证 /api/events/probe 的 SSE 流式响应不受影响。
@@ -157,9 +168,18 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer r.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
+	bodyLimit := int64(32 << 20)
+	if command == "archive.import" {
+		// 32 MiB raw zip encodes to ~42.7 MiB base64 plus JSON envelope and snapshot.
+		bodyLimit = 52 << 20
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, bodyLimit+1))
 	if err != nil {
 		writeWebUIError(w, http.StatusBadRequest, err)
+		return
+	}
+	if int64(len(raw)) > bodyLimit {
+		writeWebUIError(w, http.StatusRequestEntityTooLarge, fmt.Errorf("request body exceeds %d bytes", bodyLimit))
 		return
 	}
 	if err := validateWebUICommandPayloadPaths(raw); err != nil {

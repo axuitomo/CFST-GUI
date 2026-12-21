@@ -25,7 +25,40 @@ type UpdateDownloadProgress struct {
 	Percent    int
 }
 
-const updateProgressThrottle = 100 * time.Millisecond
+const (
+	updateProgressThrottle = 100 * time.Millisecond
+	updateTempMaxAge       = time.Hour
+	updatePackageMaxAge    = 24 * time.Hour
+)
+
+// cleanupStaleUpdateFiles removes orphaned temp/staging artifacts (>1h) and expired packages (>24h)
+// from the app-managed updates directory. Never pass a user-selected directory.
+func cleanupStaleUpdateFiles(updatesDir string, now time.Time) {
+	entries, err := os.ReadDir(updatesDir)
+	if err != nil {
+		return
+	}
+	tempCutoff := now.Add(-updateTempMaxAge)
+	packageCutoff := now.Add(-updatePackageMaxAge)
+	for _, entry := range entries {
+		name := entry.Name()
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			continue
+		}
+		isTemp := strings.HasSuffix(strings.ToLower(name), ".part") ||
+			strings.HasPrefix(name, "cfst-gui-update-") ||
+			strings.HasPrefix(name, "cfst-linux-update-") ||
+			strings.HasPrefix(name, "cfst-darwin-update-")
+		cutoff := packageCutoff
+		if isTemp {
+			cutoff = tempCutoff
+		}
+		if info.ModTime().Before(cutoff) {
+			_ = os.RemoveAll(filepath.Join(updatesDir, name))
+		}
+	}
+}
 
 func downloadAndInstallUpdate(ctx context.Context, info UpdateInfo, downloadDir string) (UpdateInstallResult, error) {
 	return downloadAndInstallUpdateWithProgress(ctx, info, downloadDir, nil)
@@ -45,12 +78,16 @@ func downloadAndInstallUpdateWithProgress(ctx context.Context, info UpdateInfo, 
 		return result, errors.New(i18n.Textf("拒绝非官方更新包下载地址: %s", "Rejected unofficial update package download URL: %s", info.DownloadURL))
 	}
 	downloadDir = strings.TrimSpace(downloadDir)
-	if downloadDir == "" {
+	managedDir := downloadDir == ""
+	if managedDir {
 		downloadDir = filepath.Join(storageRoot(), "updates")
 	}
 	cleanDownloadDir := filepath.Clean(downloadDir)
 	if err := os.MkdirAll(cleanDownloadDir, 0o755); err != nil {
 		return result, err
+	}
+	if managedDir {
+		cleanupStaleUpdateFiles(cleanDownloadDir, time.Now())
 	}
 	targetPath := filepath.Join(cleanDownloadDir, safeName)
 	relPath, err := filepath.Rel(cleanDownloadDir, targetPath)
@@ -62,10 +99,12 @@ func downloadAndInstallUpdateWithProgress(ctx context.Context, info UpdateInfo, 
 	}
 	result.DownloadedPath = targetPath
 	if err := verifySHA256(targetPath, normalizedSHA); err != nil {
+		_ = os.Remove(targetPath)
 		return result, err
 	}
 	nextAction, err := startInstallStrategy(info.InstallMode, targetPath)
 	if err != nil {
+		_ = os.Remove(targetPath)
 		return result, err
 	}
 	result.InstallStarted = nextAction != "manual"
@@ -104,8 +143,17 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 	}
 
 	var errs []error
+	received := 0
+	drainLosers := func() {
+		cancel()
+		for ; received < len(candidates); received++ {
+			loser := <-results
+			_ = os.Remove(loser.tempPath)
+		}
+	}
 	for range candidates {
 		result := <-results
+		received++
 		if result.err != nil {
 			errs = append(errs, result.err)
 			_ = os.Remove(result.tempPath)
@@ -114,17 +162,16 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 		cancel()
 		if err := os.Remove(targetPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			_ = os.Remove(result.tempPath)
+			drainLosers()
 			return err
 		}
 		if err := os.Rename(result.tempPath, targetPath); err != nil {
 			_ = os.Remove(result.tempPath)
+			drainLosers()
 			return err
 		}
 		tracker.complete()
-		for remaining := 0; remaining < len(candidates)-len(errs)-1; remaining++ {
-			loser := <-results
-			_ = os.Remove(loser.tempPath)
-		}
+		drainLosers()
 		return nil
 	}
 	return errors.Join(errs...)
