@@ -145,10 +145,10 @@ Android 默认把应用运行时目录放在 `getExternalFilesDir(null)`，通�
 logs/cfip-log.txt          # 探测调试日志
 logs/error-log.txt         # 错误日志
 logs/bridge-debug.log      # Vue / Kotlin / Go 桥接追踪，JSONL 格式
-logs/bridge-debug.*.log    # 桥接追踪轮转归档
+logs/bridge-debug.*.log.gz # 桥接追踪轮转归档（gzip 压缩）
 ```
 
-桥接追踪日志的限制是：当前文件达到 4 MiB 时轮转，最多保留 3 个归档文件。桥接追踪写入采用 `Flush` + `Sync`，但它仍是诊断辅助机制，不能替代业务数据持久化。
+桥接追踪日志的限制是：当前文件达到 2 MiB 时轮转并 gzip 压缩，最多保留 3 个归档文件。桥接追踪写入采用 `Flush` + `Sync`，但它仍是诊断辅助机制，不能替代业务数据持久化。
 
 `导出调试日志` 当前导出的只有 `cfip-log.txt`，`导出诊断包` 包含 `cfip-log.txt`、`error-log.txt` 和运行状态，但两者都不包含 `bridge-debug.log`。需要桥接追踪时，使用后文的 adb 或 Android Studio Device Explorer 直接读取该文件。
 

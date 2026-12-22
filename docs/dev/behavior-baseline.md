@@ -9,7 +9,7 @@
 - 业务事件统一通过 `probe:event` 传输，事件 envelope 的 schema 固定为 `cfst-gui-event-v2`。同一任务的序号单调递增，`completed`、`cancelled` 或 `failed` 终态只提交一次。
 - 配置读取兼容 v1、无 envelope 和旧字段；读取本身不改写文件，首次成功保存或导入时写入 v2，并为旧配置保留一次性 `.v1.bak`。
 - 每个 `Service` 同时最多运行一个探测任务，不同 `Service`、`task.Engine`、输出目录、筛选条件和调试日志互相隔离。
-- `task.results` 对持久化 JSON 和 CSV 做流式读取后再筛选分页；本地文件和远程 HTTP 输入源共用 32MiB 上限，超出后失败而不是截断。
+- `task.results` 对持久化 JSON 和 CSV 做流式读取后再筛选分页（结果 JSON 上限 16MiB）；本地文件和远程 HTTP 输入源共用 32MiB 上限，超出后失败而不是截断。
 
 ## Golden 覆盖
 

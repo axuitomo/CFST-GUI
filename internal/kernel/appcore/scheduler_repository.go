@@ -63,7 +63,7 @@ func (s *Service) loadSchedulerStatusUnlocked() (SchedulerStatus, bool, error) {
 }
 
 func (s *Service) saveSchedulerStatusUnlocked(status SchedulerStatus) error {
-	raw, err := json.MarshalIndent(status, "", "  ")
+	raw, err := json.Marshal(status)
 	if err != nil {
 		return err
 	}

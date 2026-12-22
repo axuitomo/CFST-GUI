@@ -38,24 +38,38 @@ export interface PathSelectionPayload {
   canceled?: boolean;
   content?: string;
   content_base64?: string;
+  deduplicated?: boolean;
   directory?: string;
   display_name?: string;
   file_name?: string;
   mode?: string;
   path?: string;
+  sha256?: string;
+  size?: number;
   storage_uri?: string;
   target_uri?: string;
   uri?: string;
+  verified?: boolean;
+}
+
+export interface StorageTierUsage {
+  tier: string;
+  path: string;
+  used_bytes: number;
 }
 
 export interface StorageHealth {
   checked_at: string;
+  estimated_reclaimable_bytes?: number;
   exists: boolean;
   free_bytes: number;
   is_dir: boolean;
   message: string;
+  migration_errors?: Record<string, string>;
   path: string;
   portable_mode: boolean;
+  tiers?: StorageTierUsage[];
+  total_used_bytes?: number;
   writable: boolean;
 }
 

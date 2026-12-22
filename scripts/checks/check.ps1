@@ -39,6 +39,9 @@ if (-not $TestsOnly) {
     Write-CfstStep "Running DNS provider kind consistency check"
     node (Join-Path $PSScriptRoot "dns-provider-kinds.mjs")
     Assert-CfstLastExit "DNS provider kind consistency check"
+    Write-CfstStep "Running cross-platform contract check"
+    node (Join-Path $PSScriptRoot "cross-platform-contracts.mjs")
+    Assert-CfstLastExit "cross-platform contract check"
 }
 Push-Location $script:CfstFrontend
 try {

@@ -3,10 +3,12 @@ import { computed } from "vue";
 import { PhCaretDown, PhCloud, PhFileArrowUp, PhFolderOpen, PhQuestion } from "@phosphor-icons/vue";
 import type { StorageStatus } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
+import { formatByteSize, storageTierLabel } from "../../lib/app/labels";
 import { L } from "../../lib/i18n";
 import { formatSettingsTimestamp, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
 
 const props = defineProps<{
+  checkingStorageHealth?: boolean;
   cleaningStorage?: boolean;
   formatTimestamp: (value: string, options?: SettingsTimestampFormatOptions) => string;
   loading: boolean;
@@ -39,6 +41,20 @@ const storageDisplayPath = computed(() => props.storage?.display_name || props.s
 function clampPositive(value: number, fallback: number) {
   return Number.isFinite(value) && value >= 1 ? Math.trunc(value) : fallback;
 }
+
+function clampNonNegative(value: number, fallback: number) {
+  return Number.isFinite(value) && value >= 0 ? Math.trunc(value) : fallback;
+}
+
+const storageTiers = computed(() => (Array.isArray(props.storage?.health?.tiers) ? props.storage.health.tiers : []));
+
+const migrationErrors = computed(() => {
+  const raw = props.storage?.health?.migration_errors;
+  if (!raw || typeof raw !== "object") {
+    return [];
+  }
+  return Object.entries(raw).filter(([, value]) => Boolean(String(value || "").trim()));
+});
 </script>
 
 <template>
@@ -75,18 +91,36 @@ function clampPositive(value: number, fallback: number) {
             <p v-if="storage?.runtime_dir && storage.runtime_dir !== storage.current_dir" class="mt-2 break-all text-xs text-slate-500">{{ L("运行时目录：", "Runtime Directory: ") }}{{ storage.runtime_dir }}</p>
             <p v-if="storage?.last_sync_error" class="mt-2 text-xs text-amber-600">{{ L("最近同步：", "Last Sync: ") }}{{ storage.last_sync_error }}</p>
             <p v-if="storage?.health?.message" class="mt-2 text-xs text-slate-500">{{ storage.health.message }}</p>
+            <div v-if="migrationErrors.length > 0" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              <p class="font-medium">{{ L("检测到存储迁移异常：", "Storage migration errors detected:") }}</p>
+              <ul class="mt-1 list-disc space-y-0.5 pl-4 font-mono">
+                <li v-for="[key, message] in migrationErrors" :key="key" class="break-all">{{ key }}: {{ message }}</li>
+              </ul>
+            </div>
+            <div v-if="storageTiers.length > 0" class="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600">
+              <div class="flex flex-wrap items-center justify-between gap-2 font-medium text-slate-700">
+                <span>{{ L("目录占用合计：", "Total usage: ") }}{{ formatByteSize(storage?.health?.total_used_bytes) }}</span>
+                <span class="text-slate-500">{{ L("预计可回收：", "Estimated reclaimable: ") }}{{ formatByteSize(storage?.health?.estimated_reclaimable_bytes) }}</span>
+              </div>
+              <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 lg:grid-cols-4">
+                <div v-for="item in storageTiers" :key="item.tier" :title="item.path" class="flex items-center justify-between gap-2">
+                  <span class="truncate text-slate-500">{{ storageTierLabel(item.tier) }}</span>
+                  <span class="shrink-0 font-mono">{{ formatByteSize(item.used_bytes) }}</span>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="grid gap-2 sm:flex sm:flex-wrap sm:gap-3">
-            <button type="button" class="ui-button ui-button-ghost" :disabled="loading || cleaningStorage" @click="$emit('open-storage-dir')">{{ L("打开目录", "Open Folder") }}</button>
-            <button type="button" class="ui-button ui-button-ghost" :disabled="loading || cleaningStorage" @click="$emit('check-storage-health')">{{ L("健康检查", "Health Check") }}</button>
-            <button type="button" class="ui-button ui-button-secondary" :disabled="loading || cleaningStorage" @click="$emit('cleanup-storage')">{{ cleaningStorage ? L("整理中...", "Cleaning...") : L("立即整理配置包数据", "Clean Config Data Now") }}</button>
+            <button type="button" class="ui-button ui-button-ghost" :disabled="loading || cleaningStorage || checkingStorageHealth" @click="$emit('open-storage-dir')">{{ L("打开目录", "Open Folder") }}</button>
+            <button type="button" class="ui-button ui-button-ghost" :disabled="loading || cleaningStorage || checkingStorageHealth" @click="$emit('check-storage-health')">{{ checkingStorageHealth ? L("检查中...", "Checking...") : L("健康检查", "Health Check") }}</button>
+            <button type="button" class="ui-button ui-button-secondary" :disabled="loading || cleaningStorage || checkingStorageHealth" @click="$emit('cleanup-storage')">{{ cleaningStorage ? L("整理中...", "Cleaning...") : L("立即整理配置包数据", "Clean Config Data Now") }}</button>
           </div>
           <p class="text-xs text-slate-500">{{ L("存储目录不再支持自定义；导出 CSV 和测速文件请在“结果导出”里设置目录。Android 的调试日志和诊断包会在导出时单独选择 SAF 目录。", "Data directory cannot be customized; set CSV export directory under Export Settings. Android logs/diagnostics prompt separately.") }}</p>
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="block">
               <span class="ui-label">{{ L("任务保留天数", "Task Retention (days)") }}</span>
-              <input v-model.number="settings.maintenanceCompletedTaskRetentionDays" min="1" type="number" class="ui-field" @blur="settings.maintenanceCompletedTaskRetentionDays = clampPositive(settings.maintenanceCompletedTaskRetentionDays, 7)" />
-              <p class="mt-1 text-xs text-slate-500">{{ L("自动清理超过保留天数的已完成终态任务（默认 7 天）。", "Automatically removes completed tasks older than this many days (default 7).") }}</p>
+              <input v-model.number="settings.maintenanceCompletedTaskRetentionDays" min="0" type="number" class="ui-field" @blur="settings.maintenanceCompletedTaskRetentionDays = clampNonNegative(settings.maintenanceCompletedTaskRetentionDays, 7)" />
+              <p class="mt-1 text-xs text-slate-500">{{ L("自动清理超过保留天数的已完成终态任务（默认 7 天，填 0 表示不自动清理）。", "Automatically removes completed tasks older than this many days (default 7; 0 disables auto-prune).") }}</p>
             </label>
             <label class="block">
               <span class="ui-label">{{ L("备份保留天数", "Backup Retention (days)") }}</span>
@@ -105,7 +139,12 @@ function clampPositive(value: number, fallback: number) {
             </label>
           </div>
           <p class="text-xs text-slate-500">
-            {{ L("立即整理会按上述策略清理过期备份、已归档任务、临时更新残留、失效草稿与过期本地缓存，并压紧可缩减的配置/输入组文件。", "Clean Config Data Now prunes expired backups, archived tasks, stale update temps, obsolete drafts, and stale browser caches, and compacts shrinkable config/source-profile files.") }}
+            {{
+              L(
+                "立即整理会按上述策略清理过期备份、已归档任务、无引用且超宽限期的上传输入源（imports/）、临时上传/更新残留、失效草稿与过期本地缓存，并压紧可缩减的配置/输入组文件。",
+                "Clean Config Data Now prunes expired backups, archived tasks, unreferenced uploaded source files past the grace period (imports/), stale upload/update temps, obsolete drafts, and stale browser caches, and compacts shrinkable config/source-profile files.",
+              )
+            }}
           </p>
         </div>
       </details>

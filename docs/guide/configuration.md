@@ -29,8 +29,8 @@
 | `exports/` | 导出目录或固定应用数据目录下的默认导出目录 | CSV、测速文件和调试日志导出结果。 |
 | `imports/` | 固定应用数据目录 | 建议存放导入文件。 |
 | `backups/` | 固定应用数据目录 | 本地配置备份归档目录。 |
-| `tasks/` | 固定应用数据目录 | 任务快照和持久化结果 JSON。结果文件按 32MiB 上限流式读取。 |
-| `result-history.json` | 固定应用数据目录 | 结果页跨批次历史(近 30 天、最多 12000 条,超出按测速时间保留最新)。旧版存在浏览器 `localStorage` 的历史会在首启时一次性迁移过来后删键。 |
+| `tasks/` | 固定应用数据目录 | 任务快照和持久化结果 JSON（紧凑格式）。结果文件按 16MiB 上限流式读取。 |
+| `result-history.json` | 固定应用数据目录 | 结果页跨批次历史(近 30 天、最多 12000 条,超出按测速时间保留最新,紧凑 JSON 且省略空字段,上限 12MiB)。旧版存在浏览器 `localStorage` 的历史会在首启时一次性迁移过来后删键。 |
 | `webview2/` | 本机缓存目录 | Windows WebView2 profile（localStorage、缓存）。固定为 `%LOCALAPPDATA%\CFST-GUI\webview2`，不跟随漫游目录，也不跟随自定义数据目录。首次启动会依次尝试从上一版的 `%APPDATA%\CFST-GUI\webview2` 和 Wails 默认的 `%APPDATA%\<exe 名>` 一次性搬迁。 |
 
 检测到旧版自定义 `storage_dir` 时，程序会尝试迁移 `desktop-config.json`、`desktop-draft.json`、`config.json`、`cfip-log.txt`、`result.csv`、`source-profiles.json`、`exports/`、`imports/`、`backups/` 和地区数据文件。迁移不会删除旧目录。
@@ -385,7 +385,7 @@ Android 端固定从 app 私有运行时目录读取配置、档案、任务快�
 | `auto_dns_push` | `true` | 3 级任务完成后是否自动执行 DNS 推送。 |
 | `auto_github_export` | `true` | 3 级任务完成后是否自动执行 GitHub 结果导出。 |
 | `config_source` | `draft_preferred` | 调度配置来源；草稿存在且新于正式配置时优先使用草稿，否则使用正式配置。 |
-| `post_run_source_profile_action` | `update_recent_run_source_profile` | 3 级任务完成后更新固定 ID `source-profile-recent-run` 的最近运行输入组。 |
+| `post_run_source_profile_action` | `update_recent_run_source_profile` | 3 级任务完成后更新固定 ID `source-profile-recent-run` 的最近运行输入组；若已有配置完全一致的输入组（忽略抓取状态元数据）则直接复用并避免重复复制。 |
 
 补充说明：
 

@@ -67,13 +67,47 @@ describe("useFileExport", () => {
     expect(api.pathLeafName("  ")).toBe("");
   });
 
-  it("selectSourceFile：浏览器内联内容优先于路径", async () => {
+  it("selectSourceFile：仅返回内联 content 时拒绝把 file 转为 inline", async () => {
     mocks.selectPath.mockResolvedValue({ ok: true, message: "", warnings: [], data: { canceled: false, content: "1.1.1.1\n2.2.2.2", display_name: "ips.txt" } });
     const { deps, sources } = makeDeps();
+    sources.value[0].kind = "file";
+    sources.value[0].path = "/data/old.txt";
+    sources.value[0].content = "";
     const api = useFileExport(deps);
     await api.selectSourceFile("s1");
-    expect(sources.value[0]).toMatchObject({ kind: "inline", content: "1.1.1.1\n2.2.2.2", path: "" });
-    expect(deps.showToast).toHaveBeenCalledWith("已读取输入源文件", "success");
+    expect(sources.value[0]).toMatchObject({ kind: "file", path: "/data/old.txt", content: "" });
+    expect(deps.showToast).toHaveBeenCalledWith(expect.stringContaining("不再转为内联正文"), "error");
+  });
+
+  it("selectSourceFile：宿主机校验上传路径清空内联正文与 URL 并写入校验状态", async () => {
+    const hash = "a1b2c3d4e5f678901234567890abcdef1234567890abcdef1234567890abcdef";
+    mocks.selectPath.mockResolvedValue({
+      ok: true,
+      message: "",
+      warnings: [],
+      data: {
+        canceled: false,
+        path: "/data/imports/ips-a1b2c3d4e5f6.txt",
+        display_name: "ips.txt",
+        sha256: hash,
+        size: 16,
+        verified: true,
+        deduplicated: false,
+      },
+    });
+    const { deps, sources } = makeDeps();
+    sources.value[0].content = "stale-inline";
+    sources.value[0].url = "https://stale.example/ips.txt";
+    const api = useFileExport(deps);
+    await api.selectSourceFile("s1");
+    expect(sources.value[0]).toMatchObject({
+      kind: "file",
+      path: "/data/imports/ips-a1b2c3d4e5f6.txt",
+      content: "",
+      url: "",
+    });
+    expect(sources.value[0].status_text).toContain("a1b2c3d4e5f6");
+    expect(deps.showToast).toHaveBeenCalledWith("已上传并校验到宿主机磁盘", "success");
   });
 
   it("selectExportTarget：SAF uri 与桌面目录分别落位", async () => {

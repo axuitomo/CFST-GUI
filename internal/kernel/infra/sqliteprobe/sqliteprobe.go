@@ -1,3 +1,5 @@
+//go:build sqliteprobe
+
 package sqliteprobe
 
 import (

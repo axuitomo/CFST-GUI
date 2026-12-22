@@ -251,6 +251,29 @@ func TestReadFileTailLimitedAndRecentTerminalTaskLimit(t *testing.T) {
 	}
 }
 
+func TestReadFileTailLimitedSkipsPartialLineAndRefusesGzip(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "cfip-log.txt")
+	content := "first-partial-line\nsecond-complete\nthird-complete\n"
+	if err := os.WriteFile(logPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tail, err := readFileTailLimited(logPath, int64(len("tial-line\nsecond-complete\nthird-complete\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(tail), "second-complete\nthird-complete\n"; got != want {
+		t.Fatalf("tail = %q, want %q", got, want)
+	}
+	gzPath := filepath.Join(dir, "cfip-log.1.txt.gz")
+	if err := os.WriteFile(gzPath, []byte{0x1f, 0x8b, 0x08}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readFileTailLimited(gzPath, 1024); err == nil {
+		t.Fatal("expected readFileTailLimited to refuse .gz archive")
+	}
+}
+
 func unzipDiagnosticEntries(t *testing.T, body []byte) map[string][]byte {
 	t.Helper()
 	reader, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))

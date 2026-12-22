@@ -52,7 +52,7 @@ func (store *FileHotStore) UpsertTaskSnapshot(snapshot TaskSnapshot) error {
 	if err := os.MkdirAll(store.root, 0o755); err != nil {
 		return err
 	}
-	raw, err := json.MarshalIndent(snapshot, "", "  ")
+	raw, err := json.Marshal(snapshot)
 	if err != nil {
 		return err
 	}
@@ -140,6 +140,10 @@ func (store *FileHotStore) DeleteArchivedBefore(before time.Time, limit int) (in
 			continue
 		}
 		if err := os.Remove(store.snapshotPath(snapshot.TaskID)); err != nil && !os.IsNotExist(err) {
+			return deleted, err
+		}
+		resultsPath := filepath.Join(store.root, TaskStorageID(snapshot.TaskID)+"-results.json")
+		if err := os.Remove(resultsPath); err != nil && !os.IsNotExist(err) {
 			return deleted, err
 		}
 		store.InvalidateCache(snapshot.TaskID)

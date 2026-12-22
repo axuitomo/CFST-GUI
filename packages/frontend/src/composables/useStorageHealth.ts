@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { checkStorageHealth, cleanupStorage, openPath, type StorageStatus, type TaskTone } from "../lib/bridge";
 import { pruneDashboardCache } from "../lib/results/dashboardCache";
 import { pruneCorruptLegacyResultHistory } from "../lib/results/history";
+import { formatByteSize } from "../lib/app/labels";
 import { L } from "../lib/i18n";
 import { asRecord, asString } from "../lib/app/valueCoerce";
 import type { ToastTone } from "../lib/app/types";
@@ -18,13 +19,7 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
   const { appendLog, showToast, setStatus, commandDiagnosticPayload } = deps;
   const storageStatus = ref<StorageStatus | null>(null);
   const cleaningStorage = ref(false);
-
-  function formatFreedBytes(bytes: number) {
-    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-    if (bytes < 1024) return `${Math.trunc(bytes)} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  }
+  const checkingStorageHealth = ref(false);
 
   function applyStorageStatus(value: unknown) {
     const source = asRecord(value);
@@ -87,9 +82,45 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
     return fallback;
   }
 
-  async function checkCurrentStorageHealth() {
+  type StorageHealthQueryOptions = {
+    task_archive_retention_days?: number;
+    diagnostic_retention_days?: number;
+    backup_retention_days?: number;
+    backup_max_files?: number;
+    backup_max_total_mb?: number;
+    refresh?: boolean;
+  };
+
+  function buildStorageHealthPayload(options?: StorageHealthQueryOptions) {
+    const payload: Record<string, unknown> = { path: storageStatus.value?.current_dir || "" };
+    if (typeof options?.task_archive_retention_days === "number" && options.task_archive_retention_days >= 0) {
+      payload.task_archive_retention_days = Math.trunc(options.task_archive_retention_days);
+    }
+    if (typeof options?.diagnostic_retention_days === "number" && options.diagnostic_retention_days >= 0) {
+      payload.diagnostic_retention_days = Math.trunc(options.diagnostic_retention_days);
+    }
+    if (typeof options?.backup_retention_days === "number" && options.backup_retention_days >= 1) {
+      payload.backup_retention_days = Math.trunc(options.backup_retention_days);
+    }
+    if (typeof options?.backup_max_files === "number" && options.backup_max_files >= 1) {
+      payload.backup_max_files = Math.trunc(options.backup_max_files);
+    }
+    if (typeof options?.backup_max_total_mb === "number" && options.backup_max_total_mb >= 1) {
+      payload.backup_max_total_mb = Math.trunc(options.backup_max_total_mb);
+    }
+    if (options?.refresh) {
+      payload.refresh = true;
+    }
+    return payload;
+  }
+
+  async function checkCurrentStorageHealth(options?: StorageHealthQueryOptions) {
+    if (checkingStorageHealth.value) {
+      return;
+    }
+    checkingStorageHealth.value = true;
     try {
-      const result = await checkStorageHealth({ path: storageStatus.value?.current_dir || "" });
+      const result = await checkStorageHealth(buildStorageHealthPayload(options));
       appendLog("bridge.storage_health", commandDiagnosticPayload(result));
       if (!result.ok) {
         const message = result.message || L("应用数据目录健康检查失败", "App data directory health check failed");
@@ -112,6 +143,8 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
       showToast(message, storageStatusTone(storageStatus.value) === "failed" ? "error" : storageStatusTone(storageStatus.value) === "warning" ? "info" : "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : L("应用数据目录健康检查失败", "App data directory health check failed"), "error");
+    } finally {
+      checkingStorageHealth.value = false;
     }
   }
 
@@ -165,6 +198,11 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
       const deletedBackups = Number(data.deleted_backups || 0);
       const deletedTasks = Number(data.deleted_tasks || 0);
       const deletedDiagnostics = Number(data.deleted_diagnostics || 0);
+      const deletedImports = Number(data.deleted_imports || 0);
+      const deletedOrphans = Number(data.deleted_orphans || 0);
+      const deletedLogs = Number(data.deleted_logs || 0);
+      const deletedTemps = Number(data.deleted_temps || 0);
+      const deletedLegacyBackups = Number(data.deleted_legacy_backups || 0);
       const compactedFiles = Number(data.compacted_config_files || 0);
       const freedBytes = Number(data.freed_bytes || 0) + browserFreedBytes;
       const errors = Array.isArray(data.errors) ? data.errors.map((item) => asString(item)).filter(Boolean) : [];
@@ -172,6 +210,11 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
       if (deletedBackups > 0) parts.push(L("备份 {count} 份", "{count} backup(s)", { count: deletedBackups }));
       if (deletedTasks > 0) parts.push(L("归档任务 {count} 条", "{count} archived task(s)", { count: deletedTasks }));
       if (deletedDiagnostics > 0) parts.push(L("诊断 {count} 份", "{count} diagnostic(s)", { count: deletedDiagnostics }));
+      if (deletedImports > 0) parts.push(L("无引用导入 {count} 份", "{count} unused import(s)", { count: deletedImports }));
+      if (deletedOrphans > 0) parts.push(L("孤儿结果 {count} 份", "{count} orphan result(s)", { count: deletedOrphans }));
+      if (deletedLogs > 0) parts.push(L("旧日志 {count} 份", "{count} old log(s)", { count: deletedLogs }));
+      if (deletedTemps > 0) parts.push(L("临时文件 {count} 份", "{count} temp file(s)", { count: deletedTemps }));
+      if (deletedLegacyBackups > 0) parts.push(L("旧版备份 {count} 份", "{count} legacy backup(s)", { count: deletedLegacyBackups }));
       if (compactedFiles > 0) parts.push(L("配置文件 {count} 个", "{count} config file(s)", { count: compactedFiles }));
       if (browserFreedBytes > 0) parts.push(L("本地缓存残留", "stale local cache"));
       const message =
@@ -179,7 +222,7 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
           ? L("配置包数据已处于整洁状态，无需清理。", "Config package data is already clean.")
           : L("已整理：{items}，释放 {freed}。", "Cleaned: {items}, freed {freed}.", {
               items: parts.join(L("、", ", ")),
-              freed: formatFreedBytes(freedBytes),
+              freed: formatByteSize(freedBytes),
             });
       const detail = errors.length > 0 ? `${message} ${L("部分项目清理失败：{err}", "Some items failed: {err}", { err: errors[0] })}` : message;
       setStatus({
@@ -189,7 +232,13 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
       });
       showToast(detail, errors.length > 0 ? "info" : "success");
       try {
-        const refreshed = await checkStorageHealth({ path: storageStatus.value?.current_dir || "", refresh: true });
+        const refreshed = await checkStorageHealth(
+          buildStorageHealthPayload({
+            ...policy,
+            diagnostic_retention_days: 7,
+            refresh: true,
+          }),
+        );
         if (refreshed.ok) {
           applyStorageStatus(asRecord(asRecord(refreshed.data).storage));
         }
@@ -204,5 +253,5 @@ export function useStorageHealth(deps: UseStorageHealthDeps) {
     }
   }
 
-  return { storageStatus, cleaningStorage, applyStorageStatus, storageContextDetail, statusDetailWithStorage, storageStatusTone, checkCurrentStorageHealth, cleanupStorageNow, openStorageDirectory };
+  return { storageStatus, cleaningStorage, checkingStorageHealth, applyStorageStatus, storageContextDetail, statusDetailWithStorage, storageStatusTone, checkCurrentStorageHealth, cleanupStorageNow, openStorageDirectory };
 }

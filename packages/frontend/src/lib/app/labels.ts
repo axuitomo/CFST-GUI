@@ -211,3 +211,33 @@ export function stageSummaryDetail(payload: Record<string, unknown>) {
   }
   return line;
 }
+
+export function formatByteSize(bytes: number | undefined): string {
+  const value = Number(bytes || 0);
+  if (!Number.isFinite(value) || value <= 0) {
+    return "0 B";
+  }
+  if (value < 1024) {
+    return `${Math.trunc(value)} B`;
+  }
+  if (value < 1024 * 1024) {
+    return `${(value / 1024).toFixed(1)} KB`;
+  }
+  return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function storageTierLabel(tier: string): string {
+  const key = (tier || "").trim().toLowerCase();
+  const labels: Record<string, string> = {
+    root: L("根目录", "Root"),
+    warm: L("热配置", "Config"),
+    tasks: L("任务记录", "Tasks"),
+    logs: L("运行日志", "Logs"),
+    backups: L("本地备份", "Backups"),
+    exports: L("导出文件", "Exports"),
+    imports: L("上传输入源", "Imports"),
+    updates: L("更新缓存", "Updates"),
+    diagnostics: L("诊断包", "Diagnostics"),
+  };
+  return labels[key] || tier;
+}

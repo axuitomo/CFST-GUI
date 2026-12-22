@@ -74,6 +74,7 @@ func runWebUI() error {
 	mux.Handle("/api/events/probe", app.webUIAuth(http.HandlerFunc(app.handleWebUIProbeEvents)))
 	mux.Handle("/api/files/list", app.webUIAuth(http.HandlerFunc(app.handleWebUIFileList)))
 	mux.Handle("/api/files/download", app.webUIAuth(http.HandlerFunc(app.handleWebUIFileDownload)))
+	mux.Handle("/api/files/upload", app.webUIAuth(http.HandlerFunc(app.handleWebUIFileUpload)))
 	// 静态资源补缓存策略：index.html no-cache、内容哈希的 /assets/* immutable，
 	// 避免升级/换镜像后浏览器仍读旧入口而显示旧前端；文本类资源再叠一层 gzip，
 	// 手机/局域网 WebUI 的主 bundle 从 789KB 降到约 216KB。
@@ -168,7 +169,7 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer r.Body.Close()
-	bodyLimit := int64(32 << 20)
+	bodyLimit := int64(34 << 20)
 	if command == "archive.import" {
 		// 32 MiB raw zip encodes to ~42.7 MiB base64 plus JSON envelope and snapshot.
 		bodyLimit = 52 << 20
@@ -304,6 +305,10 @@ func (a *App) handleWebUIPlatformCommand(w http.ResponseWriter, r *http.Request)
 	command := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/platform/"), "/")
 	payload, _, err := readWebUIPayload(r)
 	if err != nil {
+		if errors.Is(err, errWebUIPayloadTooLarge) {
+			writeWebUIError(w, http.StatusRequestEntityTooLarge, err)
+			return
+		}
 		writeWebUIError(w, http.StatusBadRequest, err)
 		return
 	}
@@ -330,11 +335,18 @@ func (a *App) handleWebUIPlatformCommand(w http.ResponseWriter, r *http.Request)
 	writeWebUIJSON(w, http.StatusOK, result)
 }
 
+const webUIPlatformBodyLimit = int64(20 << 20)
+
+var errWebUIPayloadTooLarge = errors.New("request body too large")
+
 func readWebUIPayload(r *http.Request) (map[string]any, []byte, error) {
 	defer r.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
+	raw, err := io.ReadAll(io.LimitReader(r.Body, webUIPlatformBodyLimit+1))
 	if err != nil {
 		return nil, nil, err
+	}
+	if int64(len(raw)) > webUIPlatformBodyLimit {
+		return nil, nil, fmt.Errorf("%w: exceeds %d bytes", errWebUIPayloadTooLarge, webUIPlatformBodyLimit)
 	}
 	if len(strings.TrimSpace(string(raw))) == 0 {
 		return map[string]any{}, raw, nil

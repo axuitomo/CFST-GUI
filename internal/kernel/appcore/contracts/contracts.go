@@ -1,7 +1,6 @@
 package contracts
 
 import (
-	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/archivecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
@@ -9,9 +8,9 @@ import (
 const (
 	CommandSchemaVersion   = "cfst-gui-command-v2"
 	ConfigSchemaVersion    = "cfst-gui-config-v2"
-	MaxSourceContentBytes  = archivecore.MaxConfigArchiveBytes
-	MaxSourceHTTPBodyBytes = MaxSourceContentBytes
-	MaxTaskResultsBytes    = MaxSourceContentBytes
+	MaxSourceContentBytes  = 32 * 1024 * 1024
+	MaxSourceHTTPBodyBytes = 32 * 1024 * 1024
+	MaxTaskResultsBytes    = 16 * 1024 * 1024
 )
 
 func NewCommandResult(code string, data any, message string, ok bool, taskID *string, warnings []string) CommandResult {

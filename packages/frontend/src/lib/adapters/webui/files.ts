@@ -1,9 +1,11 @@
+import { formatByteSize } from "../../app/labels";
 import { commandResult } from "../../bridge/command";
-import { MAX_CONFIG_ARCHIVE_BYTES, MAX_CONFIG_JSON_BYTES, MAX_INLINE_SOURCE_BYTES } from "../../bridge/config/defaults";
+import { MAX_CONFIG_ARCHIVE_BYTES, MAX_CONFIG_JSON_BYTES, MAX_SOURCE_CONTENT_BYTES } from "../../bridge/config/defaults";
 import type { CommandResult, PathSelectionPayload } from "../../bridge/types";
-import { toStringValue } from "../../bridge/values";
+import { isObject, toStringValue } from "../../bridge/values";
 import { L } from "../../i18n";
-import { browseWebUIDirectory as pickWebUIDirectory, type WebUIFileList } from "./directoryPicker";
+import { browseWebUIPath, browseWebUIDirectory as pickWebUIDirectory, type WebUIFileList, type WebUIPickerResult } from "./directoryPicker";
+import { sha256Hex } from "./sha256";
 import { ensureWebUIToken, webUIFetch, webUIJSON } from "./transport";
 
 function arrayBufferToBase64(buffer: ArrayBuffer) {
@@ -46,50 +48,64 @@ export function downloadBlobFile(fileName: string, content: string, mimeType = "
   triggerBlobDownload(fileName, new Blob([content], { type: mimeType }));
 }
 
-async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelectionPayload>> {
+function pickBrowserFile(accept: string, signal?: AbortSignal): Promise<File | null> {
   const input = document.createElement("input");
   input.type = "file";
-  input.accept = mode === "config_archive_import" ? ".zip,.json,application/zip,application/json" : ".txt,.csv,text/plain,text/csv,*/*";
-  const file = await new Promise<File | null>((resolve) => {
-    input.onchange = () => resolve(input.files?.[0] || null);
+  input.accept = accept;
+  return new Promise<File | null>((resolve) => {
+    let settled = false;
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (file: File | null) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (focusTimer !== null) {
+        clearTimeout(focusTimer);
+        focusTimer = null;
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener?.("focus", handleFocus);
+      }
+      signal?.removeEventListener?.("abort", handleAbort);
+      resolve(file);
+    };
+    // Fallback for browsers/WebViews that do not emit input.oncancel when dismissing the OS picker.
+    const handleFocus = () => {
+      if (focusTimer !== null) {
+        clearTimeout(focusTimer);
+      }
+      focusTimer = setTimeout(() => {
+        if (!settled && !input.files?.[0]) {
+          finish(null);
+        }
+      }, 350);
+    };
+    const handleAbort = () => finish(null);
+    input.onchange = () => finish(input.files?.[0] || null);
+    input.oncancel = () => finish(null);
+    signal?.addEventListener?.("abort", handleAbort);
+    if (typeof window !== "undefined") {
+      window.addEventListener?.("focus", handleFocus);
+    }
     input.click();
   });
+}
+
+async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelectionPayload>> {
+  const file = await pickBrowserFile(".zip,.json,application/zip,application/json");
   if (!file) {
     return commandResult("PATH_SELECTION_CANCELED", { canceled: true, mode }, { message: L("已取消选择文件。", "File selection canceled.") });
   }
-  if (mode === "config_archive_import") {
-    const isJSON = file.name.toLowerCase().endsWith(".json") || file.type === "application/json";
-    const maxBytes = isJSON ? MAX_CONFIG_JSON_BYTES : MAX_CONFIG_ARCHIVE_BYTES;
-    if (file.size > maxBytes) {
-      const limitMiB = maxBytes / (1024 * 1024);
-      return commandResult(
-        "CONFIG_ARCHIVE_TOO_LARGE",
-        { canceled: false, mode },
-        {
-          message: isJSON ? L(`配置文件超过 ${limitMiB} MiB 上限。`, `Config file exceeds ${limitMiB} MiB limit.`) : L(`配置压缩包超过 ${limitMiB} MiB 上限。`, `Config archive exceeds ${limitMiB} MiB limit.`),
-          ok: false,
-        },
-      );
-    }
+  const isJSON = file.name.toLowerCase().endsWith(".json") || file.type === "application/json";
+  const maxBytes = isJSON ? MAX_CONFIG_JSON_BYTES : MAX_CONFIG_ARCHIVE_BYTES;
+  if (file.size > maxBytes) {
+    const limitMiB = maxBytes / (1024 * 1024);
     return commandResult(
-      "PATH_SELECTED",
-      {
-        canceled: false,
-        content_base64: arrayBufferToBase64(await file.arrayBuffer()),
-        display_name: file.name,
-        file_name: file.name,
-        mode,
-        path: `browser-upload:${file.name}`,
-      },
-      { message: L("已选择配置压缩包。", "Selected configuration archive.") },
-    );
-  }
-  if (file.size > MAX_INLINE_SOURCE_BYTES) {
-    return commandResult(
-      "SOURCE_FILE_TOO_LARGE",
+      "CONFIG_ARCHIVE_TOO_LARGE",
       { canceled: false, mode },
       {
-        message: L(`浏览器内联输入源超过 ${MAX_INLINE_SOURCE_BYTES / (1024 * 1024)} MiB 上限，请改用 URL 来源或服务端本地文件。`, `Inline source exceeds ${MAX_INLINE_SOURCE_BYTES / (1024 * 1024)} MiB limit; use a URL source or server-side local file instead.`),
+        message: isJSON ? L(`配置文件超过 ${limitMiB} MiB 上限。`, `Config file exceeds ${limitMiB} MiB limit.`) : L(`配置压缩包超过 ${limitMiB} MiB 上限。`, `Config archive exceeds ${limitMiB} MiB limit.`),
         ok: false,
       },
     );
@@ -98,13 +114,13 @@ async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelect
     "PATH_SELECTED",
     {
       canceled: false,
-      content: await file.text(),
+      content_base64: arrayBufferToBase64(await file.arrayBuffer()),
       display_name: file.name,
       file_name: file.name,
       mode,
       path: `browser-upload:${file.name}`,
     },
-    { message: L("已选择输入源文件。", "Selected source file.") },
+    { message: L("已选择配置压缩包。", "Selected configuration archive.") },
   );
 }
 
@@ -120,12 +136,106 @@ function browseWebUIDirectory(startPath: string, title: string) {
   return pickWebUIDirectory(startPath, title, fetchWebUIFileList);
 }
 
+async function uploadBrowserSourceFile(onStatus: (text: string) => void, signal?: AbortSignal): Promise<WebUIPickerResult | null> {
+  const file = await pickBrowserFile(".txt,.csv,text/plain,text/csv,*/*", signal);
+  if (!file || signal?.aborted) {
+    return null;
+  }
+  if (file.size === 0) {
+    throw new Error(L("不能上传空文件。", "Cannot upload an empty file."));
+  }
+  if (file.size > MAX_SOURCE_CONTENT_BYTES) {
+    const limitMiB = MAX_SOURCE_CONTENT_BYTES / (1024 * 1024);
+    throw new Error(L(`输入源文件超过 ${limitMiB} MiB 上限。`, `Source file exceeds ${limitMiB} MiB limit.`));
+  }
+  const sizeLabel = formatByteSize(file.size);
+  onStatus(L("正在计算 SHA-256 校验值（{size}）...", "Calculating SHA-256 checksum ({size})...", { size: sizeLabel }));
+  const buffer = await file.arrayBuffer();
+  if (signal?.aborted) {
+    return null;
+  }
+  const expectedSHA256 = (
+    await sha256Hex(
+      buffer,
+      (ratio) => {
+        if (ratio < 1) {
+          const pct = Math.max(0, Math.min(99, Math.floor(ratio * 100)));
+          onStatus(L("正在计算 SHA-256 校验值：{pct}%（{size}）...", "Calculating SHA-256 checksum: {pct}% ({size})...", { pct, size: sizeLabel }));
+        }
+      },
+      signal,
+    )
+  ).toLowerCase();
+  if (signal?.aborted) {
+    return null;
+  }
+
+  onStatus(L("正在上传并校验：{name}（{size}）...", "Uploading and verifying: {name} ({size})...", { name: file.name, size: sizeLabel }));
+  const response = await webUIFetch(`/api/files/upload?name=${encodeURIComponent(file.name)}`, {
+    body: buffer,
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "X-Content-SHA256": expectedSHA256,
+    },
+    method: "POST",
+    signal,
+  });
+  const payload = await webUIJSON<unknown>(response);
+  if (!isObject(payload) || payload.ok !== true) {
+    const message = isObject(payload) && payload.message ? toStringValue(payload.message) : L("上传输入源文件失败。", "Failed to upload source file.");
+    throw new Error(message);
+  }
+  const actualSHA256 = toStringValue(payload.sha256).trim().toLowerCase();
+  const actualSize = Number(payload.size);
+  const hostPath = toStringValue(payload.path).trim();
+  if (!hostPath || payload.verified !== true || actualSHA256 !== expectedSHA256 || actualSize !== buffer.byteLength) {
+    throw new Error(L("上传后哈希或大小校验不一致，已放弃使用该路径。", "Post-upload hash or size verification mismatch; path rejected."));
+  }
+  return {
+    deduplicated: Boolean(payload.deduplicated),
+    display_name: toStringValue(payload.display_name).trim() || file.name,
+    file_name: toStringValue(payload.file_name).trim() || file.name,
+    path: hostPath,
+    sha256: actualSHA256,
+    size: actualSize,
+    verified: true,
+  };
+}
+
 export async function selectWebUIPath(payload: Record<string, unknown>) {
   const mode = toStringValue(payload.mode ?? payload.kind).trim() || "source_file";
   const title = toStringValue(payload.title);
   const defaultFileName = toStringValue(payload.default_file_name ?? payload.defaultFileName).trim() || "result.csv";
-  if (mode === "source_file" || mode === "config_archive_import" || mode === "config_import" || mode === "import_config") {
-    return selectBrowserFile(mode === "config_archive_import" || mode === "config_import" || mode === "import_config" ? "config_archive_import" : mode);
+  if (mode === "config_archive_import" || mode === "config_import" || mode === "import_config") {
+    return selectBrowserFile("config_archive_import");
+  }
+  if (mode === "source_file") {
+    const selected = await browseWebUIPath({
+      allowFiles: true,
+      fetchList: fetchWebUIFileList,
+      onUploadFile: uploadBrowserSourceFile,
+      startPath: toStringValue(payload.current_path ?? payload.currentPath),
+      title: title || L("选择服务端文件", "Select Server File"),
+    });
+    if (!selected) {
+      return commandResult<PathSelectionPayload>("PATH_SELECTION_CANCELED", { canceled: true, mode }, { message: L("已取消选择文件。", "File selection canceled.") });
+    }
+    const message = selected.verified ? (selected.deduplicated ? L("已复用并校验宿主机文件。", "Reused and verified host file.") : L("已上传并校验到宿主机磁盘。", "Uploaded and verified on host disk.")) : L("已选择服务端文件。", "Selected server file.");
+    return commandResult<PathSelectionPayload>(
+      "PATH_SELECTED",
+      {
+        canceled: false,
+        deduplicated: selected.deduplicated,
+        display_name: selected.display_name,
+        file_name: selected.file_name,
+        mode,
+        path: selected.path,
+        sha256: selected.sha256,
+        size: selected.size,
+        verified: selected.verified,
+      },
+      { message },
+    );
   }
   if (mode === "config_archive_export" || mode === "config_export" || mode === "save_file") {
     return commandResult<PathSelectionPayload>(

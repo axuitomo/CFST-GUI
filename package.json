@@ -13,6 +13,7 @@
     "check:notices": "node scripts/build/generate-third-party-notices.mjs --check",
     "check:stringcode": "node scripts/checks/no-string-code.mjs",
     "check:kinds": "node scripts/checks/dns-provider-kinds.mjs",
+    "check:contracts": "node scripts/checks/cross-platform-contracts.mjs",
     "dev": "cd packages/frontend && node node_modules/vite/bin/vite.js",
     "wails:dev": "wails3 dev -config build/config.yml",
     "wails:generate": "wails3 generate bindings -d packages/frontend/bindings ./apps/desktop",

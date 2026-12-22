@@ -111,7 +111,7 @@ func (store *TaskStore) WriteSnapshot(snapshot TaskSnapshot, attachment TaskAtta
 	if err := os.MkdirAll(store.Root(), 0o755); err != nil {
 		return err
 	}
-	raw, err := json.MarshalIndent(snapshot, "", "  ")
+	raw, err := json.Marshal(snapshot)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func (store *TaskStore) WriteResults(taskID string, rows []contracts.ProbeResult
 	if taskID == "" {
 		return nil
 	}
-	raw, err := json.MarshalIndent(rows, "", "  ")
+	raw, err := json.Marshal(rows)
 	if err != nil {
 		return err
 	}

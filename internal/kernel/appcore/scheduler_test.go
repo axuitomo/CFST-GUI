@@ -60,6 +60,50 @@ func TestApplySchedulerSourceProfileActionCreatesUpdatesAndSkips(t *testing.T) {
 	}
 }
 
+func TestApplySchedulerSourceProfileActionReusesMatchingProfileWithoutDuplicating(t *testing.T) {
+	now := time.Date(2026, time.August, 8, 12, 0, 0, 0, time.UTC)
+	large := "1.1.1.1\n"
+	source := contracts.Source{ID: "local", Name: "本地", Kind: "inline", Content: large, Enabled: true, IPMode: "traverse"}
+	store := contracts.SourceProfileStore{
+		ActiveProfileID: "custom",
+		Items: []contracts.SourceProfileItem{
+			{ID: "other", Name: "Other", IPMode: "traverse", Sources: []contracts.Source{{ID: "u1", Kind: "url", URL: "https://example.com/ip.txt", Enabled: true, IPMode: "traverse"}}},
+			{ID: "custom", Name: "Custom", IPMode: "traverse", ColoFilterMode: "allow", Sources: []contracts.Source{source}},
+		},
+	}
+
+	// Active profile matches (ignoring ephemeral fetch metadata): do not create recent-run duplicate.
+	withRuntimeStatus := source
+	withRuntimeStatus.LastFetchedAt = now.Format(time.RFC3339)
+	withRuntimeStatus.LastFetchedCount = 10
+	withRuntimeStatus.StatusText = "ok"
+	sameStore, status, changed := sources.ApplySchedulerSourceProfileAction(store, []contracts.Source{withRuntimeStatus}, SchedulerSourceProfileActionUpdate, now)
+	if status != "unchanged" || changed || sameStore.ActiveProfileID != "custom" || len(sameStore.Items) != 2 {
+		t.Fatalf("unchanged = %#v, %q, %v", sameStore, status, changed)
+	}
+
+	// Different active profile, but another saved profile matches: switch active pointer without cloning.
+	store.ActiveProfileID = "other"
+	reusedStore, status, changed := sources.ApplySchedulerSourceProfileAction(store, []contracts.Source{source}, SchedulerSourceProfileActionUpdate, now)
+	if status != "reused" || !changed || reusedStore.ActiveProfileID != "custom" || len(reusedStore.Items) != 2 {
+		t.Fatalf("reused = %#v, %q, %v", reusedStore, status, changed)
+	}
+
+	// Diverged sources still create source-profile-recent-run and activate it.
+	diverged := source
+	diverged.Content = "2.2.2.2"
+	createdStore, status, changed := sources.ApplySchedulerSourceProfileAction(store, []contracts.Source{diverged}, SchedulerSourceProfileActionUpdate, now)
+	if status != "created" || !changed || createdStore.ActiveProfileID != sources.RecentRunSourceProfileID || len(createdStore.Items) != 3 {
+		t.Fatalf("diverged create = %#v, %q, %v", createdStore, status, changed)
+	}
+
+	// Diverged snapshot source_ip_mode must not match existing traverse profile.
+	modeDiverged, status, changed := sources.ApplySchedulerSourceProfileActionWithMode(store, []contracts.Source{source}, SchedulerSourceProfileActionUpdate, "mcis", now)
+	if status != "created" || !changed || modeDiverged.ActiveProfileID != sources.RecentRunSourceProfileID || modeDiverged.Items[2].IPMode != "mcis" {
+		t.Fatalf("mode diverged create = %#v, %q, %v", modeDiverged, status, changed)
+	}
+}
+
 func TestServiceSelectSchedulerConfigSupportsDraftPreferredAndPayload(t *testing.T) {
 	root := t.TempDir()
 	layout := StorageLayout{Root: root, ConfigFileName: "config.json", DraftFileName: "draft.json"}

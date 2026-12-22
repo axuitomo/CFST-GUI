@@ -78,9 +78,17 @@ func acceptsGzip(header string) bool {
 	return false
 }
 
-// gzipWriterPool 复用压缩器：gzip.Writer 自带几十 KB 的压缩窗口，
-// 每次请求新分配会把这部分变成常态垃圾。
+// minJSONGzipBytes avoids wasting CPU and inflating tiny JSON responses.
+const minJSONGzipBytes = 1024
+
+// gzipWriterPool reuses compressors for static assets (default level 6).
 var gzipWriterPool = sync.Pool{New: func() any { return gzip.NewWriter(nil) }}
+
+// jsonGzipWriterPool uses BestSpeed (level 1) for dynamic API JSON responses.
+var jsonGzipWriterPool = sync.Pool{New: func() any {
+	zw, _ := gzip.NewWriterLevel(nil, gzip.BestSpeed)
+	return zw
+}}
 
 // gzipResponseWriter 把响应改成 gzip 编码。
 // 内容压缩后长度未知，必须在 WriteHeader 时删掉 Content-Length，
@@ -88,9 +96,13 @@ var gzipWriterPool = sync.Pool{New: func() any { return gzip.NewWriter(nil) }}
 type gzipResponseWriter struct {
 	http.ResponseWriter
 	zw          *gzip.Writer
+	pool        *sync.Pool
 	wroteHeader bool
+	decided     bool
 	compressing bool
 	jsonOnly    bool
+	status      int
+	buf         []byte
 }
 
 func (w *gzipResponseWriter) WriteHeader(status int) {
@@ -98,12 +110,31 @@ func (w *gzipResponseWriter) WriteHeader(status int) {
 		return
 	}
 	w.wroteHeader = true
-	if status == http.StatusOK && (!w.jsonOnly || isJSONContentType(w.Header().Get("Content-Type"))) {
-		w.compressing = true
-		w.Header().Del("Content-Length")
-		w.Header().Set("Content-Encoding", "gzip")
+	w.status = status
+	if !w.jsonOnly {
+		w.decided = true
+		if status == http.StatusOK {
+			w.enableCompression()
+		}
+		w.ResponseWriter.WriteHeader(status)
+		return
 	}
-	w.ResponseWriter.WriteHeader(status)
+	if status != http.StatusOK || !isJSONContentType(w.Header().Get("Content-Type")) {
+		w.decided = true
+		w.ResponseWriter.WriteHeader(status)
+	}
+}
+
+func (w *gzipResponseWriter) enableCompression() {
+	if w.compressing {
+		return
+	}
+	zw := w.pool.Get().(*gzip.Writer)
+	zw.Reset(w.ResponseWriter)
+	w.zw = zw
+	w.compressing = true
+	w.Header().Del("Content-Length")
+	w.Header().Set("Content-Encoding", "gzip")
 }
 
 func isJSONContentType(contentType string) bool {
@@ -111,26 +142,71 @@ func isJSONContentType(contentType string) bool {
 }
 
 func serveWithGzip(w http.ResponseWriter, r *http.Request, next http.Handler, jsonOnly bool) {
-	zw := gzipWriterPool.Get().(*gzip.Writer)
-	zw.Reset(w)
-	gw := &gzipResponseWriter{ResponseWriter: w, zw: zw, jsonOnly: jsonOnly}
-	defer func() {
-		if gw.compressing {
-			_ = zw.Close()
-		}
-		gzipWriterPool.Put(zw)
-	}()
+	pool := &gzipWriterPool
+	if jsonOnly {
+		pool = &jsonGzipWriterPool
+	}
+	gw := &gzipResponseWriter{ResponseWriter: w, pool: pool, jsonOnly: jsonOnly, status: http.StatusOK}
+	defer gw.finish()
 	next.ServeHTTP(gw, r)
+}
+
+func (w *gzipResponseWriter) finish() {
+	if w.compressing {
+		_ = w.zw.Close()
+		w.pool.Put(w.zw)
+		w.zw = nil
+		return
+	}
+	if w.jsonOnly && !w.decided && (w.wroteHeader || len(w.buf) > 0) {
+		w.decided = true
+		w.ResponseWriter.WriteHeader(w.status)
+		if len(w.buf) > 0 {
+			_, _ = w.ResponseWriter.Write(w.buf)
+			w.buf = nil
+		}
+	}
 }
 
 func (w *gzipResponseWriter) Write(p []byte) (int, error) {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
 	}
-	if !w.compressing {
+	if w.compressing {
+		return w.zw.Write(p)
+	}
+	if !w.jsonOnly || w.decided {
 		return w.ResponseWriter.Write(p)
 	}
-	return w.zw.Write(p)
+	w.buf = append(w.buf, p...)
+	if len(w.buf) >= minJSONGzipBytes {
+		w.decided = true
+		w.enableCompression()
+		w.ResponseWriter.WriteHeader(w.status)
+		if _, err := w.zw.Write(w.buf); err != nil {
+			w.buf = nil
+			return 0, err
+		}
+		w.buf = nil
+	}
+	return len(p), nil
+}
+
+func (w *gzipResponseWriter) Flush() {
+	if w.jsonOnly && !w.decided {
+		w.decided = true
+		w.ResponseWriter.WriteHeader(w.status)
+		if len(w.buf) > 0 {
+			_, _ = w.ResponseWriter.Write(w.buf)
+			w.buf = nil
+		}
+	}
+	if w.compressing && w.zw != nil {
+		_ = w.zw.Flush()
+	}
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 // withFrontendCompression 给文本类前端资源加 gzip。

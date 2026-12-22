@@ -26,14 +26,29 @@ type mobileStorageBootstrap struct {
 }
 
 type mobileStorageHealth struct {
-	CheckedAt    string `json:"checked_at"`
-	Exists       bool   `json:"exists"`
-	FreeBytes    int64  `json:"free_bytes"`
-	IsDir        bool   `json:"is_dir"`
-	Message      string `json:"message"`
-	Path         string `json:"path"`
-	PortableMode bool   `json:"portable_mode"`
-	Writable     bool   `json:"writable"`
+	CheckedAt                 string            `json:"checked_at"`
+	EstimatedReclaimableBytes int64             `json:"estimated_reclaimable_bytes,omitempty"`
+	Exists                    bool              `json:"exists"`
+	FreeBytes                 int64             `json:"free_bytes"`
+	IsDir                     bool              `json:"is_dir"`
+	Message                   string            `json:"message"`
+	MigrationErrors           map[string]string `json:"migration_errors,omitempty"`
+	Path                      string            `json:"path"`
+	PortableMode              bool              `json:"portable_mode"`
+	Tiers                     []map[string]any  `json:"tiers,omitempty"`
+	TotalUsedBytes            int64             `json:"total_used_bytes,omitempty"`
+	Writable                  bool              `json:"writable"`
+}
+
+func applyMobileStorageUsageReport(health *mobileStorageHealth, report map[string]any) {
+	if health == nil || len(report) == 0 {
+		return
+	}
+	parsed := appcore.ParseStorageUsageReport(report)
+	health.TotalUsedBytes = parsed.TotalUsedBytes
+	health.EstimatedReclaimableBytes = parsed.EstimatedReclaimableBytes
+	health.Tiers = parsed.Tiers
+	health.MigrationErrors = parsed.MigrationErrors
 }
 
 func (s *Service) storageBootstrapPath() string {
@@ -68,7 +83,7 @@ func (s *Service) writeStorageBootstrap(bootstrap mobileStorageBootstrap) error 
 	if err := os.MkdirAll(filepath.Dir(s.storageBootstrapPath()), 0o755); err != nil {
 		return err
 	}
-	raw, err := json.MarshalIndent(bootstrap, "", "  ")
+	raw, err := json.Marshal(bootstrap)
 	if err != nil {
 		return err
 	}

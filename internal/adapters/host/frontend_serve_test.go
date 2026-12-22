@@ -203,7 +203,8 @@ func TestWithFrontendCompression(t *testing.T) {
 }
 
 func TestWithJSONCompression(t *testing.T) {
-	jsonBody := `{"ok":true,"payload":"` + strings.Repeat("a", 500) + `"}`
+	jsonBody := `{"ok":true,"payload":"` + strings.Repeat("a", 1200) + `"}`
+	smallBody := `{"ok":true}`
 	handler := withJSONCompression(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ok":
@@ -211,6 +212,11 @@ func TestWithJSONCompression(t *testing.T) {
 			w.Header().Set("Content-Length", strconv.Itoa(len(jsonBody)))
 			w.WriteHeader(http.StatusOK)
 			_, _ = io.WriteString(w, jsonBody)
+		case "/small":
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Content-Length", strconv.Itoa(len(smallBody)))
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, smallBody)
 		case "/forbidden":
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Content-Length", strconv.Itoa(len(jsonBody)))
@@ -222,6 +228,19 @@ func TestWithJSONCompression(t *testing.T) {
 			_, _ = io.WriteString(w, "plain")
 		}
 	}))
+
+	t.Run("skips small JSON under 1 KiB", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, "/small", strings.NewReader(`{}`))
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != "" {
+			t.Fatalf("Content-Encoding = %q, want empty for small response", got)
+		}
+		if rec.Body.String() != smallBody {
+			t.Fatalf("body = %q, want %q", rec.Body.String(), smallBody)
+		}
+	})
 
 	t.Run("compresses 200 JSON POST", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/ok", strings.NewReader(`{}`))

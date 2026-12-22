@@ -412,7 +412,7 @@ func TestMergeResultHistoryBatchQuarantinesOversizedFile(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// 稀疏文件:只占一个上限,却能让读取路径按异常文件处理,不必真写 32MiB。
+	// 稀疏文件:只占一个上限,却能让读取路径按异常文件处理,不必真写 12MiB。
 	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -489,7 +489,24 @@ func TestResultHistoryCommandsRejectInvalidPayloads(t *testing.T) {
 // TestResultHistoryRecordJSONMatchesFrontendContract 把 wire 字段名钉在测试里:
 // 前端的 ResultHistoryRecord 直接消费这些键,改名等于静默丢字段。
 func TestResultHistoryRecordJSONMatchesFrontendContract(t *testing.T) {
-	raw, err := json.Marshal(history.Record{})
+	num := 1.0
+	port := 443
+	domain := "example.com"
+	populated := history.Record{
+		Address:         "1.1.1.1",
+		BatchID:         "b1",
+		Colo:            "HKG",
+		DownloadMbps:    &num,
+		MaxDownloadMbps: &num,
+		SourceDomain:    &domain,
+		SourcePort:      &port,
+		StageStatus:     "completed",
+		TCPLatencyMS:    &num,
+		TestPort:        &port,
+		Timestamp:       1,
+		TraceLatencyMS:  &num,
+	}
+	raw, err := json.Marshal(populated)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -507,5 +524,22 @@ func TestResultHistoryRecordJSONMatchesFrontendContract(t *testing.T) {
 		if _, ok := decoded[key]; !ok {
 			t.Fatalf("缺少历史字段 %q", key)
 		}
+	}
+
+	emptyRaw, err := json.Marshal(history.Record{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var emptyDecoded map[string]any
+	if err := json.Unmarshal(emptyRaw, &emptyDecoded); err != nil {
+		t.Fatal(err)
+	}
+	for _, omitted := range []string{"download_mbps", "max_download_mbps", "source_domain", "source_port", "tcp_latency_ms", "test_port", "trace_latency_ms"} {
+		if _, exists := emptyDecoded[omitted]; exists {
+			t.Fatalf("expected nullable field %q omitted when nil, got %s", omitted, string(emptyRaw))
+		}
+	}
+	if _, exists := emptyDecoded["colo"]; !exists {
+		t.Fatalf("expected required field %q present even when empty", "colo")
 	}
 }

@@ -4,15 +4,15 @@ export interface ResultHistoryRecord {
   address: string;
   batch_id: string;
   colo: string;
-  download_mbps: number | null;
-  max_download_mbps: number | null;
+  download_mbps?: number | null;
+  max_download_mbps?: number | null;
   source_domain?: string | null;
-  source_port: number | null;
+  source_port?: number | null;
   stage_status: string;
-  tcp_latency_ms: number | null;
-  test_port: number | null;
+  tcp_latency_ms?: number | null;
+  test_port?: number | null;
   timestamp: number;
-  trace_latency_ms: number | null;
+  trace_latency_ms?: number | null;
 }
 
 export interface ResultHistoryMergeResult {

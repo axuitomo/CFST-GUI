@@ -96,6 +96,9 @@ fi
 if ((has_dns_kind)); then
   launch_bg "dns-provider-kinds" "$ROOT_DIR" node scripts/checks/dns-provider-kinds.mjs
 fi
+if ((full_scope || has_frontend || has_go || ${#script_files[@]} > 0)); then
+  launch_bg "cross-platform-contracts" "$ROOT_DIR" node scripts/checks/cross-platform-contracts.mjs
+fi
 
 boundary_pid=""
 if ((has_go)); then

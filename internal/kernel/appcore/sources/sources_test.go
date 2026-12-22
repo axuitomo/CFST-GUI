@@ -408,6 +408,29 @@ func TestProcessSourceFailureKeepsLastSuccessMetadata(t *testing.T) {
 	}
 }
 
+func TestClearInactiveSourceFieldsEnforcesExclusivity(t *testing.T) {
+	items := []contracts.Source{
+		{Kind: "inline", Content: "1.1.1.1", Path: "/data/a.txt", URL: "https://example.com/a.txt"},
+		{Kind: "file", Content: "2.2.2.2", Path: "/data/b.txt", URL: "https://example.com/b.txt"},
+		{Kind: "url", Content: "3.3.3.3", Path: "/data/c.txt", URL: "https://example.com/c.txt"},
+	}
+	if !ClearInactiveSourceFields(items) {
+		t.Fatal("expected ClearInactiveSourceFields to report changes")
+	}
+	if items[0].Content != "1.1.1.1" || items[0].Path != "" || items[0].URL != "" {
+		t.Fatalf("inline polluted: %#v", items[0])
+	}
+	if items[1].Content != "" || items[1].Path != "/data/b.txt" || items[1].URL != "" {
+		t.Fatalf("file polluted: %#v", items[1])
+	}
+	if items[2].Content != "" || items[2].Path != "" || items[2].URL != "https://example.com/c.txt" {
+		t.Fatalf("url polluted: %#v", items[2])
+	}
+	if ClearInactiveSourceFields(items) {
+		t.Fatal("expected second pass to be a no-op")
+	}
+}
+
 func TestProcessSourceTruncatesOverlongStatusText(t *testing.T) {
 	now := time.Date(2026, time.March, 1, 10, 0, 0, 0, time.UTC)
 	result, err := ProcessSource(contracts.Source{ID: "source-long"}, probecore.DefaultProbeConfig(), nil, now,

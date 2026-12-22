@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -27,7 +26,12 @@ type CleanupResult struct {
 	ArchivedTasks        int      `json:"archived_tasks"`
 	CompactedConfigFiles int      `json:"compacted_config_files,omitempty"`
 	DeletedBackups       int      `json:"deleted_backups,omitempty"`
+	DeletedImports       int      `json:"deleted_imports,omitempty"`
+	DeletedLegacyBackups int      `json:"deleted_legacy_backups,omitempty"`
+	DeletedLogs          int      `json:"deleted_logs,omitempty"`
+	DeletedOrphans       int      `json:"deleted_orphans,omitempty"`
 	DeletedTasks         int      `json:"deleted_tasks"`
+	DeletedTemps         int      `json:"deleted_temps,omitempty"`
 	DeletedDiagnostics   int      `json:"deleted_diagnostics"`
 	FreedBytes           int64    `json:"freed_bytes"`
 	Errors               []string `json:"errors,omitempty"`
@@ -40,11 +44,40 @@ const (
 	maxBackupTotalBytes        = int64(probecore.DefaultBackupMaxTotalMB) * 1024 * 1024
 )
 
+// StorageUsageReport extracts typed storage usage metrics from StorageHealthReport maps.
+type StorageUsageReport struct {
+	TotalUsedBytes            int64
+	EstimatedReclaimableBytes int64
+	Tiers                     []map[string]any
+	MigrationErrors           map[string]string
+}
+
+func ParseStorageUsageReport(report map[string]any) StorageUsageReport {
+	var parsed StorageUsageReport
+	if len(report) == 0 {
+		return parsed
+	}
+	if total, ok := report["total_used_bytes"].(int64); ok {
+		parsed.TotalUsedBytes = total
+	}
+	if reclaimable, ok := report["estimated_reclaimable_bytes"].(int64); ok {
+		parsed.EstimatedReclaimableBytes = reclaimable
+	}
+	if tiers, ok := report["tiers"].([]map[string]any); ok {
+		parsed.Tiers = tiers
+	}
+	if errs, ok := report["migration_errors"].(map[string]string); ok && len(errs) > 0 {
+		parsed.MigrationErrors = errs
+	}
+	return parsed
+}
+
 type storageMaintenance struct {
-	mu       sync.RWMutex
-	last     CleanupResult
-	health   map[string]any
-	healthAt time.Time
+	mu           sync.RWMutex
+	last         CleanupResult
+	health       map[string]any
+	healthAt     time.Time
+	healthPolicy CleanupPolicy
 }
 
 func (s *Service) maintenance() *storageMaintenance {
@@ -66,51 +99,75 @@ func (s *Service) runStorageCleanup(policy CleanupPolicy) CleanupResult {
 	if hook != nil {
 		hook()
 	}
-	if policy.TaskArchiveRetentionDays > 0 {
-		before := now.AddDate(0, 0, -policy.TaskArchiveRetentionDays)
+	plan, planErrs := s.planStorageCleanup(policy, now)
+	result.Errors = append(result.Errors, planErrs...)
+
+	if len(plan.archivedTaskIDs) > 0 {
 		store := taskstate.NewFileHotStore(layout.TasksRoot())
-		deleted, err := store.DeleteArchivedBefore(before, 0)
+		deleted, err := store.DeleteArchivedBefore(now.AddDate(0, 0, -policy.TaskArchiveRetentionDays), 0)
 		result.DeletedTasks += deleted
 		if err != nil {
 			result.Errors = append(result.Errors, err.Error())
-		}
-	}
-	if policy.DiagnosticRetentionDays > 0 && strings.TrimSpace(layout.ColdDiagnosticsDir) != "" {
-		cutoff := now.AddDate(0, 0, -policy.DiagnosticRetentionDays)
-		_ = filepath.WalkDir(layout.ColdDiagnosticsDir, func(path string, entry os.DirEntry, err error) error {
-			if err != nil || entry.IsDir() {
-				return nil
-			}
-			info, statErr := entry.Info()
-			if statErr == nil && info.ModTime().Before(cutoff) {
-				if removeErr := os.Remove(path); removeErr != nil {
-					result.Errors = append(result.Errors, removeErr.Error())
-				} else {
-					result.DeletedDiagnostics++
-					result.FreedBytes += info.Size()
+			for _, file := range plan.archivedFiles {
+				if _, statErr := os.Stat(file.path); os.IsNotExist(statErr) {
+					result.FreedBytes += file.size
 				}
 			}
-			return nil
-		})
+		} else {
+			result.FreedBytes += sumReclaimable(plan.archivedFiles)
+		}
 	}
-	retentionDays, maxFiles, maxTotalBytes := s.backupCleanupLimits()
-	if policy.BackupRetentionDays > 0 {
-		retentionDays = policy.BackupRetentionDays
+	removeList := func(files []reclaimableFile, counter *int) {
+		for _, file := range files {
+			if err := os.Remove(file.path); err != nil {
+				if !os.IsNotExist(err) {
+					result.Errors = append(result.Errors, err.Error())
+				}
+				continue
+			}
+			*counter++
+			result.FreedBytes += file.size
+		}
 	}
-	if policy.BackupMaxFiles > 0 {
-		maxFiles = policy.BackupMaxFiles
+	removeList(plan.diagnostics, &result.DeletedDiagnostics)
+	removeList(plan.backups, &result.DeletedBackups)
+	removeList(plan.orphanResults, &result.DeletedOrphans)
+	removeList(plan.imports, &result.DeletedImports)
+	removeList(plan.corruptHistory, &result.DeletedDiagnostics)
+	removeList(plan.staleTemps, &result.DeletedTemps)
+	removeList(plan.legacyV1Backups, &result.DeletedLegacyBackups)
+	removeList(plan.expiredLogs, &result.DeletedLogs)
+
+	if plan.compactConfig != nil {
+		if err := s.applyCompactConfig(layout.ConfigPath(), plan.compactConfig); err != nil {
+			result.Errors = append(result.Errors, err.Error())
+		} else {
+			result.CompactedConfigFiles++
+			result.FreedBytes += plan.compactConfig.reclaimBytes
+		}
 	}
-	if policy.BackupMaxTotalMB > 0 {
-		maxTotalBytes = int64(policy.BackupMaxTotalMB) * 1024 * 1024
+	if plan.staleDraft != nil {
+		if err := os.Remove(plan.staleDraft.path); err != nil {
+			if !os.IsNotExist(err) {
+				result.Errors = append(result.Errors, err.Error())
+			}
+		} else {
+			result.CompactedConfigFiles++
+			result.FreedBytes += plan.staleDraft.size
+		}
 	}
-	deletedBackups, freedBackupBytes, backupErrs := s.cleanupBackupFilesWithLimits(now, "", retentionDays, maxFiles, maxTotalBytes)
-	result.DeletedBackups += deletedBackups
-	result.FreedBytes += freedBackupBytes
-	result.Errors = append(result.Errors, backupErrs...)
-	compactedFiles, freedConfigBytes, compactErrs := s.compactConfigPackageFiles()
-	result.CompactedConfigFiles += compactedFiles
-	result.FreedBytes += freedConfigBytes
-	result.Errors = append(result.Errors, compactErrs...)
+	if plan.compactProfiles != nil {
+		s.configMu.Lock()
+		_, err := sources.WriteCompactedSourceProfileStore(layout.SourceProfilesPath(), plan.compactProfiles.store, sources.DefaultSourceProfilesSchemaVersion)
+		s.configMu.Unlock()
+		if err != nil {
+			result.Errors = append(result.Errors, err.Error())
+		} else {
+			result.CompactedConfigFiles++
+			result.FreedBytes += plan.compactProfiles.reclaimBytes
+		}
+	}
+
 	s.maintenance().mu.Lock()
 	s.maintenance().last = result
 	s.maintenance().healthAt = time.Time{}
@@ -139,69 +196,6 @@ func (s *Service) backupCleanupLimits() (int, int, int64) {
 	return retentionDays, maxFiles, maxTotalBytes
 }
 
-func (s *Service) compactConfigPackageFiles() (int, int64, []string) {
-	layout := s.StorageLayout()
-	var (
-		compacted int
-		freed     int64
-		errs      []string
-	)
-	loaded, loadErr := s.LoadConfig()
-	if loadErr != nil {
-		errs = append(errs, loadErr.Error())
-	} else {
-		if loaded.Existed {
-			if info, statErr := os.Stat(layout.ConfigPath()); statErr == nil {
-				savedAt := loaded.SavedAt
-				if savedAt.IsZero() {
-					savedAt = s.now()
-				}
-				candidate, err := json.MarshalIndent(map[string]any{
-					"config_snapshot": loaded.Snapshot,
-					"saved_at":        savedAt.Format(time.RFC3339),
-					"schema_version":  contracts.ConfigSchemaVersion,
-				}, "", "  ")
-				if err == nil && int64(len(candidate)) < info.Size() {
-					if _, saveErr := s.SaveConfig(loaded.Snapshot); saveErr != nil {
-						errs = append(errs, saveErr.Error())
-					} else {
-						compacted++
-						freed += info.Size() - int64(len(candidate))
-					}
-				}
-			}
-		}
-		if status := s.draftStatusWithConfig(loaded, true); status.Exists && status.Error == "" && !status.IsNewerThanSaved {
-			if info, statErr := os.Stat(layout.DraftPath()); statErr == nil {
-				if removeErr := os.Remove(layout.DraftPath()); removeErr != nil {
-					errs = append(errs, removeErr.Error())
-				} else {
-					compacted++
-					freed += info.Size()
-				}
-			}
-		}
-	}
-	profilesPath := layout.SourceProfilesPath()
-	if info, statErr := os.Stat(profilesPath); statErr == nil {
-		store, err := sources.LoadSourceProfileStore(profilesPath, sources.DefaultSourceProfilesSchemaVersion)
-		if err != nil {
-			errs = append(errs, err.Error())
-		} else {
-			candidate, marshalErr := json.MarshalIndent(store, "", "  ")
-			if marshalErr == nil && int64(len(candidate)) < info.Size() {
-				if saveErr := sources.SaveSourceProfileStoreAt(profilesPath, store, sources.DefaultSourceProfilesSchemaVersion, s.now()); saveErr != nil {
-					errs = append(errs, saveErr.Error())
-				} else {
-					compacted++
-					freed += info.Size() - int64(len(candidate))
-				}
-			}
-		}
-	}
-	return compacted, freed, errs
-}
-
 func (s *Service) CleanupBackups(now time.Time) (int, int64, []string) {
 	return s.cleanupBackupFiles(now, "")
 }
@@ -212,75 +206,13 @@ func (s *Service) cleanupBackupFiles(now time.Time, protectPath string) (int, in
 }
 
 func (s *Service) cleanupBackupFilesWithLimits(now time.Time, protectPath string, retentionDays, maxFiles int, maxTotalBytes int64) (int, int64, []string) {
-	backupsDir := s.StorageLayout().BackupsRoot()
-	entries, err := os.ReadDir(backupsDir)
-	if err != nil {
-		return 0, 0, nil
-	}
-	type backupFile struct {
-		path    string
-		name    string
-		modTime time.Time
-		size    int64
-	}
-	files := make([]backupFile, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		ext := strings.ToLower(filepath.Ext(entry.Name()))
-		if ext != ".zip" && ext != ".json" {
-			continue
-		}
-		info, infoErr := entry.Info()
-		if infoErr != nil {
-			continue
-		}
-		files = append(files, backupFile{
-			path:    filepath.Join(backupsDir, entry.Name()),
-			name:    entry.Name(),
-			modTime: info.ModTime(),
-			size:    info.Size(),
-		})
-	}
-	cleanProtect := ""
-	if strings.TrimSpace(protectPath) != "" {
-		cleanProtect = filepath.Clean(protectPath)
-	}
-	sort.Slice(files, func(i, j int) bool {
-		if cleanProtect != "" {
-			iProt := filepath.Clean(files[i].path) == cleanProtect
-			jProt := filepath.Clean(files[j].path) == cleanProtect
-			if iProt != jProt {
-				return iProt
-			}
-		}
-		if !files[i].modTime.Equal(files[j].modTime) {
-			return files[i].modTime.After(files[j].modTime)
-		}
-		return files[i].name > files[j].name
-	})
-	cutoff := now.AddDate(0, 0, -retentionDays)
+	reclaim := planBackupCleanup(s.StorageLayout().BackupsRoot(), now, protectPath, retentionDays, maxFiles, maxTotalBytes)
 	var (
-		kept       int
-		totalBytes int64
-		deleted    int
-		freed      int64
-		errs       []string
+		deleted int
+		freed   int64
+		errs    []string
 	)
-	for _, file := range files {
-		if cleanProtect != "" && filepath.Clean(file.path) == cleanProtect {
-			kept++
-			totalBytes += file.size
-			continue
-		}
-		expired := file.modTime.Before(cutoff)
-		overLimit := kept >= maxFiles || (kept > 0 && totalBytes+file.size > maxTotalBytes)
-		if !expired && !overLimit {
-			kept++
-			totalBytes += file.size
-			continue
-		}
+	for _, file := range reclaim {
 		if removeErr := os.Remove(file.path); removeErr != nil {
 			errs = append(errs, removeErr.Error())
 			continue
@@ -291,10 +223,48 @@ func (s *Service) cleanupBackupFilesWithLimits(now time.Time, protectPath string
 	return deleted, freed, errs
 }
 
+func (s *Service) applyCompactConfig(path string, action *compactConfigAction) error {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	s.mu.RLock()
+	policyCfg := s.options.ConfigPolicy
+	s.mu.RUnlock()
+	return writeConfigSnapshotAt(path, action.snapshot, contracts.ConfigSchemaVersion, func(value map[string]any) map[string]any {
+		return sanitizeServiceConfig(value, policyCfg)
+	}, action.savedAt)
+}
+
+func (s *Service) StorageHealthReport(payload map[string]any) map[string]any {
+	return s.storageHealth(payload)
+}
+
 func (s *Service) storageHealth(payload map[string]any) map[string]any {
+	policy := CleanupPolicy{
+		TaskArchiveRetentionDays: intValue(firstNonNil(payload["task_archive_retention_days"], payload["taskArchiveRetentionDays"]), 30),
+		DiagnosticRetentionDays:  intValue(firstNonNil(payload["diagnostic_retention_days"], payload["diagnosticRetentionDays"]), 7),
+		BackupRetentionDays:      intValue(firstNonNil(payload["backup_retention_days"], payload["backupRetentionDays"]), 0),
+		BackupMaxFiles:           intValue(firstNonNil(payload["backup_max_files"], payload["backupMaxFiles"]), 0),
+		BackupMaxTotalMB:         intValue(firstNonNil(payload["backup_max_total_mb"], payload["backupMaxTotalMB"]), 0),
+	}
+	if policy.TaskArchiveRetentionDays < 0 {
+		policy.TaskArchiveRetentionDays = 30
+	}
+	if policy.DiagnosticRetentionDays < 0 {
+		policy.DiagnosticRetentionDays = 7
+	}
+	if policy.BackupRetentionDays < 0 {
+		policy.BackupRetentionDays = 0
+	}
+	if policy.BackupMaxFiles < 0 {
+		policy.BackupMaxFiles = 0
+	}
+	if policy.BackupMaxTotalMB < 0 {
+		policy.BackupMaxTotalMB = 0
+	}
 	state := s.maintenance()
+	now := s.now()
 	state.mu.RLock()
-	if !boolValue(payload["refresh"], false) && !state.healthAt.IsZero() && time.Since(state.healthAt) < 5*time.Minute {
+	if !boolValue(payload["refresh"], false) && !state.healthAt.IsZero() && state.healthPolicy == policy && now.Sub(state.healthAt) < 5*time.Minute {
 		cached := state.health
 		state.mu.RUnlock()
 		return cached
@@ -303,33 +273,42 @@ func (s *Service) storageHealth(payload map[string]any) map[string]any {
 	layout := s.StorageLayout()
 	tiers := []map[string]any{}
 	total := int64(0)
-	for _, tier := range []struct{ name, path string }{
-		{"hot", layout.Root},
-		{"warm", layout.WarmConfigDir},
-		{"cold", layout.ExportsRoot()},
-		{"backups", layout.BackupsRoot()},
-		{"updates", filepath.Join(layout.Root, "updates")},
-	} {
-		if strings.TrimSpace(tier.path) == "" {
-			continue
+	addTier := func(name, path string, recursive bool) {
+		if strings.TrimSpace(path) == "" {
+			return
 		}
-		used := int64(0)
-		if entries, err := os.ReadDir(tier.path); err == nil {
-			for _, entry := range entries {
-				if info, infoErr := entry.Info(); infoErr == nil && !entry.IsDir() {
-					used += info.Size()
-				}
-			}
-		}
-		tiers = append(tiers, map[string]any{"tier": tier.name, "path": tier.path, "used_bytes": used})
+		used := directorySize(path, recursive)
+		tiers = append(tiers, map[string]any{"tier": name, "path": path, "used_bytes": used})
 		total += used
 	}
-	result := map[string]any{"root": layout.Root, "total_used_bytes": total, "estimated_reclaimable_bytes": int64(0), "cached": false, "cached_at": s.now().Format(time.RFC3339), "tiers": tiers}
+	addTier("root", layout.Root, false)
+	if strings.TrimSpace(layout.WarmConfigDir) != "" && filepath.Clean(layout.WarmConfigDir) != filepath.Clean(layout.Root) {
+		addTier("warm", layout.WarmConfigDir, true)
+	}
+	addTier("tasks", layout.TasksRoot(), true)
+	addTier("logs", layout.LogsRoot(), true)
+	addTier("backups", layout.BackupsRoot(), true)
+	addTier("exports", layout.ExportsRoot(), true)
+	addTier("imports", filepath.Join(layout.Root, "imports"), true)
+	addTier("updates", filepath.Join(layout.Root, "updates"), true)
+	if strings.TrimSpace(layout.ColdDiagnosticsDir) != "" {
+		addTier("diagnostics", layout.ColdDiagnosticsDir, true)
+	}
+	plan, _ := s.planStorageCleanup(policy, now)
+	result := map[string]any{
+		"root":                        layout.Root,
+		"total_used_bytes":            total,
+		"estimated_reclaimable_bytes": plan.totalReclaimableBytes(),
+		"reclaimable_breakdown":       plan.breakdown(),
+		"cached":                      false,
+		"cached_at":                   now.Format(time.RFC3339),
+		"tiers":                       tiers,
+	}
 	if errors := s.storageMigrationErrors(layout); len(errors) > 0 {
 		result["migration_errors"] = errors
 	}
 	state.mu.Lock()
-	state.health, state.healthAt = result, s.now()
+	state.health, state.healthAt, state.healthPolicy = result, now, policy
 	state.mu.Unlock()
 	return result
 }

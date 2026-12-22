@@ -138,7 +138,7 @@ func loadMigrationState(layout contracts.StorageLayout) (MigrationState, error) 
 }
 
 func persistMigrationState(layout contracts.StorageLayout, state MigrationState) error {
-	raw, err := json.MarshalIndent(state, "", "  ")
+	raw, err := json.Marshal(state)
 	if err != nil {
 		return err
 	}
@@ -157,7 +157,7 @@ func persistMigrationState(layout contracts.StorageLayout, state MigrationState)
 	for key, value := range updates {
 		fields[key] = value
 	}
-	merged, err := json.MarshalIndent(fields, "", "  ")
+	merged, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}

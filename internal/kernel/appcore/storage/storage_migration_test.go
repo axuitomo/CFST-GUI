@@ -58,7 +58,7 @@ func TestRunStorageMigrationMovesLogsAndCopiesLegacyFiles(t *testing.T) {
 	var bootstrapErr error
 	for {
 		bootstrap, bootstrapErr = os.ReadFile(layout.LegacyPath(contracts.FileBootstrap))
-		if bootstrapErr == nil && strings.Contains(string(bootstrap), `"layered_migration_completed": true`) {
+		if bootstrapErr == nil && strings.Contains(string(bootstrap), `"layered_migration_completed":true`) {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -69,7 +69,7 @@ func TestRunStorageMigrationMovesLogsAndCopiesLegacyFiles(t *testing.T) {
 	if body, err := os.ReadFile(layout.ConfigPath()); err != nil || string(body) != "config\n" {
 		t.Fatalf("migrated config = %q, err=%v", body, err)
 	}
-	if !strings.Contains(string(bootstrap), `"storage_dir": "legacy-root"`) {
+	if !strings.Contains(string(bootstrap), `"storage_dir":"legacy-root"`) {
 		t.Fatalf("bootstrap compatibility fields lost: %q", bootstrap)
 	}
 	if _, err := os.Stat(filepath.Join(layout.ExportsRoot(), "result.csv")); err != nil {

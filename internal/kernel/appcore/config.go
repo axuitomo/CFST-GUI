@@ -269,7 +269,7 @@ func writeConfigSnapshotAt(path string, snapshot map[string]any, schemaVersion s
 		"saved_at":        now.Format(time.RFC3339),
 		"schema_version":  schemaVersion,
 	}
-	raw, err := json.MarshalIndent(body, "", "  ")
+	raw, err := json.Marshal(body)
 	if err != nil {
 		return err
 	}

@@ -477,11 +477,25 @@ func TestWebUICommandRejectsOversizedBody(t *testing.T) {
 	setConfigHomeForTest(t, t.TempDir())
 	t.Setenv("CFST_GUI_PORTABLE_ROOT", "")
 	app := NewApp()
-	oversized := strings.Repeat("a", (32<<20)+1)
+	oversized := strings.Repeat("a", (34<<20)+1)
 	req := httptest.NewRequest(http.MethodPost, "/api/command/config.load", strings.NewReader(oversized))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	app.handleWebUICommand(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413 (body=%s)", rec.Code, rec.Body.String())
+	}
+}
+
+func TestWebUIPlatformCommandRejectsOversizedBodyWith413(t *testing.T) {
+	setConfigHomeForTest(t, t.TempDir())
+	t.Setenv("CFST_GUI_PORTABLE_ROOT", "")
+	app := NewApp()
+	oversized := strings.Repeat("a", int(webUIPlatformBodyLimit)+1)
+	req := httptest.NewRequest(http.MethodPost, "/api/platform/CheckForUpdates", strings.NewReader(oversized))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	app.handleWebUIPlatformCommand(rec, req)
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want 413 (body=%s)", rec.Code, rec.Body.String())
 	}

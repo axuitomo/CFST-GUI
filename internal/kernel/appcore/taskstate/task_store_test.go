@@ -145,3 +145,34 @@ func TestTaskStoreWriteResultsInvalidatesCacheWithoutRelyingOnStat(t *testing.T)
 		t.Fatalf("refreshed QueryResults() = %#v, %v", page, err)
 	}
 }
+
+func TestTaskStoreCompactJSONAndDeleteArchivedRemovesResults(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
+	store := NewTaskStore(root, func() time.Time { return now.Add(-48 * time.Hour) })
+	snap := BuildAcceptedTaskSnapshot("arch-1", now.Add(-48*time.Hour))
+	snap.Status = "completed"
+	snap.Archived = true
+	if err := store.WriteSnapshot(snap, TaskAttachment{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.WriteResults("arch-1", []contracts.ProbeResultRow{{Address: "1.1.1.1", StageStatus: "completed"}}); err != nil {
+		t.Fatal(err)
+	}
+	rawSnap, err := os.ReadFile(store.SnapshotPath("arch-1"))
+	if err != nil || strings.Contains(string(rawSnap), "\n  ") {
+		t.Fatalf("expected compact snapshot JSON, err=%v raw=%q", err, string(rawSnap))
+	}
+	rawRes, err := os.ReadFile(store.ResultsPath("arch-1"))
+	if err != nil || strings.Contains(string(rawRes), "\n  ") {
+		t.Fatalf("expected compact results JSON, err=%v raw=%q", err, string(rawRes))
+	}
+	hot := NewFileHotStore(root)
+	deleted, err := hot.DeleteArchivedBefore(now.Add(-24*time.Hour), 0)
+	if err != nil || deleted != 1 {
+		t.Fatalf("DeleteArchivedBefore = (%d, %v), want (1, nil)", deleted, err)
+	}
+	if _, err := os.Stat(store.ResultsPath("arch-1")); !os.IsNotExist(err) {
+		t.Fatalf("expected archived results file removed, err=%v", err)
+	}
+}

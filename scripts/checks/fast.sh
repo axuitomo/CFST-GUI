@@ -278,6 +278,13 @@ if ((run_gate)); then
   (cd "$ROOT_DIR" && node scripts/checks/dns-provider-kinds.mjs) || kinds_code=$?
   ((kinds_code == 0)) || fail "dns-provider-kinds" "see output above"
   record "dns-provider-kinds" "$kinds_start"
+
+  # ---- 跨端契约守卫（体积上限 / 移动端 imports 目录 / 紧凑 JSON / 文档一致性） ----
+  contracts_start=$(date +%s%N)
+  contracts_code=0
+  (cd "$ROOT_DIR" && node scripts/checks/cross-platform-contracts.mjs) || contracts_code=$?
+  ((contracts_code == 0)) || fail "cross-platform-contracts" "see output above"
+  record "cross-platform-contracts" "$contracts_start"
 fi
 
 # ---- 仅检查本次改动的前端格式（不阻塞 Go/Android 等无关改动；全量格式由 format-check 负责） ----

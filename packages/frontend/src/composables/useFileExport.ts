@@ -100,24 +100,30 @@ export function useFileExport(deps: FileExportDeps) {
         return;
       }
 
-      const uploadedContent = asString(data.content).trim();
       const path = selectedPathValue(data);
-      if (!path && !uploadedContent) {
-        showToast(L("未获取到文件路径", "No file path returned"), "error");
-        return;
-      }
-      if (uploadedContent) {
-        source.kind = "inline";
-        source.content = uploadedContent;
-        source.path = "";
-        source.status_text = L("已读取文件：{name}", "Loaded file: {name}", { name: asString(data.display_name || data.file_name).trim() || L("浏览器文件", "Browser file") });
-        showToast(L("已读取输入源文件", "Source file loaded"), "success");
+      if (!path) {
+        const message = asString(data.content).trim()
+          ? L("本地文件输入源仅保存文件路径，不再转为内联正文，请直接选择文件或上传到服务目录。", "File sources store only a file path and are never converted to inline content. Pick a file directly or upload it to the service directory.")
+          : L("未获取到文件路径", "No file path returned");
+        showToast(message, "error");
         return;
       }
       source.kind = "file";
       source.path = path;
-      if (data.display_name) {
-        source.status_text = L("已选择文件：{name}", "Selected file: {name}", { name: data.display_name });
+      source.content = "";
+      source.url = "";
+      const displayName = asString(data.display_name || data.file_name).trim();
+      const shortHash = asString(data.sha256).trim().slice(0, 12);
+      if (data.verified && shortHash) {
+        const label = displayName || pathLeafName(path);
+        source.status_text = data.deduplicated
+          ? L("已复用并校验文件：{name}（SHA-256: {hash}）", "Reused and verified file: {name} (SHA-256: {hash})", { name: label, hash: shortHash })
+          : L("已上传并校验文件：{name}（SHA-256: {hash}）", "Uploaded and verified file: {name} (SHA-256: {hash})", { name: label, hash: shortHash });
+        showToast(data.deduplicated ? L("已复用并校验宿主机文件", "Host file reused and verified") : L("已上传并校验到宿主机磁盘", "Uploaded and verified on host disk"), "success");
+        return;
+      }
+      if (displayName) {
+        source.status_text = L("已选择文件：{name}", "Selected file: {name}", { name: displayName });
       }
       showToast(L("已选择输入源文件", "Source file selected"), "success");
     } catch (error) {

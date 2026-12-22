@@ -36,6 +36,10 @@ const (
 )
 
 func ApplySchedulerSourceProfileAction(store contracts.SourceProfileStore, sources []contracts.Source, action string, now time.Time) (contracts.SourceProfileStore, string, bool) {
+	return ApplySchedulerSourceProfileActionWithMode(store, sources, action, "", now)
+}
+
+func ApplySchedulerSourceProfileActionWithMode(store contracts.SourceProfileStore, sources []contracts.Source, action string, groupIPMode string, now time.Time) (contracts.SourceProfileStore, string, bool) {
 	switch strings.ToLower(strings.TrimSpace(action)) {
 	case "none", "disabled", "skip", "skipped":
 		return store, "skipped", false
@@ -46,7 +50,29 @@ func ApplySchedulerSourceProfileAction(store contracts.SourceProfileStore, sourc
 	timestamp := now.Format(time.RFC3339)
 	cleaned := CloneSources(sources)
 	clearInactiveSourceContents(cleaned)
+	ipMode := SourceGroupIPMode(groupIPMode, cleaned)
+	cleaned = SourcesWithGroupIPMode(cleaned, ipMode)
 	coloFilter, coloFilterMode := SourceGroupColoFilterSettings(cleaned)
+	activeID := strings.TrimSpace(store.ActiveProfileID)
+	if activeID != "" {
+		for index := range store.Items {
+			if store.Items[index].ID == activeID && sourceProfileMatchesConfig(store.Items[index], ipMode, coloFilter, coloFilterMode, cleaned) {
+				return store, "unchanged", false
+			}
+		}
+	}
+	for index := range store.Items {
+		if store.Items[index].ID != RecentRunSourceProfileID && sourceProfileMatchesConfig(store.Items[index], ipMode, coloFilter, coloFilterMode, cleaned) {
+			store.ActiveProfileID = store.Items[index].ID
+			return store, "reused", true
+		}
+	}
+	for index := range store.Items {
+		if store.Items[index].ID == RecentRunSourceProfileID && sourceProfileMatchesConfig(store.Items[index], ipMode, coloFilter, coloFilterMode, cleaned) {
+			store.ActiveProfileID = RecentRunSourceProfileID
+			return store, "reused", true
+		}
+	}
 	for index := range store.Items {
 		if store.Items[index].ID != RecentRunSourceProfileID {
 			continue
@@ -55,23 +81,25 @@ func ApplySchedulerSourceProfileAction(store contracts.SourceProfileStore, sourc
 		store.Items[index].Sources = cleaned
 		store.Items[index].ColoFilter = coloFilter
 		store.Items[index].ColoFilterMode = coloFilterMode
-		store.Items[index].IPMode = SourceGroupIPMode("", cleaned)
+		store.Items[index].IPMode = ipMode
 		if strings.TrimSpace(store.Items[index].CreatedAt) == "" {
 			store.Items[index].CreatedAt = timestamp
 		}
 		store.Items[index].UpdatedAt = timestamp
+		store.ActiveProfileID = RecentRunSourceProfileID
 		return store, "updated", true
 	}
 	store.Items = append(store.Items, contracts.SourceProfileItem{
 		CreatedAt:      timestamp,
 		ID:             RecentRunSourceProfileID,
 		Name:           i18n.Text(RecentRunSourceProfileName, "Recent Run Sources"),
-		IPMode:         SourceGroupIPMode("", cleaned),
+		IPMode:         ipMode,
 		ColoFilter:     coloFilter,
 		ColoFilterMode: coloFilterMode,
 		Sources:        cleaned,
 		UpdatedAt:      timestamp,
 	})
+	store.ActiveProfileID = RecentRunSourceProfileID
 	return store, "created", true
 }
 
@@ -116,12 +144,88 @@ func SaveSourceProfileStoreAt(path string, store contracts.SourceProfileStore, s
 	dedupeSourceProfileIDs(&store)
 	NormalizeSourceProfileIPModes(&store)
 	NormalizeSourceProfileColoFilters(&store)
-	StripInactiveSourceContents(&store)
-	raw, err := json.MarshalIndent(store, "", "  ")
+	raw, err := MarshalSourceProfileStore(store)
 	if err != nil {
 		return err
 	}
 	return fileio.WriteFileAtomic(path, raw, 0o600)
+}
+
+func WriteCompactedSourceProfileStore(path string, store contracts.SourceProfileStore, schemaVersion string) ([]byte, error) {
+	if store.SchemaVersion == "" {
+		store.SchemaVersion = schemaVersion
+	}
+	if store.Items == nil {
+		store.Items = []contracts.SourceProfileItem{}
+	}
+	dedupeSourceProfileIDs(&store)
+	NormalizeSourceProfileIPModes(&store)
+	NormalizeSourceProfileColoFilters(&store)
+	raw, err := MarshalSourceProfileStore(store)
+	if err != nil {
+		return nil, err
+	}
+	if err := fileio.WriteFileAtomic(path, raw, 0o600); err != nil {
+		return nil, err
+	}
+	return raw, nil
+}
+
+func MarshalSourceProfileStore(store contracts.SourceProfileStore) ([]byte, error) {
+	cloned := CloneSourceProfileStore(store)
+	StripInactiveSourceContents(&cloned)
+	return json.Marshal(cloned)
+}
+
+func sourceProfileMatchesConfig(item contracts.SourceProfileItem, ipMode, coloFilter, coloFilterMode string, target []contracts.Source) bool {
+	if SourceGroupIPMode(item.IPMode, item.Sources) != ipMode {
+		return false
+	}
+	itemColoFilter := strings.TrimSpace(item.ColoFilter)
+	itemColoMode := normalizeSourceGroupColoFilterMode(item.ColoFilterMode)
+	if itemColoMode == "" {
+		itemColoFilter, itemColoMode = SourceGroupColoFilterSettings(item.Sources)
+	}
+	if itemColoFilter != coloFilter || itemColoMode != coloFilterMode {
+		return false
+	}
+	if len(item.Sources) != len(target) {
+		return false
+	}
+	for index := range target {
+		if !sourcesMatchConfig(item.Sources[index], target[index]) {
+			return false
+		}
+	}
+	return true
+}
+
+func sourcesMatchConfig(a, b contracts.Source) bool {
+	kindA, kindB := SourceKind(a), SourceKind(b)
+	if kindA != kindB {
+		return false
+	}
+	contentA, contentB := "", ""
+	pathA, pathB := "", ""
+	urlA, urlB := "", ""
+	switch kindA {
+	case "inline":
+		contentA, contentB = a.Content, b.Content
+	case "file":
+		pathA, pathB = strings.TrimSpace(a.Path), strings.TrimSpace(b.Path)
+	default:
+		urlA, urlB = strings.TrimSpace(a.URL), strings.TrimSpace(b.URL)
+	}
+	return strings.TrimSpace(a.ID) == strings.TrimSpace(b.ID) &&
+		strings.TrimSpace(a.Name) == strings.TrimSpace(b.Name) &&
+		strings.TrimSpace(a.Label) == strings.TrimSpace(b.Label) &&
+		SourceEnabled(a) == SourceEnabled(b) &&
+		SourceIPMode(a) == SourceIPMode(b) &&
+		strings.TrimSpace(a.ColoFilter) == strings.TrimSpace(b.ColoFilter) &&
+		task.NormalizeColoFilterMode(a.ColoFilterMode) == task.NormalizeColoFilterMode(b.ColoFilterMode) &&
+		pathA == pathB &&
+		urlA == urlB &&
+		contentA == contentB
 }
 
 func BlankSourceProfileStore(now string, schemaVersion string) contracts.SourceProfileStore {
@@ -365,6 +469,22 @@ func SourceProfileStoreFromAny(value any) contracts.SourceProfileStore {
 	if err := json.Unmarshal(raw, &store); err != nil {
 		return contracts.SourceProfileStore{}
 	}
+	// Re-parse item sources via SourcesFromAny so legacy "type" aliases and missing "enabled" are preserved.
+	var rawStore map[string]any
+	if err := json.Unmarshal(raw, &rawStore); err == nil {
+		if rawItems, ok := rawStore["items"].([]any); ok {
+			for index := range store.Items {
+				if index >= len(rawItems) {
+					break
+				}
+				if rawItem, ok := rawItems[index].(map[string]any); ok {
+					if rawSources, exists := rawItem["sources"]; exists {
+						store.Items[index].Sources = SourcesFromAny(rawSources)
+					}
+				}
+			}
+		}
+	}
 	return store
 }
 
@@ -503,6 +623,15 @@ func sourceFromMap(entry map[string]any) (contracts.Source, bool) {
 				return contracts.Source{}, false
 			}
 			source.Kind = text
+		case "type":
+			// Legacy alias for "kind"; keep explicit "kind" if both are present.
+			if seen&(1<<7) == 0 && strings.TrimSpace(source.Kind) == "" {
+				text, ok := optionalSourceString(val)
+				if !ok {
+					return contracts.Source{}, false
+				}
+				source.Kind = text
+			}
 		case "label":
 			bit = 1 << 8
 			text, ok := optionalSourceString(val)
@@ -610,12 +739,51 @@ func applyMissingSourceEnabled(raw []byte, sources []contracts.Source) {
 	}
 }
 
-func clearInactiveSourceContents(sources []contracts.Source) {
+// ClearInactiveSourceFields enforces strict source kind exclusivity:
+// inline keeps only content, file keeps only path, and url keeps only url.
+func ClearInactiveSourceFields(sources []contracts.Source) bool {
+	changed := false
 	for index := range sources {
-		if SourceKind(sources[index]) != "inline" {
-			sources[index].Content = ""
+		rawKind := strings.ToLower(strings.TrimSpace(sources[index].Kind))
+		if rawKind == "" {
+			// Avoid silently wiping legacy sources whose kind was omitted and only path/content is set.
+			switch {
+			case sources[index].Path != "" && sources[index].Content == "" && sources[index].URL == "":
+				sources[index].Kind = "file"
+				changed = true
+				continue
+			case sources[index].Content != "" && sources[index].Path == "" && sources[index].URL == "":
+				sources[index].Kind = "inline"
+				changed = true
+				continue
+			}
+		}
+		switch SourceKind(sources[index]) {
+		case "inline":
+			if sources[index].Path != "" || sources[index].URL != "" {
+				sources[index].Path = ""
+				sources[index].URL = ""
+				changed = true
+			}
+		case "file":
+			if sources[index].Content != "" || sources[index].URL != "" {
+				sources[index].Content = ""
+				sources[index].URL = ""
+				changed = true
+			}
+		default:
+			if sources[index].Content != "" || sources[index].Path != "" {
+				sources[index].Content = ""
+				sources[index].Path = ""
+				changed = true
+			}
 		}
 	}
+	return changed
+}
+
+func clearInactiveSourceContents(sources []contracts.Source) {
+	ClearInactiveSourceFields(sources)
 }
 
 func StripInactiveSourceContents(store *contracts.SourceProfileStore) {

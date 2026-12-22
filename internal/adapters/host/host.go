@@ -66,7 +66,8 @@ func NewHost(opts Options) *Host {
 	if exportDir == "" {
 		exportDir = defaultExportDir()
 	}
-	host := &Host{
+	var host *Host
+	host = &Host{
 		Core: appcore.NewService(appcore.ServiceOptions{
 			AppVersion:                 version,
 			ArchiveStorageState:        func() any { return resolveStorageState() },
@@ -92,11 +93,16 @@ func NewHost(opts Options) *Host {
 					status, migration, err := setStorageDirectory(payload)
 					return appcore.StorageSetResult{Migration: migration, Storage: status}, err
 				},
-				Health: func(map[string]any) (appcore.StorageHealthResult, error) {
+				Health: func(payload map[string]any) (appcore.StorageHealthResult, error) {
 					path := storageRoot()
+					report := host.Core.StorageHealthReport(payload)
+					health := checkStorageHealthForPath(path, false)
+					applyStorageUsageReport(&health, report)
+					status := resolveStorageStateWithProbe(false)
+					status.Health = health
 					return appcore.StorageHealthResult{
-						Health:  checkStorageHealthForPath(path, false),
-						Storage: resolveStorageState(),
+						Health:  health,
+						Storage: status,
 					}, nil
 				},
 			},

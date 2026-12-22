@@ -3,6 +3,7 @@ package export
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
@@ -18,12 +19,39 @@ const (
 	DefaultWebDAVTimeoutSeconds = archivecore.DefaultWebDAVTimeoutSeconds
 )
 
-func BuildConfigArchive(snapshot map[string]any, sourceProfiles contracts.SourceProfileStore, storage any, appVersion, schemaVersion string, exportedAt string) ([]byte, map[string]any, error) {
+func PrepareEnvelopeForExport(snapshot map[string]any, sourceProfiles contracts.SourceProfileStore) (map[string]any, contracts.SourceProfileStore) {
 	cleanProfiles := sources.CloneSourceProfileStore(sourceProfiles)
 	sources.StripInactiveSourceContents(&cleanProfiles)
+	cleanSnapshot := stripInactiveSnapshotSourceContents(snapshot)
+	return cleanSnapshot, cleanProfiles
+}
+
+func stripInactiveSnapshotSourceContents(snapshot map[string]any) map[string]any {
+	if len(snapshot) == 0 {
+		return snapshot
+	}
+	raw, exists := snapshot["sources"]
+	if !exists || raw == nil {
+		return snapshot
+	}
+	parsed := sources.SourcesFromAny(raw)
+	if len(parsed) == 0 {
+		return snapshot
+	}
+	changed := sources.ClearInactiveSourceFields(parsed)
+	if !changed {
+		return snapshot
+	}
+	cloned := maps.Clone(snapshot)
+	cloned["sources"] = parsed
+	return cloned
+}
+
+func BuildConfigArchive(snapshot map[string]any, sourceProfiles contracts.SourceProfileStore, storage any, appVersion, schemaVersion string, exportedAt string) ([]byte, map[string]any, error) {
+	cleanSnapshot, cleanProfiles := PrepareEnvelopeForExport(snapshot, sourceProfiles)
 	body := map[string]any{
 		"app_version":     appVersion,
-		"config_snapshot": snapshot,
+		"config_snapshot": cleanSnapshot,
 		"exported_at":     exportedAt,
 		"schema_version":  schemaVersion,
 		"source_profiles": cleanProfiles,

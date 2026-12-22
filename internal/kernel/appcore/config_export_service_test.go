@@ -1,13 +1,17 @@
 package appcore
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 )
 
 func TestServiceConfigExportOwnsSerializationAndPublishing(t *testing.T) {
@@ -97,19 +101,35 @@ func TestServiceConfigBackupUsesStorageLayoutAndClock(t *testing.T) {
 	result := service.Invoke("config.backup", encodeSourceServicePayload(t, map[string]any{
 		"config_snapshot": map[string]any{"probe": map[string]any{"tcp_port": 2053}},
 	}))
-	wantPath := filepath.Join(root, "backups", "config-20260810-090807.json")
+	wantPath := filepath.Join(root, "backups", "cfst-gui-manual-20260810-090807.000.zip")
 	if !result.OK || mapValue(result.Data)["path"] != wantPath {
 		t.Fatalf("backup result = %#v, want %q", result, wantPath)
+	}
+	second := service.Invoke("config.backup", encodeSourceServicePayload(t, map[string]any{
+		"config_snapshot": map[string]any{"probe": map[string]any{"tcp_port": 2083}},
+	}))
+	wantSecond := filepath.Join(root, "backups", "cfst-gui-manual-20260810-090807.000-1.zip")
+	if !second.OK || mapValue(second.Data)["path"] != wantSecond {
+		t.Fatalf("second same-ms backup result = %#v, want %q", second, wantSecond)
 	}
 	raw, err := os.ReadFile(wantPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var backup map[string]any
-	if err := json.Unmarshal(raw, &backup); err != nil {
+	reader, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil || len(reader.File) != 1 || reader.File[0].Name != "cfst-gui-config.json" {
+		t.Fatalf("backup zip invalid: err=%v files=%v", err, reader.File)
+	}
+	entry, err := reader.File[0].Open()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if backup["backed_up_at"] != now.Format(time.RFC3339) || intValue(mapValue(mapValue(backup["config_snapshot"])["probe"])["tcp_port"], 0) != 2053 {
+	defer entry.Close()
+	var backup map[string]any
+	if err := json.NewDecoder(entry).Decode(&backup); err != nil {
+		t.Fatal(err)
+	}
+	if backup["exported_at"] != now.Format(time.RFC3339) || intValue(mapValue(mapValue(backup["config_snapshot"])["probe"])["tcp_port"], 0) != 2053 {
 		t.Fatalf("backup envelope = %#v", backup)
 	}
 }
@@ -121,5 +141,60 @@ func TestServiceConfigExportAndBackupRejectMalformedPayloads(t *testing.T) {
 	}
 	if result := service.Invoke("config.backup", "{"); result.OK || result.Code != "CONFIG_BACKUP_INVALID" {
 		t.Fatalf("backup malformed result = %#v", result)
+	}
+}
+
+func TestServiceConfigExportAllowsLargeInlineSourceWithoutContentRef(t *testing.T) {
+	now := time.Date(2026, time.December, 21, 21, 30, 0, 0, time.UTC)
+	root := t.TempDir()
+	service := NewService(ServiceOptions{
+		AppVersion: "test-version",
+		Clock:      func() time.Time { return now },
+		Storage:    StorageLayout{Root: root, ConfigFileName: "config.json", SourceProfilesFile: "source-profiles.json"},
+		ConfigPolicy: ConfigPolicy{
+			DefaultSnapshot:  func() map[string]any { return map[string]any{} },
+			SanitizeSnapshot: func(snapshot map[string]any) map[string]any { return snapshot },
+		},
+	})
+	// ~6.5 MiB inline CSV: doubled ~13 MiB still fits comfortably inside the 32 MiB JSON limit without content_ref.
+	large := strings.Repeat("104.16.0.1,HKG,12.3,45.6\n", 260000)
+	inlineSource := contracts.Source{ID: "local", Name: "本地", Kind: "inline", Content: large, Enabled: true, IPMode: "traverse"}
+	if _, err := service.SaveConfig(map[string]any{
+		"sources": []any{map[string]any{"id": "local", "name": "本地", "kind": "inline", "content": large, "enabled": true, "ip_mode": "traverse"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.saveSourceProfiles(contracts.SourceProfileStore{
+		ActiveProfileID: sources.RecentRunSourceProfileID,
+		Items: []contracts.SourceProfileItem{
+			{ID: "custom", Name: "Custom", IPMode: "traverse", Sources: []contracts.Source{inlineSource}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	targetPath := filepath.Join(root, "published", "full-config.json")
+	result := service.Invoke("config.export", encodeSourceServicePayload(t, map[string]any{"target_path": targetPath}))
+	if !result.OK || result.Code != "CONFIG_EXPORT_OK" {
+		t.Fatalf("large config export failed: %#v", result)
+	}
+	raw, err := os.ReadFile(targetPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("content_ref")) {
+		t.Fatal("exported JSON must not emit content_ref for v2.3.3 compatibility")
+	}
+	var exported struct {
+		ConfigSnapshot struct {
+			Sources []contracts.Source `json:"sources"`
+		} `json:"config_snapshot"`
+		SourceProfiles contracts.SourceProfileStore `json:"source_profiles"`
+	}
+	if err := json.Unmarshal(raw, &exported); err != nil {
+		t.Fatal(err)
+	}
+	if exported.ConfigSnapshot.Sources[0].Content != large || exported.SourceProfiles.Items[0].Sources[0].Content != large {
+		t.Fatal("expected full self-contained inline content in snapshot and source_profiles")
 	}
 }

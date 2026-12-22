@@ -96,5 +96,6 @@ export function duplicateSourceUrlIds(sources: Pick<SourceConfig, "id" | "kind" 
   return duplicates;
 }
 export function sourcePreviewKey(source: SourceConfig, groupColoFilter = "", groupColoFilterMode: "allow" | "deny" | "" = ""): string {
-  return JSON.stringify([source.kind, source.kind === "inline" ? source.content.trim() : "", source.path.trim(), source.url.trim(), source.ip_mode, source.colo_filter.trim(), source.colo_filter_mode, groupColoFilter.trim(), groupColoFilterMode]);
+  const activeTarget = source.kind === "inline" ? source.content.trim() : source.kind === "file" ? source.path.trim() : source.url.trim();
+  return JSON.stringify([source.kind, activeTarget, source.ip_mode, source.colo_filter.trim(), source.colo_filter_mode, groupColoFilter.trim(), groupColoFilterMode]);
 }

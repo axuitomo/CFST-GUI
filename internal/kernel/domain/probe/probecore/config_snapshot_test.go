@@ -255,6 +255,33 @@ func TestSanitizeConfigSnapshotLegacySourceText(t *testing.T) {
 	if source["content"] != "1.1.1.1\n8.8.8.8" {
 		t.Fatalf("source content = %#v", source["content"])
 	}
+	if source["path"] != "" || source["url"] != "" {
+		t.Fatalf("expected inline source path/url cleared, got %#v", source)
+	}
+}
+
+func TestSanitizeConfigSnapshotSourcesEnforcesKindExclusivity(t *testing.T) {
+	snapshot := SanitizeConfigSnapshot(map[string]any{
+		"sources": []any{
+			map[string]any{"kind": "inline", "content": "1.1.1.1", "path": "/data/a.txt", "url": "https://example.com/a.txt"},
+			map[string]any{"kind": "file", "content": "2.2.2.2", "path": "/data/b.txt", "url": "https://example.com/b.txt"},
+			map[string]any{"kind": "url", "content": "3.3.3.3", "path": "/data/c.txt", "url": "https://example.com/c.txt"},
+		},
+	}, ConfigSnapshotOptions{})
+
+	sources, ok := snapshot["sources"].([]map[string]any)
+	if !ok || len(sources) != 3 {
+		t.Fatalf("sources = %#v, want 3 sources", snapshot["sources"])
+	}
+	if sources[0]["content"] != "1.1.1.1" || sources[0]["path"] != "" || sources[0]["url"] != "" {
+		t.Fatalf("inline source polluted: %#v", sources[0])
+	}
+	if sources[1]["content"] != "" || sources[1]["path"] != "/data/b.txt" || sources[1]["url"] != "" {
+		t.Fatalf("file source polluted: %#v", sources[1])
+	}
+	if sources[2]["content"] != "" || sources[2]["path"] != "" || sources[2]["url"] != "https://example.com/c.txt" {
+		t.Fatalf("url source polluted: %#v", sources[2])
+	}
 }
 
 func TestConfigSnapshotToProbeConfigMapsLegacySanitizedFields(t *testing.T) {

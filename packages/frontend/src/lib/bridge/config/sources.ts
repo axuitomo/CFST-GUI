@@ -22,9 +22,9 @@ export function normalizeSourceConfig(input: unknown, index: number): SourceConf
     last_fetched_at: toStringValue(source.last_fetched_at ?? source.lastFetchedAt),
     last_fetched_count: Math.max(0, toInteger(source.last_fetched_count ?? source.lastFetchedCount, 0)),
     name: toStringValue(source.name) || L(`输入源 ${index + 1}`, `Source ${index + 1}`),
-    path: toStringValue(source.path),
+    path: kind === "file" ? toStringValue(source.path) : "",
     status_text: toStringValue(source.status_text ?? source.statusText),
-    url: toStringValue(source.url),
+    url: kind === "url" ? toStringValue(source.url) : "",
   };
 }
 

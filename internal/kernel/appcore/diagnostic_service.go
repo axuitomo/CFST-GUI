@@ -125,6 +125,7 @@ func (s *Service) BuildDiagnosticPackage() ([]byte, []string, error) {
 		return addBytes(name, raw)
 	}
 	layout := s.StorageLayout()
+	// Only active plaintext logs are bundled and passed through RedactSensitiveText; rotated .gz archives are intentionally excluded.
 	for _, item := range []struct{ name, path string }{
 		{name: "logs/cfip-log.txt", path: filepath.Join(layout.LogsRoot(), "cfip-log.txt")},
 		{name: "logs/error-log.txt", path: filepath.Join(layout.LogsRoot(), "error-log.txt")},
@@ -277,11 +278,14 @@ func redactDiagnosticConfigSnapshot(snapshot map[string]any) map[string]any {
 
 const (
 	maxDiagnosticLogBytes int64 = 2 * 1024 * 1024
-	// Match DebugLogger rotation size so normal logs export in full while runaway files cannot OOM.
+	// Keep 10 MiB tail limit so normal 5 MiB active logs export in full while runaway files cannot OOM.
 	maxDebugExportBytes int64 = 10 * 1024 * 1024
 )
 
 func readFileTailLimited(filePath string, maxBytes int64) ([]byte, error) {
+	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(filePath)), ".gz") {
+		return nil, fmt.Errorf("refusing plaintext tail read on compressed archive %s", filepath.Base(filePath))
+	}
 	file, err := os.Open(filePath)
 	if err != nil {
 		return nil, err
@@ -294,12 +298,22 @@ func readFileTailLimited(filePath string, maxBytes int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if info.Size() > maxBytes {
+	truncated := info.Size() > maxBytes
+	if truncated {
 		if _, err := file.Seek(info.Size()-maxBytes, io.SeekStart); err != nil {
 			return nil, err
 		}
 	}
-	return io.ReadAll(io.LimitReader(file, maxBytes))
+	raw, err := io.ReadAll(io.LimitReader(file, maxBytes))
+	if err != nil {
+		return nil, err
+	}
+	if truncated {
+		if idx := bytes.IndexByte(raw, '\n'); idx >= 0 && idx < len(raw)-1 {
+			raw = raw[idx+1:]
+		}
+	}
+	return raw, nil
 }
 
 func addRecentTaskSnapshotsToDiagnosticZip(archive *zip.Writer, included *[]string, root string, limit int) error {

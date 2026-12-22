@@ -103,12 +103,12 @@ SQLite gomobile 前置验证可单独执行（需要 Android API 21、NDK 和已
 
 ```bash
 HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 ALL_PROXY=http://127.0.0.1:7890 \
-  CGO_ENABLED=0 gomobile bind -androidapi 21 -target=android/arm64 \
+  CGO_ENABLED=0 gomobile bind -tags sqliteprobe -androidapi 21 -target=android/arm64 \
   -o /tmp/cfst-sqlite-aar/sqlitegate.aar \
   github.com/axuitomo/CFST-GUI/apps/android/bridge/sqlitegate
 ```
 
-该门禁会编译 `modernc.org/sqlite` 的 ARM64 AAR，并通过 `scripts/checks/check-android-page-alignment.sh` 检查 `libgojni.so` 的 16KB 对齐。`sqlitegate` 的桌面 CRUD 与 200 并发写测试位于 `internal/kernel/infra/sqliteprobe`；真机 CRUD 仍需在 Android 测试宿主中执行。
+该门禁会编译 `modernc.org/sqlite` 的 ARM64 AAR（默认构建已通过 `sqliteprobe` build tag 隔离，主端不再编译或链接该驱动），并通过 `scripts/checks/check-android-page-alignment.sh` 检查 `libgojni.so` 的 16KB 对齐。`sqlitegate` 的桌面 CRUD 与 200 并发写测试位于 `internal/kernel/infra/sqliteprobe`（需传 `-tags sqliteprobe` 运行）；真机 CRUD 仍需在 Android 测试宿主中执行。
 
 ## Validation
 
@@ -184,7 +184,7 @@ Android 原生 select 在部分 WebView 中会显示为系统白色大面板；�
 - Android 配置文件实际由 app 私有运行时目录中的 `mobile-config.json` 读取；应用存储不再使用 SAF 存储镜像。
 - `storage-bootstrap.json` 保留在内部 `filesDir` 并通过临时文件原子替换；运行时数据默认位于 `getExternalFilesDir(null)`。首次迁移会覆盖目标中的旧副本，完成后不再重放；失败重试只补齐缺失文件，不覆盖外部目录中的当前数据。
 - CSV、测速文件和调试日志通过已持久授权的 SAF 导出目录写入；未选择导出目录或权限失效时会明确失败并要求重新选择。
-- Android 任务快照和分页结果缓存默认保存在 app 私有运行时目录下的 `tasks/`，用于进程重建后的恢复读取；`task.results` 对流式 JSON/CSV 做筛选分页，结果 JSON 超过 32MiB 会失败。
+- Android 任务快照和分页结果缓存默认保存在 app 私有运行时目录下的 `tasks/`，用于进程重建后的恢复读取；`task.results` 对流式 JSON/CSV 做筛选分页，结果 JSON 超过 16MiB 会失败。
 - 输入源文件和配置导入通过 SAF 文件选择器完成，输入源文件会复制到 app 私有 `imports/` 目录供 Go 侧读取；本地文件和远程 HTTP 输入源都按 32MiB 上限读取。
 - Android SAF 持久化权限只用于导出目录，不参与配置读取或应用数据持久化。
 - `scripts/checks/android-doctor.sh` 和 `scripts/checks/release-preflight.sh` 会阻塞隐藏 Android 状态栏/系统栏、启用 WebView 自动暗化、输入框聚焦强制居中滚动，以及用 `visualViewport` 驱动 app 根高度的改动。

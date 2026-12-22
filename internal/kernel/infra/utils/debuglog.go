@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -26,7 +27,8 @@ var embeddedQuerySecretPattern = regexp.MustCompile(`(?i)([?&](?:[a-z0-9_.-]*(?:
 var embeddedJSONSecretPattern = regexp.MustCompile(`(?i)("(?:[^"]*(?:token|secret|password|passwd|api[_-]?key|apikey|authorization|cookie)[^"]*)"\s*:\s*")([^"]+)(")`)
 var telegramBotTokenPattern = regexp.MustCompile(`[0-9]{5,16}:[A-Za-z0-9_-]{20,}`)
 var debugLogPlaceholderPattern = regexp.MustCompile(`\{([A-Za-z0-9_.-]+)\}`)
-var defaultErrorLogRotation = LogRotationConfig{MaxFileSize: 10 * 1024 * 1024, MaxFileCount: 10, RotateOnStart: false, FlushInterval: 0, BufferSize: 0}
+var defaultErrorLogRotation = LogRotationConfig{MaxFileSize: 5 * 1024 * 1024, MaxFileCount: 5, RotateOnStart: false, FlushInterval: 0, BufferSize: 0}
+var errorLogMu sync.Mutex
 
 func AppendErrorLog(path, event string, fields map[string]any) error {
 	return AppendErrorLogWithRotation(path, event, fields, defaultErrorLogRotation)
@@ -62,12 +64,16 @@ func AppendErrorLogWithRotation(path, event string, fields map[string]any, confi
 			return err
 		}
 	}
+	errorLogMu.Lock()
+	defer errorLogMu.Unlock()
 	if info, statErr := os.Stat(path); statErr == nil && config.MaxFileSize > 0 && info.Size() >= config.MaxFileSize {
 		rotator := NewLogRotator(config)
-		archive := fmt.Sprintf("%s.%s.txt", strings.TrimSuffix(path, filepath.Ext(path)), time.Now().Format("20060102-150405"))
+		now := time.Now()
+		archive := fmt.Sprintf("%s.%s-%d.txt", strings.TrimSuffix(path, filepath.Ext(path)), now.Format("20060102-150405"), now.UnixNano())
 		if err := os.Rename(path, archive); err != nil {
 			return err
 		}
+		CompressRotatedLog(archive)
 		if err := rotator.CleanupExpired(filepath.Dir(path), strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))); err != nil {
 			return err
 		}

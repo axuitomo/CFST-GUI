@@ -19,6 +19,7 @@ import SettingsStorageDomain from "../components/settings/SettingsStorageDomain.
 
 const props = defineProps<{
   appInfo: AppInfo;
+  checkingStorageHealth?: boolean;
   cleaningStorage?: boolean;
   coloDictionaryProcessing: boolean;
   coloDictionaryStatus: ColoDictionaryStatus | null;
@@ -201,6 +202,7 @@ onBeforeUnmount(() => {
     />
 
     <SettingsStorageDomain
+      :checking-storage-health="checkingStorageHealth"
       :cleaning-storage="cleaningStorage"
       :format-timestamp="formatTimestamp"
       :loading="loading"

@@ -114,6 +114,27 @@ describe("source groups", () => {
     applyLanguagePreference("zh-CN");
     expect(localizeBuiltinSourceProfileName("source-profile-default-v4", "Default Group V4")).toBe("默认组V4");
   });
+
+  it("keeps only the active field for each source kind during normalization", () => {
+    expect(source({ kind: "inline", content: "1.1.1.1", path: "/data/a.txt", url: "https://example.com/a.txt" })).toMatchObject({
+      kind: "inline",
+      content: "1.1.1.1",
+      path: "",
+      url: "",
+    });
+    expect(source({ kind: "file", content: "1.1.1.1", path: "/data/a.txt", url: "https://example.com/a.txt" })).toMatchObject({
+      kind: "file",
+      content: "",
+      path: "/data/a.txt",
+      url: "",
+    });
+    expect(source({ kind: "url", content: "1.1.1.1", path: "/data/a.txt", url: "https://example.com/a.txt" })).toMatchObject({
+      kind: "url",
+      content: "",
+      path: "",
+      url: "https://example.com/a.txt",
+    });
+  });
 });
 
 afterEach(() => {

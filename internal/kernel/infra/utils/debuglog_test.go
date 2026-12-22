@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type failingDebugLogWriter struct{}
@@ -94,7 +95,7 @@ func TestDebugLoggerRotatesSynchronouslyOnEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	logger.Event("probe.start", map[string]any{"message": "rotate now"})
-	archives, err := filepath.Glob(filepath.Join(filepath.Dir(path), "cfip-log.*.txt"))
+	archives, err := filepath.Glob(filepath.Join(filepath.Dir(path), "cfip-log.*.txt.gz"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,6 +111,40 @@ func TestDebugLoggerRotatesSynchronouslyOnEvent(t *testing.T) {
 	}
 	if err := logger.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDefaultLogRotationConfigAndStartRotationThreshold(t *testing.T) {
+	defaults := defaultLogRotationConfig()
+	if defaults.MaxFileSize != 5*1024*1024 || defaults.MaxFileCount != 2 {
+		t.Fatalf("defaultLogRotationConfig = %+v, want 5 MiB and 2 archives (3 total incl. active)", defaults)
+	}
+	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.Local)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "cfip-log.txt")
+	if err := os.WriteFile(path, []byte("small\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Chtimes(path, now, now)
+	logger := NewDebugLogger()
+	logger.console = io.Discard
+	logger.clock = func() time.Time { return now }
+	if _, err := logger.Configure(true, path); err != nil {
+		t.Fatal(err)
+	}
+	_ = logger.Close()
+	if archives, _ := filepath.Glob(filepath.Join(dir, "cfip-log.*.txt*")); len(archives) != 0 {
+		t.Fatalf("small same-day log should not rotate on start: %v", archives)
+	}
+	// Yesterday's log should rotate on start and compress to .gz.
+	yesterday := now.Add(-24 * time.Hour)
+	_ = os.Chtimes(path, yesterday, yesterday)
+	if _, err := logger.Configure(true, path); err != nil {
+		t.Fatal(err)
+	}
+	_ = logger.Close()
+	if archives, _ := filepath.Glob(filepath.Join(dir, "cfip-log.*.txt.gz")); len(archives) != 1 {
+		t.Fatalf("expected 1 compressed archive after day change, got %v", archives)
 	}
 }
 

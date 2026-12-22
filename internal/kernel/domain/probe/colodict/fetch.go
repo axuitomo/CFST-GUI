@@ -160,7 +160,7 @@ func mergeLocationSources(primary, alt []byte) ([]byte, []string, error) {
 	if len(merged) == 0 {
 		return nil, warnings, nil
 	}
-	raw, err := json.MarshalIndent(merged, "", "    ")
+	raw, err := json.Marshal(merged)
 	if err != nil {
 		return nil, warnings, err
 	}

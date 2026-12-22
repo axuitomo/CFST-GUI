@@ -419,14 +419,20 @@ const sourceAutoSaveApi = useSourceAutoSave({
 });
 const { autoSaveSourcePage, cancelScheduledSourceAutoSave, saveSourcePageBeforeLeave, scheduleSourceAutoSave } = sourceAutoSaveApi;
 const storageHealthApi = useStorageHealth({ appendLog, showToast, setStatus, commandDiagnosticPayload });
-const { storageStatus, cleaningStorage, applyStorageStatus, statusDetailWithStorage, checkCurrentStorageHealth, cleanupStorageNow, openStorageDirectory } = storageHealthApi;
-async function cleanupConfigPackageData() {
-  await cleanupStorageNow({
+const { storageStatus, cleaningStorage, checkingStorageHealth, applyStorageStatus, statusDetailWithStorage, checkCurrentStorageHealth, cleanupStorageNow, openStorageDirectory } = storageHealthApi;
+function currentStoragePolicy() {
+  return {
     task_archive_retention_days: settings.maintenanceCompletedTaskRetentionDays >= 0 ? Math.trunc(settings.maintenanceCompletedTaskRetentionDays) : 7,
     backup_retention_days: settings.maintenanceBackupRetentionDays >= 1 ? Math.trunc(settings.maintenanceBackupRetentionDays) : 30,
     backup_max_files: settings.maintenanceBackupMaxFiles >= 1 ? Math.trunc(settings.maintenanceBackupMaxFiles) : 5,
     backup_max_total_mb: settings.maintenanceBackupMaxTotalMB >= 1 ? Math.trunc(settings.maintenanceBackupMaxTotalMB) : 16,
-  });
+  };
+}
+async function handleCheckStorageHealth() {
+  await checkCurrentStorageHealth({ ...currentStoragePolicy(), refresh: true });
+}
+async function cleanupConfigPackageData() {
+  await cleanupStorageNow(currentStoragePolicy());
 }
 const coloDictionaryApi = useColoDictionary({ appendLog, showToast, setStatus });
 const { coloDictionaryStatus, coloDictionaryProcessing, coloDictionaryUpdating, refreshColoDictionaryStatus, refreshColoDictionary, processLocalColoDictionary } = coloDictionaryApi;
@@ -988,6 +994,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :doh-test-result="dohTestResult"
       :scheduler-status="schedulerStatus"
       :storage="storageStatus"
+      :checking-storage-health="checkingStorageHealth"
       :cleaning-storage="cleaningStorage"
       :update-state="updateState"
       :viewport-adaptive-active="viewportAdaptiveActive"
@@ -1003,7 +1010,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @open-notification-settings="openAndroidNotificationSettings"
       @request-notification-permission="requestAndroidNotificationPermission"
       @backup-config-webdav="backupToWebDAV"
-      @check-storage-health="checkCurrentStorageHealth"
+      @check-storage-health="handleCheckStorageHealth"
       @cleanup-storage="cleanupConfigPackageData"
       @check-update="checkOnlineUpdate"
       @export-config="exportConfigToFile"
@@ -1200,6 +1207,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :doh-test-result="dohTestResult"
       :scheduler-status="schedulerStatus"
       :storage="storageStatus"
+      :checking-storage-health="checkingStorageHealth"
       :cleaning-storage="cleaningStorage"
       :update-state="updateState"
       :viewport-adaptive-active="viewportAdaptiveActive"
@@ -1215,7 +1223,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       @open-notification-settings="openAndroidNotificationSettings"
       @request-notification-permission="requestAndroidNotificationPermission"
       @backup-config-webdav="backupToWebDAV"
-      @check-storage-health="checkCurrentStorageHealth"
+      @check-storage-health="handleCheckStorageHealth"
       @cleanup-storage="cleanupConfigPackageData"
       @check-update="checkOnlineUpdate"
       @export-config="exportConfigToFile"

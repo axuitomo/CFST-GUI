@@ -287,6 +287,13 @@ if ($runGate) {
     if ($LASTEXITCODE -ne 0) { Add-FastFailure "dns-provider-kinds" "see output above" }
     $swKinds.Stop()
     Add-FastTiming "dns-provider-kinds" $swKinds.Elapsed.TotalSeconds
+
+    # ---- 跨端契约守卫（体积上限 / 移动端 imports 目录 / 紧凑 JSON / 文档一致性） ----
+    $swContracts = [System.Diagnostics.Stopwatch]::StartNew()
+    node (Join-Path $script:CfstRoot "scripts/checks/cross-platform-contracts.mjs")
+    if ($LASTEXITCODE -ne 0) { Add-FastFailure "cross-platform-contracts" "see output above" }
+    $swContracts.Stop()
+    Add-FastTiming "cross-platform-contracts" $swContracts.Elapsed.TotalSeconds
 }
 
 # ---- 仅检查本次改动的前端格式（不阻塞 Go/Android 等无关改动；全量格式由 format-check 负责） ----

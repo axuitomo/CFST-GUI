@@ -16,7 +16,7 @@ const (
 	// MaxRecords is the history record cap, retaining newest entries on prune.
 	MaxRecords       = 12000
 	MaxImportRecords = MaxRecords * 2
-	MaxFileBytes     = contracts.MaxTaskResultsBytes
+	MaxFileBytes     = 12 * 1024 * 1024
 	SchemaVersion    = "cfst-gui-result-history-v1"
 )
 
@@ -28,15 +28,15 @@ type Record struct {
 	Address         string   `json:"address"`
 	BatchID         string   `json:"batch_id"`
 	Colo            string   `json:"colo"`
-	DownloadMbps    *float64 `json:"download_mbps"`
-	MaxDownloadMbps *float64 `json:"max_download_mbps"`
-	SourceDomain    *string  `json:"source_domain"`
-	SourcePort      *int     `json:"source_port"`
+	DownloadMbps    *float64 `json:"download_mbps,omitempty"`
+	MaxDownloadMbps *float64 `json:"max_download_mbps,omitempty"`
+	SourceDomain    *string  `json:"source_domain,omitempty"`
+	SourcePort      *int     `json:"source_port,omitempty"`
 	StageStatus     string   `json:"stage_status"`
-	TCPLatencyMS    *float64 `json:"tcp_latency_ms"`
-	TestPort        *int     `json:"test_port"`
+	TCPLatencyMS    *float64 `json:"tcp_latency_ms,omitempty"`
+	TestPort        *int     `json:"test_port,omitempty"`
 	Timestamp       int64    `json:"timestamp"`
-	TraceLatencyMS  *float64 `json:"trace_latency_ms"`
+	TraceLatencyMS  *float64 `json:"trace_latency_ms,omitempty"`
 }
 
 type MergeResult struct {

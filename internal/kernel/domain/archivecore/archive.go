@@ -3,6 +3,7 @@ package archivecore
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -27,8 +28,7 @@ const (
 	DefaultConfigArchiveName    = "cfst-gui-config.zip"
 	DefaultWebDAVTimeoutSeconds = 30
 	MaxConfigArchiveBytes       = 32 * 1024 * 1024
-	MaxConfigArchiveJSONBytes   = 8 * 1024 * 1024
-	MaxInlineSourceBytes        = 1 * 1024 * 1024
+	MaxConfigArchiveJSONBytes   = 32 * 1024 * 1024
 	MaxWebDAVErrorBodyBytes     = 64 * 1024
 )
 
@@ -55,6 +55,10 @@ func ZipSingleFile(name string, raw []byte, modTime ...time.Time) ([]byte, error
 	}
 	buffer := bytes.NewBuffer(nil)
 	writer := zip.NewWriter(buffer)
+	// Export archives and WebDAV backups use Deflate BestCompression while live disk configs remain uncompressed compact JSON.
+	writer.RegisterCompressor(zip.Deflate, func(out io.Writer) (io.WriteCloser, error) {
+		return flate.NewWriter(out, flate.BestCompression)
+	})
 	header := &zip.FileHeader{
 		Name:   name,
 		Method: zip.Deflate,

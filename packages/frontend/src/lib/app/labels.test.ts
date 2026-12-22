@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stageTitle, taskActionLabel, taskSessionLabel, taskStageLabel, taskStatusLabel } from "./labels";
+import { formatByteSize, stageTitle, storageTierLabel, taskActionLabel, taskSessionLabel, taskStageLabel, taskStatusLabel } from "./labels";
 
 describe("labels", () => {
   it("把登记过的状态映射到 tone 词表", () => {
@@ -35,5 +35,15 @@ describe("labels", () => {
     expect(stageTitle("post_probe_push")).toBe("自动推送");
     expect(stageTitle("unknown_stage")).toBe("unknown_stage");
     expect(stageTitle("")).toBe("探测");
+  });
+
+  it("formatByteSize 与 storageTierLabel 保持统一展示口径", () => {
+    expect(formatByteSize(0)).toBe("0 B");
+    expect(formatByteSize(512)).toBe("512 B");
+    expect(formatByteSize(2048)).toBe("2.0 KB");
+    expect(formatByteSize(2 * 1024 * 1024)).toBe("2.00 MB");
+    expect(storageTierLabel("imports")).toBe("上传输入源");
+    expect(storageTierLabel("warm")).toBe("热配置");
+    expect(storageTierLabel("future_tier")).toBe("future_tier");
   });
 });

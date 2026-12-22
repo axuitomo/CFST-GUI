@@ -370,6 +370,70 @@ func TestServiceArchiveImportDiscardsStaleDraft(t *testing.T) {
 	}
 }
 
+func TestPrepareEnvelopeForExportStripsInactiveSnapshotContentAndCompressesArchive(t *testing.T) {
+	large := strings.Repeat("104.16.0.2,SJC,18.0,55.0\n", 10000) // ~250 KiB highly compressible inline payload
+	snapshot := map[string]any{
+		"export": map[string]any{"file_name": "result.csv", "target_dir": "", "target_uri": ""},
+		"sources": []any{
+			map[string]any{"id": "local", "name": "本地", "kind": "inline", "content": large, "enabled": true, "ip_mode": "traverse"},
+			map[string]any{"id": "remote", "name": "远程", "kind": "url", "url": "https://example.com/ip.txt", "content": "stale-snapshot-content", "enabled": true, "ip_mode": "traverse"},
+		},
+	}
+	store := contracts.SourceProfileStore{
+		ActiveProfileID: sources.RecentRunSourceProfileID,
+		Items: []contracts.SourceProfileItem{
+			{ID: sources.RecentRunSourceProfileID, Name: sources.RecentRunSourceProfileName, IPMode: "traverse", Sources: []contracts.Source{
+				{ID: "local", Name: "本地", Kind: "inline", Content: large, Enabled: true, IPMode: "traverse"},
+				{ID: "remote", Name: "远程", Kind: "url", URL: "https://example.com/ip.txt", Content: "stale-profile-content", Enabled: true, IPMode: "traverse"},
+			}},
+		},
+	}
+	archive, body, err := export.BuildConfigArchive(snapshot, store, nil, "test", contracts.ConfigSchemaVersion, "2026-12-21T21:30:00Z")
+	if err != nil {
+		t.Fatalf("BuildConfigArchive error: %v", err)
+	}
+	rawJSON, _ := json.Marshal(body)
+	if len(archive) >= len(rawJSON)/5 {
+		t.Fatalf("expected strong Deflate compression: zip=%d raw=%d", len(archive), len(rawJSON))
+	}
+	if bytes.Contains(rawJSON, []byte("stale-snapshot-content")) || bytes.Contains(rawJSON, []byte("stale-profile-content")) {
+		t.Fatal("inactive url source content leaked into archive")
+	}
+	if bytes.Contains(rawJSON, []byte("content_ref")) {
+		t.Fatal("archive must not emit content_ref")
+	}
+	// Caller snapshot and store must stay untouched.
+	if snapshot["sources"].([]any)[1].(map[string]any)["content"] != "stale-snapshot-content" {
+		t.Fatal("BuildConfigArchive mutated caller snapshot")
+	}
+	if store.Items[0].Sources[1].Content != "stale-profile-content" {
+		t.Fatal("BuildConfigArchive mutated caller store")
+	}
+
+	service := newArchiveServiceForTest(t, ServiceOptions{})
+	result := service.Invoke("archive.import", encodeArchivePayload(t, map[string]any{
+		"content_base64": base64.StdEncoding.EncodeToString(archive),
+	}))
+	if !result.OK {
+		t.Fatalf("archive import failed: %#v", result)
+	}
+	loaded, err := service.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	loadedSources := sources.SourcesFromAny(loaded.Snapshot["sources"])
+	if len(loadedSources) != 2 || loadedSources[0].Content != large || loadedSources[1].Content != "" {
+		t.Fatalf("loaded config sources mismatch: len=%d", len(loadedSources))
+	}
+	loadedProfiles, err := sources.LoadSourceProfileStore(service.StorageLayout().SourceProfilesPath(), sources.DefaultSourceProfilesSchemaVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loadedProfiles.Items[0].Sources[0].Content != large || loadedProfiles.Items[0].Sources[1].Content != "" {
+		t.Fatalf("loaded profile sources mismatch: len=%d", len(loadedProfiles.Items[0].Sources))
+	}
+}
+
 func newArchiveServiceForTest(t *testing.T, overrides ServiceOptions) *Service {
 	t.Helper()
 	return newArchiveServiceAt(t, archiveLayoutForTest(t.TempDir()), overrides)

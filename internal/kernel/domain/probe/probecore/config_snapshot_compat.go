@@ -471,8 +471,19 @@ func sanitizeConfigSnapshotSources(value any, options ConfigSnapshotOptions) []m
 	for index, item := range items {
 		source := configSnapshotMap(item)
 		sanitized := sanitizeConfigSnapshotMap(defaultConfigSourceConfig(index, options), source, options)
-		if !strings.EqualFold(strings.TrimSpace(configSnapshotStringValue(sanitized["kind"], "")), "inline") {
+		switch strings.ToLower(strings.TrimSpace(configSnapshotStringValue(sanitized["kind"], ""))) {
+		case "inline":
+			sanitized["kind"] = "inline"
+			sanitized["path"] = ""
+			sanitized["url"] = ""
+		case "file":
+			sanitized["kind"] = "file"
 			sanitized["content"] = ""
+			sanitized["url"] = ""
+		default:
+			sanitized["kind"] = "url"
+			sanitized["content"] = ""
+			sanitized["path"] = ""
 		}
 		sources = append(sources, sanitized)
 	}

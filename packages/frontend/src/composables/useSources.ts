@@ -92,9 +92,9 @@ export function useSources(deps: SourcesDeps) {
         last_fetched_at: source.last_fetched_at,
         last_fetched_count: source.last_fetched_count,
         name: sourceNameForPayload(source, index),
-        path: source.path.trim(),
+        path: source.kind === "file" ? source.path.trim() : "",
         status_text: source.status_text,
-        url: source.url.trim(),
+        url: source.kind === "url" ? source.url.trim() : "",
       })),
   );
   const preparedSources = computed(() => sourcePayloads.value.filter((source) => source.enabled && hasUsableSourceInput(source)));
@@ -455,14 +455,20 @@ export function useSources(deps: SourcesDeps) {
         content: source.kind === "inline" ? source.content.trim() : "",
         ip_mode: sourceGroupIPMode.value || source.ip_mode,
         name: sourceNameForPayload(source, sourceIndex),
-        path: source.path.trim(),
-        url: source.url.trim(),
+        path: source.kind === "file" ? source.path.trim() : "",
+        url: source.kind === "url" ? source.url.trim() : "",
       };
       const result = await Promise.race([
         previewSource({
           config: buildConfigSnapshot(),
           preview_limit: 16,
-          source: { ...payloadSource, content: source.kind === "inline" ? source.content.trim() : "", name: sourceNameForPayload(source, sourceIndex), path: source.path.trim(), url: source.url.trim() },
+          source: {
+            ...payloadSource,
+            content: source.kind === "inline" ? source.content.trim() : "",
+            name: sourceNameForPayload(source, sourceIndex),
+            path: source.kind === "file" ? source.path.trim() : "",
+            url: source.kind === "url" ? source.url.trim() : "",
+          },
         }),
         new Promise<never>((_, reject) => {
           timeoutId = setTimeout(() => reject(new Error(L("输入源检查与预览超时（15 秒），请稍后重试。", "Source preview timed out after 15s. Please try again."))), SOURCE_PREVIEW_TIMEOUT_MS);

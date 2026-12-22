@@ -47,7 +47,8 @@ class AndroidPrivateFilesTest {
                 "../source.csv",
             )
 
-        assertEquals("imports", requireNotNull(copied.parentFile).name)
+        val expectedDir = File(AndroidStorageState.defaultRuntimeDir(context), "imports")
+        assertEquals(expectedDir.canonicalPath, requireNotNull(copied.parentFile).canonicalPath)
         assertTrue(copied.name.endsWith("-.._source.csv"))
         assertEquals(
             "ip,latency",

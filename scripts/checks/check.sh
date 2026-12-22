@@ -41,6 +41,9 @@ if ((tests_only == 0)); then
 
   cfst_log "Running DNS provider kind consistency check"
   (cd "$ROOT_DIR" && node scripts/checks/dns-provider-kinds.mjs)
+
+  cfst_log "Running cross-platform contract check"
+  (cd "$ROOT_DIR" && node scripts/checks/cross-platform-contracts.mjs)
 fi
 
 cfst_log "Running frontend unit tests"

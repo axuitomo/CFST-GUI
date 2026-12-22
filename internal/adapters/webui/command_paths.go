@@ -191,13 +191,31 @@ func validateWebUISourceList(value any, roots []string) error {
 func validateWebUISource(value any, roots []string) error {
 	switch source := value.(type) {
 	case map[string]any:
+		kind := webUISourceKind(source)
+		if kind != "" && kind != "file" {
+			return nil
+		}
 		if sourcePath, ok := source["path"].(string); ok {
 			return validateWebUIAllowedPath(sourcePath, roots)
 		}
 	case contracts.Source:
+		kind := strings.ToLower(strings.TrimSpace(source.Kind))
+		if kind != "" && kind != "file" {
+			return nil
+		}
 		return validateWebUIAllowedPath(source.Path, roots)
 	}
 	return nil
+}
+
+func webUISourceKind(source map[string]any) string {
+	if raw, ok := source["kind"].(string); ok && strings.TrimSpace(raw) != "" {
+		return strings.ToLower(strings.TrimSpace(raw))
+	}
+	if raw, ok := source["type"].(string); ok && strings.TrimSpace(raw) != "" {
+		return strings.ToLower(strings.TrimSpace(raw))
+	}
+	return ""
 }
 
 func validateWebUIAllowedPath(rawPath string, roots []string) error {

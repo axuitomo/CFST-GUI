@@ -14,7 +14,7 @@ import java.io.OutputStream
 object AndroidPrivateFiles {
     private const val BYTES_PER_MIB = 1024L * 1024L
     internal const val MAX_CONFIG_ARCHIVE_BYTES = 32L * BYTES_PER_MIB
-    internal const val MAX_CONFIG_JSON_BYTES = 8L * BYTES_PER_MIB
+    internal const val MAX_CONFIG_JSON_BYTES = 32L * BYTES_PER_MIB
     private const val EXPORT_CACHE_MAX_AGE_MS = 60L * 60L * 1000L
 
     @JvmStatic
@@ -55,7 +55,7 @@ object AndroidPrivateFiles {
 
     @JvmStatic
     fun copyImportUriToPrivateFile(context: Context, uri: Uri, displayName: String?): File {
-        val dir = File(context.filesDir, "imports")
+        val dir = File(AndroidStorageState.defaultRuntimeDir(context), "imports")
         if (!dir.exists() && !dir.mkdirs()) {
             error(
                 AndroidLocalization.text("创建导入目录失败：", "Failed to create import directory: ") +

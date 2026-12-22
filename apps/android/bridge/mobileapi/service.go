@@ -38,10 +38,15 @@ func NewService() *Service {
 		Set: func(payload map[string]any) (appcore.StorageSetResult, error) {
 			return service.applyStorageDirectory(payload)
 		},
-		Health: func(map[string]any) (appcore.StorageHealthResult, error) {
+		Health: func(payload map[string]any) (appcore.StorageHealthResult, error) {
+			report := service.core.StorageHealthReport(payload)
+			health := checkMobileStorageHealth(service.basePath())
+			applyMobileStorageUsageReport(&health, report)
+			status := service.storageStatus()
+			status["health"] = health
 			return appcore.StorageHealthResult{
-				Health:  checkMobileStorageHealth(service.basePath()),
-				Storage: service.storageStatus(),
+				Health:  health,
+				Storage: status,
 			}, nil
 		},
 	})
@@ -90,6 +95,9 @@ func (s *Service) Initialize(baseDir string) (resultJSON string) {
 	}
 	s.core.StartRuntimeCleanup(context.Background())
 	s.core.StartColoDictionaryWarmup()
+	go func() {
+		_, _, _ = s.core.CleanupBackups(time.Now())
+	}()
 	s.trace("init", map[string]any{"base_dir": baseDir, "config_path": s.configPath()})
 	return encodeCommand(appcore.NewCommandResult("MOBILE_INIT_OK", map[string]any{
 		"base_dir": baseDir, "config_path": s.configPath(),

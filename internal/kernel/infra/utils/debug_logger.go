@@ -2,6 +2,7 @@ package utils
 
 import (
 	"bufio"
+	"compress/gzip"
 	"fmt"
 	"io"
 	"os"
@@ -20,8 +21,49 @@ type LogRotationConfig struct {
 	BufferSize    int
 }
 
+const startRotateMinBytes int64 = 1 * 1024 * 1024
+
 func defaultLogRotationConfig() LogRotationConfig {
-	return LogRotationConfig{MaxFileSize: 10 * 1024 * 1024, MaxFileCount: 5, RotateOnStart: true, FlushInterval: 2 * time.Second, BufferSize: 64 * 1024}
+	// MaxFileCount counts rotated archives only; 2 archives + 1 active file = 3 files total.
+	return LogRotationConfig{MaxFileSize: 5 * 1024 * 1024, MaxFileCount: 2, RotateOnStart: true, FlushInterval: 2 * time.Second, BufferSize: 64 * 1024}
+}
+
+func sameCalendarDay(left, right time.Time) bool {
+	y1, m1, d1 := left.In(time.Local).Date()
+	y2, m2, d2 := right.In(time.Local).Date()
+	return y1 == y2 && m1 == m2 && d1 == d2
+}
+
+// CompressRotatedLog gzips a rotated log file in place using BestSpeed and removes
+// the original only after the compressed archive is closed cleanly.
+func CompressRotatedLog(path string) string {
+	src, err := os.Open(path)
+	if err != nil {
+		return path
+	}
+	gzPath := path + ".gz"
+	dst, err := os.OpenFile(gzPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		_ = src.Close()
+		return path
+	}
+	zw, err := gzip.NewWriterLevel(dst, gzip.BestSpeed)
+	if err != nil {
+		_ = src.Close()
+		_ = dst.Close()
+		_ = os.Remove(gzPath)
+		return path
+	}
+	_, copyErr := io.Copy(zw, src)
+	closeSrcErr := src.Close()
+	closeGzipErr := zw.Close()
+	closeDstErr := dst.Close()
+	if copyErr != nil || closeSrcErr != nil || closeGzipErr != nil || closeDstErr != nil {
+		_ = os.Remove(gzPath)
+		return path
+	}
+	_ = os.Remove(path)
+	return gzPath
 }
 
 type LogRotator struct{ config LogRotationConfig }
@@ -44,8 +86,9 @@ func (r *LogRotator) CleanupExpired(logDir, prefix string) error {
 	}
 	var paths []string
 	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasPrefix(entry.Name(), prefix+".") && strings.HasSuffix(entry.Name(), ".txt") && entry.Name() != prefix+".txt" {
-			paths = append(paths, filepath.Join(logDir, entry.Name()))
+		name := entry.Name()
+		if !entry.IsDir() && strings.HasPrefix(name, prefix+".") && (strings.HasSuffix(name, ".txt") || strings.HasSuffix(name, ".txt.gz")) && name != prefix+".txt" {
+			paths = append(paths, filepath.Join(logDir, name))
 		}
 	}
 	sort.Strings(paths)
@@ -164,7 +207,11 @@ func (logger *DebugLogger) Configure(enabled bool, path string, options ...strin
 		}
 	}
 	if logger.rotation.RotateOnStart {
-		if info, err := os.Stat(path); err == nil && info.Size() > 0 {
+		clock := logger.clock
+		if clock == nil {
+			clock = time.Now
+		}
+		if info, err := os.Stat(path); err == nil && (info.Size() >= startRotateMinBytes || (info.Size() > 0 && !sameCalendarDay(info.ModTime(), clock()))) {
 			_ = logger.rotateFileLocked(path)
 		}
 	}
@@ -260,10 +307,12 @@ func (logger *DebugLogger) rotateFileLocked(path string) error {
 	if err = file.Close(); err != nil {
 		return err
 	}
-	archive := fmt.Sprintf("%s.%s.txt", strings.TrimSuffix(path, filepath.Ext(path)), time.Now().Format("20060102-150405"))
+	now := time.Now()
+	archive := fmt.Sprintf("%s.%s-%d.txt", strings.TrimSuffix(path, filepath.Ext(path)), now.Format("20060102-150405"), now.UnixNano())
 	if err := os.Rename(path, archive); err != nil {
 		return err
 	}
+	CompressRotatedLog(archive)
 	return logger.rotator.CleanupExpired(filepath.Dir(path), strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
 }
 
@@ -310,6 +359,7 @@ func (logger *DebugLogger) rotateLocked() (string, error) {
 	logger.fileSize = 0
 	logger.buffer = bufio.NewWriterSize(file, logger.rotation.BufferSize)
 	logger.output = io.MultiWriter(logger.buffer, logger.console)
+	archive = CompressRotatedLog(archive)
 	_ = logger.rotator.CleanupExpired(filepath.Dir(oldPath), strings.TrimSuffix(filepath.Base(oldPath), filepath.Ext(oldPath)))
 	return archive, nil
 }

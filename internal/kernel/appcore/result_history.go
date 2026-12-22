@@ -80,7 +80,7 @@ func (s *Service) quarantineResultHistoryFile(path string, cause error) (string,
 
 func (s *Service) writeResultHistoryRecordsAt(path string, records []history.Record) error {
 	file := history.File{Records: records, SchemaVersion: history.SchemaVersion, UpdatedAt: s.now().Format(time.RFC3339)}
-	raw, err := json.MarshalIndent(file, "", "  ")
+	raw, err := json.Marshal(file)
 	if err != nil {
 		return err
 	}

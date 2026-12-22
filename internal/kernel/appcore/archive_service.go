@@ -248,16 +248,47 @@ func (s *Service) writeLocalArchiveBackup(snapshot map[string]any, reason string
 	if err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("cfst-gui-%s-%s.zip", probecore.SanitizeTemplateFileName(reason), s.now().Format("20060102-150405"))
-	targetPath := filepath.Join(s.StorageLayout().BackupsRoot(), name)
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+	backupsDir := s.StorageLayout().BackupsRoot()
+	if err := os.MkdirAll(backupsDir, 0o755); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(targetPath, raw, 0o600); err != nil {
+	now := s.now()
+	stem := fmt.Sprintf("cfst-gui-%s-%s", probecore.SanitizeTemplateFileName(reason), now.Format("20060102-150405.000"))
+	targetPath, err := writeUniqueBackupZip(backupsDir, stem, raw)
+	if err != nil {
 		return "", err
 	}
-	_, _, _ = s.cleanupBackupFiles(s.now(), targetPath)
+	_, _, _ = s.cleanupBackupFiles(now, targetPath)
 	return targetPath, nil
+}
+
+func writeUniqueBackupZip(dir, stem string, raw []byte) (string, error) {
+	for attempt := 0; attempt < 1000; attempt++ {
+		name := stem + ".zip"
+		if attempt > 0 {
+			name = fmt.Sprintf("%s-%d.zip", stem, attempt)
+		}
+		targetPath := filepath.Join(dir, name)
+		file, err := os.OpenFile(targetPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err != nil {
+			if os.IsExist(err) {
+				continue
+			}
+			return "", err
+		}
+		_, writeErr := file.Write(raw)
+		closeErr := file.Close()
+		if writeErr != nil {
+			_ = os.Remove(targetPath)
+			return "", writeErr
+		}
+		if closeErr != nil {
+			_ = os.Remove(targetPath)
+			return "", closeErr
+		}
+		return targetPath, nil
+	}
+	return "", fmt.Errorf("failed to allocate unique backup filename for %s", stem)
 }
 
 func (s *Service) webDAVRequestConfig(payload map[string]any) (archivecore.WebDAVConfig, string, CommandResult) {

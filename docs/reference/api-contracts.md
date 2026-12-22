@@ -135,6 +135,7 @@ Linux WebUI 通过独立入口 `./apps/webui`（`go build ./apps/webui`）或 `s
 | `/api/events/probe` | `GET` | 需要 | SSE 流，逐条发送 `probe:event` envelope JSON |
 | `/api/files/list?path=...` | `GET` | 需要 | 列出允许根目录内的文件，返回 `entries`、`path`、`roots` |
 | `/api/files/download?path=...` | `GET` | 需要 | 下载允许根目录内的单个文件 |
+| `/api/files/upload?name=...` | `POST` | 需要 | 将浏览器本地输入源文件流式写入 `<storageRoot>/imports/` 并对比 `X-Content-SHA256` 校验落盘（上限 32 MiB，相同内容自动去重复用），返回宿主机磁盘路径 `path`、`sha256`、`size`、`verified`、`deduplicated` |
 | `/` | `GET`/`HEAD` | 不需要 | 返回嵌入的 `packages/frontend/dist` SPA；找不到静态文件时回退到首页 |
 
 WebUI 鉴权支持 `Authorization: Bearer <token>`，SSE 和下载场景也兼容 `?token=<token>`。如果未设置 `CFST_WEBUI_TOKEN`，受保护 API 会跳过鉴权。

@@ -1,3 +1,5 @@
+//go:build sqliteprobe
+
 package sqlitegate
 
 import "github.com/axuitomo/CFST-GUI/internal/kernel/infra/sqliteprobe"

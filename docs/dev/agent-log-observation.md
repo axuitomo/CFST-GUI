@@ -6,10 +6,10 @@ Read this document before diagnosing a probe run, adding a debug event, or chang
 
 | Sink | Format | Gate | Rotation | Purpose |
 | --- | --- | --- | --- | --- |
-| `cfip-log.txt` | JSONL by default, `freeform` optional | only written when `debug` is on (`SetEnabled(cfg.Debug)`) | 10 MB × 5 files, rotates on start | Whole-run narrative: `probe.*`, `stage.*` |
-| `error-log.txt` | always JSONL, `level=error` | always appended | 10 MB × 10 files, no rotate on start | Failures only |
-| `bridge-debug.log` | JSONL, `level=trace` | after mobile `Init`; Go outcome/events and `bridge.trace` | 4 MB per file, 3 archives; bounded metadata only | One Go outcome per ordinary call; Kotlin/frontend failures and event metadata (stored in `<runtimeDir>/logs/`, read via `adb` / Device Explorer) |
-| diagnostics zip | zip of `cfip-log.txt`, `error-log.txt`, and state | manual export | — | One-shot redacted evidence bundle (excludes `bridge-debug.log`) |
+| `cfip-log.txt` | JSONL by default, `freeform` optional | only written when `debug` is on (`SetEnabled(cfg.Debug)`) | 5 MB × 3 files total (1 active + 2 `.txt.gz` archives), rotates on start only when `>= 1 MB` or day changed | Whole-run narrative: `probe.*`, `stage.*` |
+| `error-log.txt` | always JSONL, `level=error` | always appended | 5 MB × 5 `.txt.gz` archives (plus active), no rotate on start | Failures only |
+| `bridge-debug.log` | JSONL, `level=trace` | after mobile `Init`; Go outcome/events and `bridge.trace` | 2 MB per file, 3 `.log.gz` archives; bounded metadata only | One Go outcome per ordinary call; Kotlin/frontend failures and event metadata (stored in `<runtimeDir>/logs/`, read via `adb` / Device Explorer) |
+| diagnostics zip | zip of `cfip-log.txt`, `error-log.txt`, and state | manual export | — | One-shot redacted evidence bundle (excludes `bridge-debug.log` and rotated `.gz` archives) |
 
 Three facts decide what you can see at all:
 

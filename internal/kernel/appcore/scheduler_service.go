@@ -438,16 +438,18 @@ func (s *Service) applySchedulerSourceProfileAction(snapshot map[string]any, act
 	if err != nil {
 		return "failed"
 	}
-	store, status, changed := sources.ApplySchedulerSourceProfileAction(store, sources.SourcesFromAny(snapshot["sources"]), action, s.now())
+	groupMode := sources.SourceGroupModeFromSnapshot(snapshot)
+	store, status, changed := sources.ApplySchedulerSourceProfileActionWithMode(store, sources.SourcesFromAny(snapshot["sources"]), action, groupMode, s.now())
 	if !changed {
 		return status
 	}
-	for index := range store.Items {
-		if store.Items[index].ID == sources.RecentRunSourceProfileID {
-			store.Items[index].IPMode = sources.SourceGroupIPMode(sources.SourceGroupModeFromSnapshot(snapshot), store.Items[index].Sources)
+	if status == "created" || status == "updated" {
+		for index := range store.Items {
+			if store.Items[index].ID == sources.RecentRunSourceProfileID {
+				store.Items[index].IPMode = sources.SourceGroupIPMode(groupMode, store.Items[index].Sources)
+			}
 		}
 	}
-	store.ActiveProfileID = sources.RecentRunSourceProfileID
 	if err := s.saveSourceProfiles(store); err != nil {
 		return "failed"
 	}

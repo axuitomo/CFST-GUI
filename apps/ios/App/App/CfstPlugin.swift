@@ -44,7 +44,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     private static let exportBookmarkKey = "cfst.ios.export.bookmark"
     private static let exportFolderNameKey = "cfst.ios.export.folderName"
     private static let maxConfigArchiveBytes = 32 * 1024 * 1024
-    private static let maxConfigJSONBytes = 8 * 1024 * 1024
+    private static let maxConfigJSONBytes = 32 * 1024 * 1024
     private static let languageLock = NSLock()
     private static var prefersEnglishStorage: Bool = {
         let preferred = Locale.preferredLanguages.first ?? Locale.current.identifier
@@ -662,7 +662,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             let fileData = try Data(contentsOf: url)
             if fileData.count > limit {
                 let message = isJSON
-                    ? Self.localizedText("配置文件超过 8 MiB 上限。", "Config JSON exceeds 8 MiB limit.")
+                    ? Self.localizedText("配置文件超过 32 MiB 上限。", "Config JSON exceeds 32 MiB limit.")
                     : Self.localizedText("配置压缩包超过 32 MiB 上限。", "Config archive exceeds 32 MiB limit.")
                 throw NSError(domain: "CfstPlugin", code: 21, userInfo: [NSLocalizedDescriptionKey: message])
             }
@@ -674,7 +674,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             try ensureFileWithinLimit(url, limit: Self.maxConfigJSONBytes)
             let content = try String(contentsOf: url, encoding: .utf8)
             if content.utf8.count > Self.maxConfigJSONBytes {
-                throw NSError(domain: "CfstPlugin", code: 21, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("配置文件超过 8 MiB 上限。", "Config JSON exceeds 8 MiB limit.")])
+                throw NSError(domain: "CfstPlugin", code: 21, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("配置文件超过 32 MiB 上限。", "Config JSON exceeds 32 MiB limit.")])
             }
             data["content"] = content
             data["path"] = displayName.isEmpty ? url.path : displayName

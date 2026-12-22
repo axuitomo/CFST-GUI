@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +20,7 @@ import (
 // file. The file rotates at MaxFileSize and at most MaxArchives rotated archives
 // are kept alongside the active file.
 const (
-	bridgeTraceMaxFileSize = 4 * 1024 * 1024
+	bridgeTraceMaxFileSize = 2 * 1024 * 1024
 	bridgeTraceMaxArchives = 3
 )
 
@@ -85,8 +86,10 @@ func (s *Service) trace(event string, fields map[string]any) {
 	}
 	if info, statErr := os.Stat(path); statErr == nil && info.Size() >= bridgeTraceMaxFileSize {
 		archive := fmt.Sprintf("%s.%s-%d.log", strings.TrimSuffix(path, filepath.Ext(path)), time.Now().Format("20060102-150405"), time.Now().UnixNano())
-		_ = os.Rename(path, archive)
-		cleanupBridgeTraceArchives(filepath.Dir(path), "bridge-debug")
+		if os.Rename(path, archive) == nil {
+			utils.CompressRotatedLog(archive)
+			cleanupBridgeTraceArchives(filepath.Dir(path), "bridge-debug")
+		}
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
@@ -132,10 +135,10 @@ func traceIdentifier(value string) string {
 }
 
 func cleanupBridgeTraceArchives(dir, base string) {
-	matches, err := filepath.Glob(filepath.Join(dir, base+".*.log"))
-	if err != nil {
-		return
-	}
+	plain, _ := filepath.Glob(filepath.Join(dir, base+".*.log"))
+	compressed, _ := filepath.Glob(filepath.Join(dir, base+".*.log.gz"))
+	matches := append(plain, compressed...)
+	sort.Strings(matches)
 	if len(matches) <= bridgeTraceMaxArchives {
 		return
 	}

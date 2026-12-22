@@ -1046,12 +1046,15 @@ function updateActiveSourceProfile() {
                 @input="handleSourceTextInput(source, $event)"
                 @blur="handleSourceFieldBlur(source)"
               />
-              <div v-else-if="source.kind === 'file'" class="flex flex-col gap-3 sm:flex-row">
-                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
-                <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-file', source.id)">
-                  <PhFolderOpen size="18" />
-                  {{ L("选择文件", "Choose File") }}
-                </button>
+              <div v-else-if="source.kind === 'file'" class="space-y-1.5">
+                <div class="flex flex-col gap-3 sm:flex-row">
+                  <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
+                  <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-file', source.id)">
+                    <PhFolderOpen size="18" />
+                    {{ L("选择文件", "Choose File") }}
+                  </button>
+                </div>
+                <p v-if="source.status_text.trim()" class="break-all text-xs text-slate-500">{{ source.status_text }}</p>
               </div>
               <div v-else class="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -1294,12 +1297,15 @@ function updateActiveSourceProfile() {
                 @input="handleSourceTextInput(source, $event)"
                 @blur="handleSourceFieldBlur(source)"
               />
-              <div v-else-if="source.kind === 'file'" class="mt-1 flex gap-2">
-                <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
-                <button type="button" class="ui-button ui-button-ghost h-11 px-3" @click="$emit('select-file', source.id)">
-                  <PhFolderOpen size="18" />
-                  {{ L("选择", "Choose") }}
-                </button>
+              <div v-else-if="source.kind === 'file'" class="mt-1 space-y-1.5">
+                <div class="flex gap-2">
+                  <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
+                  <button type="button" class="ui-button ui-button-ghost h-11 px-3" @click="$emit('select-file', source.id)">
+                    <PhFolderOpen size="18" />
+                    {{ L("选择", "Choose") }}
+                  </button>
+                </div>
+                <p v-if="source.status_text.trim()" class="break-all text-xs text-slate-500">{{ source.status_text }}</p>
               </div>
               <div v-else class="mt-1 flex flex-col gap-2 sm:flex-row">
                 <input

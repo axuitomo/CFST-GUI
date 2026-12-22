@@ -119,6 +119,9 @@ if ($stringCodeNeeded) {
 if ($dnsKindNeeded) {
     $jobs += Start-GateNode "dns-provider-kinds" @("scripts/checks/dns-provider-kinds.mjs") $script:CfstRoot
 }
+if ($stringCodeNeeded) {
+    $jobs += Start-GateNode "cross-platform-contracts" @("scripts/checks/cross-platform-contracts.mjs") $script:CfstRoot
+}
 
 $boundaryJob = $null
 $vetJobs = @()
