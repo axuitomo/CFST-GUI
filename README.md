@@ -23,6 +23,22 @@
 - **[四步快速上手](docs/guide/quick-start.md)**：只覆盖一次测速前的核心四步——设置导出目录、处理 COLO 词典、设置输入源、启动测速。
 - **[产品定位与安装建议](docs/guide/介绍产品.md)**：了解 Windows / Android / WebUI 各平台发行资产与适用场景。
 
+## 测速地址与输入源
+
+测速地址：
+
+- <https://st.net24.de5.net/512m>
+- <https://st.net64.loc.cc/512m>
+- <https://speed.cloudflare.com/__down?bytes=99999999>
+
+搭建测速地址项目：<https://github.com/cmliu/CF-Workers-SpeedTestURL>
+
+输入源（第三方源导入口令，包括：MJZ Mia LZ ZhiXuan MingYu CM3）：
+
+```text
+CFST1:ztZFPS8MwGIe_Sum5S7qtdOhxE2HiYCf_bJSRtmmb2aa1Sbq2pwmCevOwg3gTPPgFPCn4ZTbmvoVMJ85WYQheAoE8v1-e9-1XFVWR5eUxfb5ZjK_a3fnT-ez6Ulb6fVWRPc4jtg2h5YChoLmHKTjNc0BCaGLGByRigKdcVuTOXk96PZssxreyoWxGDszhGjyfPE5f7grw8qnlgAi5mAEbJzAlNCMcUbcOSZRonzxBBTBGI-AS7glTMBxbIeWYcmCFAfTDBFdyHkDLIRGMscOgh5HNYIAILVrt__Kvv8aLcv6PQyt55x5JBaIjRN138UpI_YxEq5ieR44EooUQZNsxZgwzFBGgbqm1WgOkWQ5JBKq61tD05e2Llmb3F_PJw8amWZAJIWC7u9MseTYx463dlcbamqh7LKR2N9H-oUUvtegbt1iBTwQ8DOMTHB_4mLEaE2ap79tAP8paHakuG4bxBg
+```
+
 ## 当前状态
 
 - 桌面端 Wails v3.2.0-nightly.20261205 + Go 1.27.5，默认原生桌面 GUI

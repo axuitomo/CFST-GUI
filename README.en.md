@@ -22,6 +22,22 @@ New to CFST-GUI? Follow these guides first to configure sources and find fast Cl
 - **[4-Step Quick Start](docs/guide/quick-start.en.md)**: Minimal checklist for export directory, COLO dictionary, sources, and speed testing.
 - **[Product Overview & Install Advice](docs/guide/介绍产品.en.md)**: Platform positioning and release artifact selection for Windows, Android, and WebUI.
 
+## Speed Test URLs & Input Sources
+
+Speed test URLs:
+
+- <https://st.net24.de5.net/512m>
+- <https://st.net64.loc.cc/512m>
+- <https://speed.cloudflare.com/__down?bytes=99999999>
+
+Self-host speed test URL project: <https://github.com/cmliu/CF-Workers-SpeedTestURL>
+
+Input sources (third-party source import token, includes: MJZ Mia LZ ZhiXuan MingYu CM3):
+
+```text
+CFST1:ztZFPS8MwGIe_Sum5S7qtdOhxE2HiYCf_bJSRtmmb2aa1Sbq2pwmCevOwg3gTPPgFPCn4ZTbmvoVMJ85WYQheAoE8v1-e9-1XFVWR5eUxfb5ZjK_a3fnT-ez6Ulb6fVWRPc4jtg2h5YChoLmHKTjNc0BCaGLGByRigKdcVuTOXk96PZssxreyoWxGDszhGjyfPE5f7grw8qnlgAi5mAEbJzAlNCMcUbcOSZRonzxBBTBGI-AS7glTMBxbIeWYcmCFAfTDBFdyHkDLIRGMscOgh5HNYIAILVrt__Kvv8aLcv6PQyt55x5JBaIjRN138UpI_YxEq5ieR44EooUQZNsxZgwzFBGgbqm1WgOkWQ5JBKq61tD05e2Llmb3F_PJw8amWZAJIWC7u9MseTYx463dlcbamqh7LKR2N9H-oUUvtegbt1iBTwQ8DOMTHB_4mLEaE2ap79tAP8paHakuG4bxBg
+```
+
 ## Current State
 
 - Desktop: Wails v3.2.0-nightly.20261205 + Go 1.27.5, native desktop GUI by default
