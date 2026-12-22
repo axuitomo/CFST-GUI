@@ -368,7 +368,7 @@ func (e *Engine) requestTraceEndpoint(ctx context.Context, client *http.Client, 
 				"reason":  "status_mismatch",
 				"stage":   "stage2_trace",
 				"trace": map[string]any{
-					"accepted_status_code": e.config.TraceStatusCode,
+					"accepted_status_code": e.expectedTraceStatusCode(),
 					"status_code":          response.StatusCode,
 					"url":                  endpoint.url,
 				},

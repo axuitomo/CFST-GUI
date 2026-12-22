@@ -366,28 +366,21 @@ func TestTraceAvailabilityAllowsConfiguredColoAfterGETTraceMatch(t *testing.T) {
 	}
 }
 
-func TestTraceAvailabilityFallsBackToTCPCandidatesWhenAllTraceRequestsFailWithoutColoWhitelist(t *testing.T) {
+func TestTraceAvailabilityRejectsTraceErrorWithoutFallback(t *testing.T) {
 	config := DefaultConfig()
 	config.HeadRoutines = 1
 	config.HeadTestCount = 2
 	config.HeadMaxDelay = 0
-	config.TraceStatusCode = 0
+	config.TraceStatusCode = http.StatusOK
 	config.TraceCFColo = ""
+	config.RetryMaxAttempts = 0
 	engine := newEngineWithTraceProbe(config, Hooks{}, func(ip *net.IPAddr) traceProbeResult {
-		return traceProbeResult{reason: traceFailureRequest}
+		return traceProbeResult{errorText: "dial timeout", reason: traceFailureRequest}
 	})
 
 	result := engine.TestTraceAvailability(makeProbeSetWithIPs("1.1.1.1", "1.1.1.2"))
-	if len(result) != 2 {
-		t.Fatalf("Trace fallback result count = %d, want 2", len(result))
-	}
-	for _, item := range result {
-		if item.Colo != "" {
-			t.Fatalf("fallback colo = %q, want empty", item.Colo)
-		}
-		if item.HeadDelay != 0 {
-			t.Fatalf("fallback trace delay = %v, want 0", item.HeadDelay)
-		}
+	if len(result) != 0 {
+		t.Fatalf("Trace result count = %d, want 0 (trace_error must not soft-pass or fall back)", len(result))
 	}
 }
 
@@ -400,18 +393,47 @@ func TestTraceAvailabilitySoftPassesTransientFailures(t *testing.T) {
 	config.TraceCFColo = ""
 	config.RetryMaxAttempts = 0
 	var reasons []string
-	engine := newEngineWithTraceProbe(config, Hooks{DebugEvent: func(_ string, payload map[string]any) {
-		if reason, _ := payload["reason"].(string); reason != "" {
+	var softPassErrors []string
+	var softPassURLs []string
+	var rejectCount int
+	var mu sync.Mutex
+	engine := newEngineWithTraceProbe(config, Hooks{DebugEvent: func(event string, payload map[string]any) {
+		mu.Lock()
+		defer mu.Unlock()
+		reason, _ := payload["reason"].(string)
+		if reason != "" {
 			reasons = append(reasons, reason)
+		}
+		if event == "stage.detail" && reason == "trace_soft_pass" {
+			if errText, _ := payload["error"].(string); errText != "" {
+				softPassErrors = append(softPassErrors, errText)
+			}
+			if tracePayload, ok := payload["trace"].(map[string]any); ok {
+				if rawURL, _ := tracePayload["url"].(string); rawURL != "" {
+					softPassURLs = append(softPassURLs, rawURL)
+				}
+			}
+		}
+		if event == "stage.reject" && reason == "trace_error" {
+			rejectCount++
 		}
 	}}, func(ip *net.IPAddr) traceProbeResult {
 		switch ip.String() {
 		case "1.1.1.1":
 			return traceProbeResult{delay: 10 * time.Millisecond, colo: "SJC", ok: true}
 		case "1.1.1.2":
-			return traceProbeResult{reason: traceFailureRequest}
+			return traceProbeResult{
+				errorText: "dial timeout",
+				reason:    traceFailureRequest,
+				rejectPayload: map[string]any{
+					"error":  "dial timeout",
+					"ip":     ip.String(),
+					"reason": "trace_error",
+					"stage":  "stage2_trace",
+				},
+			}
 		case "1.1.1.3":
-			return traceProbeResult{reason: traceFailureRead, statusCode: http.StatusOK}
+			return traceProbeResult{errorText: "unexpected EOF", reason: traceFailureRead, statusCode: http.StatusOK, url: "https://1.1.1.3/cdn-cgi/trace"}
 		case "1.1.1.4":
 			return traceProbeResult{reason: traceFailureRateLimited, retryAfter: time.Second, statusCode: http.StatusTooManyRequests}
 		default:
@@ -420,10 +442,13 @@ func TestTraceAvailabilitySoftPassesTransientFailures(t *testing.T) {
 	})
 
 	result := engine.TestTraceAvailability(makeProbeSetWithIPs("1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4"))
-	if len(result) != 4 {
-		t.Fatalf("Trace result count = %d, want 4", len(result))
+	if len(result) != 3 {
+		t.Fatalf("Trace result count = %d, want 3 (trace_error must be rejected)", len(result))
 	}
 	for _, item := range result {
+		if item.IP.String() == "1.1.1.2" {
+			t.Fatal("trace_error IP 1.1.1.2 should not soft-pass into stage 3")
+		}
 		if item.IP.String() == "1.1.1.1" {
 			if item.HeadDelay <= 0 || item.Colo != "SJC" {
 				t.Fatalf("successful trace item = delay %v colo %q, want positive/SJC", item.HeadDelay, item.Colo)
@@ -437,8 +462,19 @@ func TestTraceAvailabilitySoftPassesTransientFailures(t *testing.T) {
 			t.Fatalf("soft-pass colo for %s = %q, want empty", item.IP.String(), item.Colo)
 		}
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if !slicesContainString(reasons, "trace_soft_pass") {
 		t.Fatalf("debug events missing trace_soft_pass reason: %#v", reasons)
+	}
+	if !slicesContainString(softPassErrors, "unexpected EOF") {
+		t.Fatalf("trace_soft_pass events missing error text: %#v", softPassErrors)
+	}
+	if !slicesContainString(softPassURLs, "https://1.1.1.3/cdn-cgi/trace") {
+		t.Fatalf("trace_soft_pass events missing probe URL: %#v", softPassURLs)
+	}
+	if rejectCount != 1 {
+		t.Fatalf("trace_error reject events = %d, want 1", rejectCount)
 	}
 }
 
@@ -546,7 +582,7 @@ func TestTraceAvailabilityRetriesBeforeSoftPass(t *testing.T) {
 		if ip.String() == "1.1.1.1" && call == 2 {
 			return traceProbeResult{delay: 8 * time.Millisecond, colo: "HKG", ok: true}
 		}
-		return traceProbeResult{reason: traceFailureRequest}
+		return traceProbeResult{errorText: "unexpected EOF", reason: traceFailureRead}
 	})
 
 	result := engine.TestTraceAvailability(makeProbeSetWithIPs("1.1.1.1", "1.1.1.2"))
@@ -625,11 +661,18 @@ func TestTraceAvailabilityUsesGETTraceAndExtractsColo(t *testing.T) {
 	}
 }
 
-func TestTraceProbeStatusCodeZeroAcceptsAnyNonRateLimitedStatus(t *testing.T) {
-	for _, statusCode := range []int{http.StatusNotFound, http.StatusInternalServerError} {
-		t.Run(strconv.Itoa(statusCode), func(t *testing.T) {
+func TestTraceProbeZeroStatusCodeDefaultsTo200(t *testing.T) {
+	for _, tc := range []struct {
+		statusCode int
+		wantOK     bool
+	}{
+		{statusCode: http.StatusOK, wantOK: true},
+		{statusCode: http.StatusNotFound, wantOK: false},
+		{statusCode: http.StatusInternalServerError, wantOK: false},
+	} {
+		t.Run(strconv.Itoa(tc.statusCode), func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(statusCode)
+				w.WriteHeader(tc.statusCode)
 				_, _ = w.Write([]byte("colo=HKG\n"))
 			}))
 			defer server.Close()
@@ -643,10 +686,19 @@ func TestTraceProbeStatusCodeZeroAcceptsAnyNonRateLimitedStatus(t *testing.T) {
 			engine := NewEngine(config, Hooks{})
 
 			result := engine.traceProbeIP(ip)
-			if !result.ok {
-				t.Fatalf("trace result = %#v, want accepted status when TraceStatusCode is 0", result)
+			if result.ok != tc.wantOK {
+				t.Fatalf("trace result = %#v, want ok=%v when TraceStatusCode is 0 (defaults to 200)", result, tc.wantOK)
 			}
-			if result.colo != "HKG" {
+			if !tc.wantOK && result.reason != traceFailureStatus {
+				t.Fatalf("reason = %q, want %q", result.reason, traceFailureStatus)
+			}
+			if !tc.wantOK {
+				tracePayload, _ := result.rejectPayload["trace"].(map[string]any)
+				if got := tracePayload["accepted_status_code"]; got != http.StatusOK {
+					t.Fatalf("accepted_status_code = %#v, want %d", got, http.StatusOK)
+				}
+			}
+			if tc.wantOK && result.colo != "HKG" {
 				t.Fatalf("colo = %q, want HKG", result.colo)
 			}
 		})
@@ -2647,7 +2699,7 @@ func TestTraceProbeParentCancelStopsBeforeFallback(t *testing.T) {
 
 func TestTraceAvailabilitySoftPassAvoidsContradictoryRejectEvent(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-r.Context().Done()
+		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer server.Close()
 

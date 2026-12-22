@@ -216,7 +216,7 @@ export const DEFAULT_DNSPOD_TTL = 600;
 export const MIN_PROBE_PING_TIMES = 2;
 export const DEFAULT_MAX_LOSS_RATE = 0.15;
 export const MAX_LOSS_RATE = 1;
-export const DEFAULT_HTTPING_STATUS_CODE = 200;
+export { DEFAULT_HTTPING_STATUS_CODE } from "../bridge/config";
 // 与后端 task.MaxTraceRoutines / defaultHeadRoutines 对齐：追踪并发上限 100，默认 6。
 export const DEFAULT_PROBE_TRACE_THREADS = 6;
 export const MAX_PROBE_TRACE_THREADS = 100;

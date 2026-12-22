@@ -113,13 +113,10 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 
 	results := make([]utils.CloudflareIPData, len(candidates))
 	passed := make([]bool, len(candidates))
-	fallbackResults := make([]utils.CloudflareIPData, len(candidates))
-	fallbackPassed := make([]bool, len(candidates))
 	control := makeBoundedChan[struct{}](e.config.HeadRoutines, defaultHeadRoutines, MaxTraceRoutines)
 	var wg sync.WaitGroup
 	var processedCount atomic.Int32
 	var passedCount atomic.Int32
-	var fallbackCount atomic.Int32
 
 	for index, item := range candidates {
 		e.checkPause("stage2_trace", item.IP.String())
@@ -229,7 +226,11 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 				passed[index] = true
 				passedCount.Add(1)
 				ok = true
-				e.debugEvent("stage.detail", map[string]any{
+				traceURL := probe.url
+				if traceURL == "" {
+					traceURL = e.config.TraceURL
+				}
+				payload := map[string]any{
 					"ip":      item.IP.String(),
 					"message": i18n.Text("追踪探测遇到临时异常，保留该 IP 进入后续文件测速。", "Trace probe encountered a transient error; keeping IP for subsequent file speed test."),
 					"reason":  "trace_soft_pass",
@@ -238,17 +239,16 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 						"failure_reason": probe.reason,
 						"retry_after_ms": probe.retryAfter.Milliseconds(),
 						"status_code":    probe.statusCode,
-						"url":            e.config.TraceURL,
+						"url":            traceURL,
 					},
-				})
+				}
+				if probe.errorText != "" {
+					payload["error"] = probe.errorText
+				}
+				e.debugEvent("stage.detail", payload)
 			} else {
 				if !rejected && !probe.edgeIgnored() && probe.rejectPayload != nil {
 					e.debugEvent("stage.reject", probe.rejectPayload)
-				}
-				if traceFallbackAllowedFor(probe.reason) {
-					fallbackResults[index] = item
-					fallbackPassed[index] = true
-					fallbackCount.Add(1)
 				}
 			}
 			// 被屏蔽的 1034、任务取消中断不计入连续失败冷却；其余失败按常规计账。
@@ -267,26 +267,6 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 		if ok {
 			traceSet = append(traceSet, results[index])
 		}
-	}
-	if len(traceSet) == 0 && e.canFallbackToTCPCandidates() && int(fallbackCount.Load()) == len(candidates) {
-		for index, ok := range fallbackPassed {
-			if ok {
-				traceSet = append(traceSet, fallbackResults[index])
-			}
-		}
-		e.debugEvent("stage.fallback", map[string]any{
-			"counts": map[string]any{
-				"fallback": len(traceSet),
-				"total":    len(candidates),
-			},
-			"message": i18n.Text("追踪请求全部失败，未启用追踪硬筛选，保留 TCP 通过候选进入后续测速。", "All trace requests failed and no strict trace filter is enabled; keeping TCP-passed candidates for subsequent speed test."),
-			"reason":  "trace_transport_all_failed",
-			"stage":   "stage2_trace",
-			"trace": map[string]any{
-				"url": e.config.TraceURL,
-			},
-		})
-		e.emitTraceProgress(total, len(traceSet), total-len(traceSet), total)
 	}
 	sort.Sort(traceSet)
 	return traceSet
@@ -350,20 +330,12 @@ func (e *Engine) runTraceProbeWithRetry(ip *net.IPAddr) traceProbeResult {
 	return result
 }
 
-func (e *Engine) canFallbackToTCPCandidates() bool {
-	return e.config.HeadMaxDelay <= 0 && e.config.TraceStatusCode == 0 && e.config.TraceCFColo == "" && len(e.config.SourceColoFilters) == 0
-}
-
-func traceFallbackAllowedFor(reason traceFailureReason) bool {
-	return reason == traceFailureRequest || reason == traceFailureRead
-}
-
 func (e *Engine) traceSoftPassAllowedFor(result traceProbeResult) bool {
 	if e.config.HeadMaxDelay > 0 || e.config.TraceCFColo != "" || len(e.config.SourceColoFilters) > 0 {
 		return false
 	}
 	switch result.reason {
-	case traceFailureRequest, traceFailureRead, traceFailureRateLimited:
+	case traceFailureRead, traceFailureRateLimited:
 		return true
 	case traceFailureStatus:
 		return isTransientTraceStatus(result.statusCode)

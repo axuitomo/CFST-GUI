@@ -85,8 +85,6 @@ func stageRejectReasonLabel(reason string) string {
 		return i18n.Text("测速探测异常退出", "Download probe worker panic")
 	case "trace_worker_panic":
 		return i18n.Text("追踪探测异常退出", "Trace probe worker panic")
-	case "trace_transport_all_failed":
-		return i18n.Text("追踪传输全部失败", "All trace transports failed")
 	case "colo_dictionary_unavailable":
 		return i18n.Text("COLO 词典不可用", "COLO dictionary unavailable")
 	// 通用

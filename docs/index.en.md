@@ -31,7 +31,7 @@ The beginner guides (Beginner Guide, Quick Start, Product Overview) are availabl
 | View unified upload filtering and Cloudflare/GitHub result upload design | [Upload Pipeline Design](./integration/upload-design.md) |
 | Reference entry: capabilities and flows, API contracts, config structures, external interfaces, and code locations | [Reference Documentation](./reference/README.md) |
 | Repository cleanup and periodic audit records | [Maintenance Records](./plan/README.md) |
-| View v2.3.3's config/storage size controls, WebUI JSON gzip and slow-request logs, import/export limits, and temp-file cleanup | [v2.3.3 Release Notes](./release-notes/v2.3.3.md) |
+| View v2.3.4's source exclusivity and streaming upload, storage cleanup contracts, compressed log rotation, and trace stage tightening | [v2.3.4 Release Notes](./release-notes/v2.3.4.md) |
 | View release notes for all historical versions | [Release Notes Index](./release-notes/README.md) |
 
 ## Minimal Startup
@@ -101,7 +101,7 @@ bash scripts/build/build-release.sh linux-arm64
 
 `docs/reference/README.md` is the reference entry point; it explains the document boundaries and key entry files and routes by topic to five focused documents: `capabilities-and-flows.md` (capabilities and flows), `api-contracts.md` (backend commands, WebUI API, Bridge, and events), `configuration-and-data.md` (configuration and data structures), `external-interfaces.md` (external interfaces and I/O), and `limits-and-code-location.md` (known limits and code locations).
 
-`docs/release-notes/v2.3.3.md` explains the improvements in this version for local config backup retention and one-click cleanup, WebUI JSON gzip compression and slow-request diagnostics, cross-platform import/export size limits, stale source-content and temp-file cleanup, and hot-path optimizations.
+`docs/release-notes/v2.3.4.md` explains the improvements in this version for strict source exclusivity and WebUI streaming uploads, cross-platform 32 MiB/16 MiB/12 MiB storage limits and compact JSON, unified storage cleanup planning and contract checks, compressed log rotation and `sqliteprobe` isolation, and tightening stage-2 trace `trace_error` rejection with consistent fixed `200` status handling.
 
 `docs/release-notes/README.md` is the release notes index, listing change summaries for every historical version from newest to oldest; see each version file for full content.
 

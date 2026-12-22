@@ -1,5 +1,5 @@
 // 标量字段（枚举、时间、数值区间）的归一化工具。
-import { positiveInteger, toInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
+import { positiveInteger, toOptionalInteger, toStringArray, toStringValue } from "../values";
 import type { AppLanguage, ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DownloadHTTPProtocol, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, SourceIPMode, SourceKind, TelegramRecipientMode, ThemeMode, TraceColoMode } from "../types";
 import { DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_HTTPING_STATUS_CODE, LEGACY_FILE_TEST_URLS } from "./defaults";
 
@@ -158,9 +158,8 @@ export function toOptionalPositiveInteger(value: unknown) {
   return parsed !== null && parsed > 0 ? parsed : null;
 }
 
-export function normalizeHTTPStatusCode(value: unknown) {
-  const parsed = toInteger(value, DEFAULT_HTTPING_STATUS_CODE);
-  return parsed === 0 || (parsed >= 100 && parsed <= 599) ? parsed : DEFAULT_HTTPING_STATUS_CODE;
+export function normalizeHTTPStatusCode(_value: unknown) {
+  return DEFAULT_HTTPING_STATUS_CODE;
 }
 
 export function normalizeExportOverwrite(value: unknown) {

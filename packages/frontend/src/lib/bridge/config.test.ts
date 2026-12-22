@@ -146,4 +146,10 @@ describe("normalizeConfigSnapshot defaults and min_download_mb_s compat", () => 
     });
     expect(promoted.probe.download_urls).toEqual(["https://st.net24.de5.net/512m", "https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net64.loc.cc/512m"]);
   });
+
+  it("locks trace_status_code to 200 regardless of legacy values", () => {
+    expect(normalizeConfigSnapshot({ probe: { trace_status_code: 0 } }).probe.trace_status_code).toBe(200);
+    expect(normalizeConfigSnapshot({ probe: { trace_status_code: 204 } }).probe.trace_status_code).toBe(200);
+    expect(normalizeConfigSnapshot({ probe: { httping_status_code: 302 } }).probe.trace_status_code).toBe(200);
+  });
 });

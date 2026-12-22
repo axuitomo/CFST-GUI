@@ -15,15 +15,16 @@ var (
 	regexpColoGcore       = regexp.MustCompile(`^[a-z]{2}`)
 )
 
-func (e *Engine) isAcceptedTraceStatusCode(statusCode int) bool {
+func (e *Engine) expectedTraceStatusCode() int {
 	expectedStatusCode := e.config.TraceStatusCode
 	if expectedStatusCode < 100 || expectedStatusCode > 599 {
-		expectedStatusCode = 0
+		return DefaultTraceStatusCode
 	}
-	if expectedStatusCode == 0 {
-		return true
-	}
-	return statusCode == expectedStatusCode
+	return expectedStatusCode
+}
+
+func (e *Engine) isAcceptedTraceStatusCode(statusCode int) bool {
+	return statusCode == e.expectedTraceStatusCode()
 }
 
 func (e *Engine) configuredColoAllowed(colo string) (string, bool) {
