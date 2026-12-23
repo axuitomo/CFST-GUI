@@ -19,6 +19,7 @@
 - **修复结果页推送偏好缓存覆盖设置页新值与切换平台不同步**：`packages/frontend/src/lib/results/export/pushSettings.ts` 在 `cfst.result.cloudflarePushSettings.v1` 中记录 `baseRecordName`/`baseRecordType`/`baseTopN`，仅当设置页目标未变化时沿用本地覆盖；切换 `providerId` 时同步记录名、记录类型与 `top_n`，未知 ID 回退当前有效平台；`cfst.result.githubTopN.v1` 改为 `{baseTopN, topN}` 并在 `settings.uploadGitHubTopN` 变化时失效；新增设置页目标与 `uploadGitHubTopN` 的 `watch` 实时同步；`useResultExport.test.ts` 新增 5 组用例覆盖。
 - **修复移动端结果页底部导航被滚出视口**：`packages/frontend/src/components/layout/MobileShell.vue` 为 `<main>` 与 `packages/frontend/src/views/ResultsView.vue` 为移动结果卡片元信息行补充 `relative`，约束 `sr-only` 绝对定位元素不逃逸滚动容器撑高文档根节点；`tests/results-virtualization.spec.ts` 新增根节点滚动高度与底栏位置断言。
 - **修复 `probe.speed` 占用移动端进度节流槽与 `seq=0` 覆盖事件序号**：`packages/frontend/src/lib/probe/eventApply.ts` 将 `probe.speed` 移出 `progressStage` 判定不再触发进度节流刷新，仅在 `event.seq > 0` 时更新 `task.lastSeq`；`eventApply.test.ts` 新增对应断言。
+- **升级 `plist` 传递依赖修复二进制属性列表解析递归 DoS 漏洞（CVE-2026-124078）**：`pnpm-workspace.yaml` 的 `overrides` 新增 `plist: ^5.0.1` 并重新生成 `pnpm-lock.yaml`，将 `@capacitor/cli`、`native-run` 与 `xcode`（`simple-plist`）传递引入的 `plist@3.1.1` 统一升级到修复版 `5.2.2`（漏洞范围 `< 5.0.1`，首个修补版本 `5.0.1`，GHSA-rwwr-mcmf-whxp），消除 Dependabot 告警。
 
 ### 文档
 
