@@ -6,7 +6,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
-var version = "2.3.4"
+var version = "2.3.5"
 
 // HandleRemovedCLI rejects deprecated CLI flags unless arguments are exclusively dropped source files.
 // Dropped source paths are returned so the caller can forward them to Options.StartupSources.

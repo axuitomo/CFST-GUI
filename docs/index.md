@@ -29,7 +29,7 @@ README 是项目快速入口；本文档索引 `docs/` 下的深入说明，用�
 | 查看统一上传筛选、Cloudflare/GitHub 结果上传设计 | [上传链路设计](./integration/upload-design.md) |
 | 参考文档入口：功能与运行链路、接口契约、配置结构、外部接口和代码定位 | [参考文档](./reference/README.md) |
 | 仓库整理与阶段性审计记录 | [维护记录](./plan/README.md) |
-| 查看 v2.3.4 的输入源严格互斥与流式上传、全端存储契约与清理规划、日志压缩轮转及追踪阶段收敛修复 | [v2.3.4 发布说明](./release-notes/v2.3.4.md) |
+| 查看 v2.3.5 的 DNS 推送记录类型与配额修复、文件测速计量与完整性修复、延迟区间过滤与结果页推送偏好同步 | [v2.3.5 发布说明](./release-notes/v2.3.5.md) |
 | 查看全部历史版本发布说明 | [发布说明索引](./release-notes/README.md) |
 
 ## 最短启动
@@ -98,7 +98,7 @@ bash scripts/build/build-release.sh linux-arm64
 
 `docs/reference/README.md` 是接口参考入口，说明文档边界和关键入口文件，并按主题路由到五个聚焦文档：`capabilities-and-flows.md`（功能与运行链路）、`api-contracts.md`（后端命令、WebUI API、Bridge 与事件）、`configuration-and-data.md`（配置与数据结构）、`external-interfaces.md`（外部接口与输入输出）、`limits-and-code-location.md`（已知限制与代码定位）。
 
-`docs/release-notes/v2.3.4.md` 说明本版在输入源互斥与 WebUI 流式上传、全端 32 MiB/16 MiB/12 MiB 存储契约与紧凑 JSON、统一存储清理规划与跨端契约守卫、日志压缩轮转与 `sqliteprobe` 隔离，以及阶段 2 追踪 `trace_error` 淘汰与状态码 `200` 锁死一致性方面的改进。
+`docs/release-notes/v2.3.5.md` 说明本版在 DNS 推送记录类型过滤与 `ALL` 记录类型、文件测速预热边界计量与 206 完整性校验、429/403 分片回收与空响应处理、延迟区间过滤、结果页快捷推送与偏好同步，以及移动端结果页滚动溢出方面的改进。
 
 `docs/release-notes/README.md` 是发布说明索引，按版本从新到旧列出全部历史版本的变更摘要，完整内容见各版本文件。
 
