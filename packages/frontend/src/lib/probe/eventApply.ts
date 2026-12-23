@@ -49,7 +49,7 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
   appendLog(event.event, event.payload);
   notifyUploadResult(event);
   const nextTaskState = deriveTaskStateFromProbeEvent(event);
-  const progressStage = event.event === "probe.mcis.progress" ? "stage0_mcis" : event.event === "probe.progress" || event.event === "probe.speed" ? asString(event.payload.stage) || "running" : "";
+  const progressStage = event.event === "probe.mcis.progress" ? "stage0_mcis" : event.event === "probe.progress" ? asString(event.payload.stage) || "running" : "";
   const refreshProgressUI = !progressStage || shouldRefreshProgressUI(progressStage, asCount(event.payload.completed ?? event.payload.processed), asCount(event.payload.total));
 
   if (refreshProgressUI) {
@@ -60,7 +60,9 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
     mcisProgress.active = false;
   }
   task.lastEvent = event.event;
-  task.lastSeq = event.seq;
+  if (event.seq > 0) {
+    task.lastSeq = event.seq;
+  }
   task.taskId = event.task_id || task.taskId;
   const eventDebugLogPath = eventDebugLogDisplayPath(event.payload);
   const eventDebugLogTarget = eventDebugLogOpenTarget(event.payload);

@@ -118,4 +118,13 @@ test("small result lists render completely without inner container collapse or v
   await expect(mobileCards.last()).toBeVisible();
   const hasInnerVerticalScroll = await page.locator("main.mobile-main .overflow-y-auto").count();
   expect(hasInnerVerticalScroll).toBe(0);
+
+  // 卡片内的 sr-only 绝对定位元素不能逃逸出滚动容器撑高文档根节点，否则按住底栏上滑会连同底栏一起滚出视口。
+  const mobileRootMetrics = await page.evaluate(() => ({
+    htmlScrollHeight: document.documentElement.scrollHeight,
+    innerHeight: window.innerHeight,
+    navBottom: Math.round(document.querySelector("nav.theme-nav")?.getBoundingClientRect().bottom ?? -1),
+  }));
+  expect(mobileRootMetrics.htmlScrollHeight).toBeLessThanOrEqual(mobileRootMetrics.innerHeight + 1);
+  expect(mobileRootMetrics.navBottom).toBe(mobileRootMetrics.innerHeight);
 });

@@ -93,6 +93,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       enabled: cloudflareProviderEnabled,
       proxied: false,
       record_name: primaryCloudflareSnapshot?.record_name ?? "",
+      record_type: primaryCloudflareSnapshot?.record_type ?? "A",
       routing_enabled: Boolean(primaryCloudflareSnapshot?.routing_enabled),
       routing_rules: cloudflareRoutingRules,
       top_n: primaryCloudflareSnapshot?.top_n ?? 5,

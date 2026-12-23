@@ -158,3 +158,50 @@ func TestPushCloudflareFiltersRowsByRecordType(t *testing.T) {
 		})
 	}
 }
+
+func TestCloudflarePushFiltersRecordTypeBeforeTopN(t *testing.T) {
+	created := make([]string, 0, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `{"success":true,"result":[],"result_info":{"page":1,"total_pages":1}}`)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		created = append(created, stringValue(body["content"], ""))
+		fmt.Fprintf(w, `{"success":true,"result":{"id":"cf-v6","type":"AAAA","name":"edge.example.com","content":"%s","ttl":300}}`, stringValue(body["content"], ""))
+	}))
+	defer server.Close()
+
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: server.URL,
+		Storage:              StorageLayout{Root: t.TempDir()},
+	})
+	snapshot := map[string]any{
+		"cloudflare": map[string]any{
+			"api_token":   "token-1",
+			"record_name": "edge.example.com",
+			"record_type": "AAAA",
+			"ttl":         300,
+			"zone_id":     "zone-1",
+		},
+		"upload": map[string]any{
+			"cloudflare": map[string]any{"top_n": 1},
+		},
+	}
+	result := service.pushCloudflareDNSRecordsContext(context.Background(), map[string]any{
+		"config": snapshot,
+		"results": []probecore.ProbeRow{
+			{Colo: "LAX", DownloadSpeedMB: 50, IP: "1.1.1.1"},
+			{Colo: "LAX", DownloadSpeedMB: 40, IP: "1.0.0.1"},
+			{Colo: "LAX", DownloadSpeedMB: 10, IP: "2001:db8::1"},
+		},
+	})
+	if !result.OK || result.Code != "DNS_PUSH_COMPLETED" {
+		t.Fatalf("result = %+v, want DNS_PUSH_COMPLETED", result)
+	}
+	if !slices.Equal(created, []string{"2001:db8::1"}) {
+		t.Fatalf("created = %#v, want [2001:db8::1]", created)
+	}
+}

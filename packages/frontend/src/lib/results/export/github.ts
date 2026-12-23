@@ -41,8 +41,13 @@ export async function testGitHubExportSettings(options: GithubExportOptions) {
   }
 }
 
-export async function exportCurrentResultsToGitHub(options: GithubExportOptions) {
+export interface GithubExportRunOptions {
+  useSettingsConfig?: boolean;
+}
+
+export async function exportCurrentResultsToGitHub(options: GithubExportOptions, runOptions?: GithubExportRunOptions) {
   const { settings, task, buildConfigSnapshot, currentVisibleResultRows, navigateTo, appendLog, showToast, setStatus, pushActivity, resultGitHubTopN, githubExporting } = options;
+  const useSettingsConfig = Boolean(runOptions?.useSettingsConfig);
   const visibleRows = currentVisibleResultRows();
   if (visibleRows.length === 0) {
     void navigateTo("results");
@@ -50,7 +55,7 @@ export async function exportCurrentResultsToGitHub(options: GithubExportOptions)
     return;
   }
 
-  const githubTopN = nonNegativeCount(resultGitHubTopN.value, 0);
+  const githubTopN = useSettingsConfig ? nonNegativeCount(settings.uploadGitHubTopN, 0) : nonNegativeCount(resultGitHubTopN.value, 0);
 
   githubExporting.value = true;
   try {

@@ -109,6 +109,8 @@ func BuildCloudflareRouteSelections(snapshot map[string]any, rows []probecore.Pr
 		}
 		routeRows, routeWarnings := filterUploadRowsForCloudflareRoute(rows, rule, paths)
 		selection.Warnings = append(selection.Warnings, routeWarnings...)
+		// 先按记录类型过滤地址族，再按 top_n 截断，避免双栈测速时被另一族挤占名额。
+		routeRows = FilterRowsForCloudflareRecordType(routeRows, rule.RecordType)
 		selection.FilteredCount = len(routeRows)
 		selection.Rows = limitUploadRows(routeRows, rule.TopN, metric)
 		if len(selection.Rows) == 0 {

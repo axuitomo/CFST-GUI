@@ -62,7 +62,7 @@
 | `name` | 备注名，通知与结果页显示用；空值回退为「平台名 (记录名)」 |
 | `enabled` | 是否参与推送；凭据或目标不完整时不推送 |
 | `record_name` | Cloudflare 记录名；DNSHE、阿里云、DNSPod 填完整域名，按最长后缀匹配所属域名/子域名；DNSHE 可留空并在 `subdomain` 中选子域名 |
-| `record_type` | `A`、`AAAA`，Cloudflare 额外支持 `ALL` |
+| `record_type` | `A`、`AAAA`、`ALL` |
 | `ttl` | Cloudflare 仅 60/300/600；DNSHE 由 `≤0` 回退到 600；阿里云与 DNSPod 由 `<60` 回退到 600 |
 | `top_n` | 该平台 Top N，默认 5；`0` 表示不限 |
 | `api_token`、`zone_id` | Cloudflare 专用 |

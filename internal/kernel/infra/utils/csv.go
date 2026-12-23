@@ -473,14 +473,13 @@ func FilterPingDelay(s PingDelaySet, config FilterConfig) (data PingDelaySet) {
 	if config.DebugEvent == nil {
 		config.DebugEvent = func(string, map[string]any) {}
 	}
-	if config.MaxDelay > DefaultMaxDelay || config.MinDelay < DefaultMinDelay { // 当输入的延迟条件不在默认范围内时，不进行过滤
-		return s
-	}
-	if config.MaxDelay == DefaultMaxDelay && config.MinDelay == DefaultMinDelay { // 当输入的延迟条件为默认值时，不进行过滤
+	skipMax := config.MaxDelay >= DefaultMaxDelay
+	skipMin := config.MinDelay <= DefaultMinDelay
+	if skipMax && skipMin { // 当输入的延迟条件为默认范围或超出默认范围时，不进行过滤
 		return s
 	}
 	for _, v := range s {
-		if v.Delay > config.MaxDelay { // 平均延迟上限，延迟大于条件最大值时，后面的数据都不满足条件，直接跳出循环
+		if !skipMax && v.Delay > config.MaxDelay { // PingDelaySet 先按丢包率排序再按延迟排序，不能 break，否则会误杀后续高丢包但低延迟的合格 IP
 			config.DebugEvent("stage.reject", map[string]any{
 				"ip":      v.IP.String(),
 				"message": i18n.Text("TCP 平均延迟超过上限，淘汰该 IP。", "TCP average latency exceeded the upper limit; IP rejected."),
@@ -491,9 +490,9 @@ func FilterPingDelay(s PingDelaySet, config FilterConfig) (data PingDelaySet) {
 					"max_delay_ms": config.MaxDelay.Seconds() * 1000,
 				},
 			})
-			break
+			continue
 		}
-		if v.Delay < config.MinDelay { // 平均延迟下限，延迟小于条件最小值时，不满足条件，跳过
+		if !skipMin && v.Delay < config.MinDelay { // 平均延迟下限，延迟小于条件最小值时，不满足条件，跳过
 			config.DebugEvent("stage.reject", map[string]any{
 				"ip":      v.IP.String(),
 				"message": i18n.Text("TCP 平均延迟低于下限，淘汰该 IP。", "TCP average latency fell below the lower limit; IP rejected."),

@@ -155,6 +155,21 @@ func TestExportCsvUTF8BOMWritesBOMOnlyForNewContent(t *testing.T) {
 	}
 }
 
+func TestFilterPingDelayDoesNotDropLowerDelayHigherLossIPs(t *testing.T) {
+	input := PingDelaySet{
+		{PingData: &PingData{IP: parseCSVTestIP("1.1.1.1"), Sended: 4, Received: 4, Delay: 300 * time.Millisecond}},
+		{PingData: &PingData{IP: parseCSVTestIP("1.0.0.1"), Sended: 4, Received: 3, Delay: 50 * time.Millisecond}},
+	}
+	got := FilterPingDelay(input, FilterConfig{MinDelay: DefaultMinDelay, MaxDelay: 200 * time.Millisecond})
+	if len(got) != 1 || got[0].IP.String() != "1.0.0.1" {
+		t.Fatalf("got = %#v, want only 1.0.0.1", got)
+	}
+	gotMin := FilterPingDelay(input, FilterConfig{MinDelay: 100 * time.Millisecond, MaxDelay: DefaultMaxDelay + time.Second})
+	if len(gotMin) != 1 || gotMin[0].IP.String() != "1.1.1.1" {
+		t.Fatalf("gotMin = %#v, want only 1.1.1.1 when MaxDelay exceeds DefaultMaxDelay", gotMin)
+	}
+}
+
 func csvTestData(ip string) CloudflareIPData {
 	return CloudflareIPData{
 		PingData: &PingData{

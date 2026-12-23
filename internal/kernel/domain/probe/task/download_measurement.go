@@ -1,6 +1,7 @@
 package task
 
 import (
+	"math"
 	"net"
 	"net/http"
 	"sync"
@@ -109,15 +110,26 @@ func (m *downloadMeasurement) addBytes(n int, readStartedElapsed, readFinishedEl
 	defer m.mu.Unlock()
 	m.bytesRead += int64(n)
 	m.transferComplete = false
-	if readFinishedElapsed >= m.probeEngine().config.DownloadWarmupDuration {
-		if !m.measuredStarted {
-			m.measuredStarted = true
-			m.measuredStartedAt = readStartedElapsed
-			if m.measuredStartedAt < m.probeEngine().config.DownloadWarmupDuration {
-				m.measuredStartedAt = m.probeEngine().config.DownloadWarmupDuration
+	warmup := m.probeEngine().config.DownloadWarmupDuration
+	if readFinishedElapsed >= warmup {
+		measuredBytes := int64(n)
+		start := readStartedElapsed
+		if start < warmup {
+			start = warmup
+			span := readFinishedElapsed - readStartedElapsed
+			if span > 0 {
+				measuredBytes = int64(math.Round(float64(n) * float64(readFinishedElapsed-warmup) / float64(span)))
+			} else {
+				measuredBytes = 0
 			}
 		}
-		m.measuredRead += int64(n)
+		if measuredBytes > 0 {
+			if !m.measuredStarted {
+				m.measuredStarted = true
+				m.measuredStartedAt = start
+			}
+			m.measuredRead += measuredBytes
+		}
 	}
 }
 
@@ -338,9 +350,14 @@ func (m *downloadMeasurement) emitSample(elapsed time.Duration, force bool) {
 	averageBytes, averageElapsed := m.measuredBytesLocked(elapsed)
 	averageSpeed := averageDownloadSpeed(averageBytes, averageElapsed)
 	averageReady := averageBytes > 0 && averageElapsed > 0
-	// 最高速率同样取滑动窗口速率，避免把一次突发的极短采样窗当成峰值。
-	if averageReady && currentSpeed > m.maxSampleSpeed {
+	// 最高速率同样取滑动窗口速率，并等窗口完全越过预热期后再参与峰值更新，避免预热期突发流量污染 maxSampleSpeed。
+	warmup := m.probeEngine().config.DownloadWarmupDuration
+	window := m.rateWindow()
+	if averageReady && currentReady && (warmup <= 0 || elapsed >= warmup+window) && currentSpeed > m.maxSampleSpeed {
 		m.maxSampleSpeed = currentSpeed
+	}
+	if force && m.maxSampleSpeed == 0 && averageReady && averageSpeed > 0 {
+		m.maxSampleSpeed = averageSpeed
 	}
 	peakSpeed := m.maxSampleSpeed
 	complete := m.transferComplete

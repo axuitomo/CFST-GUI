@@ -1,7 +1,10 @@
 package task
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net"
+	"net/http"
 	"testing"
 	"time"
 )
@@ -58,5 +61,30 @@ func TestDownloadEmitSampleTriggersGiveUp(t *testing.T) {
 	measurement.emitSample(4*time.Second, true)
 	if calls != 1 {
 		t.Fatalf("强制收尾采样不应再次触发 giveUp，调用次数 = %d, want 1", calls)
+	}
+}
+
+func TestDownloadAddBytesProratesWarmupBoundaryRead(t *testing.T) {
+	measurement := newGiveUpTestMeasurement(t, 0)
+	measurement.addBytes(1000, 200*time.Millisecond, 1200*time.Millisecond)
+	bytesRead, elapsed := measurement.measuredBytes(1200 * time.Millisecond)
+	if bytesRead != 200 || elapsed != 200*time.Millisecond {
+		t.Fatalf("measuredBytes = (%d, %v), want (200, 200ms)", bytesRead, elapsed)
+	}
+}
+
+func TestDownloadIntegritySkipsHashesOnPartialContentAndDedupesHeaders(t *testing.T) {
+	sum := sha256.Sum256([]byte("full-object"))
+	header := http.Header{}
+	header.Set("X-Checksum-SHA256", hex.EncodeToString(sum[:]))
+	header.Set("X-Content-SHA256", hex.EncodeToString(sum[:]))
+
+	full := newDownloadIntegrity(&http.Response{StatusCode: http.StatusOK, Header: header, ContentLength: 4}, 4)
+	if len(full.hashes) != 2 {
+		t.Fatalf("full.hashes len = %d, want 2 (no duplicate case-variant SHA-256)", len(full.hashes))
+	}
+	partial := newDownloadIntegrity(&http.Response{StatusCode: http.StatusPartialContent, Header: header, ContentLength: 4}, 4)
+	if len(partial.hashes) != 0 {
+		t.Fatalf("partial.hashes len = %d, want 0 on 206 Partial Content", len(partial.hashes))
 	}
 }

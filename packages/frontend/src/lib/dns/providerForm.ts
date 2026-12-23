@@ -109,7 +109,7 @@ export function dnsProviderSnapshotFromForm(entry: DnsProviderForm): DNSProvider
       name: entry.label.trim(),
       provider: entry.provider,
       record_name: entry.recordName.trim(),
-      record_type: entry.recordType === "AAAA" ? "AAAA" : "A",
+      record_type: entry.recordType === "ALL" ? "ALL" : entry.recordType === "AAAA" ? "AAAA" : "A",
       routing_enabled: entry.routingEnabled,
       routing_rules: entry.routingRules.map(dnsRoutingRuleSnapshotFromForm),
       ...(entry.provider === "dnshe" ? (subdomain ? { subdomain } : { subdomain_id: nonNegativeCount(entry.subdomainId, 0) }) : {}),

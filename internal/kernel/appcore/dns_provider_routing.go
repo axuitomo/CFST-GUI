@@ -107,16 +107,17 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 				err:      pushErr,
 			}
 		}
-		targetCount, halfSuccess := dnsTargetHalfSuccess(len(job.rows), job.cfg.TopN, effectiveProbeDownloadLimit(probeCfg), canaryMinKeepIPs)
+		uploadCount := len(normalizeDNSPushIPsForCount(probeRowsIPList(job.rows)))
+		targetCount, halfSuccess := dnsTargetHalfSuccess(uploadCount, job.cfg.TopN, effectiveProbeDownloadLimit(probeCfg), canaryMinKeepIPs)
 		message := i18n.Textf("%s 目标 %s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s target %s push completed: created %d, updated %d, deleted %d, ignored %d.", label, job.targetLabel, result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
 		status := notify.UploadNotificationStatusCompleted
 		if halfSuccess {
 			status = notify.UploadNotificationStatusHalfSuccess
-			message = i18n.Textf("%s 目标 %s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s target %s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, job.targetLabel, targetCount, len(job.rows), result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
+			message = i18n.Textf("%s 目标 %s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s target %s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, job.targetLabel, targetCount, uploadCount, result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
 		}
 		target["message"], target["ok"], target["skipped"], target["status"] = message, true, false, status
 		target["half_success"], target["target_count"] = halfSuccess, targetCount
-		target["summary"], target["upload_count"] = dnspush.SummaryMap(result.Summary), len(job.rows)
+		target["summary"], target["upload_count"] = dnspush.SummaryMap(result.Summary), uploadCount
 		target["records_after"] = result.RecordsAfter
 		target["warnings"] = notify.DedupeStrings(append(routeWarningsFromRoute(job.route), result.Warnings...))
 		return routingPushOutcome{
@@ -125,7 +126,7 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 			ignored:      result.IgnoredEntries,
 			recordsAfter: result.RecordsAfter,
 			summary:      result.Summary,
-			uploadCount:  len(job.rows),
+			uploadCount:  uploadCount,
 			ok:           true,
 			halfSuccess:  halfSuccess,
 		}
@@ -133,7 +134,7 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 
 	jobs := make([]routingPushJob, 0, len(routes)+1)
 	if dnsProviderHasPrimaryTarget(provider) {
-		primaryRows := notify.FilterRowsForCloudflareRecordType(notify.LimitUploadRows(selection.FilteredRows, provider.TopN, probeCfg.DownloadSpeedMetric), provider.RecordType)
+		primaryRows := notify.LimitUploadRows(notify.FilterRowsForCloudflareRecordType(selection.FilteredRows, provider.RecordType), provider.TopN, probeCfg.DownloadSpeedMetric)
 		jobs = append(jobs, routingPushJob{
 			cfg:         provider,
 			rows:        primaryRows,
@@ -179,7 +180,7 @@ func (s *Service) pushProviderWithRoutingContext(ctx context.Context, provider D
 			totalSummary.Ignored += outcome.summary.Ignored
 			ignored = append(ignored, outcome.ignored...)
 			if len(outcome.recordsAfter) > 0 {
-				recordsAfter = outcome.recordsAfter
+				recordsAfter = append(recordsAfter, outcome.recordsAfter...)
 			}
 		default:
 			failureCount++

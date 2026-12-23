@@ -93,6 +93,16 @@ describe("applyProbeEventFrom 特征测试", () => {
     expect(h.summary.accepted).toBe(10);
   });
 
+  it("probe.speed 不占移动端节流槽且 seq=0 不覆盖 task.lastSeq", () => {
+    const h = makeHarness();
+    const shouldRefreshProgressUI = vi.fn(h.deps.shouldRefreshProgressUI);
+    h.deps.shouldRefreshProgressUI = shouldRefreshProgressUI;
+    h.task.lastSeq = 7;
+    applyProbeEventFrom(mk("probe.speed", { stage: "stage3_get", current_speed_mb_s: 12 }, 0), h.deps);
+    expect(shouldRefreshProgressUI).not.toHaveBeenCalled();
+    expect(h.task.lastSeq).toBe(7);
+  });
+
   it("probe.preprocessed：写入 IP 池统计并推送阶段 trace", () => {
     const h = makeHarness();
     applyProbeEventFrom(mk("probe.preprocessed", { accepted: 10, filtered: 2, invalid: 1, total: 13, source_statuses: [] }), h.deps);

@@ -923,7 +923,7 @@ watch(
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
                   <p class="truncate font-mono text-base font-semibold tracking-tight tabular-nums text-slate-800">{{ item.row.address }}</p>
-                  <div class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+                  <div class="relative mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
                     <span :class="resultStatusDotClass(item.row.stage_status)" class="h-1.5 w-1.5 shrink-0 rounded-full" :title="resultStageStatusLabel(item.row.stage_status)" aria-hidden="true"></span>
                     <span class="sr-only">{{ resultStageStatusLabel(item.row.stage_status) }}</span>
                     <span class="truncate font-mono">{{ mobileMetaText(item.row) }}</span>

@@ -2,6 +2,28 @@
 
 本文件记录 CFST-GUI 的用户可见变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。每个版本更完整的验证命令和发行资产见 [`docs/release-notes/`](docs/release-notes/README.md)。
 
+## [Unreleased]
+
+本预览版修复 DNS 推送记录类型过滤与配额、文件测速计量与完整性、延迟区间过滤、结果页推送偏好同步以及移动端结果页滚动溢出问题。
+
+### 修复
+
+- **修复 DNS 推送记录类型过滤晚于 Top N 截断并统一全平台 `ALL` 记录类型**：`internal/kernel/appcore/cloudflare_service.go` 的 Cloudflare 单目标与组合推送、`internal/kernel/appcore/dns_provider_service.go` 的 DNSHE 与 Zone 平台推送、`internal/kernel/appcore/dns_provider_routing.go` 的主目标推送及 `internal/kernel/appcore/notify/upload_selection.go` 的 Cloudflare 分流目标统一改为先按记录类型过滤再按 `top_n` 截断，避免双栈结果中另一地址族挤占名额；前端 `packages/frontend/src/lib/dns/providerRegistry.ts` 为 DNSHE、阿里云 DNS、DNSPod 开放 `ALL` 记录类型，`packages/frontend/src/lib/dns/providerForm.ts` 保留 `ALL` 快照值，`packages/frontend/src/lib/config/snapshotBuild.ts` 为 Cloudflare 主平台补齐 `record_type`；补充 `cloudflare_record_type_test.go`（`TestCloudflarePushFiltersRecordTypeBeforeTopN`）、`providerForm.test.ts` 与 `providerRegistry.test.ts` 用例。
+- **修复 DNS 推送上传计数、多目标 `records_after` 汇总与已停用平台 `provider_id` 回退**：`cloudflare_service.go`、`dns_provider_routing.go`、`dns_provider_service.go` 的 `upload_count` 与半成功判定统一改用 `normalizeDNSPushIPsForCount(probeRowsIPList(...))` 统计去重归一化后的 IP 数；`dns_provider_routing.go` 的 `records_after` 改为 `append` 合并全部目标记录而非被最后一个目标覆盖；`dns_provider_service.go` 仅在 `provider.Enabled` 为真时匹配 `provider_id`，已停用平台的残留 ID 不再导致所有已启用平台被跳过，并补充 `dns_provider_service_test.go` 断言。
+- **修复文件测速连接超时被判为外部中断及单次尝试预算过短**：`internal/kernel/domain/probe/task/download_attempt.go` 将单次尝试上下文超时由 `connectBudget+Timeout` 提升为 `2*connectBudget+Timeout`，`probeDownloadRange` 阶段 `probeCtx` 独立超时改为返回可重试的 `get_error` 而非 `download_interrupted`，并在 `rejectedOutcome()` 已有有效测量时不再提前判失败。
+- **修复文件测速预热边界计量与峰值速率被预热期突发流量污染**：`internal/kernel/domain/probe/task/download_measurement.go` 的 `addBytes` 对跨越预热结束边界的读取按时间占比折算纳入测量的字节数，`emitSample` 仅在采样窗口完全越过预热期后更新 `maxSampleSpeed`，强制收尾采样时若峰值为 0 回退平均速率；`download_giveup_test.go` 新增 `TestDownloadAddBytesProratesWarmupBoundaryRead`。
+- **修复文件测速 206 分片响应完整性校验误报与重复哈希头项**：`internal/kernel/domain/probe/task/download_integrity.go` 对 `206 Partial Content` 跳过 `Content-MD5`/`SHA-256`/`Digest` 整对象摘要校验，`downloadHashChecks` 移除会被 `http.Header.Get` 大小写不敏感重复命中的 `X-Checksum-Sha256`/`X-Content-Sha256` 条目；`download_giveup_test.go` 新增 `TestDownloadIntegritySkipsHashesOnPartialContentAndDedupesHeaders`。
+- **修复文件测速并发分片在 429 / 403 下继续空转与空响应误判完成**：`internal/kernel/domain/probe/task/download_workers.go` 在无有效测量时遇到 429 或 Cloudflare 403/1034 拒绝后调用 `measurement.giveUp()` 中止同 IP 其余分片，全量下载遇到 `Content-Length` 为 0 或零字节且无有效测量时记录 `empty_response` 并退出，不再标记传输完成。
+- **修复延迟区间过滤误杀高丢包低延迟 IP 与越界上限失效**：`internal/kernel/infra/utils/csv.go` 的 `FilterPingDelay` 将 `MaxDelay` 超出默认上限与 `MinDelay` 低于默认下限改为各自独立跳过，延迟超过上限时改用 `continue` 而非 `break`（`PingDelaySet` 先按丢包率再按延迟排序，提前跳出会漏掉后续合格 IP）；`csv_test.go` 新增 `TestFilterPingDelayDoesNotDropLowerDelayHigherLossIPs`。
+- **修复取消测速后部分结果快捷推送沿用旧缓存配置**：`packages/frontend/src/App.vue` 的 `handleCancelledWithPartialResults` 调用 DNS 推送与 GitHub 导出时传入 `{ useSettingsConfig: true }`；`packages/frontend/src/lib/results/export/cloudflare.ts`、`github.ts`、`composables/useResultExport.ts` 与 `lib/results/export/types.ts` 新增 `useSettingsConfig` 运行选项，按设置页记录名、记录类型、`top_n` 与 `uploadGitHubTopN` 推送且不读写结果页本地覆盖；多启用平台时省略 `provider_id` 推送全部平台并区分部分完成/半成功状态与提示，启用分流或设置页配置时保留全部候选行交由后端按目标与分流规则筛选，DNSHE 子域场景记录名回退展示子域名。
+- **修复结果页推送偏好缓存覆盖设置页新值与切换平台不同步**：`packages/frontend/src/lib/results/export/pushSettings.ts` 在 `cfst.result.cloudflarePushSettings.v1` 中记录 `baseRecordName`/`baseRecordType`/`baseTopN`，仅当设置页目标未变化时沿用本地覆盖；切换 `providerId` 时同步记录名、记录类型与 `top_n`，未知 ID 回退当前有效平台；`cfst.result.githubTopN.v1` 改为 `{baseTopN, topN}` 并在 `settings.uploadGitHubTopN` 变化时失效；新增设置页目标与 `uploadGitHubTopN` 的 `watch` 实时同步；`useResultExport.test.ts` 新增 5 组用例覆盖。
+- **修复移动端结果页底部导航被滚出视口**：`packages/frontend/src/components/layout/MobileShell.vue` 为 `<main>` 与 `packages/frontend/src/views/ResultsView.vue` 为移动结果卡片元信息行补充 `relative`，约束 `sr-only` 绝对定位元素不逃逸滚动容器撑高文档根节点；`tests/results-virtualization.spec.ts` 新增根节点滚动高度与底栏位置断言。
+- **修复 `probe.speed` 占用移动端进度节流槽与 `seq=0` 覆盖事件序号**：`packages/frontend/src/lib/probe/eventApply.ts` 将 `probe.speed` 移出 `progressStage` 判定不再触发进度节流刷新，仅在 `event.seq > 0` 时更新 `task.lastSeq`；`eventApply.test.ts` 新增对应断言。
+
+### 文档
+
+- 同步更新 `docs/guide/configuration.md` 与 `docs/reference/configuration-and-data.md`，说明 `record_type` 在全部 DNS 平台均支持 `A`、`AAAA`、`ALL`。
+
 ## [2.3.4] - 2026-12-22
 
 本版汇总 `v2.3.3-preview.1` 的全端输入源互斥、流式上传与存储契约收敛改动，并收紧阶段 2 追踪软通过规则、补齐诊断字段、删除历史死分支及统一前后端固定追踪状态码 `200`。

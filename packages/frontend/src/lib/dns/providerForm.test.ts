@@ -72,8 +72,10 @@ describe("form -> snapshot", () => {
     const form = createDnsProviderForm("dnshe", 0);
     form.apiKey = "k";
     form.apiSecret = "s";
+    form.recordType = "ALL";
     form.subdomain = "home.example.com";
     const snap = dnsProviderSnapshotFromForm(form);
+    expect(snap.record_type).toBe("ALL");
     expect(snap.subdomain).toBe("home.example.com");
     expect("subdomain_id" in snap).toBe(false);
     expect(snap.api_key).toBe("k");

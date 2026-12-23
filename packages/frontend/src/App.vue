@@ -577,8 +577,8 @@ const handleCancelledWithPartialResults = createPartialCancelPushHandler({
   hasGitHubUploadConfigured: () => Boolean(settings.githubOwner.trim() && settings.githubRepo.trim() && settings.githubToken.trim()),
   requestChoice,
   requestConfirm,
-  pushDNS: () => pushCurrentResultsToCloudflare(),
-  exportGitHub: () => exportCurrentResultsToGitHub(),
+  pushDNS: () => pushCurrentResultsToCloudflare({ useSettingsConfig: true }),
+  exportGitHub: () => exportCurrentResultsToGitHub({ useSettingsConfig: true }),
   exportCSV: () => exportCurrentResultsCSV(),
 });
 

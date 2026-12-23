@@ -93,7 +93,7 @@
 | `name` | 空 | 平台备注名，用于通知和结果页选择；空值显示为「平台名 (记录名)」。 |
 | `enabled` | `true` | 是否启用该平台；凭据或目标不完整时不会推送。 |
 | `record_name` | 空 | Cloudflare 填记录名；DNSHE、阿里云 DNS、DNSPod 填完整域名（例如 `api.example.com`），子域下的 `www.api.example.com` 也可直接填。 |
-| `record_type` | `A` | `A`、`AAAA`；Cloudflare 额外支持 `ALL`（A + AAAA）。 |
+| `record_type` | `A` | 记录类型，支持 `A`、`AAAA`、`ALL`（A + AAAA）。 |
 | `ttl` | Cloudflare `300` / 其余 `600` | DNS TTL。Cloudflare 只支持 60、300、600 秒；阿里云与 DNSPod 小于 60 时回退到 `600`。 |
 | `top_n` | `5` | 该平台的目标上传数量；`0` 表示不限，仅推送阶段测试通过的结果。 |
 | `api_token` | 空 | Cloudflare API Token（敏感）。 |

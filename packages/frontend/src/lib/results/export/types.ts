@@ -6,6 +6,9 @@ import type { HistoryEntry, ResultCloudflareRecordType, ToastTone, ViewName } fr
 import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../../config/snapshotBuild";
 
 export interface ResultCloudflarePushSettings {
+  baseRecordName?: string;
+  baseRecordType?: ResultCloudflareRecordType;
+  baseTopN?: number;
   providerId: string;
   recordName: string;
   recordType: ResultCloudflareRecordType;

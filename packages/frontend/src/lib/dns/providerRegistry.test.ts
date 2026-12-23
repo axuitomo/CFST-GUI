@@ -20,7 +20,7 @@ describe("dnsProviderRegistry", () => {
     expect(dnsProviderSpec("dnshe").supportsSubdomain).toBe(true);
     for (const kind of ["dnshe", "aliyun", "dnspod"] as const) {
       expect(dnsProviderSpec(kind).tokenOnly).toBe(false);
-      expect(dnsProviderSpec(kind).supportsRecordTypeAll).toBe(false);
+      expect(dnsProviderSpec(kind).supportsRecordTypeAll).toBe(true);
       expect(dnsProviderSpec(kind).recordNameHint.length).toBeGreaterThan(0);
     }
   });

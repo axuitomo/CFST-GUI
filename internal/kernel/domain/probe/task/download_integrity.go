@@ -40,7 +40,10 @@ func newDownloadIntegrity(response *http.Response, expectedLength int64) *downlo
 	if response.ContentLength >= 0 && expectedLength >= 0 && response.ContentLength != expectedLength {
 		integrity.headerFailure = "content_length_mismatch"
 	}
-	integrity.hashes = downloadHashChecks(response.Header)
+	// 206 分片响应带有的 Content-MD5 / SHA-256 / Digest 通常是整对象摘要，按分片字节校验会误报失配。
+	if response.StatusCode != http.StatusPartialContent {
+		integrity.hashes = downloadHashChecks(response.Header)
+	}
 	return integrity
 }
 
@@ -110,9 +113,7 @@ func downloadHashChecks(header http.Header) []downloadHashCheck {
 	checks = appendHashCheck(checks, "x_checksum_md5", "md5", header.Get("X-Checksum-MD5"))
 	for _, headerName := range []string{
 		"X-Checksum-SHA256",
-		"X-Checksum-Sha256",
 		"X-Content-SHA256",
-		"X-Content-Sha256",
 		"X-Amz-Content-Sha256",
 	} {
 		checks = appendHashCheck(checks, strings.ToLower(strings.ReplaceAll(headerName, "-", "_")), "sha256", header.Get(headerName))

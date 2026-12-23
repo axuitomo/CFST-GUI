@@ -84,10 +84,10 @@ func (s *Service) pushDNSProvidersContext(ctx context.Context, payload map[strin
 		snapshot = cloneAnyMap(snapshot)
 		snapshot["__canary_min_keep_ips"] = canaryMinKeepIPs
 	}
-	// provider_id 只用于结果页单平台推送；本地残留的旧 ID 不要变成"什么都不推"。
+	// provider_id 只用于结果页单平台推送；本地残留的旧 ID 或已停用平台 ID 不要变成"什么都不推"。
 	matched := false
 	for _, provider := range providers {
-		if provider.ID == onlyID {
+		if provider.Enabled && provider.ID == onlyID {
 			matched = true
 			break
 		}
@@ -213,7 +213,7 @@ func (s *Service) pushDNSHERecordsContext(ctx context.Context, provider DNSProvi
 		return NewCommandResult("DNS_CONFIG_INVALID", emptyDNSProviderPushData(), err.Error(), false, nil, nil)
 	}
 	warnings := append([]string(nil), selection.Warnings...)
-	selected := notify.FilterRowsForCloudflareRecordType(notify.LimitUploadRows(selection.FilteredRows, provider.TopN, probeCfg.DownloadSpeedMetric), provider.RecordType)
+	selected := notify.LimitUploadRows(notify.FilterRowsForCloudflareRecordType(selection.FilteredRows, provider.RecordType), provider.TopN, probeCfg.DownloadSpeedMetric)
 	if len(selected) == 0 {
 		warnings = append(warnings, i18n.Textf("%s：本次筛选后没有匹配 IP，已跳过 DNS 推送。", "%s: no matching IPs after filtering; skipped DNS push.", label))
 		return NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), i18n.Textf("%s 本次筛选后没有匹配 IP，已跳过。", "%s skipped: no matching IPs after filtering.", label), false, nil, notify.DedupeStrings(warnings))
@@ -222,7 +222,8 @@ func (s *Service) pushDNSHERecordsContext(ctx context.Context, provider DNSProvi
 	defer cancel()
 	unlock := s.lockDNSPushTarget(dnsProviderTargetLockKey(provider))
 	defer unlock()
-	pushResult, pushErr := dnshecore.Push(requestCtx, s.newDNSHEClient(provider), dnsheDNSConfig(provider), probeRowsIPList(selected))
+	ipsRaw := probeRowsIPList(selected)
+	pushResult, pushErr := dnshecore.Push(requestCtx, s.newDNSHEClient(provider), dnsheDNSConfig(provider), ipsRaw)
 	warnings = append(warnings, pushResult.Warnings...)
 	if pushErr != nil {
 		return NewCommandResult(dnsheErrorCode(pushErr), map[string]any{
@@ -237,12 +238,13 @@ func (s *Service) pushDNSHERecordsContext(ctx context.Context, provider DNSProvi
 		data["summary"] = dnsheSummaryMap(pushResult.Summary)
 		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Text("没有可推送的有效 IP。", "No valid IPs to push."), false, nil, warnings)
 	}
-	targetCount, halfSuccess := dnsTargetHalfSuccess(len(selected), provider.TopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(snapshot))
+	uploadCount := len(normalizeDNSPushIPsForCount(ipsRaw))
+	targetCount, halfSuccess := dnsTargetHalfSuccess(uploadCount, provider.TopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(snapshot))
 	code := "DNS_PUSH_COMPLETED"
 	message := i18n.Textf("%s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push completed: created %d, updated %d, deleted %d, ignored %d.", label, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	if halfSuccess {
 		code = "DNS_PUSH_HALF_SUCCESS"
-		message = i18n.Textf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, targetCount, len(selected), pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+		message = i18n.Textf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, targetCount, uploadCount, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	}
 	return NewCommandResult(code, map[string]any{
 		"half_success":    halfSuccess,
@@ -250,7 +252,7 @@ func (s *Service) pushDNSHERecordsContext(ctx context.Context, provider DNSProvi
 		"records_after":   pushResult.RecordsAfter,
 		"summary":         dnsheSummaryMap(pushResult.Summary),
 		"target_count":    targetCount,
-		"upload_count":    len(selected),
+		"upload_count":    uploadCount,
 	}, message, true, nil, notify.DedupeStrings(warnings))
 }
 
@@ -291,7 +293,7 @@ func (s *Service) pushZoneDNSRecordsContext(ctx context.Context, provider DNSPro
 		return NewCommandResult("DNS_CONFIG_INVALID", emptyDNSProviderPushData(), err.Error(), false, nil, nil)
 	}
 	warnings := append([]string(nil), selection.Warnings...)
-	selected := notify.FilterRowsForCloudflareRecordType(notify.LimitUploadRows(selection.FilteredRows, provider.TopN, probeCfg.DownloadSpeedMetric), provider.RecordType)
+	selected := notify.LimitUploadRows(notify.FilterRowsForCloudflareRecordType(selection.FilteredRows, provider.RecordType), provider.TopN, probeCfg.DownloadSpeedMetric)
 	if len(selected) == 0 {
 		warnings = append(warnings, i18n.Textf("%s：本次筛选后没有匹配 IP，已跳过 DNS 推送。", "%s: no matching IPs after filtering; skipped DNS push.", label))
 		return NewCommandResult("DNS_INPUT_EMPTY", emptyDNSProviderPushData(), i18n.Textf("%s 本次筛选后没有匹配 IP，已跳过。", "%s skipped: no matching IPs after filtering.", label), false, nil, notify.DedupeStrings(warnings))
@@ -300,7 +302,8 @@ func (s *Service) pushZoneDNSRecordsContext(ctx context.Context, provider DNSPro
 	defer cancel()
 	unlock := s.lockDNSPushTarget(dnsProviderTargetLockKey(provider))
 	defer unlock()
-	pushResult, pushErr := push(requestCtx, probeRowsIPList(selected))
+	ipsRaw := probeRowsIPList(selected)
+	pushResult, pushErr := push(requestCtx, ipsRaw)
 	warnings = append(warnings, pushResult.Warnings...)
 	summary := dnspush.SummaryMap(pushResult.Summary)
 	if pushErr != nil {
@@ -317,12 +320,13 @@ func (s *Service) pushZoneDNSRecordsContext(ctx context.Context, provider DNSPro
 		data["summary"] = summary
 		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Text("没有可推送的有效 IP。", "No valid IPs to push."), false, nil, warnings)
 	}
-	targetCount, halfSuccess := dnsTargetHalfSuccess(len(selected), provider.TopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(snapshot))
+	uploadCount := len(normalizeDNSPushIPsForCount(ipsRaw))
+	targetCount, halfSuccess := dnsTargetHalfSuccess(uploadCount, provider.TopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(snapshot))
 	code := "DNS_PUSH_COMPLETED"
 	message := i18n.Textf("%s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push completed: created %d, updated %d, deleted %d, ignored %d.", label, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	if halfSuccess {
 		code = "DNS_PUSH_HALF_SUCCESS"
-		message = i18n.Textf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, targetCount, len(selected), pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
+		message = i18n.Textf("%s 推送半成功（目标 %d 条，实际 %d 条）：创建 %d、更新 %d、删除 %d、忽略 %d。", "%s push half-succeeded (target %d, actual %d): created %d, updated %d, deleted %d, ignored %d.", label, targetCount, uploadCount, pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
 	}
 	return NewCommandResult(code, map[string]any{
 		"half_success":    halfSuccess,
@@ -330,7 +334,7 @@ func (s *Service) pushZoneDNSRecordsContext(ctx context.Context, provider DNSPro
 		"records_after":   pushResult.RecordsAfter,
 		"summary":         summary,
 		"target_count":    targetCount,
-		"upload_count":    len(selected),
+		"upload_count":    uploadCount,
 	}, message, true, nil, notify.DedupeStrings(warnings))
 }
 

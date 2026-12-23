@@ -185,17 +185,23 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 			}
 			if response.StatusCode != http.StatusPartialContent {
 				reason := "range_status_mismatch"
+				abortSiblings := false
 				if response.StatusCode == http.StatusTooManyRequests {
 					measurement.markRateLimited(retryAfterDelay(response.Header.Get("Retry-After"), time.Now()))
 					reason = "rate_limited"
+					abortSiblings = !measurement.hasValidMeasurement()
 				}
 				if !measurement.hasValidMeasurement() {
 					if edgeReason, ignored := e.cloudflare403Outcome(response); edgeReason != "" {
 						measurement.markRejected(edgeReason, ignored)
 						reason = edgeReason
+						abortSiblings = true
 					}
 				}
 				_ = response.Body.Close()
+				if abortSiblings && measurement.giveUp != nil {
+					measurement.giveUp()
+				}
 				if measurement.hasValidMeasurement() {
 					return
 				}
@@ -290,6 +296,10 @@ func (e *Engine) runDownloadFullWorker(ctx context.Context, client *http.Client,
 			return
 		}
 		if reason == "segment_complete" || (contentLength >= 0 && nextOffset >= contentLength) {
+			if contentLength == 0 || (nextOffset <= 0 && !measurement.hasValidMeasurement()) {
+				e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "empty_response", -1, -1)
+				return
+			}
 			measurement.setTransferComplete(true)
 			e.logDownloadReconnect(ip, targetURL, segment, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), "segment_complete", -1, -1)
 			continue

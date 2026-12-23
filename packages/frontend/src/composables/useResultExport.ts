@@ -5,8 +5,8 @@ import { dnsProviderPlatformLabel } from "../lib/dns/providerForm";
 import { L } from "../lib/i18n";
 import type { HistoryEntry } from "../lib/app/types";
 import { createResultPushSettings } from "../lib/results/export/pushSettings";
-import { exportCurrentResultsToGitHub as exportCurrentResultsToGitHubImpl, testGitHubExportSettings as testGitHubExportSettingsImpl, type GithubExportOptions } from "../lib/results/export/github";
-import { pushCurrentResultsToCloudflare as pushCurrentResultsToCloudflareImpl, resultPushTargetProvider as resultPushTargetProviderImpl, type CloudflarePushOptions } from "../lib/results/export/cloudflare";
+import { exportCurrentResultsToGitHub as exportCurrentResultsToGitHubImpl, testGitHubExportSettings as testGitHubExportSettingsImpl, type GithubExportOptions, type GithubExportRunOptions } from "../lib/results/export/github";
+import { pushCurrentResultsToCloudflare as pushCurrentResultsToCloudflareImpl, resultPushTargetProvider as resultPushTargetProviderImpl, type CloudflarePushOptions, type CloudflarePushRunOptions } from "../lib/results/export/cloudflare";
 import { defaultResultsCSVFileName as defaultResultsCSVFileNameImpl, exportCurrentResultsCSV as exportCurrentResultsCSVImpl, type CsvExportOptions } from "../lib/results/export/csv";
 import { limitRowsForQuickPush } from "../lib/results/export/rows";
 import type { ResultExportDeps } from "../lib/results/export/types";
@@ -116,9 +116,9 @@ export function useResultExport(deps: ResultExportDeps) {
     defaultResultsCSVFileName: () => defaultResultsCSVFileNameImpl(csvOptions),
     testGitHubExportSettings: () => testGitHubExportSettingsImpl(githubOptions),
     testTelegramNotificationSettings,
-    exportCurrentResultsToGitHub: () => exportCurrentResultsToGitHubImpl(githubOptions),
+    exportCurrentResultsToGitHub: (runOptions?: GithubExportRunOptions) => exportCurrentResultsToGitHubImpl(githubOptions, runOptions),
     resultPushTargetProvider: () => resultPushTargetProviderImpl(cloudflareOptions),
-    pushCurrentResultsToCloudflare: () => pushCurrentResultsToCloudflareImpl(cloudflareOptions),
+    pushCurrentResultsToCloudflare: (runOptions?: CloudflarePushRunOptions) => pushCurrentResultsToCloudflareImpl(cloudflareOptions, runOptions),
     exportCurrentResultsCSV: () => exportCurrentResultsCSVImpl(csvOptions),
     openHistoryTarget,
     hydrateResultPushSettings: pushSettings.hydrateResultPushSettings,

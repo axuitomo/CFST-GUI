@@ -190,7 +190,7 @@ func (e *Engine) downloadHandlerAttemptForURLOnce(ip *net.IPAddr, attempt int, t
 	profile := e.downloadRequestProfileForURL(targetURL)
 	parentCtx := e.context()
 	connectBudget := downloadConnectBudget(config)
-	attemptCtx, cancelAttempt := context.WithTimeout(parentCtx, connectBudget+config.Timeout)
+	attemptCtx, cancelAttempt := context.WithTimeout(parentCtx, 2*connectBudget+config.Timeout)
 	defer cancelAttempt()
 	var interrupted atomic.Bool
 	interrupt := func() {
@@ -250,7 +250,10 @@ func (e *Engine) downloadHandlerAttemptForURLOnce(ip *net.IPAddr, attempt int, t
 			if parentCtx.Err() != nil {
 				return invalidDownloadResult("download_interrupted", false), nil
 			}
-			return invalidDownloadResult("download_interrupted", true), nil
+			// probeCtx 独立超时属于连接/探测超时，不是外部中断。
+			res := invalidDownloadResult("get_error", true)
+			res.url = targetURL
+			return res, nil
 		}
 		if statusErr := (downloadStatusError{}); errors.As(probeErr, &statusErr) {
 			if config.Debug {
@@ -339,7 +342,7 @@ func (e *Engine) downloadHandlerAttemptForURLOnce(ip *net.IPAddr, attempt int, t
 	}
 
 	measurement.stopSampler()
-	if reason, ignored := measurement.rejectedOutcome(); reason != "" {
+	if reason, ignored := measurement.rejectedOutcome(); reason != "" && !measurement.hasValidMeasurement() {
 		// 调试日志记详细字段，界面事件流同时收到一条不受 debug 开关约束的拒绝事件；
 		// 阶段汇总计数由 noteEdgeRejected 统一记账，避免 debugEvent 与 noteEdgeRejected 重复计数。
 		rejectCounted := false

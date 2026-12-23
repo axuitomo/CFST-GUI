@@ -84,7 +84,8 @@ func (s *Service) pushCloudflareDNSRecordsContext(ctx context.Context, payload m
 		warnings = append(warnings, routeWarnings...)
 		return s.pushCloudflareDNSCombinedSelections(ctx, config, probeCfg, cfg, selection, routes, warnings, cloudflarePayloadHasRecordName(payload))
 	}
-	rows = notify.FilterRowsForCloudflareRecordType(selection.CloudflareRows, cfg.RecordType)
+	selectionCfg := notify.UploadSelectionConfigFromSnapshot(config)
+	rows = notify.LimitUploadRows(notify.FilterRowsForCloudflareRecordType(selection.FilteredRows, cfg.RecordType), selectionCfg.CloudflareTopN, probeCfg.DownloadSpeedMetric)
 	if len(rows) == 0 {
 		return NewCommandResult("DNS_INPUT_EMPTY", emptyCloudflarePushData(), i18n.Text("本次筛选后没有匹配 IP，已跳过 DNS 推送。", "No matching IPs after filtering; DNS push skipped."), false, nil, warnings)
 	}
@@ -110,7 +111,6 @@ func (s *Service) pushCloudflareDNSRecordsContext(ctx context.Context, payload m
 		return NewCommandResult("DNS_INPUT_EMPTY", data, i18n.Text("没有可推送的有效 IP。", "No valid IPs to push."), false, nil, warnings)
 	}
 	uploadCount := len(normalizeDNSPushIPsForCount(ipsRaw))
-	selectionCfg := notify.UploadSelectionConfigFromSnapshot(config)
 	targetCount, halfSuccess := dnsTargetHalfSuccess(uploadCount, selectionCfg.CloudflareTopN, effectiveProbeDownloadLimit(probeCfg), dnsCanaryMinKeepIPs(config))
 	code := "DNS_PUSH_COMPLETED"
 	message := i18n.Textf("Cloudflare DNS 替换完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "Cloudflare DNS replacement completed: created %d, updated %d, deleted %d, ignored %d.", pushResult.Summary.Created, pushResult.Summary.Updated, pushResult.Summary.Deleted, pushResult.Summary.Ignored)
@@ -189,7 +189,7 @@ func (s *Service) pushCloudflareDNSCombinedSelections(parent context.Context, sn
 
 	jobs := make([]cloudflareTargetJob, 0, len(routes)+1)
 	if includePrimary {
-		rows := notify.FilterRowsForCloudflareRecordType(selection.CloudflareRows, baseCfg.RecordType)
+		rows := notify.LimitUploadRows(notify.FilterRowsForCloudflareRecordType(selection.FilteredRows, baseCfg.RecordType), selectionCfg.CloudflareTopN, probeCfg.DownloadSpeedMetric)
 		jobs = append(jobs, cloudflareTargetJob{
 			cfg:        baseCfg,
 			rows:       rows,
@@ -267,9 +267,10 @@ func (s *Service) skippedCloudflareDNSTarget(cfg dns.CloudflareDNSConfig, routeW
 }
 
 func (s *Service) pushCloudflareDNSTarget(ctx context.Context, client *cloudflarecore.Client, cfg dns.CloudflareDNSConfig, rows []probecore.ProbeRow, label, kind string) (map[string]any, bool, bool, int, []string) {
+	uploadCount := len(normalizeDNSPushIPsForCount(probeRowsIPList(rows)))
 	target := map[string]any{
 		"kind": kind, "record_name": cfg.RecordName, "record_type": cfg.RecordType,
-		"summary": dns.CloudflareSummaryMap(dns.CloudflareDNSPushSummary{}), "upload_count": len(rows),
+		"summary": dns.CloudflareSummaryMap(dns.CloudflareDNSPushSummary{}), "upload_count": uploadCount,
 	}
 	if len(rows) == 0 {
 		message := i18n.Textf("Cloudflare %s：记录类型 %s 没有匹配 IP，已跳过。", "Cloudflare %s: record type %s has no matching IPs and was skipped.", label, cfg.RecordType)
@@ -283,15 +284,15 @@ func (s *Service) pushCloudflareDNSTarget(ctx context.Context, client *cloudflar
 	if err != nil {
 		message := i18n.Textf("Cloudflare %s 推送失败：%s", "Cloudflare %s push failed: %s", label, err)
 		target["error"], target["message"], target["ok"], target["skipped"], target["warnings"] = err.Error(), message, false, false, []string{message}
-		s.logCloudflarePushTarget("cloudflare.push.target_failed", kind, cfg, len(rows), message, nil, err)
+		s.logCloudflarePushTarget("cloudflare.push.target_failed", kind, cfg, uploadCount, message, nil, err)
 		return target, false, false, 0, []string{message}
 	}
 	message := i18n.Textf("Cloudflare %s 推送完成：创建 %d、更新 %d、删除 %d、忽略 %d。", "Cloudflare %s push completed: created %d, updated %d, deleted %d, ignored %d.", label, result.Summary.Created, result.Summary.Updated, result.Summary.Deleted, result.Summary.Ignored)
 	warnings := append([]string{message}, result.Warnings...)
 	target["ignored_entries"], target["message"], target["ok"] = result.IgnoredEntries, message, true
 	target["records_after"], target["skipped"], target["summary"], target["warnings"] = result.RecordsAfter, false, dns.CloudflareSummaryMap(result.Summary), notify.DedupeStrings(warnings)
-	s.logCloudflarePushTarget("cloudflare.push.target_completed", kind, cfg, len(rows), message, result.Summary, nil)
-	return target, true, false, len(rows), warnings
+	s.logCloudflarePushTarget("cloudflare.push.target_completed", kind, cfg, uploadCount, message, result.Summary, nil)
+	return target, true, false, uploadCount, warnings
 }
 
 func cloudflareTargetLockKey(cfg dns.CloudflareDNSConfig) string {
