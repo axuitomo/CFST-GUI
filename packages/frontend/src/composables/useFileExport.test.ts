@@ -111,27 +111,34 @@ describe("useFileExport", () => {
     expect(deps.showToast).toHaveBeenCalledWith("已上传并校验到宿主机磁盘", "success");
   });
 
-  it("selectExportTarget：SAF uri 与桌面目录分别落位", async () => {
+  it("selectExportTarget：SAF uri 与桌面目录分别落位并触发保存回调", async () => {
     mocks.selectPath.mockResolvedValue({ ok: true, message: "", warnings: [], data: { canceled: false, target_uri: "content://saf/dir" } });
+    const onExportTargetSelected = vi.fn();
     const { deps, settings } = makeDeps();
+    deps.onExportTargetSelected = onExportTargetSelected;
     const api = useFileExport(deps);
     await api.selectExportTarget();
     expect(settings.exportTargetUri).toBe("content://saf/dir");
     expect(settings.exportTargetDir).toBe("");
+    expect(onExportTargetSelected).toHaveBeenCalledTimes(1);
     mocks.selectPath.mockResolvedValue({ ok: true, message: "", warnings: [], data: { canceled: false, directory: "C:/out", file_name: "r.csv" } });
     await api.selectExportTarget();
     expect(settings.exportTargetDir).toBe("C:/out");
     expect(settings.exportFileName).toBe("r.csv");
     expect(settings.exportTargetUri).toBe("");
+    expect(onExportTargetSelected).toHaveBeenCalledTimes(2);
   });
 
-  it("importConfigFromFile：应用导入数据并跳转设置页", async () => {
+  it("importConfigFromFile：应用导入数据、同步基线并跳转设置页", async () => {
+    const markPersistedFromBackend = vi.fn();
     const { deps } = makeDeps();
+    deps.markPersistedFromBackend = markPersistedFromBackend;
     const api = useFileExport(deps);
     await api.importConfigFromFile();
     expect(deps.applyConfigSnapshot).toHaveBeenCalled();
     expect(deps.applySourceProfileStore).toHaveBeenCalled();
     expect(deps.markSourceSaveBaselines).toHaveBeenCalled();
+    expect(markPersistedFromBackend).toHaveBeenCalledTimes(1);
     expect(deps.applyStorageStatus).toHaveBeenCalledWith({ current_dir: "C:/d" });
     expect(deps.refreshSchedulerStatus).toHaveBeenCalledTimes(1);
     expect(deps.configPath.value).toBe("C:/new.json");

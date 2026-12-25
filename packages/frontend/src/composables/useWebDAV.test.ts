@@ -69,6 +69,61 @@ describe("useWebDAV", () => {
     expect(backupConfigToWebDAV).not.toHaveBeenCalled();
   });
 
+  it("备份：应用服务端返回快照并同步持久化基线", async () => {
+    const applyConfigSnapshot = vi.fn();
+    const markPersistedFromBackend = vi.fn();
+    const { deps } = makeDeps();
+    deps.applyConfigSnapshot = applyConfigSnapshot;
+    deps.markPersistedFromBackend = markPersistedFromBackend;
+    backupConfigToWebDAV.mockResolvedValue({
+      ok: true,
+      message: "",
+      warnings: [],
+      data: { config_snapshot: { backup: { webdav: { last_backup_at: "2026-12-25T08:00:00Z" } } } },
+    });
+    const api = useWebDAV(deps);
+    await api.backupToWebDAV();
+    expect(applyConfigSnapshot).toHaveBeenCalledTimes(1);
+    expect(markPersistedFromBackend).toHaveBeenCalledTimes(1);
+  });
+
+  it("备份：响应缺少快照时不应误标未保存改动为已持久化", async () => {
+    const applyConfigSnapshot = vi.fn();
+    const markPersistedFromBackend = vi.fn();
+    const { deps, settings } = makeDeps();
+    deps.applyConfigSnapshot = applyConfigSnapshot;
+    deps.markPersistedFromBackend = markPersistedFromBackend;
+    const api = useWebDAV(deps);
+    await api.backupToWebDAV();
+    expect(applyConfigSnapshot).not.toHaveBeenCalled();
+    expect(markPersistedFromBackend).not.toHaveBeenCalled();
+    expect(settings.webdavLastBackupAt).not.toBe("");
+  });
+
+  it("备份：上传期间发生本地编辑时不用旧快照覆盖新编辑", async () => {
+    const applyConfigSnapshot = vi.fn();
+    const markPersistedFromBackend = vi.fn();
+    const { deps, settings } = makeDeps();
+    let currentSnapshot = { backup: { webdav: { last_backup_at: "" } }, probe: { tcp_port: 443 } };
+    deps.buildConfigSnapshot = () => currentSnapshot as never;
+    deps.applyConfigSnapshot = applyConfigSnapshot;
+    deps.markPersistedFromBackend = markPersistedFromBackend;
+    backupConfigToWebDAV.mockImplementationOnce(async () => {
+      currentSnapshot = { backup: { webdav: { last_backup_at: "" } }, probe: { tcp_port: 8443 } };
+      return {
+        ok: true,
+        message: "",
+        warnings: [],
+        data: { config_snapshot: { backup: { webdav: { last_backup_at: "2026-12-25T08:00:00Z" } }, probe: { tcp_port: 443 } } },
+      };
+    });
+    const api = useWebDAV(deps);
+    await api.backupToWebDAV();
+    expect(applyConfigSnapshot).not.toHaveBeenCalled();
+    expect(markPersistedFromBackend).not.toHaveBeenCalled();
+    expect(settings.webdavLastBackupAt).toBe("");
+  });
+
   it("还原：应用导入数据并跳转设置页", async () => {
     const { deps } = makeDeps();
     const api = useWebDAV(deps);

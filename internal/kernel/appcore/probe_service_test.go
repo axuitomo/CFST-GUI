@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
@@ -284,8 +285,10 @@ func TestRunTCPWithMCISSortsBeforeDelayFiltering(t *testing.T) {
 }
 
 func TestPersistSourceStatusesKeepsUnknownSourceFields(t *testing.T) {
+	now := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
 	service := NewService(ServiceOptions{
-		Storage: StorageLayout{Root: t.TempDir(), ConfigFileName: "config.json"},
+		Clock:   func() time.Time { return now },
+		Storage: StorageLayout{Root: t.TempDir(), ConfigFileName: "config.json", DraftFileName: "draft.json", SourceProfilesFile: "source-profiles.json"},
 		ConfigPolicy: ConfigPolicy{
 			DefaultSnapshot:  func() map[string]any { return map[string]any{} },
 			SanitizeSnapshot: func(snapshot map[string]any) map[string]any { return snapshot },
@@ -297,10 +300,29 @@ func TestPersistSourceStatusesKeepsUnknownSourceFields(t *testing.T) {
 	if _, err := service.SaveConfig(snapshot); err != nil {
 		t.Fatal(err)
 	}
+	if err := sources.SaveSourceProfileStoreAt(service.StorageLayout().SourceProfilesPath(), contracts.SourceProfileStore{
+		ActiveProfileID: "p1",
+		Items: []contracts.SourceProfileItem{{
+			ID:      "p1",
+			Name:    "active",
+			Sources: []contracts.Source{{ID: "source-1", Name: "kept", Kind: "url", URL: "https://example.com/a.txt", Enabled: true}},
+		}},
+	}, sources.DefaultSourceProfilesSchemaVersion, now); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Minute)
+	if _, err := service.SaveDraft(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Minute)
 	if err := service.PersistSourceStatuses([]contracts.SourceStatus{
 		{ID: "source-1", LastFetchedAt: "2026-03-01T10:00:00Z", LastFetchedCount: 7, StatusText: "最近抓取成功"},
 	}); err != nil {
 		t.Fatalf("PersistSourceStatuses() error = %v", err)
+	}
+
+	if draftStatus := service.DraftStatus(); !draftStatus.IsNewerThanSaved {
+		t.Fatalf("PersistSourceStatuses must not advance saved_at past draft: %#v", draftStatus)
 	}
 
 	loaded, err := service.LoadConfig()
@@ -326,6 +348,17 @@ func TestPersistSourceStatusesKeepsUnknownSourceFields(t *testing.T) {
 	}
 	if got := stringValue(item["url"], ""); got != "https://example.com/a.txt" {
 		t.Fatalf("url = %q, want untouched source field", got)
+	}
+	store, err := sources.LoadSourceProfileStore(service.StorageLayout().SourceProfilesPath(), sources.DefaultSourceProfilesSchemaVersion)
+	if err != nil {
+		t.Fatalf("LoadSourceProfileStore() error = %v", err)
+	}
+	if len(store.Items) != 1 || len(store.Items[0].Sources) != 1 {
+		t.Fatalf("source profile store = %#v, want 1 profile with 1 source", store)
+	}
+	synced := store.Items[0].Sources[0]
+	if synced.LastFetchedAt != "2026-03-01T10:00:00Z" || synced.LastFetchedCount != 7 || synced.StatusText != "最近抓取成功" {
+		t.Fatalf("synced profile source status = %#v", synced)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/dns"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/sources"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
@@ -73,6 +74,9 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		snapshot := mapValue(firstNonNil(payload["config_snapshot"], payload["configSnapshot"]))
 		if len(snapshot) == 0 {
 			return NewCommandResult("CONFIG_INVALID", nil, i18n.Text("缺少 config_snapshot。", "Missing config_snapshot."), false, nil, nil)
+		}
+		if field := maskedConfigSecretField(snapshot); field != "" {
+			return maskedConfigSecretResult(field)
 		}
 		snapshot, err = s.SaveConfig(snapshot)
 		if err != nil {
@@ -162,17 +166,81 @@ func (s *Service) SaveConfig(snapshot map[string]any) (map[string]any, error) {
 // saveConfigLocked 要求调用方已持有 configMu。
 func (s *Service) saveConfigLocked(snapshot map[string]any) (map[string]any, error) {
 	s.mu.RLock()
+	clock := s.options.Clock
+	s.mu.RUnlock()
+	return s.saveConfigPreservingSavedAtLocked(snapshot, clock())
+}
+
+// saveConfigPreservingSavedAtLocked 要求调用方已持有 configMu；
+// 运行态回写（如输入源抓源状态、GitHub 最近导出时间）传入原 saved_at，避免覆盖未保存草稿的新旧判定。
+func (s *Service) saveConfigPreservingSavedAtLocked(snapshot map[string]any, savedAt time.Time) (map[string]any, error) {
+	s.mu.RLock()
 	layout := s.options.Storage
 	policy := s.options.ConfigPolicy
 	clock := s.options.Clock
 	s.mu.RUnlock()
+	if savedAt.IsZero() {
+		savedAt = clock()
+	}
 	snapshot = sanitizeServiceConfig(snapshot, policy)
 	if err := writeConfigSnapshotV2At(layout.ConfigPath(), snapshot, func(value map[string]any) map[string]any {
 		return sanitizeServiceConfig(value, policy)
-	}, clock()); err != nil {
+	}, savedAt); err != nil {
 		return nil, err
 	}
 	return snapshot, nil
+}
+
+func maskedConfigSecretResult(field string) CommandResult {
+	return NewCommandResult("CONFIG_INVALID", nil, i18n.Textf("检测到脱敏凭据占位符（%s），请重新输入完整凭据后再保存。", "Masked secret placeholder detected (%s). Please re-enter the full credential before saving.", field), false, nil, nil)
+}
+
+func maskedConfigSecretField(snapshot map[string]any) string {
+	for _, provider := range configItemMaps(firstNonNil(snapshot["dns_providers"], snapshot["dnsProviders"])) {
+		for _, key := range []string{"api_token", "apiToken", "api_key", "apiKey", "api_secret", "apiSecret"} {
+			if value := strings.TrimSpace(stringValue(provider[key], "")); value != "" && dns.IsMaskedSecret(value) {
+				return "dns_providers." + key
+			}
+		}
+	}
+	checks := []struct {
+		section string
+		keys    []string
+		label   string
+	}{
+		{"cloudflare", []string{"api_token", "apiToken"}, "cloudflare.api_token"},
+		{"github", []string{"token"}, "github.token"},
+	}
+	for _, check := range checks {
+		section := mapValue(snapshot[check.section])
+		for _, key := range check.keys {
+			if value := strings.TrimSpace(stringValue(section[key], "")); value != "" && dns.IsMaskedSecret(value) {
+				return check.label
+			}
+		}
+	}
+	if value := strings.TrimSpace(stringValue(mapValue(mapValue(snapshot["backup"])["webdav"])["password"], "")); value != "" && dns.IsMaskedSecret(value) {
+		return "backup.webdav.password"
+	}
+	if value := strings.TrimSpace(stringValue(mapValue(mapValue(snapshot["export"])["github"])["token"], "")); value != "" && dns.IsMaskedSecret(value) {
+		return "export.github.token"
+	}
+	notifications := mapValue(snapshot["notifications"])
+	telegram := mapValue(notifications["telegram"])
+	if value := strings.TrimSpace(stringValue(firstNonNil(telegram["bot_token"], telegram["botToken"]), "")); value != "" && dns.IsMaskedSecret(value) {
+		return "notifications.telegram.bot_token"
+	}
+	webhook := mapValue(notifications["webhook"])
+	for _, key := range []string{"dingtalk_secret", "dingtalkSecret", "wecom_secret", "wecomSecret"} {
+		if value := strings.TrimSpace(stringValue(webhook[key], "")); value != "" && dns.IsMaskedSecret(value) {
+			return "notifications.webhook." + key
+		}
+	}
+	email := mapValue(notifications["email"])
+	if value := strings.TrimSpace(stringValue(email["password"], "")); value != "" && dns.IsMaskedSecret(value) {
+		return "notifications.email.password"
+	}
+	return ""
 }
 
 func (s *Service) LoadDraft() (ConfigLoadResult, error) {

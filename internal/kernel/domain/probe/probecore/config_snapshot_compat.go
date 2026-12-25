@@ -197,6 +197,12 @@ func sanitizeConfigSnapshotMap(schema map[string]any, source map[string]any, opt
 			}
 		case []string:
 			result[key] = configSnapshotStringSlice(value)
+		case []any:
+			if key == "dns_providers" {
+				result[key] = sanitizeConfigSnapshotDNSProviders(value)
+			} else {
+				result[key] = value
+			}
 		default:
 			result[key] = value
 		}
@@ -460,6 +466,66 @@ func applyConfigTelegramLegacyRecipientMode(telegram map[string]any, telegramSou
 	if !hasConfigSnapshotField(telegramSource, "top_n_recipient_mode") {
 		telegram["top_n_recipient_mode"] = legacyMode
 	}
+}
+
+func sanitizeConfigSnapshotDNSProviders(value any) []any {
+	items, ok := configSnapshotSlice(value)
+	if !ok {
+		return []any{}
+	}
+	result := make([]any, 0, len(items))
+	for _, item := range items {
+		raw := configSnapshotMap(item)
+		if len(raw) == 0 {
+			continue
+		}
+		entry := cloneConfigSnapshotMap(raw)
+		provider := strings.ToLower(strings.TrimSpace(configSnapshotStringValue(firstConfigSnapshotNonNil(entry["provider"], entry["platform"], entry["type"]), "")))
+		switch provider {
+		case "alidns", "ali":
+			provider = "aliyun"
+		case "dndps", "tencent", "tencentcloud":
+			provider = "dnspod"
+		case "":
+			provider = "cloudflare"
+		}
+		entry["provider"] = provider
+		id := strings.TrimSpace(configSnapshotStringValue(firstConfigSnapshotNonNil(entry["id"], entry["provider_id"], entry["providerId"]), ""))
+		if id == "" {
+			id = fmt.Sprintf("%s-%d", provider, len(result)+1)
+		}
+		entry["id"] = id
+		recordType := strings.ToUpper(strings.TrimSpace(configSnapshotStringValue(firstConfigSnapshotNonNil(entry["record_type"], entry["recordType"]), "A")))
+		if recordType != "A" && recordType != "AAAA" && recordType != "ALL" {
+			recordType = "A"
+		}
+		entry["record_type"] = recordType
+		topN := configSnapshotIntValue(firstConfigSnapshotNonNil(entry["top_n"], entry["topN"]), DefaultCloudflareUploadTopN)
+		if topN < 0 {
+			topN = DefaultCloudflareUploadTopN
+		}
+		entry["top_n"] = topN
+		ttl := configSnapshotIntValue(entry["ttl"], 0)
+		switch provider {
+		case "cloudflare":
+			if ttl != 60 && ttl != 300 && ttl != 600 {
+				ttl = DefaultCloudflareTTL
+			}
+		case "dnshe":
+			if ttl <= 0 {
+				ttl = 600
+			}
+		default:
+			if ttl < 60 {
+				ttl = 600
+			}
+		}
+		entry["ttl"] = ttl
+		entry["allow_cname"] = configSnapshotBoolValue(firstConfigSnapshotNonNil(entry["allow_cname"], entry["allowCname"], entry["allowCNAME"], entry["allow_modify_cname"], entry["allowModifyCNAME"]), false)
+		entry["enabled"] = configSnapshotBoolValue(firstConfigSnapshotNonNil(entry["enabled"], entry["enable"]), true)
+		result = append(result, entry)
+	}
+	return result
 }
 
 func sanitizeConfigSnapshotSources(value any, options ConfigSnapshotOptions) []map[string]any {

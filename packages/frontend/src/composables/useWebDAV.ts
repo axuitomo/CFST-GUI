@@ -1,14 +1,17 @@
 // WebDAV 备份/还原域：从 App.vue 原样迁出。
-import { backupConfigToWebDAV, restoreConfigFromWebDAV, testWebDAV } from "../lib/bridge";
+import { backupConfigToWebDAV, normalizeConfigSnapshot, restoreConfigFromWebDAV, testWebDAV, type ConfigSnapshot } from "../lib/bridge";
+import { asRecord } from "../lib/app/valueCoerce";
 import { L } from "../lib/i18n";
 import { requestConfirm } from "./useAppDialog";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { ToastTone, ViewName } from "../lib/app/types";
-import type { buildConfigSnapshot as buildConfigSnapshotFrom } from "../lib/config/snapshotBuild";
+import { snapshotSignature, type buildConfigSnapshot as buildConfigSnapshotFrom } from "../lib/config/snapshotBuild";
 export interface WebDAVDeps {
   settings: SettingsForm;
   buildConfigSnapshot: () => ReturnType<typeof buildConfigSnapshotFrom>;
+  applyConfigSnapshot?: (snapshot: ConfigSnapshot) => void;
   applyImportedConfigData: (value: unknown) => void;
+  markPersistedFromBackend?: () => void;
   applyNavigation: (view: ViewName) => void;
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
@@ -17,7 +20,7 @@ export interface WebDAVDeps {
   refreshSchedulerStatus?: () => Promise<void>;
 }
 export function useWebDAV(deps: WebDAVDeps) {
-  const { settings, buildConfigSnapshot, applyImportedConfigData, applyNavigation, appendLog, showToast, flushDraftSave, validateCanSave, refreshSchedulerStatus } = deps;
+  const { settings, buildConfigSnapshot, applyConfigSnapshot, applyImportedConfigData, markPersistedFromBackend, applyNavigation, appendLog, showToast, flushDraftSave, validateCanSave, refreshSchedulerStatus } = deps;
   async function testWebDAVSettings() {
     try {
       const result = await testWebDAV({ config_snapshot: buildConfigSnapshot() });
@@ -44,13 +47,25 @@ export function useWebDAV(deps: WebDAVDeps) {
     }
     await flushDraftSave?.();
     try {
-      const result = await backupConfigToWebDAV({ config_snapshot: buildConfigSnapshot() });
+      const requestedSnapshot = buildConfigSnapshot();
+      const requestedSignature = snapshotSignature(requestedSnapshot);
+      const result = await backupConfigToWebDAV({ config_snapshot: requestedSnapshot });
       appendLog("bridge.backup_config_webdav", result);
       if (!result.ok) {
         showToast(result.message || L("WebDAV 备份失败", "WebDAV backup failed"), "error");
         return;
       }
-      settings.webdavLastBackupAt = new Date().toISOString();
+      const data = asRecord(result.data);
+      const returnedSnapshot = asRecord(data.config_snapshot || data.configSnapshot);
+      const currentMatchesRequest = snapshotSignature(buildConfigSnapshot()) === requestedSignature;
+      if (Object.keys(returnedSnapshot).length > 0 && applyConfigSnapshot) {
+        if (currentMatchesRequest) {
+          applyConfigSnapshot(normalizeConfigSnapshot(returnedSnapshot));
+          markPersistedFromBackend?.();
+        }
+      } else {
+        settings.webdavLastBackupAt = new Date().toISOString();
+      }
       await refreshSchedulerStatus?.();
       showToast(result.message || L("已备份到 WebDAV", "Backed up to WebDAV"), "success");
     } catch (error) {

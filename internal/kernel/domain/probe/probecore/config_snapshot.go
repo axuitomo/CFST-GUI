@@ -67,7 +67,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 	probe := map[string]any{
 		"concurrency": map[string]any{
 			"stage1": options.DefaultProbeRoutines,
-			"stage2": task.MaxTraceRoutines,
+			"stage2": task.DefaultHeadRoutines,
 			"stage3": 1,
 		},
 		"mcis": map[string]any{
@@ -113,7 +113,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		"skip_first_latency_sample": true,
 		"stage_limits": map[string]any{
 			"stage2": 0,
-			"stage3": 100,
+			"stage3": 10,
 		},
 		"strategy": "full",
 		"sni":      "",
@@ -149,7 +149,7 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		"auto_detect_source_name": true,
 		"hide_dns_view":           false,
 		"language":                DefaultLanguageMode,
-		"settings_mode":           "basic",
+		"settings_mode":           "advanced",
 		"skipped_update_version":  "",
 	}
 	if options.IncludeTheme {

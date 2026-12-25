@@ -195,7 +195,12 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
               .filter(Boolean);
         const dingtalkURL = toStringValue(webhook.dingtalk_url ?? webhook.dingtalkUrl);
         const dingtalkSecret = toStringValue(webhook.dingtalk_secret ?? webhook.dingtalkSecret);
-        const wecomURLs = Array.isArray(webhook.wecom_urls) ? toStringArray(webhook.wecom_urls, { trim: true }).filter(Boolean) : [];
+        const wecomURLs = Array.isArray(webhook.wecom_urls)
+          ? toStringArray(webhook.wecom_urls, { trim: true }).filter(Boolean)
+          : toStringValue(webhook.wecom_urls)
+              .split(/[\n\r,;]+/)
+              .map((value) => value.trim())
+              .filter(Boolean);
         const headers = Object.fromEntries(
           Object.entries(toObjectRecord(webhook.headers))
             .map(([key, value]) => [key.trim(), toStringValue(value)])
@@ -210,7 +215,12 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
           wecom_corp_id: toStringValue(webhook.wecom_corp_id),
           wecom_agent_id: toStringValue(webhook.wecom_agent_id),
           wecom_secret: toStringValue(webhook.wecom_secret),
-          wecom_mobiles: Array.isArray(webhook.wecom_mobiles) ? toStringArray(webhook.wecom_mobiles, { trim: true }).filter(Boolean) : [],
+          wecom_mobiles: Array.isArray(webhook.wecom_mobiles)
+            ? toStringArray(webhook.wecom_mobiles, { trim: true }).filter(Boolean)
+            : toStringValue(webhook.wecom_mobiles)
+                .split(/[\n\r,;]+/)
+                .map((value) => value.trim())
+                .filter(Boolean),
           headers,
         };
       })(),
@@ -356,7 +366,8 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       auto_detect_source_name: toBoolean(ui.auto_detect_source_name ?? ui.autoDetectSourceName, true),
       hide_dns_view: toBoolean(ui.hide_dns_view ?? ui.hideDnsView, false),
       language: normalizeLanguageMode(ui.language ?? ui.languageMode ?? ui.uiLanguage),
-      settings_mode: ui.settings_mode === "advanced" || ui.settingsMode === "advanced" ? "advanced" : "basic",
+      // 普通/高级设置已合并；统一归一化为 advanced，避免与后端默认值产生无意义回灌。
+      settings_mode: "advanced",
       skipped_update_version: toStringValue(ui.skipped_update_version ?? ui.skippedUpdateVersion),
       theme_dark_start: toStringValue(ui.theme_dark_start ?? ui.themeDarkStart) || "19:00",
       theme_light_start: toStringValue(ui.theme_light_start ?? ui.themeLightStart) || "07:00",

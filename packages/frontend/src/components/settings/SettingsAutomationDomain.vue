@@ -91,7 +91,7 @@ const exportTargetDisplay = computed(() => {
             <span class="ui-label">{{ L("导出目录", "Export Directory") }}</span>
             <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-3">
               <input v-model="settings.exportTargetDir" :placeholder="exportTargetPlaceholder" type="text" class="ui-field" />
-              <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-export-target')">
+              <button type="button" class="ui-button ui-button-ghost px-4" @click.stop="$emit('select-export-target')">
                 <PhFolderOpen size="18" />
                 {{ L("选择目录", "Browse") }}
               </button>

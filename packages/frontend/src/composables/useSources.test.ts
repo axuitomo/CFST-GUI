@@ -330,4 +330,25 @@ describe("auto source name detection lifecycle", () => {
     api.applyDetectedSourceName(subDraft.id);
     expect(subDraft.name).toBe("输入源 1");
   });
+
+  it("ignores runtime status fields when detecting unsaved source edits", () => {
+    const profileSig = "profile-sig";
+    let activeSig = "";
+    const { deps } = makeDeps({
+      currentSourceProfileSignature: () => profileSig,
+      activeSourceProfileSourceSignature: () => activeSig,
+    });
+    const api = useSources(deps);
+    api.addSource("url");
+    api.sources.value[0].url = "https://example.com/ips.txt";
+    activeSig = api.currentSourceSignature();
+    api.markSourceSaveBaselines();
+    expect(api.sourcePageHasUnsavedChanges()).toBe(false);
+
+    api.applySourceStatuses([{ id: api.sources.value[0].id, last_fetched_at: "2026-12-25T08:00:00Z", last_fetched_count: 12, status_text: "已抓取 12 条" }]);
+    expect(api.sourcePageHasUnsavedChanges()).toBe(false);
+
+    api.sources.value[0].url = "https://example.com/other.txt";
+    expect(api.sourcePageHasUnsavedChanges()).toBe(true);
+  });
 });

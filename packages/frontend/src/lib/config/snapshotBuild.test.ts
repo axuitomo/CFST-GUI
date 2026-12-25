@@ -26,9 +26,9 @@ describe("stableSnapshotValue / snapshotSignature", () => {
 });
 
 describe("schedulerIntervalMinutesForSnapshot", () => {
-  it("falls back to draft when committed value invalid; disabled uses nonNegative", () => {
+  it("falls back to 60 when committed value invalid", () => {
     const settings = createDefaultSettingsForm();
-    // defaults: schedulerIntervalMinutes 0, draft 60
+    // default: schedulerIntervalMinutes 0
     expect(schedulerIntervalMinutesForSnapshot(settings, true)).toBe(60);
     expect(schedulerIntervalMinutesForSnapshot(settings, false)).toBe(60);
     settings.schedulerIntervalMinutes = 30;
@@ -135,14 +135,13 @@ describe("strategy / scheduler mode mapping", () => {
     expect(snap.scheduler.daily_times).toEqual(["07:30", "19:00"]);
   });
 
-  it("canaryLevel1IntervalMinutesForSnapshot writes 0 when disabled and falls back to draft when interval", () => {
+  it("canaryLevel1IntervalMinutesForSnapshot writes 0 when disabled and falls back to 5 when interval", () => {
     const settings = createDefaultSettingsForm();
     expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(0);
     settings.canaryLevel1TriggerMode = "interval";
     expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(5);
     settings.canaryLevel1IntervalMinutes = 0;
-    settings.canaryLevel1IntervalMinutesDraft = 15;
-    expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(15);
+    expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(5);
     settings.canaryLevel1IntervalMinutes = 10;
     expect(canaryLevel1IntervalMinutesForSnapshot(settings)).toBe(10);
     settings.canaryLevel1TriggerMode = "disabled";

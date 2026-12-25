@@ -144,19 +144,9 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   const canary = normalized.canary_ops;
   settings.canaryProviderIds = [...canary.provider_ids];
   settings.canaryLevel1IntervalMinutes = nonNegativeCount(canary.level1_interval_minutes, 0);
-  if (canary.level1_interval_minutes > 0) {
-    settings.canaryLevel1IntervalMinutesDraft = canary.level1_interval_minutes;
-  } else if (!Number.isFinite(settings.canaryLevel1IntervalMinutesDraft) || settings.canaryLevel1IntervalMinutesDraft <= 0) {
-    settings.canaryLevel1IntervalMinutesDraft = 5;
-  }
   settings.canaryLevel1TriggerMode = canary.level1_interval_minutes > 0 ? "interval" : "disabled";
   settings.canaryLevel1FailThreshold = positiveCount(canary.level1_fail_threshold, 3);
   settings.canaryLevel2IntervalMinutes = nonNegativeCount(canary.level2_interval_minutes, 0);
-  if (canary.level2_interval_minutes > 0) {
-    settings.canaryLevel2IntervalMinutesDraft = canary.level2_interval_minutes;
-  } else if (!Number.isFinite(settings.canaryLevel2IntervalMinutesDraft) || settings.canaryLevel2IntervalMinutesDraft <= 0) {
-    settings.canaryLevel2IntervalMinutesDraft = 60;
-  }
   if (canary.level2_daily_times.length > 0) {
     if (!(settings.canaryLevel2TriggerMode === "daily" && sameStringList(schedulerDailyTimesFromText(settings.canaryLevel2DailyTimes), canary.level2_daily_times))) {
       settings.canaryLevel2DailyTimes = canary.level2_daily_times.join("\n");
@@ -187,11 +177,6 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   }
   settings.schedulerEnabled = canary.enabled;
   settings.schedulerIntervalMinutes = canary.level3_interval_minutes;
-  if (canary.level3_interval_minutes > 0) {
-    settings.schedulerIntervalMinutesDraft = canary.level3_interval_minutes;
-  } else if (!Number.isFinite(settings.schedulerIntervalMinutesDraft) || settings.schedulerIntervalMinutesDraft <= 0) {
-    settings.schedulerIntervalMinutesDraft = 60;
-  }
   settings.schedulerSkipIfActive = canary.skip_if_active;
   if (canary.level3_daily_times.length > 0) {
     settings.schedulerTriggerMode = "daily";

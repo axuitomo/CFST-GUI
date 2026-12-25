@@ -140,6 +140,9 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 	if err != nil {
 		return NewCommandResult("GITHUB_EXPORT_FAILED", nil, err.Error(), false, stringPtr(taskID), warnings)
 	}
+	if persistErr := s.persistGitHubLastExportAt(result.ExportedAt); persistErr != nil {
+		warnings = append(warnings, i18n.Textf("GitHub 导出成功，但记录最近导出时间失败：%v", "GitHub export succeeded, but failed to persist last export time: %v", persistErr))
+	}
 	selectionCfg := notify.UploadSelectionConfigFromSnapshot(config)
 	targetCount, halfSuccess := dnsTargetHalfSuccess(rowCount, selectionCfg.GitHubTopN, effectiveProbeDownloadLimit(probeCfg), 0)
 	return NewCommandResult("GITHUB_EXPORT_OK", map[string]any{
@@ -157,6 +160,32 @@ func (s *Service) exportResultsToGitHubContext(ctx context.Context, payload map[
 	}, i18n.Textf("已导出 %d 条探测结果到 GitHub。", "Exported %d probe results to GitHub.", rowCount), true, stringPtr(taskID), warnings)
 }
 
+func (s *Service) persistGitHubLastExportAt(exportedAt string) error {
+	exportedAt = strings.TrimSpace(exportedAt)
+	if exportedAt == "" {
+		return nil
+	}
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	loaded, err := s.LoadConfig()
+	if err != nil {
+		return err
+	}
+	if !loaded.Existed {
+		return nil
+	}
+	githubCfg := mapValue(loaded.Snapshot["github"])
+	githubCfg["last_export_at"] = exportedAt
+	loaded.Snapshot["github"] = githubCfg
+	exportCfg := mapValue(loaded.Snapshot["export"])
+	exportGitHub := mapValue(exportCfg["github"])
+	exportGitHub["last_export_at"] = exportedAt
+	exportCfg["github"] = exportGitHub
+	loaded.Snapshot["export"] = exportCfg
+	_, err = s.saveConfigPreservingSavedAtLocked(loaded.Snapshot, loaded.SavedAt)
+	return err
+}
+
 func (s *Service) ExportProbeRowsToGitHub(ctx context.Context, snapshot map[string]any, taskID string, rows []probecore.ProbeRow) (githubcore.ExportResult, error) {
 	cfg, _, err := export.GitHubExportConfigFromSnapshot(snapshot, s.githubDefaults())
 	if err != nil {
@@ -166,7 +195,13 @@ func (s *Service) ExportProbeRowsToGitHub(ctx context.Context, snapshot map[stri
 	if err != nil {
 		return githubcore.ExportResult{}, err
 	}
-	return export.ExportCSVToGitHub(ctx, cfg, taskID, body, rowCount, s.now(), s.newGitHubClient(cfg.Token, cfg.APIBaseURL))
+	result, err := export.ExportCSVToGitHub(ctx, cfg, taskID, body, rowCount, s.now(), s.newGitHubClient(cfg.Token, cfg.APIBaseURL))
+	if err != nil {
+		return githubcore.ExportResult{}, err
+	}
+	// Remote export already succeeded; do not fail the scheduled run on local timestamp write error.
+	_ = s.persistGitHubLastExportAt(result.ExportedAt)
+	return result, nil
 }
 
 func (s *Service) githubExportBodyFromPayload(payload map[string]any, cfg githubcore.Config) ([]byte, int, error) {

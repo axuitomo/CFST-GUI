@@ -1,5 +1,5 @@
 <script setup vapor lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { PhCaretDown, PhGauge, PhLightning } from "@phosphor-icons/vue";
 import type { AppInfo, SchedulerStatus } from "../../lib/bridge";
 import type { CanaryLevel1TriggerMode, CanaryLevel2TriggerMode, SchedulerTriggerMode, SettingsForm } from "../../lib/config/settingsForm";
@@ -177,22 +177,38 @@ const githubConfigured = computed(() => {
 
 const level2EffectiveMinSpeed = computed(() => Math.max(props.settings.canaryLevel2MinDownloadMBs || 0, props.settings.minDownloadMBs || 0));
 
+const intervalDrafts = reactive({ level1: 5, level2: 60, level3: 60 });
+
+function rememberIntervalDraft(target: "level1" | "level2" | "level3", value: number) {
+  if (Number.isFinite(value) && value > 0) {
+    intervalDrafts[target] = value;
+  }
+}
+
+function resolveIntervalDraft(target: "level1" | "level2" | "level3", current: number) {
+  rememberIntervalDraft(target, current);
+  return Number.isFinite(current) && current > 0 ? current : intervalDrafts[target];
+}
+
+watch(
+  () => [props.settings.canaryLevel1IntervalMinutes, props.settings.canaryLevel2IntervalMinutes, props.settings.schedulerIntervalMinutes] as const,
+  ([l1, l2, l3]) => {
+    rememberIntervalDraft("level1", l1);
+    rememberIntervalDraft("level2", l2);
+    rememberIntervalDraft("level3", l3);
+  },
+  { immediate: true },
+);
+
 const level1TriggerModeModel = computed({
   get: () => props.settings.canaryLevel1TriggerMode,
   set: (mode: CanaryLevel1TriggerMode) => {
     props.settings.canaryLevel1TriggerMode = mode;
     if (mode === "interval") {
-      if (!Number.isFinite(props.settings.canaryLevel1IntervalMinutesDraft) || props.settings.canaryLevel1IntervalMinutesDraft <= 0) {
-        props.settings.canaryLevel1IntervalMinutesDraft = props.settings.canaryLevel1IntervalMinutes > 0 ? props.settings.canaryLevel1IntervalMinutes : 5;
-      }
-      if (!Number.isFinite(props.settings.canaryLevel1IntervalMinutes) || props.settings.canaryLevel1IntervalMinutes <= 0) {
-        props.settings.canaryLevel1IntervalMinutes = props.settings.canaryLevel1IntervalMinutesDraft;
-      }
+      props.settings.canaryLevel1IntervalMinutes = resolveIntervalDraft("level1", props.settings.canaryLevel1IntervalMinutes);
       return;
     }
-    if (Number.isFinite(props.settings.canaryLevel1IntervalMinutes) && props.settings.canaryLevel1IntervalMinutes > 0) {
-      props.settings.canaryLevel1IntervalMinutesDraft = props.settings.canaryLevel1IntervalMinutes;
-    }
+    rememberIntervalDraft("level1", props.settings.canaryLevel1IntervalMinutes);
     props.settings.canaryLevel1IntervalMinutes = 0;
   },
 });
@@ -203,12 +219,7 @@ const level2TriggerModeModel = computed({
     props.settings.canaryLevel2TriggerMode = mode;
     if (mode === "interval") {
       props.settings.canaryLevel2DailyTimes = "";
-      if (!Number.isFinite(props.settings.canaryLevel2IntervalMinutesDraft) || props.settings.canaryLevel2IntervalMinutesDraft <= 0) {
-        props.settings.canaryLevel2IntervalMinutesDraft = props.settings.canaryLevel2IntervalMinutes > 0 ? props.settings.canaryLevel2IntervalMinutes : 60;
-      }
-      if (!Number.isFinite(props.settings.canaryLevel2IntervalMinutes) || props.settings.canaryLevel2IntervalMinutes <= 0) {
-        props.settings.canaryLevel2IntervalMinutes = props.settings.canaryLevel2IntervalMinutesDraft;
-      }
+      props.settings.canaryLevel2IntervalMinutes = resolveIntervalDraft("level2", props.settings.canaryLevel2IntervalMinutes);
       return;
     }
     if (mode === "disabled") {
@@ -216,9 +227,7 @@ const level2TriggerModeModel = computed({
       props.settings.canaryLevel2DailyTimes = "";
       return;
     }
-    if (Number.isFinite(props.settings.canaryLevel2IntervalMinutes) && props.settings.canaryLevel2IntervalMinutes > 0) {
-      props.settings.canaryLevel2IntervalMinutesDraft = props.settings.canaryLevel2IntervalMinutes;
-    }
+    rememberIntervalDraft("level2", props.settings.canaryLevel2IntervalMinutes);
     props.settings.canaryLevel2IntervalMinutes = 0;
   },
 });
@@ -229,12 +238,7 @@ const schedulerTriggerModeModel = computed({
     props.settings.schedulerTriggerMode = mode;
     if (mode === "interval") {
       props.settings.schedulerDailyTimes = "";
-      if (!Number.isFinite(props.settings.schedulerIntervalMinutesDraft) || props.settings.schedulerIntervalMinutesDraft <= 0) {
-        props.settings.schedulerIntervalMinutesDraft = props.settings.schedulerIntervalMinutes > 0 ? props.settings.schedulerIntervalMinutes : 60;
-      }
-      if (!Number.isFinite(props.settings.schedulerIntervalMinutes) || props.settings.schedulerIntervalMinutes <= 0) {
-        props.settings.schedulerIntervalMinutes = props.settings.schedulerIntervalMinutesDraft;
-      }
+      props.settings.schedulerIntervalMinutes = resolveIntervalDraft("level3", props.settings.schedulerIntervalMinutes);
       return;
     }
     if (mode === "disabled") {
@@ -242,9 +246,7 @@ const schedulerTriggerModeModel = computed({
       props.settings.schedulerDailyTimes = "";
       return;
     }
-    if (Number.isFinite(props.settings.schedulerIntervalMinutes) && props.settings.schedulerIntervalMinutes > 0) {
-      props.settings.schedulerIntervalMinutesDraft = props.settings.schedulerIntervalMinutes;
-    }
+    rememberIntervalDraft("level3", props.settings.schedulerIntervalMinutes);
     props.settings.schedulerIntervalMinutes = 0;
   },
 });
@@ -303,18 +305,16 @@ function applyPreset(preset: CanaryOpsBuiltinPresetId) {
 }
 
 function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: number) {
+  intervalDrafts[target] = minutes;
   if (target === "level1") {
     props.settings.canaryLevel1IntervalMinutes = minutes;
-    props.settings.canaryLevel1IntervalMinutesDraft = minutes;
     return;
   }
   if (target === "level2") {
     props.settings.canaryLevel2IntervalMinutes = minutes;
-    props.settings.canaryLevel2IntervalMinutesDraft = minutes;
     return;
   }
   props.settings.schedulerIntervalMinutes = minutes;
-  props.settings.schedulerIntervalMinutesDraft = minutes;
 }
 
 function isRunningLevel(level: string) {
@@ -417,14 +417,7 @@ function isRunningLevel(level: string) {
             <div v-if="settings.canaryLevel1TriggerMode === 'interval'" class="mt-2 flex flex-wrap items-center gap-2">
               <span class="text-xs text-slate-500">{{ L("间隔", "Every") }}</span>
               <span class="ui-input-unit w-32 shrink-0 text-sm">
-                <input
-                  v-model.number="settings.canaryLevel1IntervalMinutes"
-                  min="1"
-                  type="number"
-                  class="ui-field"
-                  :aria-label="L('1 级巡检间隔（分钟）', 'Level 1 interval (min)')"
-                  @blur="settings.canaryLevel1IntervalMinutes = clampMinInt(settings.canaryLevel1IntervalMinutes, 1, settings.canaryLevel1IntervalMinutesDraft || 5)"
-                />
+                <input v-model.number="settings.canaryLevel1IntervalMinutes" min="1" type="number" class="ui-field" :aria-label="L('1 级巡检间隔（分钟）', 'Level 1 interval (min)')" @blur="settings.canaryLevel1IntervalMinutes = clampMinInt(settings.canaryLevel1IntervalMinutes, 1, intervalDrafts.level1 || 5)" />
                 <span class="ui-input-unit-label">{{ L("分钟", "min") }}</span>
               </span>
               <div class="grid w-full grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap lg:text-xs" role="group" :aria-label="L('快速巡检间隔预设', 'Fast check interval presets')">
@@ -459,14 +452,7 @@ function isRunningLevel(level: string) {
             <div v-if="settings.canaryLevel2TriggerMode === 'interval'" class="mt-2 flex flex-wrap items-center gap-2">
               <span class="text-xs text-slate-500">{{ L("间隔", "Every") }}</span>
               <span class="ui-input-unit w-32 shrink-0 text-sm">
-                <input
-                  v-model.number="settings.canaryLevel2IntervalMinutes"
-                  min="1"
-                  type="number"
-                  class="ui-field"
-                  :aria-label="L('2 级执行间隔（分钟）', 'Level 2 interval (min)')"
-                  @blur="settings.canaryLevel2IntervalMinutes = clampMinInt(settings.canaryLevel2IntervalMinutes, 1, settings.canaryLevel2IntervalMinutesDraft || 60)"
-                />
+                <input v-model.number="settings.canaryLevel2IntervalMinutes" min="1" type="number" class="ui-field" :aria-label="L('2 级执行间隔（分钟）', 'Level 2 interval (min)')" @blur="settings.canaryLevel2IntervalMinutes = clampMinInt(settings.canaryLevel2IntervalMinutes, 1, intervalDrafts.level2 || 60)" />
                 <span class="ui-input-unit-label">{{ L("分钟", "min") }}</span>
               </span>
               <div class="grid w-full grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap lg:text-xs" role="group" :aria-label="L('线上测速间隔预设', 'Live speed test interval presets')">
@@ -505,14 +491,7 @@ function isRunningLevel(level: string) {
             <div v-if="settings.schedulerTriggerMode === 'interval'" class="mt-2 flex flex-wrap items-center gap-2">
               <span class="text-xs text-slate-500">{{ L("间隔", "Every") }}</span>
               <span class="ui-input-unit w-32 shrink-0 text-sm">
-                <input
-                  v-model.number="settings.schedulerIntervalMinutes"
-                  min="1"
-                  type="number"
-                  class="ui-field"
-                  :aria-label="L('3 级执行间隔（分钟）', 'Level 3 interval (min)')"
-                  @blur="settings.schedulerIntervalMinutes = clampMinInt(settings.schedulerIntervalMinutes, 1, settings.schedulerIntervalMinutesDraft || 60)"
-                />
+                <input v-model.number="settings.schedulerIntervalMinutes" min="1" type="number" class="ui-field" :aria-label="L('3 级执行间隔（分钟）', 'Level 3 interval (min)')" @blur="settings.schedulerIntervalMinutes = clampMinInt(settings.schedulerIntervalMinutes, 1, intervalDrafts.level3 || 60)" />
                 <span class="ui-input-unit-label">{{ L("分钟", "min") }}</span>
               </span>
               <span v-if="settings.schedulerIntervalMinutes >= 60" class="text-xs text-slate-500">= {{ formatCanaryInterval(settings.schedulerIntervalMinutes) }}</span>

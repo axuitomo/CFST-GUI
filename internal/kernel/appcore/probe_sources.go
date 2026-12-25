@@ -156,8 +156,42 @@ func (s *Service) PersistSourceStatuses(statuses []contracts.SourceStatus) error
 	if !applySourceStatuses(loaded.Snapshot, byID) {
 		return nil
 	}
-	_, err = s.saveConfigLocked(loaded.Snapshot)
-	return err
+	_, err = s.saveConfigPreservingSavedAtLocked(loaded.Snapshot, loaded.SavedAt)
+	if err != nil {
+		return err
+	}
+	return s.syncActiveSourceProfileStatusesLocked(byID)
+}
+
+func (s *Service) syncActiveSourceProfileStatusesLocked(byID map[string]contracts.SourceStatus) error {
+	store, err := sources.LoadSourceProfileStore(s.StorageLayout().SourceProfilesPath(), sources.DefaultSourceProfilesSchemaVersion)
+	if err != nil {
+		return err
+	}
+	if len(store.Items) == 0 {
+		return nil
+	}
+	changed := false
+	for i := range store.Items {
+		if store.Items[i].ID != store.ActiveProfileID {
+			continue
+		}
+		for j := range store.Items[i].Sources {
+			status, ok := byID[strings.TrimSpace(store.Items[i].Sources[j].ID)]
+			if !ok {
+				continue
+			}
+			store.Items[i].Sources[j].LastFetchedAt = status.LastFetchedAt
+			store.Items[i].Sources[j].LastFetchedCount = status.LastFetchedCount
+			store.Items[i].Sources[j].StatusText = status.StatusText
+			changed = true
+		}
+		break
+	}
+	if !changed {
+		return nil
+	}
+	return s.saveSourceProfiles(store)
 }
 
 // applySourceStatuses 只就地更新状态字段。不能经过 []Source 结构体往返，

@@ -440,13 +440,13 @@ func NormalizeSourceProfileStoreForSave(store contracts.SourceProfileStore, sche
 func ActiveSourceProfileSources(store contracts.SourceProfileStore) []contracts.Source {
 	for _, item := range store.Items {
 		if item.ID == store.ActiveProfileID {
-			return SourcesWithGroupIPMode(item.Sources, item.IPMode)
+			return SourcesWithGroupColoFilter(SourcesWithGroupIPMode(item.Sources, item.IPMode), item.ColoFilter, item.ColoFilterMode)
 		}
 	}
 	if len(store.Items) == 0 {
 		return []contracts.Source{}
 	}
-	return SourcesWithGroupIPMode(store.Items[0].Sources, store.Items[0].IPMode)
+	return SourcesWithGroupColoFilter(SourcesWithGroupIPMode(store.Items[0].Sources, store.Items[0].IPMode), store.Items[0].ColoFilter, store.Items[0].ColoFilterMode)
 }
 
 func IsBlankSourceProfilePlaceholder(store contracts.SourceProfileStore, defaultProfileID string) bool {

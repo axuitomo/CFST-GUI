@@ -14,7 +14,7 @@ import type { ResultExportDeps } from "../lib/results/export/types";
 export type { ResultCloudflarePushSettings, ResultExportDeps } from "../lib/results/export/types";
 
 export function useResultExport(deps: ResultExportDeps) {
-  const { settings, task, isAndroidApp, enabledDNSProviders, primaryCloudflareProvider, dnsProviderTargetLabel, buildConfigSnapshot, currentVisibleResultRows, pathLeafName, probeWarnings, pushWarningTrace, navigateTo, appendLog, showToast, setStatus, pushActivity } = deps;
+  const { settings, task, isAndroidApp, enabledDNSProviders, primaryCloudflareProvider, dnsProviderTargetLabel, buildConfigSnapshot, currentVisibleResultRows, pathLeafName, probeWarnings, pushWarningTrace, navigateTo, appendLog, showToast, setStatus, pushActivity, isConfigClean, syncSavedSnapshotSignature } = deps;
 
   const pushSettings = createResultPushSettings({ appendLog, enabledDNSProviders, primaryCloudflareProvider, settings });
   const { resultCloudflarePushSettings, resultGitHubTopN } = pushSettings;
@@ -68,7 +68,7 @@ export function useResultExport(deps: ResultExportDeps) {
   );
 
   const csvOptions: CsvExportOptions = { appendLog, buildConfigSnapshot, csvExporting, currentVisibleResultRows, isAndroidApp, navigateTo, pathLeafName, pushActivity, setStatus, settings, showToast, task };
-  const githubOptions: GithubExportOptions = { appendLog, buildConfigSnapshot, currentVisibleResultRows, githubExporting, githubTesting, navigateTo, pushActivity, resultGitHubTopN, setStatus, settings, showToast, task };
+  const githubOptions: GithubExportOptions = { appendLog, buildConfigSnapshot, currentVisibleResultRows, githubExporting, githubTesting, isConfigClean, navigateTo, pushActivity, resultGitHubTopN, setStatus, settings, showToast, syncSavedSnapshotSignature, task };
   const cloudflareOptions: CloudflarePushOptions = {
     appendLog,
     buildConfigSnapshot,

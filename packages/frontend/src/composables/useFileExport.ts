@@ -22,13 +22,15 @@ export interface FileExportDeps {
   markSourceSaveBaselines: () => void;
   applyStorageStatus: (value: unknown) => void;
   refreshSchedulerStatus?: () => Promise<void>;
+  markPersistedFromBackend?: () => void;
+  onExportTargetSelected?: () => void | Promise<void>;
   applyNavigation: (view: ViewName) => void;
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
 }
 export function useFileExport(deps: FileExportDeps) {
-  const { settings, sources, configPath, storageStatus, isAndroidApp, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, refreshSchedulerStatus, applyNavigation, appendLog, showToast, setStatus } = deps;
+  const { settings, sources, configPath, storageStatus, isAndroidApp, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, refreshSchedulerStatus, markPersistedFromBackend, onExportTargetSelected, applyNavigation, appendLog, showToast, setStatus } = deps;
   const androidLogExportTargetUri = ref("");
 
   function selectedPathValue(data: PathSelectionPayload) {
@@ -154,6 +156,7 @@ export function useFileExport(deps: FileExportDeps) {
       if (targetUri) {
         settings.exportTargetUri = targetUri;
         settings.exportTargetDir = "";
+        void onExportTargetSelected?.();
         showToast(isAndroidApp() ? L("已选择 Android SAF 导出目录", "Android SAF export directory selected") : L("已选择导出目录", "Export directory selected"), "success");
         return;
       }
@@ -168,6 +171,7 @@ export function useFileExport(deps: FileExportDeps) {
         settings.exportFileName = data.file_name;
       }
       settings.exportTargetUri = "";
+      void onExportTargetSelected?.();
       showToast(L("已选择导出位置", "Export location selected"), "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : L("选择导出位置失败", "Failed to select export location"), "error");
@@ -356,6 +360,7 @@ export function useFileExport(deps: FileExportDeps) {
       applySourceProfileStore(data.source_profiles || data.sourceProfiles);
     }
     markSourceSaveBaselines();
+    markPersistedFromBackend?.();
     if (data.storage) {
       applyStorageStatus(data.storage);
     }

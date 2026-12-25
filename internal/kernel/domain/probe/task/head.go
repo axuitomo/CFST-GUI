@@ -17,7 +17,8 @@ const (
 	// 每颗 IP 打的是不同边缘节点，并发抬到 100 不共享同一个限流桶（429 仍走既有退避）。
 	MaxHeadRoutines      = 100
 	MaxTraceRoutines     = MaxHeadRoutines
-	defaultHeadRoutines  = 6
+	DefaultHeadRoutines  = 6
+	defaultHeadRoutines  = DefaultHeadRoutines
 	defaultHeadTestCount = 512
 	defaultHeadTimeout   = 1200 * time.Millisecond
 	defaultTraceURL      = "https://speed.cloudflare.com/cdn-cgi/trace"

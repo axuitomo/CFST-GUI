@@ -160,11 +160,9 @@ export interface SettingsForm {
   canaryDisableLevel3DuringPeakHours: boolean;
   canaryLevel1FailThreshold: number;
   canaryLevel1IntervalMinutes: number;
-  canaryLevel1IntervalMinutesDraft: number;
   canaryLevel1TriggerMode: CanaryLevel1TriggerMode;
   canaryLevel2DailyTimes: string;
   canaryLevel2IntervalMinutes: number;
-  canaryLevel2IntervalMinutesDraft: number;
   canaryLevel2MinDownloadMBs: number;
   canaryLevel2TriggerMode: CanaryLevel2TriggerMode;
   canaryMinKeepIPs: number;
@@ -174,7 +172,6 @@ export interface SettingsForm {
   schedulerDailyTimes: string;
   schedulerEnabled: boolean;
   schedulerIntervalMinutes: number;
-  schedulerIntervalMinutesDraft: number;
   schedulerSkipIfActive: boolean;
   schedulerTriggerMode: SchedulerTriggerMode;
   maintenanceCompletedTaskRetentionDays: number;
@@ -290,9 +287,9 @@ export function createDefaultSettingsForm(): SettingsForm {
     githubExportEnabled: false,
     githubFormat: "csv",
     githubLastExportAt: "",
-    githubOwner: "axuitomo",
+    githubOwner: "",
     githubPathTemplate: "cfst-results/{date}/{time}-{task_id}.csv",
-    githubRepo: "CFST-GUI",
+    githubRepo: "",
     githubToken: "",
     githubTXTRowTemplate: "{ip}",
     exportCSVEncoding: "utf-8",
@@ -364,21 +361,18 @@ export function createDefaultSettingsForm(): SettingsForm {
     canaryDisableLevel3DuringPeakHours: false,
     canaryLevel1FailThreshold: 3,
     canaryLevel1IntervalMinutes: 0,
-    canaryLevel1IntervalMinutesDraft: 5,
     canaryLevel1TriggerMode: "disabled",
     canaryLevel2DailyTimes: "",
     canaryLevel2IntervalMinutes: 0,
-    canaryLevel2IntervalMinutesDraft: 60,
     canaryLevel2MinDownloadMBs: 0,
     canaryLevel2TriggerMode: "disabled",
     canaryMinKeepIPs: 1,
     canaryProviderIds: [],
     schedulerAutoDnsPush: true,
-    schedulerAutoGithubExport: false,
+    schedulerAutoGithubExport: true,
     schedulerDailyTimes: "",
     schedulerEnabled: false,
     schedulerIntervalMinutes: 0,
-    schedulerIntervalMinutesDraft: 60,
     schedulerSkipIfActive: true,
     schedulerTriggerMode: "disabled",
     maintenanceCompletedTaskRetentionDays: 7,

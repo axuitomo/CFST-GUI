@@ -417,7 +417,13 @@ func (a *App) handleWebUIProbeEvents(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return true
 		}
-		if _, err := fmt.Fprintf(w, "id: %s\ndata: %s\n\n", encodeWebUIEventID(event), raw); err != nil {
+		var frame string
+		if strings.TrimSpace(event.TaskID) != "" {
+			frame = fmt.Sprintf("id: %s\ndata: %s\n\n", encodeWebUIEventID(event), raw)
+		} else {
+			frame = fmt.Sprintf("data: %s\n\n", raw)
+		}
+		if _, err := io.WriteString(w, frame); err != nil {
 			return false
 		}
 		flusher.Flush()

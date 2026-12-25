@@ -42,31 +42,23 @@ describe("hydration defaults", () => {
     expect(settings.probeDisableDownload).toBe(false);
   });
 
-  it("scheduler draft follows committed interval or falls back to 60", () => {
+  it("scheduler interval hydrates committed value or resets to 0", () => {
     const { deps, settings } = makeDeps();
     applyConfigSnapshotFrom(normalizeConfigSnapshot({ scheduler: { interval_minutes: 30 } }), deps);
     expect(settings.schedulerIntervalMinutes).toBe(30);
-    expect(settings.schedulerIntervalMinutesDraft).toBe(30);
-    settings.schedulerIntervalMinutesDraft = -1;
     applyConfigSnapshotFrom(normalizeConfigSnapshot({ scheduler: { interval_minutes: 0 } }), deps);
-    expect(settings.schedulerIntervalMinutesDraft).toBe(60);
+    expect(settings.schedulerIntervalMinutes).toBe(0);
   });
 
-  it("canary level1 trigger mode and draft follow level1_interval_minutes", () => {
+  it("canary level1 trigger mode follows level1_interval_minutes", () => {
     const { deps, settings } = makeDeps();
     applyConfigSnapshotFrom(normalizeConfigSnapshot({ canary_ops: { level1_interval_minutes: 12 } }), deps);
     expect(settings.canaryLevel1TriggerMode).toBe("interval");
     expect(settings.canaryLevel1IntervalMinutes).toBe(12);
-    expect(settings.canaryLevel1IntervalMinutesDraft).toBe(12);
 
     applyConfigSnapshotFrom(normalizeConfigSnapshot({ canary_ops: { level1_interval_minutes: 0 } }), deps);
     expect(settings.canaryLevel1TriggerMode).toBe("disabled");
     expect(settings.canaryLevel1IntervalMinutes).toBe(0);
-    expect(settings.canaryLevel1IntervalMinutesDraft).toBe(12);
-
-    settings.canaryLevel1IntervalMinutesDraft = 0;
-    applyConfigSnapshotFrom(normalizeConfigSnapshot({ canary_ops: { level1_interval_minutes: 0 } }), deps);
-    expect(settings.canaryLevel1IntervalMinutesDraft).toBe(5);
   });
 
   it("replaces sources and group ip mode, invokes dns hydration", () => {

@@ -77,3 +77,16 @@ func TestEnqueueWebUIEventPreservesTerminalEvents(t *testing.T) {
 		t.Fatalf("queued = %#v,%#v, want terminal seq 2 then speed seq 3", first, second)
 	}
 }
+
+func TestWebUIEventHubSkipsConfigUpdatedHistory(t *testing.T) {
+	hub := newWebUIEventHub()
+	hub.publish(appcore.ProbeEvent{Event: "config.updated", Seq: 1})
+	if len(hub.history[""]) != 0 {
+		t.Fatalf("config.updated should not be stored in replay history: %#v", hub.history[""])
+	}
+	_, replay, unsubscribe := hub.subscribeAfter(encodeWebUIEventID(appcore.ProbeEvent{TaskID: "", Seq: 0}))
+	defer unsubscribe()
+	if len(replay) != 0 {
+		t.Fatalf("replay = %#v, want empty", replay)
+	}
+}

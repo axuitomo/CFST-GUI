@@ -177,6 +177,9 @@ func (s *Service) invokeWebDAVBackup(payloadJSON string) CommandResult {
 	if err != nil {
 		return NewCommandResult("WEBDAV_BACKUP_READ_FAILED", nil, err.Error(), false, nil, nil)
 	}
+	if field := maskedConfigSecretField(snapshot); field != "" {
+		return maskedConfigSecretResult(field)
+	}
 	snapshot = archivecore.SetWebDAVTimestamp(snapshot, "last_backup_at", s.now().Format(timeRFC3339))
 	raw, _, err := s.buildConfigArchive(snapshot)
 	if err != nil {

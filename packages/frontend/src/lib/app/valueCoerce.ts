@@ -1,8 +1,8 @@
 // 值归一化纯函数：从 App.vue 原样迁出，零状态、零副作用。
 // 配置快照构建 / 应用快照 / 事件处理共用这一套 coercion 口径，避免各写各的边界判定。
-import type { ConfigSnapshot } from "../bridge";
+import { normalizeSchedulerDailyTime, normalizeSchedulerDailyTimes } from "../bridge/config";
 import type { ResultCloudflareRecordType } from "./types";
-import { DEFAULT_CLOUDFLARE_TTL, type SchedulerTriggerMode, type SettingsForm } from "../config/settingsForm";
+import { DEFAULT_CLOUDFLARE_TTL, type SettingsForm } from "../config/settingsForm";
 
 export function asCount(value: unknown, fallback = 0) {
   const parsed = Number.parseInt(String(value ?? ""), 10);
@@ -79,46 +79,10 @@ export function nonNegativeCount(value: unknown, fallback = 0) {
   return parsed >= 0 ? parsed : fallback;
 }
 
-export function schedulerTriggerModeFromSnapshot(scheduler: ConfigSnapshot["scheduler"], fallback: SchedulerTriggerMode, hasLowerTierSchedule = false): SchedulerTriggerMode {
-  if (scheduler.daily_times.length > 0) {
-    return "daily";
-  }
-  if (scheduler.interval_minutes > 0) {
-    return "interval";
-  }
-  if (fallback === "daily") {
-    return "daily";
-  }
-  void hasLowerTierSchedule;
-  return "disabled";
-}
+export { normalizeSchedulerDailyTime };
 
 export function schedulerDailyTimesFromText(value: string) {
-  return value
-    .split(/[,\s;，；、]+/)
-    .map((entry) => entry.trim())
-    .map(normalizeSchedulerDailyTime)
-    .filter(Boolean);
-}
-
-export function normalizeSchedulerDailyTime(value: string) {
-  const normalized = value.replace(/：/g, ":").trim();
-  const match = normalized.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/);
-  if (!match) {
-    return "";
-  }
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  const second = match[3] === undefined ? 0 : Number(match[3]);
-  if (!Number.isInteger(hour) || !Number.isInteger(minute) || !Number.isInteger(second) || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
-    return "";
-  }
-  const hh = String(hour).padStart(2, "0");
-  const mm = String(minute).padStart(2, "0");
-  if (match[3] === undefined) {
-    return `${hh}:${mm}`;
-  }
-  return `${hh}:${mm}:${String(second).padStart(2, "0")}`;
+  return normalizeSchedulerDailyTimes(value);
 }
 
 export function normalizeResultCloudflareRecordType(value: unknown): ResultCloudflareRecordType {

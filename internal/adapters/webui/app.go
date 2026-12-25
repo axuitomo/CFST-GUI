@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
@@ -24,8 +25,14 @@ func NewApp() *App {
 		eventHub: newWebUIEventHub(),
 	}
 	app.host = host.NewHost(host.Options{
-		DefaultExportDir:      filepath.Join(host.StorageRoot(), "exports"),
-		InstallMode:           currentInstallMode,
+		DefaultExportDir: filepath.Join(host.StorageRoot(), "exports"),
+		InstallMode:      currentInstallMode,
+		OnConfigSaved: func(_ map[string]any) {
+			app.emitProbeEvent(appcore.ProbeEvent{
+				Event: "config.updated",
+				TS:    time.Now().UTC().Format(time.RFC3339),
+			})
+		},
 		OnEmitEvent:           app.emitProbeEvent,
 		ValidateArchiveImport: validateWebUIArchiveImport,
 	})

@@ -47,7 +47,6 @@ export function applyCanaryOpsPreset(settings: SettingsForm, presetId: CanaryOps
   if (presetId === "light") {
     settings.canaryLevel1TriggerMode = "interval";
     settings.canaryLevel1IntervalMinutes = 5;
-    settings.canaryLevel1IntervalMinutesDraft = 5;
     settings.canaryLevel2TriggerMode = "disabled";
     settings.canaryLevel2IntervalMinutes = 0;
     settings.canaryLevel2DailyTimes = "";
@@ -61,7 +60,6 @@ export function applyCanaryOpsPreset(settings: SettingsForm, presetId: CanaryOps
   if (presetId === "balanced") {
     settings.canaryLevel1TriggerMode = "interval";
     settings.canaryLevel1IntervalMinutes = 10;
-    settings.canaryLevel1IntervalMinutesDraft = 10;
     settings.canaryLevel2TriggerMode = "daily";
     settings.canaryLevel2IntervalMinutes = 0;
     settings.canaryLevel2DailyTimes = "06:00\n18:00";
@@ -79,7 +77,6 @@ export function applyCanaryOpsPreset(settings: SettingsForm, presetId: CanaryOps
   settings.canaryLevel2DailyTimes = "";
   settings.schedulerTriggerMode = "interval";
   settings.schedulerIntervalMinutes = 60;
-  settings.schedulerIntervalMinutesDraft = 60;
   settings.schedulerDailyTimes = "";
   settings.canaryDisableLevel3DuringPeakHours = false;
 }

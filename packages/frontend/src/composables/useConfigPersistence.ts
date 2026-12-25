@@ -301,6 +301,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   async function persistConfigNow(options: PersistConfigOptions = {}) {
     const snapshot = buildConfigSnapshot();
     const requestedSignature = snapshotSignature(snapshot);
+    const normalizedRequestedSignature = snapshotSignature(normalizeConfigSnapshot(snapshot));
     const requestedSourceSignature = currentSourceSignature();
     if (options.skipIfUnchanged && requestedSignature === lastSavedSnapshotSignature) {
       if (saveState.value === "pending") {
@@ -343,7 +344,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       const normalizedSnapshot = normalizeConfigSnapshot(data.config_snapshot || data.configSnapshot || snapshot);
       const normalizedSignature = snapshotSignature(normalizedSnapshot);
       const currentStillMatchesRequest = currentSnapshotSignature() === requestedSignature && currentSourceSignature() === requestedSourceSignature;
-      if (currentStillMatchesRequest && normalizedSignature !== requestedSignature) {
+      if (currentStillMatchesRequest && normalizedSignature !== normalizedRequestedSignature) {
         const unpersistedDrafts = deps.isUnpersistedEmptySource ? sources.value.filter((item) => deps.isUnpersistedEmptySource?.(item)) : [];
         applyConfigSnapshot(normalizedSnapshot);
         if (unpersistedDrafts.length > 0) {
@@ -404,6 +405,60 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     if (settingsAutoSaver.takePending()) void runAutoSaveSettings("pagehide");
   }
 
+  function markPersistedFromBackend() {
+    if (draftSaveTimer !== undefined) {
+      window.clearTimeout(draftSaveTimer);
+      draftSaveTimer = undefined;
+    }
+    lastSavedSnapshotSignature = currentSnapshotSignature();
+    lastDraftSnapshotSignature = "";
+    lastSettingsAutoSaveSkippedSignature = "";
+  }
+
+  function syncSavedSourceSnapshotSignature() {
+    if (!lastSavedSnapshotSignature) {
+      lastSavedSnapshotSignature = currentSnapshotSignature();
+      lastDraftSnapshotSignature = "";
+      return;
+    }
+    try {
+      const saved = JSON.parse(lastSavedSnapshotSignature) as Record<string, unknown>;
+      const current = buildConfigSnapshot();
+      saved.sources = current.sources;
+      saved.source_ip_mode = current.source_ip_mode;
+      lastSavedSnapshotSignature = snapshotSignature(saved);
+    } catch {
+      lastSavedSnapshotSignature = currentSnapshotSignature();
+      lastDraftSnapshotSignature = "";
+      return;
+    }
+    // 后端 source_profiles.* 变更活动输入组会清理 draft.json；若仍有未保存的非输入源设置，
+    // 保留 dirty 基线并重新触发草稿保存，避免静默丢失设置改动或被 config.updated 回灌覆盖。
+    lastDraftSnapshotSignature = "";
+    if (currentSnapshotSignature() !== lastSavedSnapshotSignature) {
+      scheduleDraftSave();
+    }
+  }
+
+  function flushBeforeUnload() {
+    if (draftSaveTimer !== undefined) {
+      window.clearTimeout(draftSaveTimer);
+      draftSaveTimer = undefined;
+    }
+    if (!configHydrated || draftRestoring || currentSnapshotSignature() === lastSavedSnapshotSignature) {
+      return;
+    }
+    if (!validateCanSave({ redirectOnMaskedToken: false, silentMaskedToken: true })) {
+      void saveDraftNow();
+      return;
+    }
+    void autoSaveSettings("beforeunload").then((saved) => {
+      if (!saved && currentSnapshotSignature() !== lastSavedSnapshotSignature) {
+        void saveDraftNow();
+      }
+    });
+  }
+
   function cancelPersistenceTimers() {
     if (saveStateTimer !== undefined) {
       window.clearTimeout(saveStateTimer);
@@ -418,14 +473,17 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     autoSaveSettings,
     cancelPersistenceTimers,
     currentSnapshotSignature,
+    flushBeforeUnload,
     flushDraftSave,
     flushPendingSettingsSave,
+    markPersistedFromBackend,
     markSaveState,
     maybeRestoreDraft,
     persistConfig,
     persistCurrentConfig,
     saveState,
     scheduleDraftSave,
+    syncSavedSourceSnapshotSignature,
     validateCanSave,
     configHydrated: () => configHydrated,
     draftRestoring: () => draftRestoring,

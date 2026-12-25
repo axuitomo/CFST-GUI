@@ -38,20 +38,18 @@ export interface ConfigSnapshotInput<S extends { status_text: string } = { statu
 }
 
 export function schedulerIntervalMinutesForSnapshot(settings: SettingsForm, enabled: boolean) {
-  const value = Number.isFinite(settings.schedulerIntervalMinutes) && settings.schedulerIntervalMinutes > 0 ? settings.schedulerIntervalMinutes : settings.schedulerIntervalMinutesDraft;
+  const value = Number.isFinite(settings.schedulerIntervalMinutes) && settings.schedulerIntervalMinutes > 0 ? settings.schedulerIntervalMinutes : 60;
   return enabled ? positiveCount(value, 60) : nonNegativeCount(value, 0);
 }
 
 export function canaryLevel1IntervalMinutesForSnapshot(settings: SettingsForm) {
   if (settings.canaryLevel1TriggerMode !== "interval") return 0;
-  const value = Number.isFinite(settings.canaryLevel1IntervalMinutes) && settings.canaryLevel1IntervalMinutes > 0 ? settings.canaryLevel1IntervalMinutes : settings.canaryLevel1IntervalMinutesDraft;
-  return positiveCount(value, 5);
+  return positiveCount(settings.canaryLevel1IntervalMinutes, 5);
 }
 
 export function canaryLevel2IntervalMinutesForSnapshot(settings: SettingsForm) {
   if (settings.canaryLevel2TriggerMode !== "interval") return 0;
-  const value = Number.isFinite(settings.canaryLevel2IntervalMinutes) && settings.canaryLevel2IntervalMinutes > 0 ? settings.canaryLevel2IntervalMinutes : settings.canaryLevel2IntervalMinutesDraft;
-  return positiveCount(value, 60);
+  return positiveCount(settings.canaryLevel2IntervalMinutes, 60);
 }
 
 export function buildConfigSnapshot<S extends { status_text: string }>(input: ConfigSnapshotInput<S>) {
@@ -88,7 +86,6 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
     dns_providers: input.dnsProviderSnapshots,
     cloudflare: {
       ...(primaryCloudflareSnapshot?.api_token ? { api_token: primaryCloudflareSnapshot.api_token } : {}),
-      allow_cname: primaryCloudflareSnapshot?.allow_cname ?? false,
       comment: input.settings.comment.trim(),
       enabled: cloudflareProviderEnabled,
       proxied: false,
@@ -131,6 +128,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       csv_encoding: input.settings.exportCSVEncoding === "utf-8-bom" ? "utf-8-bom" : "utf-8",
       ...(input.settings.exportFileName.trim() ? { file_name: input.settings.exportFileName.trim() } : {}),
       ...(input.settings.exportFileNameTemplate.trim() ? { file_name_template: input.settings.exportFileNameTemplate.trim() } : {}),
+      format: "csv",
       github: githubConfig,
       ...(input.settings.exportOverwrite.trim() ? { overwrite: input.settings.exportOverwrite.trim() } : {}),
       port_policy: input.settings.exportPortPolicy === "same_column" ? "same_column" : "separate_column",

@@ -962,3 +962,34 @@ func TestTCPJitterThresholdSnapshotDefaultsAndCompat(t *testing.T) {
 		t.Fatalf("normalized cfg jitter threshold = %d, want 20", cfg.TCPJitterThresholdMS)
 	}
 }
+
+func TestSanitizeConfigSnapshotPreservesRoutingRulesAndFiltersInvalidDNSProviders(t *testing.T) {
+	rule := map[string]any{"name": "hk", "record_name": "hk.example.com", "record_type": "A", "top_n": 3, "enabled": true}
+	snapshot := SanitizeConfigSnapshot(map[string]any{
+		"cloudflare": map[string]any{"routing_rules": []any{rule}},
+		"upload":     map[string]any{"cloudflare": map[string]any{"routing_rules": []any{rule}}},
+		"dns_providers": []any{
+			nil,
+			"invalid",
+			map[string]any{},
+			map[string]any{"provider": "alidns", "ttl": 10, "custom_ext": "keep"},
+		},
+	}, SharedConfigSnapshotOptions())
+
+	cfRules, ok := testConfigMap(t, snapshot["cloudflare"])["routing_rules"].([]any)
+	if !ok || len(cfRules) != 1 {
+		t.Fatalf("cloudflare.routing_rules = %#v, want 1 rule preserved", testConfigMap(t, snapshot["cloudflare"])["routing_rules"])
+	}
+	uploadCFRules, ok := testConfigMap(t, testConfigMap(t, snapshot["upload"])["cloudflare"])["routing_rules"].([]any)
+	if !ok || len(uploadCFRules) != 1 {
+		t.Fatalf("upload.cloudflare.routing_rules = %#v, want 1 rule preserved", testConfigMap(t, testConfigMap(t, snapshot["upload"])["cloudflare"])["routing_rules"])
+	}
+	providers, ok := snapshot["dns_providers"].([]any)
+	if !ok || len(providers) != 1 {
+		t.Fatalf("dns_providers = %#v, want 1 valid provider", snapshot["dns_providers"])
+	}
+	provider := testConfigMap(t, providers[0])
+	if provider["id"] != "aliyun-1" || provider["provider"] != "aliyun" || provider["ttl"] != 600 || provider["custom_ext"] != "keep" {
+		t.Fatalf("sanitized provider = %#v, want aliyun-1 aliyun ttl=600 with custom_ext preserved", provider)
+	}
+}

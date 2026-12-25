@@ -225,8 +225,20 @@ class CfstPlugin : Plugin() {
                         "config.save",
                         "archive.import",
                         "webdav.backup",
-                        "webdav.restore" ->
+                        "webdav.restore",
+                        "source_profiles.update_current",
+                        "source_profiles.switch" ->
                             SchedulerWorker.scheduleFromStatus(context, response, requireOk = true)
+                        "source_profiles.save",
+                        "source_profiles.delete" -> {
+                            try {
+                                if (JSONObject(response).optBoolean("ok", false)) {
+                                    SchedulerWorker.refresh(context)
+                                }
+                            } catch (_: Exception) {
+                                // Keep profile mutation response untouched if status refresh fails.
+                            }
+                        }
                     }
                     response
                 }

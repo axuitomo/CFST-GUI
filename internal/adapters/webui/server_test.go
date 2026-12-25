@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"bufio"
 	"compress/gzip"
 	"context"
 	"encoding/base64"
@@ -550,6 +551,59 @@ func TestServeHTTPWithContextShutsDownGracefully(t *testing.T) {
 	case resp := <-respCh:
 		_ = resp.Body.Close()
 	case <-time.After(1 * time.Second):
+	}
+}
+
+func TestWebUIProbeEventsOmitsIDForEmptyTaskID(t *testing.T) {
+	app := NewApp()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	srv := httptest.NewServer(http.HandlerFunc(app.handleWebUIProbeEvents))
+	defer srv.Close()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	reader := bufio.NewReader(resp.Body)
+	readFrame := func() string {
+		var sb strings.Builder
+		for {
+			line, readErr := reader.ReadString('\n')
+			if readErr != nil {
+				t.Fatalf("read SSE frame: %v", readErr)
+			}
+			sb.WriteString(line)
+			if line == "\n" {
+				return sb.String()
+			}
+		}
+	}
+	// Consume initial ": connected" comment frame.
+	_ = readFrame()
+
+	taskEvent := appcore.ProbeEvent{Event: "probe.progress", TaskID: "task-1", Seq: 5}
+	app.eventHub.publish(taskEvent)
+	taskFrame := readFrame()
+	wantIDLine := "id: " + encodeWebUIEventID(taskEvent) + "\n"
+	if !strings.Contains(taskFrame, wantIDLine) {
+		t.Fatalf("task frame = %q, want %q", taskFrame, wantIDLine)
+	}
+
+	app.eventHub.publish(appcore.ProbeEvent{Event: "config.updated"})
+	configFrame := readFrame()
+	if strings.Contains(configFrame, "id:") {
+		t.Fatalf("config.updated frame must omit id line so EventSource keeps lastEventId, got %q", configFrame)
+	}
+	if !strings.Contains(configFrame, `"event":"config.updated"`) {
+		t.Fatalf("config.updated frame = %q, missing event payload", configFrame)
 	}
 }
 

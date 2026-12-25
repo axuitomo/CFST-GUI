@@ -3,9 +3,9 @@ import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch }
 
 import { applyProbeEventFrom, type ProbeEventApplyDeps } from "./lib/probe/eventApply";
 import { createPartialCancelPushHandler } from "./lib/probe/partialCancelPrompt";
-import { setAndroidBackIntercept, setNativeIdleTimerDisabled, setNativeLanguage, showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
+import { loadConfig, normalizeConfigSnapshot, setAndroidBackIntercept, setNativeIdleTimerDisabled, setNativeLanguage, showAndroidNotification, requestNotificationPermission, setWebUITokenPromptHandler, summarizeTraceDiagnostics, type ProbeEventEnvelope } from "./lib/bridge";
 import { requestChoice, requestConfirm, requestPrompt } from "./composables/useAppDialog";
-import { asString } from "./lib/app/valueCoerce";
+import { asRecord, asString } from "./lib/app/valueCoerce";
 
 import { createDefaultSettingsForm } from "./lib/config/settingsForm";
 import { type ViewName } from "./lib/app/types";
@@ -40,7 +40,7 @@ import { useAppUpdate } from "./composables/useAppUpdate";
 import { useFileExport } from "./composables/useFileExport";
 import { useWebDAV } from "./composables/useWebDAV";
 import { useStartupSync } from "./composables/useStartupSync";
-import { buildConfigSnapshot as buildConfigSnapshotFrom } from "./lib/config/snapshotBuild";
+import { buildConfigSnapshot as buildConfigSnapshotFrom, snapshotSignature } from "./lib/config/snapshotBuild";
 import DesktopShell from "./components/layout/DesktopShell.vue";
 import MobileShell from "./components/layout/MobileShell.vue";
 import AndroidSelectSheet from "./components/ui/AndroidSelectSheet.vue";
@@ -258,6 +258,8 @@ const resultExportApi = useResultExport({
   showToast,
   setStatus,
   pushActivity,
+  isConfigClean: () => currentSnapshotSignature() === lastSavedSnapshotSignature(),
+  syncSavedSnapshotSignature: () => setLastSavedSnapshotSignature(currentSnapshotSignature()),
 });
 const {
   exportHistory,
@@ -370,7 +372,7 @@ const sourceProfilesApi = useSourceProfiles({
   showToast,
   markSourceSaveBaselines,
   setLastSavedSourceProfileSignature: sourcesApi.setLastSavedSourceProfileSignature,
-  syncSavedSnapshotSignature: () => setLastSavedSnapshotSignature(currentSnapshotSignature()),
+  syncSavedSnapshotSignature: () => syncSavedSourceSnapshotSignature(),
   cancelScheduledSourceAutoSave: () => sourceAutoSaveApi.cancelScheduledSourceAutoSave(),
   clearPendingEmptySources: clearAllPendingEmptySources,
   isUnpersistedEmptySource,
@@ -463,14 +465,53 @@ const configPersistenceApi = useConfigPersistence({
   applyNavigation,
   isUnpersistedEmptySource,
 });
-const { applyConfigSnapshot, autoSaveSettings, cancelPersistenceTimers, currentSnapshotSignature, flushDraftSave, flushPendingSettingsSave, markSaveState, maybeRestoreDraft, saveState, scheduleDraftSave, markConfigHydrated, setLastSavedSnapshotSignature, lastSavedSnapshotSignature, lastDraftSnapshotSignature } =
-  configPersistenceApi;
-const fileExportApi = useFileExport({ settings, sources, configPath, storageStatus, isAndroidApp: () => isAndroidApp.value, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, refreshSchedulerStatus, applyNavigation, appendLog, showToast, setStatus });
+const {
+  applyConfigSnapshot,
+  autoSaveSettings,
+  cancelPersistenceTimers,
+  currentSnapshotSignature,
+  flushBeforeUnload,
+  flushDraftSave,
+  flushPendingSettingsSave,
+  markPersistedFromBackend,
+  markSaveState,
+  maybeRestoreDraft,
+  saveState,
+  scheduleDraftSave,
+  syncSavedSourceSnapshotSignature,
+  markConfigHydrated,
+  setLastSavedSnapshotSignature,
+  lastSavedSnapshotSignature,
+  lastDraftSnapshotSignature,
+} = configPersistenceApi;
+const fileExportApi = useFileExport({
+  settings,
+  sources,
+  configPath,
+  storageStatus,
+  isAndroidApp: () => isAndroidApp.value,
+  buildConfigSnapshot,
+  applyConfigSnapshot,
+  applySourceProfileStore,
+  markSourceSaveBaselines,
+  applyStorageStatus,
+  refreshSchedulerStatus,
+  markPersistedFromBackend,
+  onExportTargetSelected: () => {
+    void autoSaveSettings("export_target");
+  },
+  applyNavigation,
+  appendLog,
+  showToast,
+  setStatus,
+});
 const { selectSourceFile, selectExportTarget, importConfigFromFile, exportCurrentDebugLog, exportCurrentDiagnosticPackage, openCurrentLogDirectory, exportConfigToFile } = fileExportApi;
 const webdavApi = useWebDAV({
   settings,
   buildConfigSnapshot,
+  applyConfigSnapshot,
   applyImportedConfigData: fileExportApi.applyImportedConfigData,
+  markPersistedFromBackend,
   applyNavigation,
   appendLog,
   showToast,
@@ -518,9 +559,8 @@ function handleGroupColoFilterModeChange(mode: Parameters<typeof setSourceGroupC
 
 function handleBeforeUnload(event: BeforeUnloadEvent) {
   cancelScheduledSourceAutoSave();
-  void autoSaveSettings("beforeunload");
+  flushBeforeUnload();
   void autoSaveSourcePage("beforeunload");
-  void flushDraftSave();
   if (currentSnapshotSignature() !== lastSavedSnapshotSignature() && currentSnapshotSignature() !== lastDraftSnapshotSignature()) {
     event.preventDefault();
     event.returnValue = "";
@@ -640,7 +680,53 @@ const probeEventApplyDeps: ProbeEventApplyDeps = {
   onSchedulerUpdated: () => {
     void refreshSchedulerStatus();
   },
+  onConfigUpdated: () => {
+    void reloadConfigFromBackendIfClean();
+  },
 };
+
+let configReloadInFlight = false;
+function isConfigReloadBlocked() {
+  return saveState.value === "saving" || saveState.value === "pending";
+}
+async function reloadConfigFromBackendIfClean() {
+  if (configReloadInFlight || !configPersistenceApi.configHydrated() || configPersistenceApi.draftRestoring() || isConfigReloadBlocked() || hasActiveTask.value || sourcePageHasUnsavedChanges()) {
+    return;
+  }
+  if (currentSnapshotSignature() !== lastSavedSnapshotSignature()) {
+    return;
+  }
+  configReloadInFlight = true;
+  try {
+    const beforeSig = currentSnapshotSignature();
+    const result = await loadConfig();
+    if (!result.ok || configPersistenceApi.draftRestoring() || isConfigReloadBlocked() || hasActiveTask.value || sourcePageHasUnsavedChanges()) {
+      return;
+    }
+    if (currentSnapshotSignature() !== beforeSig || currentSnapshotSignature() !== lastSavedSnapshotSignature()) {
+      return;
+    }
+    const data = asRecord(result.data);
+    const snapshot = asRecord(data.config_snapshot || data.configSnapshot);
+    if (Object.keys(snapshot).length === 0) {
+      return;
+    }
+    const normalized = normalizeConfigSnapshot(snapshot);
+    if (snapshotSignature(normalized) !== snapshotSignature(normalizeConfigSnapshot(buildConfigSnapshot()))) {
+      applyConfigSnapshot(normalized);
+    }
+    if (data.source_profiles || data.sourceProfiles) {
+      applySourceProfileStore(data.source_profiles || data.sourceProfiles);
+    }
+    markSourceSaveBaselines();
+    markPersistedFromBackend();
+    void refreshSchedulerStatus();
+  } catch (error) {
+    appendLog("config.reload_from_sse.failed", error instanceof Error ? error.message : String(error));
+  } finally {
+    configReloadInFlight = false;
+  }
+}
 
 function applyProbeEvent(event: ProbeEventEnvelope) {
   applyProbeEventFrom(event, probeEventApplyDeps);

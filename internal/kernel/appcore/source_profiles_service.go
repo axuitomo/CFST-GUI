@@ -90,9 +90,9 @@ func (s *Service) loadSourceProfilesWithConfig(snapshot map[string]any) CommandR
 
 func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandResult {
 	s.configMu.Lock()
-	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
+		s.configMu.Unlock()
 		return result
 	}
 	previousStore := sources.CloneSourceProfileStore(store)
@@ -146,25 +146,32 @@ func (s *Service) SaveSourceProfile(request SourceProfileSaveRequest) CommandRes
 		store.ActiveProfileID = profileID
 	}
 	if err := s.saveSourceProfiles(store); err != nil {
+		s.configMu.Unlock()
 		return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 	}
+	var savedSnapshot map[string]any
 	if setActive {
 		sources.SetSnapshotSourceGroup(snapshot, profileSources, mode)
-		if _, err := s.saveConfigLocked(snapshot); err != nil {
-			if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
-				err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
-			}
+		var err error
+		savedSnapshot, err = s.saveActiveSourceProfileConfigLocked(snapshot, previousStore)
+		if err != nil {
+			s.configMu.Unlock()
 			return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 		}
 	}
-	return NewCommandResult("SOURCE_PROFILE_SAVE_OK", store, i18n.Text("输入组已保存。", "Source group saved."), true, nil, nil)
+	s.configMu.Unlock()
+	var warnings []string
+	if setActive {
+		warnings = s.finishActiveSourceProfileSave(savedSnapshot, map[string]any{}, "输入组已保存，但清理草稿失败：%v", "Source group saved, but failed to discard draft: %v")
+	}
+	return NewCommandResult("SOURCE_PROFILE_SAVE_OK", store, i18n.Text("输入组已保存。", "Source group saved."), true, nil, warnings)
 }
 
 func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest) CommandResult {
 	s.configMu.Lock()
-	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
+		s.configMu.Unlock()
 		return result
 	}
 	previousStore := sources.CloneSourceProfileStore(store)
@@ -227,20 +234,23 @@ func (s *Service) UpdateCurrentSourceProfile(request SourceProfileUpdateRequest)
 	}
 	store.ActiveProfileID = profileID
 	if err := s.saveSourceProfiles(store); err != nil {
+		s.configMu.Unlock()
 		return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 	}
 	sources.SetSnapshotSourceGroup(snapshot, profileSources, mode)
-	if _, err := s.saveConfigLocked(snapshot); err != nil {
-		if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
-			err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
-		}
+	savedSnapshot, err := s.saveActiveSourceProfileConfigLocked(snapshot, previousStore)
+	if err != nil {
+		s.configMu.Unlock()
 		return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 	}
-	return NewCommandResult("SOURCE_PROFILE_UPDATE_OK", map[string]any{
-		"config_snapshot": snapshot,
+	s.configMu.Unlock()
+	data := map[string]any{
+		"config_snapshot": savedSnapshot,
 		"source_profiles": store,
 		"sources":         profileSources,
-	}, i18n.Text("当前输入组已更新并保存。", "Current source group updated and saved."), true, nil, nil)
+	}
+	warnings := s.finishActiveSourceProfileSave(savedSnapshot, data, "当前输入组已更新，但清理草稿失败：%v", "Current source group updated, but failed to discard draft: %v")
+	return NewCommandResult("SOURCE_PROFILE_UPDATE_OK", data, i18n.Text("当前输入组已更新并保存。", "Current source group updated and saved."), true, nil, warnings)
 }
 
 func (s *Service) SaveSourceProfileStore(request SourceProfileStoreSaveRequest) CommandResult {
@@ -266,9 +276,9 @@ func (s *Service) SwitchSourceProfile(request SourceProfileSelectRequest) Comman
 		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, i18n.Text("缺少 profile_id。", "Missing profile_id."), false, nil, nil)
 	}
 	s.configMu.Lock()
-	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
+		s.configMu.Unlock()
 		return result
 	}
 	for _, item := range store.Items {
@@ -278,22 +288,26 @@ func (s *Service) SwitchSourceProfile(request SourceProfileSelectRequest) Comman
 		previousStore := sources.CloneSourceProfileStore(store)
 		store.ActiveProfileID = profileID
 		if err := s.saveSourceProfiles(store); err != nil {
+			s.configMu.Unlock()
 			return NewCommandResult("SOURCE_PROFILE_SAVE_FAILED", nil, err.Error(), false, nil, nil)
 		}
-		profileSources := sources.SourcesWithGroupIPMode(item.Sources, item.IPMode)
+		profileSources := sources.SourcesWithGroupColoFilter(sources.SourcesWithGroupIPMode(item.Sources, item.IPMode), item.ColoFilter, item.ColoFilterMode)
 		sources.SetSnapshotSourceGroup(snapshot, profileSources, item.IPMode)
-		if _, err := s.saveConfigLocked(snapshot); err != nil {
-			if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
-				err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
-			}
+		savedSnapshot, err := s.saveActiveSourceProfileConfigLocked(snapshot, previousStore)
+		if err != nil {
+			s.configMu.Unlock()
 			return NewCommandResult("SOURCE_PROFILE_SWITCH_FAILED", nil, err.Error(), false, nil, nil)
 		}
-		return NewCommandResult("SOURCE_PROFILE_SWITCH_OK", map[string]any{
-			"config_snapshot": snapshot,
+		s.configMu.Unlock()
+		data := map[string]any{
+			"config_snapshot": savedSnapshot,
 			"source_profiles": store,
 			"sources":         profileSources,
-		}, i18n.Text("输入组已切换。", "Source group switched."), true, nil, nil)
+		}
+		warnings := s.finishActiveSourceProfileSave(savedSnapshot, data, "输入组已切换，但清理草稿失败：%v", "Source group switched, but failed to discard draft: %v")
+		return NewCommandResult("SOURCE_PROFILE_SWITCH_OK", data, i18n.Text("输入组已切换。", "Source group switched."), true, nil, warnings)
 	}
+	s.configMu.Unlock()
 	return NewCommandResult("SOURCE_PROFILE_NOT_FOUND", nil, i18n.Text("未找到输入组。", "Source group not found."), false, nil, nil)
 }
 
@@ -303,9 +317,9 @@ func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) Comman
 		return NewCommandResult("SOURCE_PROFILE_INVALID", nil, i18n.Text("缺少 profile_id。", "Missing profile_id."), false, nil, nil)
 	}
 	s.configMu.Lock()
-	defer s.configMu.Unlock()
 	snapshot, store, result := s.loadSourceProfileContext()
 	if !result.OK {
+		s.configMu.Unlock()
 		return result
 	}
 	previousStore := sources.CloneSourceProfileStore(store)
@@ -320,6 +334,7 @@ func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) Comman
 		items = append(items, item)
 	}
 	if !deleted {
+		s.configMu.Unlock()
 		return NewCommandResult("SOURCE_PROFILE_NOT_FOUND", nil, i18n.Text("未找到输入组。", "Source group not found."), false, nil, nil)
 	}
 	store.Items = items
@@ -329,18 +344,44 @@ func (s *Service) DeleteSourceProfile(request SourceProfileSelectRequest) Comman
 		store.ActiveProfileID = store.Items[0].ID
 	}
 	if err := s.saveSourceProfiles(store); err != nil {
+		s.configMu.Unlock()
 		return NewCommandResult("SOURCE_PROFILE_DELETE_FAILED", nil, err.Error(), false, nil, nil)
 	}
+	var savedSnapshot map[string]any
 	if deletedActive {
 		sources.SetSnapshotSourceGroup(snapshot, sources.ActiveSourceProfileSources(store), sources.ActiveSourceProfileIPMode(store))
-		if _, err := s.saveConfigLocked(snapshot); err != nil {
-			if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
-				err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
-			}
+		var err error
+		savedSnapshot, err = s.saveActiveSourceProfileConfigLocked(snapshot, previousStore)
+		if err != nil {
+			s.configMu.Unlock()
 			return NewCommandResult("SOURCE_PROFILE_DELETE_FAILED", nil, err.Error(), false, nil, nil)
 		}
 	}
-	return NewCommandResult("SOURCE_PROFILE_DELETE_OK", store, i18n.Text("输入组已删除。", "Source group deleted."), true, nil, nil)
+	s.configMu.Unlock()
+	var warnings []string
+	if deletedActive {
+		warnings = s.finishActiveSourceProfileSave(savedSnapshot, map[string]any{}, "输入组已删除，但清理草稿失败：%v", "Source group deleted, but failed to discard draft: %v")
+	}
+	return NewCommandResult("SOURCE_PROFILE_DELETE_OK", store, i18n.Text("输入组已删除。", "Source group deleted."), true, nil, warnings)
+}
+
+func (s *Service) saveActiveSourceProfileConfigLocked(snapshot map[string]any, previousStore contracts.SourceProfileStore) (map[string]any, error) {
+	savedSnapshot, err := s.saveConfigLocked(snapshot)
+	if err != nil {
+		if rollbackErr := s.saveSourceProfiles(previousStore); rollbackErr != nil {
+			err = fmt.Errorf("%w; source profile rollback failed: %v", err, rollbackErr)
+		}
+		return nil, err
+	}
+	return savedSnapshot, nil
+}
+
+func (s *Service) finishActiveSourceProfileSave(savedSnapshot, data map[string]any, draftErrZH, draftErrEN string) []string {
+	var warnings []string
+	if err := s.DiscardDraft(); err != nil {
+		warnings = append(warnings, i18n.Textf(draftErrZH, draftErrEN, err))
+	}
+	return s.finishConfigSaved(savedSnapshot, data, warnings)
 }
 
 func (s *Service) loadSourceProfileContext() (map[string]any, contracts.SourceProfileStore, CommandResult) {

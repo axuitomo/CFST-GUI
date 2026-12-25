@@ -19,7 +19,6 @@ import {
   parseClockMinutes,
   positiveCount,
   schedulerDailyTimesFromText,
-  schedulerTriggerModeFromSnapshot,
 } from "./valueCoerce";
 
 describe("基础 coercion", () => {
@@ -167,16 +166,6 @@ describe("域归一化", () => {
     expect(normalizeResultCloudflareRecordType("all")).toBe("ALL");
     expect(normalizeResultCloudflareRecordType("")).toBe("ALL");
     expect(normalizeResultCloudflareRecordType(null)).toBe("ALL");
-  });
-
-  it("schedulerTriggerModeFromSnapshot daily 优先且空规则时收敛为 disabled", () => {
-    expect(schedulerTriggerModeFromSnapshot({ daily_times: ["08:00"], interval_minutes: 0 } as never, "interval")).toBe("daily");
-    expect(schedulerTriggerModeFromSnapshot({ daily_times: [], interval_minutes: 5 } as never, "daily")).toBe("interval");
-    expect(schedulerTriggerModeFromSnapshot({ daily_times: [], interval_minutes: 0 } as never, "daily")).toBe("daily");
-    expect(schedulerTriggerModeFromSnapshot({ daily_times: [], interval_minutes: 0 } as never, "interval")).toBe("disabled");
-    expect(schedulerTriggerModeFromSnapshot({ daily_times: [], interval_minutes: 0 } as never, "interval", false)).toBe("disabled");
-    expect(schedulerTriggerModeFromSnapshot({ daily_times: [], interval_minutes: 0 } as never, "disabled", true)).toBe("disabled");
-    expect(schedulerTriggerModeFromSnapshot({ daily_times: ["08:00"], interval_minutes: 5 } as never, "interval")).toBe("daily");
   });
 
   it("normalizeSchedulerDailyTime 补零与越界拒绝", () => {

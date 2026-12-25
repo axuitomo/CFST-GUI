@@ -32,6 +32,8 @@ export interface ResultExportDeps {
   showToast: (message: string, tone?: ToastTone) => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
   pushActivity: (title: string, detail: string) => void;
+  isConfigClean?: () => boolean;
+  syncSavedSnapshotSignature?: () => void;
 }
 
 export type ExportHistoryEntry = HistoryEntry;

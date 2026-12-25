@@ -505,8 +505,22 @@ export function useSources(deps: SourcesDeps) {
     lastSavedSourceProfileSignature = currentSourceProfileSignature();
   }
 
+  function stripSourceStatusFieldsFromSignature(signature: string) {
+    try {
+      const parsed = JSON.parse(signature) as { sources?: Array<Record<string, unknown>> };
+      if (!Array.isArray(parsed.sources)) return signature;
+      return JSON.stringify({
+        ...parsed,
+        sources: parsed.sources.map(({ last_fetched_at: _lastFetchedAt, last_fetched_count: _lastFetchedCount, status_text: _statusText, ...rest }) => rest),
+      });
+    } catch {
+      return signature;
+    }
+  }
+
   function sourcePageHasUnsavedChanges() {
-    return currentSourceSignature() !== lastSavedSourceSignature || currentSourceProfileSignature() !== lastSavedSourceProfileSignature || currentSourceSignature() !== activeSourceProfileSourceSignature();
+    const currentContentSignature = stripSourceStatusFieldsFromSignature(currentSourceSignature());
+    return currentContentSignature !== stripSourceStatusFieldsFromSignature(lastSavedSourceSignature) || currentSourceProfileSignature() !== lastSavedSourceProfileSignature || currentContentSignature !== stripSourceStatusFieldsFromSignature(activeSourceProfileSourceSignature());
   }
 
   watch(

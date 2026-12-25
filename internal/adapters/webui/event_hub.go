@@ -41,6 +41,9 @@ func (h *webUIEventHub) publish(event appcore.ProbeEvent) {
 }
 
 func (h *webUIEventHub) appendHistoryLocked(event appcore.ProbeEvent) {
+	if event.Event == "config.updated" {
+		return
+	}
 	if h.history == nil {
 		h.history = make(map[string][]appcore.ProbeEvent)
 	}

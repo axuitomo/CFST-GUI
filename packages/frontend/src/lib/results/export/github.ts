@@ -20,6 +20,8 @@ export interface GithubExportOptions {
   resultGitHubTopN: Ref<number>;
   githubTesting: Ref<boolean>;
   githubExporting: Ref<boolean>;
+  isConfigClean?: () => boolean;
+  syncSavedSnapshotSignature?: () => void;
 }
 
 export async function testGitHubExportSettings(options: GithubExportOptions) {
@@ -82,7 +84,11 @@ export async function exportCurrentResultsToGitHub(options: GithubExportOptions,
       return;
     }
 
+    const wasClean = Boolean(options.isConfigClean?.());
     settings.githubLastExportAt = asString(data.exported_at || data.exportedAt).trim() || new Date().toISOString();
+    if (wasClean) {
+      options.syncSavedSnapshotSignature?.();
+    }
     const halfSuccess = asBoolean(data.half_success || data.halfSuccess, false);
     const targetPath = asString(data.path).trim();
     const htmlURL = asString(data.html_url || data.htmlURL).trim();

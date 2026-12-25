@@ -119,6 +119,17 @@ describe("persistConfigNow", () => {
     expect(deps.applySourceProfileStore).toHaveBeenCalledWith(profiles, { keepGroupColoFilter: true });
   });
 
+  it("does not re-hydrate when request and response match after normalization", async () => {
+    const { deps, settings } = makeDeps({
+      buildConfigSnapshot: () => ({ dns_providers: [{ id: "cf-1", provider: "cloudflare", allow_cname: true }], cloudflare: { comment: "" }, export: { csv_encoding: "utf-8", format: "csv" } }) as never,
+    });
+    settings.webhookHeadersJSON = '{"X-Test":';
+    bridge.saveConfig.mockResolvedValue({ ok: true, data: { config_snapshot: { dns_providers: [{ id: "cf-1", provider: "cloudflare", allow_cname: true }], cloudflare: { api_token: "", comment: "" }, export: { csv_encoding: "utf-8", format: "csv", file_name: "" } } }, message: "" });
+    const api = useConfigPersistence(deps);
+    expect(await api.persistConfig({})).toBe(true);
+    expect(settings.webhookHeadersJSON).toBe('{"X-Test":');
+  });
+
   it("failure surfaces status and keeps saveState error", async () => {
     bridge.saveConfig.mockResolvedValue({ ok: false, message: "磁盘已满" });
     const { deps, statuses, toasts } = makeDeps();
@@ -218,6 +229,48 @@ describe("draft lifecycle", () => {
     await api.maybeRestoreDraft({ exists: true, is_newer_than_saved: false });
     await api.maybeRestoreDraft({ exists: true, is_newer_than_saved: true, config_snapshot: {} });
     expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it("markPersistedFromBackend clears pending draft state and aligns saved signature", () => {
+    const { deps } = makeDeps();
+    const api = useConfigPersistence(deps);
+    api.markConfigHydrated();
+    api.scheduleDraftSave();
+    api.markPersistedFromBackend();
+    vi.advanceTimersByTime(600);
+    expect(bridge.saveDraft).not.toHaveBeenCalled();
+    expect(api.lastSavedSnapshotSignature()).toBe(api.currentSnapshotSignature());
+    expect(api.lastDraftSnapshotSignature()).toBe("");
+  });
+
+  it("syncSavedSourceSnapshotSignature updates only source fields and keeps unsaved settings dirty", () => {
+    let snapshot = { probe: { tcp_port: 443 }, source_ip_mode: "traverse", sources: [{ id: "a", url: "https://a.example" }] };
+    const { deps } = makeDeps({
+      buildConfigSnapshot: () => snapshot as never,
+    });
+    const api = useConfigPersistence(deps);
+    api.markConfigHydrated();
+    api.setLastSavedSnapshotSignature(api.currentSnapshotSignature());
+
+    snapshot = { probe: { tcp_port: 8443 }, source_ip_mode: "mcis", sources: [{ id: "b", url: "https://b.example" }] };
+    api.syncSavedSourceSnapshotSignature();
+    expect(api.lastSavedSnapshotSignature()).not.toBe(api.currentSnapshotSignature());
+    expect(JSON.parse(api.lastSavedSnapshotSignature())).toEqual({
+      probe: { tcp_port: 443 },
+      source_ip_mode: "mcis",
+      sources: [{ id: "b", url: "https://b.example" }],
+    });
+    expect(api.lastDraftSnapshotSignature()).toBe("");
+    vi.advanceTimersByTime(600);
+    expect(bridge.saveDraft).toHaveBeenCalledTimes(1);
+
+    api.setLastSavedSnapshotSignature(api.currentSnapshotSignature());
+    snapshot = { probe: { tcp_port: 8443 }, source_ip_mode: "traverse", sources: [{ id: "c", url: "https://c.example" }] };
+    bridge.saveDraft.mockClear();
+    api.syncSavedSourceSnapshotSignature();
+    expect(api.lastSavedSnapshotSignature()).toBe(api.currentSnapshotSignature());
+    vi.advanceTimersByTime(600);
+    expect(bridge.saveDraft).not.toHaveBeenCalled();
   });
 });
 
