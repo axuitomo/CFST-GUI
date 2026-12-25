@@ -60,14 +60,14 @@ jobs:
         if: matrix.language == 'java-kotlin'
         uses: pnpm/action-setup@v6
         with:
-          version: "12.16.1"
+          version: "12.30.1"
           run_install: false
 
       - name: Set up Node.js for Android build
         if: matrix.language == 'java-kotlin'
         uses: actions/setup-node@v7
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
@@ -108,7 +108,7 @@ jobs:
         shell: bash
         run: |
           pnpm install --frozen-lockfile
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
           gomobile init
       # Initializes the CodeQL tools for scanning.

@@ -35,11 +35,11 @@
     "typecheck": "cd packages/frontend && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "@types/node": "^26.6.11",
-    "lefthook": "^2.3.2",
-    "oxlint": "^1.97.0",
-    "rumdl": "^0.3.11",
-    "typescript": "~7.0.2"
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
+    "lefthook": "^2.3.3",
+    "oxlint": "^1.99.0",
+    "rumdl": "^0.4.4",
+    "typescript": "~7.1.2"
   }
 }

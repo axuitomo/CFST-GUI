@@ -48,7 +48,6 @@ function readTechStackInfo() {
     go: matchVersion(goMod, /^go\s+([0-9.]+)/m),
     kotlin: matchVersion(androidGradle, /org\.jetbrains\.kotlin:kotlin-gradle-plugin:([^\s'"]+)/),
     mobileShellLabel: "Capacitor",
-    motionV: readPackageVersion("motion-v", deps["motion-v"] || ""),
     phosphorIcons: readPackageVersion("@phosphor-icons/vue", deps["@phosphor-icons/vue"] || ""),
     quicGo: matchVersion(goMod, /github\.com\/quic-go\/quic-go\s+(\S+)/),
     sqlite: matchVersion(goMod, /modernc\.org\/sqlite\s+(\S+)/),

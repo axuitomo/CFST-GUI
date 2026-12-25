@@ -39,7 +39,7 @@ The beginner guides (Beginner Guide, Quick Start, Product Overview) are availabl
 For desktop development, install Wails and the frontend dependencies first:
 
 ```bash
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 pnpm install
 wails3 dev
 ```

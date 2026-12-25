@@ -20,7 +20,7 @@ CLI 模式与 CFST 兼容参数已移除：传入 `--cli` 或其他 flag 会以�
 首次开发建议先安装 Wails CLI，并安装前端依赖：
 
 ```bash
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 pnpm --dir packages/frontend install
 wails3 generate bindings -d packages/frontend/bindings ./apps/desktop
 pnpm --dir packages/frontend dev
@@ -30,7 +30,7 @@ pnpm --dir packages/frontend dev
 
 ## 前端与验证
 
-前端命令可在仓库根目录通过 pnpm 脚本执行。当前前端工具链基线为 Node.js 26.12.1、pnpm 12.16.1、Vite 8.4、Tailwind CSS 4.3、TypeScript 6 API 和 `vue-tsc` 3；独立 `pnpm tsc:ts7` 使用 TypeScript 7.0.2 的 `tsc`。Tailwind 由 `@tailwindcss/vite` 接入，生产构建会刷新 `packages/frontend/dist` 中的 hashed assets。
+前端命令可在仓库根目录通过 pnpm 脚本执行。当前前端工具链基线为 Node.js 26.15.1、pnpm 12.30.1、Vite 8.4、Tailwind CSS 4.3、TypeScript 6 API 和 `vue-tsc` 3；独立 `pnpm tsc:ts7` 使用 TypeScript 7.1.2 的 `tsc`。Tailwind 由 `@tailwindcss/vite` 接入，生产构建会刷新 `packages/frontend/dist` 中的 hashed assets。
 
 在仓库根目录运行 pnpm 脚本（`gate` / `check:gate` / `check:fast` / `check:tests` 由 `scripts/run-script.mjs` 跨平台分发：Windows 调用 PowerShell `.ps1`，macOS/Linux 调用同名 `.sh`）：
 
@@ -57,7 +57,7 @@ pnpm hooks:install
 
 `scripts/dev/audit.sh` / `audit.ps1` 的 `pnpm audit` 默认指向 `https://registry.npmjs.org` 的审计端点，因为 npmmirror 等镜像不实现该接口，会让门禁直接报错而不是执行审计；需要换端点时设置 `CFST_NPM_AUDIT_REGISTRY`，需要调整阻断级别时设置 `CFST_PNPM_AUDIT_LEVEL`（默认 `moderate`），跳过整段依赖审计时设置 `CFST_SKIP_AUDIT=1`。
 
-Android Kotlin 静态检查使用 detekt `2.0.0-alpha.7`（plugin id `dev.detekt`）。2.x 只在带类型解析的 variant 任务里运行需要绑定上下文的规则，因此 Kotlin 门禁固定跑 `detektDebug`（`src/main`）和 `detektDebugUnitTest`（`src/test`），两者各自维护 baseline：`apps/android/app/detekt-baseline-debug.xml` 与 `apps/android/app/detekt-baseline-debugUnitTest.xml`；规则覆盖 `apps/android/config/detekt/detekt.yml` 与 detekt 内置默认配置叠加，用于把 `MagicNumber` 恢复为“只豁免常量声明”的严格行为。
+Android Kotlin 静态检查使用 detekt `2.0.0-alpha.8`（plugin id `dev.detekt`）。2.x 只在带类型解析的 variant 任务里运行需要绑定上下文的规则，因此 Kotlin 门禁固定跑 `detektDebug`（`src/main`）和 `detektDebugUnitTest`（`src/test`），两者各自维护 baseline：`apps/android/app/detekt-baseline-debug.xml` 与 `apps/android/app/detekt-baseline-debugUnitTest.xml`；规则覆盖 `apps/android/config/detekt/detekt.yml` 与 detekt 内置默认配置叠加，用于把 `MagicNumber` 恢复为“只豁免常量声明”的严格行为。
 
 Go 侧测试在仓库根目录执行：
 

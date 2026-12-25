@@ -16,9 +16,9 @@ buildscript {
         classpath 'com.google.gms:google-services:4.4.4'
         // CodeQL 2.27.x 稳定版仅支持 Kotlin < 2.4.30；工作流暂用 2.28 夜间版扫描 2.5.0，稳定版支持后切回。
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0'
-        classpath 'org.jlleitschuh.gradle.ktlint:org.jlleitschuh.gradle.ktlint.gradle.plugin:15.0.0'
-        classpath 'com.ncorti.ktfmt.gradle:com.ncorti.ktfmt.gradle.gradle.plugin:0.28.0'
-        classpath 'dev.detekt:dev.detekt.gradle.plugin:2.0.0-alpha.7'
+        classpath 'org.jlleitschuh.gradle.ktlint:org.jlleitschuh.gradle.ktlint.gradle.plugin:15.0.1'
+        classpath 'com.ncorti.ktfmt.gradle:com.ncorti.ktfmt.gradle.gradle.plugin:0.29.0'
+        classpath 'dev.detekt:dev.detekt.gradle.plugin:2.0.0-alpha.8'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files

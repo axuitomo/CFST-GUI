@@ -26,13 +26,13 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.16.1
+          version: 12.30.1
           run_install: false
 
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 

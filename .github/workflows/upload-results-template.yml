@@ -21,7 +21,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
 
       - name: Validate CSV files and generate latest.json
         shell: bash

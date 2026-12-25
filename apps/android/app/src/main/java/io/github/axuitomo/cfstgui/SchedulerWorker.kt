@@ -142,8 +142,7 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
                 requireOk && (!command.optBoolean("ok", false) || status == null) ->
                     SchedulePlan.Keep
                 status == null -> SchedulePlan.Keep
-                !status.optBoolean("enabled", false) || nextRunAt.isEmpty() ->
-                    SchedulePlan.Cancel
+                !status.optBoolean("enabled", false) || nextRunAt.isEmpty() -> SchedulePlan.Cancel
                 else ->
                     SchedulePlan.Delay(
                         maxOf(

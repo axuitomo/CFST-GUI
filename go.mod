@@ -7,8 +7,8 @@ require (
 	github.com/fatih/color v1.19.0
 	github.com/getlantern/systray v1.2.2
 	github.com/go-ole/go-ole v1.3.0
-	github.com/quic-go/quic-go v0.66.0
-	github.com/wailsapp/wails/v3 v3.2.0-nightly.20261205
+	github.com/quic-go/quic-go v0.67.0
+	github.com/wailsapp/wails/v3 v3.2.0
 	golang.org/x/mobile v0.0.0-20261202152028-1141fba19917
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0

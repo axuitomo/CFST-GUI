@@ -40,10 +40,10 @@ CFST1:ztZFPS8MwGIe_Sum5S7qtdOhxE2HiYCf_bJSRtmmb2aa1Sbq2pwmCevOwg3gTPPgFPCn4ZTbmv
 
 ## Current State
 
-- Desktop: Wails v3.2.0-nightly.20261205 + Go 1.27.5, native desktop GUI by default
+- Desktop: Wails v3.2.0 + Go 1.27.5, native desktop GUI by default
 - Frontend: Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript (`vue-tsc` plus standalone `tsc`) + Phosphor Icons
-- Android: Capacitor 9.1.1 WebView + Kotlin Plugin (foreground service, WorkManager, SAF, permissions, update install) + gomobile AAR; release baseline JDK 25, AGP 9.5.3, Gradle 9.9.3, SDK/target 37, Build Tools 37.0.0, NDK 30.0.16248370
-- iOS: Capacitor 9.2.0 WKWebView + Swift Plugin (`apps/ios`, `CfstPlugin.swift`) + `Mobileapi.xcframework` (`gomobile bind -target=ios`), packaged by CI as ad-hoc signed `cfst-gui-ios-arm64.ipa` plus the official AltStore / SideStore source `cfst-gui-ios-source.json`
+- Android: Capacitor 9.2.1 WebView + Kotlin Plugin (foreground service, WorkManager, SAF, permissions, update install) + gomobile AAR; release baseline JDK 25, AGP 9.5.3, Gradle 9.9.4, SDK/target 37, Build Tools 37.0.0, NDK 30.0.16248370
+- iOS: Capacitor 9.2.1 WKWebView + Swift Plugin (`apps/ios`, `CfstPlugin.swift`) + `Mobileapi.xcframework` (`gomobile bind -target=ios`), packaged by CI as ad-hoc signed `cfst-gui-ios-arm64.ipa` plus the official AltStore / SideStore source `cfst-gui-ios-source.json`
 - GitHub Releases publish Windows, macOS (`darwin-amd64` / `darwin-arm64`), Android, and ad-hoc signed iOS (`.ipa` plus `cfst-gui-ios-source.json`) assets alongside `cfst-gui-update-manifest.json`, written under `build/artifacts/release/`; Linux / Docker images publish to GHCR
 
 ## Minimum System Requirements

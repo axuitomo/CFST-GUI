@@ -44,19 +44,19 @@ jobs:
       - name: Install Wails
         shell: pwsh
         run: |
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
           wails3 generate bindings -d packages/frontend/bindings ./apps/desktop
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.16.1
+          version: 12.30.1
           run_install: false
 
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
@@ -138,13 +138,13 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.16.1
+          version: 12.30.1
           run_install: false
 
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
@@ -183,7 +183,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkitgtk-6.0-dev libgtk-4-dev libpango1.0-dev libharfbuzz-dev libgdk-pixbuf-2.0-dev libcairo2-dev libvulkan-dev libgraphene-1.0-dev libsoup-3.0-dev libglib2.0-dev libjavascriptcoregtk-6.0-dev
 
       - name: Install Wails
-        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 
       - name: Install dependencies and gomobile
         run: |
@@ -217,7 +217,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkitgtk-6.0-dev libgtk-4-dev libpango1.0-dev libharfbuzz-dev libgdk-pixbuf-2.0-dev libcairo2-dev libvulkan-dev libgraphene-1.0-dev libsoup-3.0-dev libglib2.0-dev libjavascriptcoregtk-6.0-dev
 
       - name: Install Wails
-        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0-nightly.20261205
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 
       - name: Generate Wails frontend bindings
         run: wails3 generate bindings -d packages/frontend/bindings ./apps/desktop
@@ -225,13 +225,13 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.16.1
+          version: 12.30.1
           run_install: false
 
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 

@@ -3,11 +3,11 @@
 
 [tools]
 go = "1.27.5"
-node = "26.12.1"
-pnpm = "12.16.1"
+node = "26.15.1"
+pnpm = "12.30.1"
 java = "temurin-25"
-"github:golangci/golangci-lint" = "2.15.0"
+"github:golangci/golangci-lint" = "2.16.0"
 "github:rhysd/actionlint" = "latest"
 "github:zizmorcore/zizmor" = "1.33.1"
-"npm:lefthook" = "2.3.2"
-"npm:rumdl" = "0.3.11"
+"npm:lefthook" = "2.3.3"
+"npm:rumdl" = "0.4.4"

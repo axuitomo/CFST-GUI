@@ -16,7 +16,6 @@ interface AppTechStackInfo {
   go: string;
   kotlin: string;
   mobileShellLabel: string;
-  motionV: string;
   phosphorIcons: string;
   quicGo: string;
   sqlite: string;

@@ -8,16 +8,15 @@ Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/bu
 
 | Package | Version | License | Scope | Author metadata |
 | --- | --- | --- | --- | --- |
-| @capacitor/android | 9.1.1 | MIT | Android runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
+| @capacitor/android | 9.2.1 | MIT | Android runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
 | tailwindcss | 4.3.5 | MIT | Bundled CSS | Not specified |
 | @babel/helper-string-parser | 7.29.14 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
 | @babel/helper-validator-identifier | 7.29.7 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
 | @babel/parser | 7.29.14 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
 | @babel/types | 7.29.14 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
-| @capacitor/core | 9.1.0 | MIT | Frontend runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
+| @capacitor/core | 9.2.1 | MIT | Frontend runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | Frontend runtime | Justin Ridgewell <justin@ridgewell.name> |
 | @phosphor-icons/vue | 2.2.1 | MIT | Frontend runtime | Not specified |
-| @types/web-bluetooth | 0.0.21 | MIT | Frontend runtime | Not specified |
 | @vue/compiler-core | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 | @vue/compiler-dom | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 | @vue/compiler-sfc | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
@@ -29,26 +28,18 @@ Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/bu
 | @vue/runtime-vapor | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 | @vue/server-renderer | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 | @vue/shared | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
-| @vueuse/core | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
-| @vueuse/metadata | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
-| @vueuse/shared | 15.0.0 | MIT | Frontend runtime | Anthony Fu <<https://github.com/antfu>> |
-| @wailsio/runtime | 3.2.0-nightly.20261205 | MIT | Frontend runtime | The Wails Team |
+| @wailsio/runtime | 3.2.0 | MIT | Frontend runtime | The Wails Team |
 | csstype | 3.2.4 | MIT | Frontend runtime | Fredrik Nicol <fredrik.nicol@gmail.com> |
 | entities | 7.0.1 | BSD-2-Clause | Frontend runtime | Felix Boehm <me@feedic.com> |
 | estree-walker | 2.0.2 | MIT | Frontend runtime | Rich Harris |
-| framer-motion | 14.14.0 | MIT | Frontend runtime | Matt Perry |
-| hey-listen | 1.0.8 | MIT | Frontend runtime | Matt Perry |
 | magic-string | 0.30.21 | MIT | Frontend runtime | Rich Harris |
-| motion-dom | 14.14.0 | MIT | Frontend runtime | Matt Perry |
-| motion-utils | 14.7.0 | MIT | Frontend runtime | Matt Perry |
-| motion-v | 2.13.0 | MIT | Frontend runtime | Not specified |
 | nanoid | 3.3.20 | MIT | Frontend runtime | Andrey Sitnik <andrey@sitnik.ru> |
 | picocolors | 1.1.1 | ISC | Frontend runtime | Alexey Raspopov |
 | postcss | 8.5.34 | MIT | Frontend runtime | Andrey Sitnik <andrey@sitnik.es> |
 | source-map-js | 1.3.0 | BSD-3-Clause | Frontend runtime | Valentin 7rulnik Semirulnik <v7rulnik@gmail.com> |
 | tslib | 2.8.1 | 0BSD | Frontend runtime | Microsoft Corp. |
 | vue | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
-| @capacitor/ios | 9.2.0 | MIT | iOS runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
+| @capacitor/ios | 9.2.1 | MIT | iOS runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
 
 ## Android Release Runtime (Maven)
 
@@ -56,8 +47,8 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 
 | Module | Version | License | POM project URL |
 | --- | --- | --- | --- |
-| androidx.activity:activity | 1.13.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/activity#1.13.0> |
-| androidx.activity:activity-ktx | 1.13.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/activity#1.13.0> |
+| androidx.activity:activity | 1.13.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/activity#1.13.1> |
+| androidx.activity:activity-ktx | 1.13.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/activity#1.13.1> |
 | androidx.annotation:annotation | 1.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/annotation#1.10.0> |
 | androidx.annotation:annotation-experimental | 1.4.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/annotation#1.4.1> |
 | androidx.annotation:annotation-jvm | 1.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/annotation#1.10.0> |
@@ -71,9 +62,9 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 | androidx.compose.runtime:runtime-annotation-android | 1.9.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.9.0> |
 | androidx.concurrent:concurrent-futures | 1.1.0 | Apache-2.0 | <https://developer.android.com/topic/libraries/architecture/index.html> |
 | androidx.concurrent:concurrent-futures-ktx | 1.1.0 | Apache-2.0 | <https://developer.android.com/topic/libraries/architecture/index.html> |
-| androidx.coordinatorlayout:coordinatorlayout | 1.3.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/coordinatorlayout#1.3.0> |
-| androidx.core:core | 1.19.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.19.1> |
-| androidx.core:core-ktx | 1.19.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.19.1> |
+| androidx.coordinatorlayout:coordinatorlayout | 1.4.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/coordinatorlayout#1.4.0> |
+| androidx.core:core | 1.20.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.20.0> |
+| androidx.core:core-ktx | 1.20.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.20.0> |
 | androidx.core:core-splashscreen | 1.2.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.2.0> |
 | androidx.core:core-viewtree | 1.0.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/core#1.0.0> |
 | androidx.cursoradapter:cursoradapter | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
@@ -82,7 +73,7 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 | androidx.drawerlayout:drawerlayout | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
 | androidx.emoji2:emoji2 | 1.3.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/emoji2#1.3.0> |
 | androidx.emoji2:emoji2-views-helper | 1.3.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/emoji2#1.3.0> |
-| androidx.fragment:fragment | 1.9.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/fragment#1.9.1> |
+| androidx.fragment:fragment | 1.9.2 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/fragment#1.9.2> |
 | androidx.interpolator:interpolator | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
 | androidx.lifecycle:lifecycle-common | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
 | androidx.lifecycle:lifecycle-common-jvm | 2.10.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/lifecycle#2.10.0> |
@@ -125,6 +116,10 @@ Coordinates and declared licenses below come from resolved `releaseRuntimeClassp
 | androidx.versionedparcelable:versionedparcelable | 1.1.1 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
 | androidx.viewpager:viewpager | 1.0.0 | Apache-2.0 | <http://developer.android.com/tools/extras/support-library.html> |
 | androidx.webkit:webkit | 1.18.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/webkit#1.18.0> |
+| androidx.window:window | 1.5.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/window#1.5.1> |
+| androidx.window:window-core | 1.5.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/window#1.5.1> |
+| androidx.window:window-core-android | 1.5.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/window#1.5.1> |
+| androidx.window:window-java | 1.5.1 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/window#1.5.1> |
 | androidx.work:work-runtime | 2.12.0 | Apache-2.0 | <https://developer.android.com/jetpack/androidx/releases/work#2.12.0> |
 | com.google.guava:listenablefuture | 1.0 | Apache-2.0 | Not specified |
 | org.jetbrains.kotlin:kotlin-stdlib | 2.5.0 | Apache-2.0 | <https://kotlinlang.org/> |
@@ -153,6 +148,7 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | github.com/cespare/xxhash/v2 | v2.3.0 | Windows desktop/installer | github.com/cespare/xxhash/v2/LICENSE.txt |
 | github.com/cheggaaa/pb/v3 | v3.3.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/cheggaaa/pb/v3/LICENSE |
 | github.com/clipperhouse/uax29/v2 | v2.7.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/clipperhouse/uax29/v2/LICENSE, github.com/clipperhouse/uax29/v2/graphemes/LICENSE |
+| github.com/ebitengine/purego | v0.11.3 | macOS desktop, macOS desktop arm64 | github.com/ebitengine/purego/LICENSE |
 | github.com/fatih/color | v1.19.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/fatih/color/LICENSE.md |
 | github.com/getlantern/context | v0.0.0-20220418194847-3d5e7a086201 | Windows desktop/installer | github.com/getlantern/context/LICENSE |
 | github.com/getlantern/errors | v1.0.4 | Windows desktop/installer | github.com/getlantern/errors/LICENSE |
@@ -170,8 +166,8 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | github.com/mattn/go-runewidth | v0.0.31 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/mattn/go-runewidth/LICENSE |
 | github.com/oxtoacart/bpool | v0.0.0-20190530202638-03653db5a59c | Windows desktop/installer | github.com/oxtoacart/bpool/LICENSE |
 | github.com/quic-go/qpack | v0.6.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/quic-go/qpack/LICENSE.md |
-| github.com/quic-go/quic-go | v0.66.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
-| github.com/wailsapp/wails/v3 | v3.2.0-nightly.20261205 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/wailsapp/wails/v3/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE, github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE, github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE |
+| github.com/quic-go/quic-go | v0.67.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
+| github.com/wailsapp/wails/v3 | v3.2.0 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/wailsapp/wails/v3/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/gpu/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/gpu/NOTICE.md, github.com/wailsapp/wails/v3/internal/fluidui/gpu/testdata/LICENSE.md, github.com/wailsapp/wails/v3/internal/fluidui/gpu/text/testdata/LICENSE.md, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/NOTICE, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jpx/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jpx/NOTICE, github.com/wailsapp/wails/v3/internal/fluidui/reference/upstream/LICENSE.md, github.com/wailsapp/wails/v3/internal/fluidui/third_party/videojs/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/typesetting/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/typesetting/harfbuzz/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE, github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE, github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE, github.com/wailsapp/wails/v3/pkg/fluidui/lucide/LICENSE |
 | go.opentelemetry.io/auto/sdk | v1.2.2 | Windows desktop/installer | go.opentelemetry.io/auto/sdk/LICENSE |
 | go.opentelemetry.io/otel | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/LICENSE |
 | go.opentelemetry.io/otel/log | v1.48.0 | Windows desktop/installer | go.opentelemetry.io/otel/log/LICENSE |
@@ -183,7 +179,7 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | golang.org/x/mobile | v0.0.0-20261202152028-1141fba19917 | Android gomobile binding runtime, iOS gomobile binding runtime | golang.org/x/mobile/LICENSE |
 | golang.org/x/net | v0.65.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | golang.org/x/net/LICENSE |
 | golang.org/x/sys | v0.51.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | golang.org/x/sys/LICENSE, golang.org/x/sys/unix/LICENSE |
-| golang.org/x/term | v0.49.0 | macOS desktop, macOS desktop arm64 | golang.org/x/term/LICENSE |
+| golang.org/x/term | v0.49.0 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | golang.org/x/term/LICENSE |
 | golang.org/x/text | v0.45.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | golang.org/x/text/LICENSE |
 
 ## Upstream Source Acknowledgment
@@ -251,7 +247,7 @@ THE SOFTWARE.
 
 ### MIT
 
-Source files: `@capacitor/android@9.1.1 (LICENSE)`, `@capacitor/core@9.1.0 (LICENSE)`, `@capacitor/ios@9.2.0 (LICENSE)`
+Source files: `@capacitor/android@9.2.1 (LICENSE)`, `@capacitor/core@9.2.1 (LICENSE)`, `@capacitor/ios@9.2.1 (LICENSE)`
 
 ````text
 MIT License
@@ -333,34 +329,6 @@ SOFTWARE.
 
 ### MIT
 
-Source files: `@types/web-bluetooth@0.0.21 (LICENSE)`
-
-````text
-    MIT License
-
-    Copyright (c) Microsoft Corporation.
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE
-````
-
-### MIT
-
 Source files: `@vue/compiler-core@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-dom@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-sfc@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-ssr@3.6.0-rc.17 (LICENSE)`, `@vue/compiler-vapor@3.6.0-rc.17 (LICENSE)`, `@vue/reactivity@3.6.0-rc.17 (LICENSE)`, `@vue/runtime-core@3.6.0-rc.17 (LICENSE)`, `@vue/runtime-dom@3.6.0-rc.17 (LICENSE)`, `@vue/runtime-vapor@3.6.0-rc.17 (LICENSE)`, `@vue/server-renderer@3.6.0-rc.17 (LICENSE)`, `@vue/shared@3.6.0-rc.17 (LICENSE)`, `vue@3.6.0-rc.17 (LICENSE)`
 
 ````text
@@ -387,37 +355,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ````
 
-### MIT
-
-Source files: `@vueuse/core@15.0.0 (LICENSE)`, `@vueuse/metadata@15.0.0 (LICENSE)`, `@vueuse/shared@15.0.0 (LICENSE)`
-
-````text
-MIT License
-
-Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-````
-
 ### Go module license, Go module supplemental license/notice, MIT
 
-Source files: `@wailsio/runtime@3.2.0-nightly.20261205 (Wails LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE; Windows desktop/installer)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop arm64)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop)`
+Source files: `@wailsio/runtime@3.2.0 (Wails LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/LICENSE; Windows desktop/installer)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop arm64)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/LICENSE; macOS desktop)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/LICENSE)`
 
 ````text
 MIT License
@@ -445,7 +385,7 @@ SOFTWARE.
 
 ### Android archive license/notice, Apache-2.0
 
-Source files: `Android Release runtime (Apache-2.0)`, `androidx.activity:activity-ktx:1.13.0/activity-ktx-1.13.0.aar!/META-INF/androidx/activity/activity-ktx/LICENSE.txt`, `androidx.activity:activity:1.13.0/activity-1.13.0.aar!/META-INF/androidx/activity/activity/LICENSE.txt`, `androidx.annotation:annotation-jvm:1.10.0/annotation-jvm-1.10.0.jar!/META-INF/androidx/annotation/annotation/LICENSE.txt`, `androidx.appcompat:appcompat-resources:1.8.0/appcompat-resources-1.8.0.aar!/META-INF/androidx/appcompat/appcompat-resources/LICENSE.txt`, `androidx.appcompat:appcompat:1.8.0/appcompat-1.8.0.aar!/META-INF/androidx/appcompat/appcompat/LICENSE.txt`, `androidx.collection:collection-jvm:1.6.0/collection-jvm-1.6.0.jar!/META-INF/androidx/collection/collection/LICENSE.txt`, `androidx.compose.runtime:runtime-annotation-android:1.9.0/runtime-annotation.aar!/META-INF/androidx/compose/runtime/runtime-annotation/LICENSE.txt`, `androidx.coordinatorlayout:coordinatorlayout:1.3.0/coordinatorlayout-1.3.0.aar!/META-INF/androidx/coordinatorlayout/coordinatorlayout/LICENSE.txt`, `androidx.core:core-ktx:1.19.1/core-ktx-1.19.1.aar!/META-INF/androidx/core/core-ktx/LICENSE.txt`, `androidx.core:core-splashscreen:1.2.0/core-splashscreen-1.2.0.aar!/META-INF/androidx/core/core-splashscreen/LICENSE.txt`, `androidx.core:core-viewtree:1.0.0/core-viewtree-1.0.0.aar!/META-INF/androidx/core/core-viewtree/LICENSE.txt`, `androidx.core:core:1.19.1/core-1.19.1.aar!/META-INF/androidx/core/core/LICENSE.txt`, `androidx.documentfile:documentfile:1.1.0/documentfile-1.1.0.aar!/META-INF/androidx/documentfile/documentfile/LICENSE.txt`, `androidx.fragment:fragment:1.9.1/fragment-1.9.1.aar!/META-INF/androidx/fragment/fragment/LICENSE.txt`, `androidx.lifecycle:lifecycle-common-jvm:2.10.0/lifecycle-common-jvm-2.10.0.jar!/META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata-core-ktx:2.10.0/lifecycle-livedata-core-ktx-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata-core-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata-core:2.10.0/lifecycle-livedata-core-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata-core/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata:2.10.0/lifecycle-livedata-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata/LICENSE.txt`, `androidx.lifecycle:lifecycle-process:2.10.0/lifecycle-process-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-process/LICENSE.txt`, `androidx.lifecycle:lifecycle-runtime-android:2.10.0/lifecycle-runtime.aar!/META-INF/androidx/lifecycle/lifecycle-runtime/LICENSE.txt`, `androidx.lifecycle:lifecycle-runtime-ktx-android:2.10.0/lifecycle-runtime-ktx.aar!/META-INF/androidx/lifecycle/lifecycle-runtime-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-service:2.10.0/lifecycle-service-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-service/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-android:2.10.0/lifecycle-viewmodel.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0/lifecycle-viewmodel-ktx-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.10.0/lifecycle-viewmodel-savedstate.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel-savedstate/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel:2.10.0/lifecycle-viewmodel-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt`, `androidx.navigationevent:navigationevent-android:1.0.0/navigationevent.aar!/META-INF/androidx/navigationevent/navigationevent/LICENSE.txt`, `androidx.profileinstaller:profileinstaller:1.4.0/profileinstaller-1.4.0.aar!/META-INF/androidx/profileinstaller/profileinstaller/LICENSE.txt`, `androidx.room:room-common-jvm:2.7.0/room-common-jvm-2.7.0.jar!/META-INF/androidx/room/room-common/LICENSE.txt`, `androidx.room:room-runtime-android:2.7.0/room-runtime-release.aar!/META-INF/androidx/room/room-runtime/LICENSE.txt`, `androidx.savedstate:savedstate-android:1.4.0/savedstate.aar!/META-INF/androidx/savedstate/savedstate/LICENSE.txt`, `androidx.savedstate:savedstate-ktx:1.4.0/savedstate-ktx-1.4.0.aar!/META-INF/androidx/savedstate/savedstate-ktx/LICENSE.txt`, `androidx.sqlite:sqlite-android:2.5.0/sqlite-release.aar!/META-INF/androidx/sqlite/sqlite/LICENSE.txt`, `androidx.sqlite:sqlite-framework-android:2.5.0/sqlite-framework-release.aar!/META-INF/androidx/sqlite/sqlite-framework/LICENSE.txt`, `androidx.tracing:tracing-android:2.0.0/tracing.aar!/META-INF/androidx/tracing/tracing/LICENSE.txt`, `androidx.tracing:tracing-ktx:2.0.0/tracing-ktx-2.0.0.aar!/META-INF/androidx/tracing/tracing-ktx/LICENSE.txt`, `androidx.webkit:webkit:1.18.0/webkit-1.18.0.aar!/META-INF/androidx/webkit/webkit/LICENSE.txt`, `androidx.work:work-runtime:2.12.0/work-runtime-2.12.0.aar!/META-INF/androidx/work/work-runtime/LICENSE.txt`
+Source files: `Android Release runtime (Apache-2.0)`, `androidx.activity:activity-ktx:1.13.1/activity-ktx-1.13.1.aar!/META-INF/androidx/activity/activity-ktx/LICENSE.txt`, `androidx.activity:activity:1.13.1/activity-1.13.1.aar!/META-INF/androidx/activity/activity/LICENSE.txt`, `androidx.annotation:annotation-jvm:1.10.0/annotation-jvm-1.10.0.jar!/META-INF/androidx/annotation/annotation/LICENSE.txt`, `androidx.appcompat:appcompat-resources:1.8.0/appcompat-resources-1.8.0.aar!/META-INF/androidx/appcompat/appcompat-resources/LICENSE.txt`, `androidx.appcompat:appcompat:1.8.0/appcompat-1.8.0.aar!/META-INF/androidx/appcompat/appcompat/LICENSE.txt`, `androidx.collection:collection-jvm:1.6.0/collection-jvm-1.6.0.jar!/META-INF/androidx/collection/collection/LICENSE.txt`, `androidx.compose.runtime:runtime-annotation-android:1.9.0/runtime-annotation.aar!/META-INF/androidx/compose/runtime/runtime-annotation/LICENSE.txt`, `androidx.coordinatorlayout:coordinatorlayout:1.4.0/coordinatorlayout-1.4.0.aar!/META-INF/androidx/coordinatorlayout/coordinatorlayout/LICENSE.txt`, `androidx.core:core-ktx:1.20.0/core-ktx-1.20.0.aar!/META-INF/androidx/core/core-ktx/LICENSE.txt`, `androidx.core:core-splashscreen:1.2.0/core-splashscreen-1.2.0.aar!/META-INF/androidx/core/core-splashscreen/LICENSE.txt`, `androidx.core:core-viewtree:1.0.0/core-viewtree-1.0.0.aar!/META-INF/androidx/core/core-viewtree/LICENSE.txt`, `androidx.core:core:1.20.0/core-1.20.0.aar!/META-INF/androidx/core/core/LICENSE.txt`, `androidx.documentfile:documentfile:1.1.0/documentfile-1.1.0.aar!/META-INF/androidx/documentfile/documentfile/LICENSE.txt`, `androidx.fragment:fragment:1.9.2/fragment-1.9.2.aar!/META-INF/androidx/fragment/fragment/LICENSE.txt`, `androidx.lifecycle:lifecycle-common-jvm:2.10.0/lifecycle-common-jvm-2.10.0.jar!/META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata-core-ktx:2.10.0/lifecycle-livedata-core-ktx-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata-core-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata-core:2.10.0/lifecycle-livedata-core-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata-core/LICENSE.txt`, `androidx.lifecycle:lifecycle-livedata:2.10.0/lifecycle-livedata-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-livedata/LICENSE.txt`, `androidx.lifecycle:lifecycle-process:2.10.0/lifecycle-process-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-process/LICENSE.txt`, `androidx.lifecycle:lifecycle-runtime-android:2.10.0/lifecycle-runtime.aar!/META-INF/androidx/lifecycle/lifecycle-runtime/LICENSE.txt`, `androidx.lifecycle:lifecycle-runtime-ktx-android:2.10.0/lifecycle-runtime-ktx.aar!/META-INF/androidx/lifecycle/lifecycle-runtime-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-service:2.10.0/lifecycle-service-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-service/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-android:2.10.0/lifecycle-viewmodel.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0/lifecycle-viewmodel-ktx-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel-ktx/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.10.0/lifecycle-viewmodel-savedstate.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel-savedstate/LICENSE.txt`, `androidx.lifecycle:lifecycle-viewmodel:2.10.0/lifecycle-viewmodel-2.10.0.aar!/META-INF/androidx/lifecycle/lifecycle-viewmodel/LICENSE.txt`, `androidx.navigationevent:navigationevent-android:1.0.0/navigationevent.aar!/META-INF/androidx/navigationevent/navigationevent/LICENSE.txt`, `androidx.profileinstaller:profileinstaller:1.4.0/profileinstaller-1.4.0.aar!/META-INF/androidx/profileinstaller/profileinstaller/LICENSE.txt`, `androidx.room:room-common-jvm:2.7.0/room-common-jvm-2.7.0.jar!/META-INF/androidx/room/room-common/LICENSE.txt`, `androidx.room:room-runtime-android:2.7.0/room-runtime-release.aar!/META-INF/androidx/room/room-runtime/LICENSE.txt`, `androidx.savedstate:savedstate-android:1.4.0/savedstate.aar!/META-INF/androidx/savedstate/savedstate/LICENSE.txt`, `androidx.savedstate:savedstate-ktx:1.4.0/savedstate-ktx-1.4.0.aar!/META-INF/androidx/savedstate/savedstate-ktx/LICENSE.txt`, `androidx.sqlite:sqlite-android:2.5.0/sqlite-release.aar!/META-INF/androidx/sqlite/sqlite/LICENSE.txt`, `androidx.sqlite:sqlite-framework-android:2.5.0/sqlite-framework-release.aar!/META-INF/androidx/sqlite/sqlite-framework/LICENSE.txt`, `androidx.tracing:tracing-android:2.0.0/tracing.aar!/META-INF/androidx/tracing/tracing/LICENSE.txt`, `androidx.tracing:tracing-ktx:2.0.0/tracing-ktx-2.0.0.aar!/META-INF/androidx/tracing/tracing-ktx/LICENSE.txt`, `androidx.webkit:webkit:1.18.0/webkit-1.18.0.aar!/META-INF/androidx/webkit/webkit/LICENSE.txt`, `androidx.window:window-core-android:1.5.1/window-core.aar!/META-INF/androidx/window/window-core/LICENSE.txt`, `androidx.window:window-java:1.5.1/window-java-1.5.1.aar!/META-INF/androidx/window/window-java/LICENSE.txt`, `androidx.window:window:1.5.1/window-1.5.1.aar!/META-INF/androidx/window/window/LICENSE.txt`, `androidx.work:work-runtime:2.12.0/work-runtime-2.12.0.aar!/META-INF/androidx/work/work-runtime/LICENSE.txt`
 
 ````text
 
@@ -685,34 +625,6 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### MIT
-
-Source files: `framer-motion@14.14.0 (LICENSE.md)`
-
-````text
-The MIT License (MIT)
-
-Copyright (c) 2018 Framer B.V.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-````
-
 ### Go module license, Go module supplemental license/notice
 
 Source files: `git.sr.ht/~jackmordaunt/go-toast/v2@v2.0.3 (git.sr.ht/~jackmordaunt/go-toast/v2/LICENSE)`, `git.sr.ht/~jackmordaunt/go-toast/v2@v2.0.3 (git.sr.ht/~jackmordaunt/go-toast/v2/LICENSE; Windows desktop/installer)`
@@ -883,6 +795,736 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+````
+
+### Go module license, Go module supplemental license/notice
+
+Source files: `github.com/ebitengine/purego@v0.11.3 (github.com/ebitengine/purego/LICENSE)`, `github.com/ebitengine/purego@v0.11.3 (github.com/ebitengine/purego/LICENSE; macOS desktop arm64)`, `github.com/ebitengine/purego@v0.11.3 (github.com/ebitengine/purego/LICENSE; macOS desktop)`, `github.com/go-logr/logr@v1.4.4 (github.com/go-logr/logr/LICENSE)`, `github.com/go-logr/logr@v1.4.4 (github.com/go-logr/logr/LICENSE; Windows desktop/installer)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/gpu/LICENSE)`
+
+````text
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "{}"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright {yyyy} {name of copyright owner}
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/cdecl.go`, `github.com/ebitengine/purego@v0.11.3/cstrings/nsstrings_darwin.go`, `github.com/ebitengine/purego@v0.11.3/struct_ppc64le.go`, `github.com/ebitengine/purego@v0.11.3/struct_riscv64.go`, `github.com/ebitengine/purego@v0.11.3/struct_s390x.go`, `github.com/ebitengine/purego@v0.11.3/syscall_stackargs_ppc64le.go`, `github.com/ebitengine/purego@v0.11.3/syscall_stackargs_s390x.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/init_darwin.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/cgo.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build cgo && (darwin || freebsd || linux || netbsd)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlerror.go`, `github.com/ebitengine/purego@v0.11.3/sys_unix_arm64.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2023 The Ebitengine Authors
+
+//go:build darwin || freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build (darwin || freebsd || linux || netbsd) && !android && !faketime
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_android.go`, `github.com/ebitengine/purego@v0.11.3/internal/cgo/empty.go`, `github.com/ebitengine/purego@v0.11.3/internal/load/load_windows.go`, `github.com/ebitengine/purego@v0.11.3/struct_amd64.go`, `github.com/ebitengine/purego@v0.11.3/struct_arm64.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_darwin.go`, `github.com/ebitengine/purego@v0.11.3/dlfcn_freebsd.go`, `github.com/ebitengine/purego@v0.11.3/internal/strings/strings.go`, `github.com/ebitengine/purego@v0.11.3/syscall_windows.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_linux.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !android
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_netbsd.go`, `github.com/ebitengine/purego@v0.11.3/gen.go`, `github.com/ebitengine/purego@v0.11.3/objc/objc_block_darwin.go`, `github.com/ebitengine/purego@v0.11.3/struct_arm.go`, `github.com/ebitengine/purego@v0.11.3/struct_loong64.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2025 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_nocgo_freebsd.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/libcgo_darwin.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/libcgo_freebsd.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/libcgo_linux.go`, `github.com/ebitengine/purego@v0.11.3/is_ios.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !cgo
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_nocgo_linux.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !cgo && !faketime
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_nocgo_netbsd.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/libcgo_netbsd.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2025 The Ebitengine Authors
+
+//go:build !cgo
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_playground.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+
+//go:build faketime
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/dlfcn_stubs.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build darwin || !cgo && (freebsd || linux || netbsd) && !faketime
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/func.go`, `github.com/ebitengine/purego@v0.11.3/go_runtime.go`, `github.com/ebitengine/purego@v0.11.3/sys_arm64.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build darwin || freebsd || linux || netbsd || windows
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/buildtest/main.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+
+//go:build !windows
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/cgo/dlfcn_cgo_unix.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+
+//go:build freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/cgo/syscall_cgo_unix.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build freebsd || (linux && !(386 || amd64 || arm || arm64 || loong64 || ppc64le || riscv64)) || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/doc.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !cgo && (darwin || freebsd || linux || netbsd)
+
+// Package fakecgo implements the Cgo runtime (runtime/cgo) entirely in Go.
+// This allows code that calls into C to function properly when CGO_ENABLED=0.
+//
+// # Goals
+//
+// fakecgo attempts to replicate the same naming structure as in the runtime.
+// For example, functions that have the prefix "gcc_*" are named "go_*".
+// This makes it easier to port other GOOSs and GOARCHs as well as to keep
+// it in sync with runtime/cgo.
+//
+// # Support
+//
+// Currently, fakecgo only supports macOS on amd64 & arm64. It also cannot
+// be used with -buildmode=c-archive because that requires special initialization
+// that fakecgo does not implement at the moment.
+//
+// # Usage
+//
+// Using fakecgo is easy just import _ "github.com/ebitengine/purego" and then
+// set the environment variable CGO_ENABLED=0.
+// The recommended usage for fakecgo is to prefer using runtime/cgo if possible
+// but if cross-compiling or fast build times are important fakecgo is available.
+// Purego will pick which ever Cgo runtime is available and prefer the one that
+// comes with Go (runtime/cgo).
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/fakecgo.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2025 The Ebitengine Authors
+
+//go:build !cgo && (darwin || freebsd || linux || netbsd)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/gen.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build ignore
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/gen.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build {{.Tag}}
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/go_libinit.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/go_setenv.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/go_util.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/libcgo.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_arm64.s`, `github.com/ebitengine/purego@v0.11.3/nocgo.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !cgo && (darwin || freebsd || linux || netbsd)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/threadentry_amd64.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build !cgo && amd64 && (darwin || freebsd || linux || netbsd)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/threadentry_noasm.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build !cgo && !amd64 && (darwin || freebsd || linux || netbsd)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_386.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_arm.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build !cgo && (freebsd || linux)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_amd64.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !cgo && (darwin || freebsd || linux || netbsd)
+
+/*
+trampoline for emulating required C functions for cgo in go (see cgo.go)
+(we convert cdecl calling convention to go and vice-versa)
+
+C Calling convention cdecl used here (we only need integer args):
+1. arg: DI
+2. arg: SI
+3. arg: DX
+4. arg: CX
+5. arg: R8
+6. arg: R9
+We don't need floats with these functions -> AX=0
+return value will be in AX
+temporary register is R11
+*/
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_386.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_amd64.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_arm.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_arm64.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_loong64.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_ppc64le.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_riscv64.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_ppc64le.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_riscv64.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build !cgo && linux
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_linux_s390x.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build go1.27 && !cgo
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_loong64.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2025 The Ebitengine Authors
+
+//go:build !cgo && linux
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/trampolines_s390x.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build go1.27 && !cgo && linux
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/zsymbols.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/ztrampolines_stubs.s`
+
+````text
+// Code generated by 'go generate' with gen.go. DO NOT EDIT.
+
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !cgo && (darwin || freebsd || linux || netbsd)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/zsymbols_darwin.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/zsymbols_freebsd.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/zsymbols_linux.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/zsymbols_netbsd.go`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/ztrampolines_darwin.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/ztrampolines_freebsd.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/ztrampolines_linux.s`, `github.com/ebitengine/purego@v0.11.3/internal/fakecgo/ztrampolines_netbsd.s`
+
+````text
+// Code generated by 'go generate' with gen.go. DO NOT EDIT.
+
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !cgo
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/internal/load/load_unix.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+
+//go:build darwin || freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/objc/objc_runtime_darwin.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+// Package objc is a low-level pure Go objective-c runtime. This package is easy to use incorrectly, so it is best
+// to use a wrapper that provides the functionality you need in a safer way.
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/struct_other.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build !(amd64 || arm || arm64 || loong64 || ppc64le || riscv64 || s390x)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/sys_386.s`, `github.com/ebitengine/purego@v0.11.3/sys_arm.s`, `github.com/ebitengine/purego@v0.11.3/sys_ppc64le.s`, `github.com/ebitengine/purego@v0.11.3/sys_riscv64.s`, `github.com/ebitengine/purego@v0.11.3/sys_s390x.s`, `github.com/ebitengine/purego@v0.11.3/sys_unix_386.s`, `github.com/ebitengine/purego@v0.11.3/sys_unix_arm.s`, `github.com/ebitengine/purego@v0.11.3/sys_unix_ppc64le.s`, `github.com/ebitengine/purego@v0.11.3/sys_unix_riscv64.s`, `github.com/ebitengine/purego@v0.11.3/sys_unix_s390x.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build linux
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/sys_amd64.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build darwin || freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/sys_loong64.s`, `github.com/ebitengine/purego@v0.11.3/sys_unix_loong64.s`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2025 The Ebitengine Authors
+
+//go:build linux
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/syscall.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build !386 && !arm && !ppc64le && (darwin || freebsd || linux || netbsd || windows)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/syscall_32bit.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build (386 || arm) && (freebsd || linux || netbsd || windows)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/syscall_cgo_linux.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build cgo && !(386 || amd64 || arm || arm64 || loong64 || ppc64le || riscv64 || s390x)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/syscall_notstackargs.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build !(ppc64le || s390x)
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/syscall_ppc64le.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build linux
+````
+
+### Go module inline license
+
+Source files: `github.com/ebitengine/purego@v0.11.3/syscall_unix.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build darwin || freebsd || (linux && (386 || amd64 || arm || arm64 || loong64 || ppc64le || riscv64 || (s390x && (cgo || go1.27)))) || netbsd
 ````
 
 ### Go module license, Go module supplemental license/notice
@@ -1784,214 +2426,6 @@ Source files: `github.com/getlantern/ops@v0.0.0-20231025133620-f368ab734534 (git
    limitations under the License.
 ````
 
-### Go module license, Go module supplemental license/notice
-
-Source files: `github.com/go-logr/logr@v1.4.4 (github.com/go-logr/logr/LICENSE)`, `github.com/go-logr/logr@v1.4.4 (github.com/go-logr/logr/LICENSE; Windows desktop/installer)`
-
-````text
-                                 Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
-
-   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-
-   1. Definitions.
-
-      "License" shall mean the terms and conditions for use, reproduction,
-      and distribution as defined by Sections 1 through 9 of this document.
-
-      "Licensor" shall mean the copyright owner or entity authorized by
-      the copyright owner that is granting the License.
-
-      "Legal Entity" shall mean the union of the acting entity and all
-      other entities that control, are controlled by, or are under common
-      control with that entity. For the purposes of this definition,
-      "control" means (i) the power, direct or indirect, to cause the
-      direction or management of such entity, whether by contract or
-      otherwise, or (ii) ownership of fifty percent (50%) or more of the
-      outstanding shares, or (iii) beneficial ownership of such entity.
-
-      "You" (or "Your") shall mean an individual or Legal Entity
-      exercising permissions granted by this License.
-
-      "Source" form shall mean the preferred form for making modifications,
-      including but not limited to software source code, documentation
-      source, and configuration files.
-
-      "Object" form shall mean any form resulting from mechanical
-      transformation or translation of a Source form, including but
-      not limited to compiled object code, generated documentation,
-      and conversions to other media types.
-
-      "Work" shall mean the work of authorship, whether in Source or
-      Object form, made available under the License, as indicated by a
-      copyright notice that is included in or attached to the work
-      (an example is provided in the Appendix below).
-
-      "Derivative Works" shall mean any work, whether in Source or Object
-      form, that is based on (or derived from) the Work and for which the
-      editorial revisions, annotations, elaborations, or other modifications
-      represent, as a whole, an original work of authorship. For the purposes
-      of this License, Derivative Works shall not include works that remain
-      separable from, or merely link (or bind by name) to the interfaces of,
-      the Work and Derivative Works thereof.
-
-      "Contribution" shall mean any work of authorship, including
-      the original version of the Work and any modifications or additions
-      to that Work or Derivative Works thereof, that is intentionally
-      submitted to Licensor for inclusion in the Work by the copyright owner
-      or by an individual or Legal Entity authorized to submit on behalf of
-      the copyright owner. For the purposes of this definition, "submitted"
-      means any form of electronic, verbal, or written communication sent
-      to the Licensor or its representatives, including but not limited to
-      communication on electronic mailing lists, source code control systems,
-      and issue tracking systems that are managed by, or on behalf of, the
-      Licensor for the purpose of discussing and improving the Work, but
-      excluding communication that is conspicuously marked or otherwise
-      designated in writing by the copyright owner as "Not a Contribution."
-
-      "Contributor" shall mean Licensor and any individual or Legal Entity
-      on behalf of whom a Contribution has been received by Licensor and
-      subsequently incorporated within the Work.
-
-   2. Grant of Copyright License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      copyright license to reproduce, prepare Derivative Works of,
-      publicly display, publicly perform, sublicense, and distribute the
-      Work and such Derivative Works in Source or Object form.
-
-   3. Grant of Patent License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      (except as stated in this section) patent license to make, have made,
-      use, offer to sell, sell, import, and otherwise transfer the Work,
-      where such license applies only to those patent claims licensable
-      by such Contributor that are necessarily infringed by their
-      Contribution(s) alone or by combination of their Contribution(s)
-      with the Work to which such Contribution(s) was submitted. If You
-      institute patent litigation against any entity (including a
-      cross-claim or counterclaim in a lawsuit) alleging that the Work
-      or a Contribution incorporated within the Work constitutes direct
-      or contributory patent infringement, then any patent licenses
-      granted to You under this License for that Work shall terminate
-      as of the date such litigation is filed.
-
-   4. Redistribution. You may reproduce and distribute copies of the
-      Work or Derivative Works thereof in any medium, with or without
-      modifications, and in Source or Object form, provided that You
-      meet the following conditions:
-
-      (a) You must give any other recipients of the Work or
-          Derivative Works a copy of this License; and
-
-      (b) You must cause any modified files to carry prominent notices
-          stating that You changed the files; and
-
-      (c) You must retain, in the Source form of any Derivative Works
-          that You distribute, all copyright, patent, trademark, and
-          attribution notices from the Source form of the Work,
-          excluding those notices that do not pertain to any part of
-          the Derivative Works; and
-
-      (d) If the Work includes a "NOTICE" text file as part of its
-          distribution, then any Derivative Works that You distribute must
-          include a readable copy of the attribution notices contained
-          within such NOTICE file, excluding those notices that do not
-          pertain to any part of the Derivative Works, in at least one
-          of the following places: within a NOTICE text file distributed
-          as part of the Derivative Works; within the Source form or
-          documentation, if provided along with the Derivative Works; or,
-          within a display generated by the Derivative Works, if and
-          wherever such third-party notices normally appear. The contents
-          of the NOTICE file are for informational purposes only and
-          do not modify the License. You may add Your own attribution
-          notices within Derivative Works that You distribute, alongside
-          or as an addendum to the NOTICE text from the Work, provided
-          that such additional attribution notices cannot be construed
-          as modifying the License.
-
-      You may add Your own copyright statement to Your modifications and
-      may provide additional or different license terms and conditions
-      for use, reproduction, or distribution of Your modifications, or
-      for any such Derivative Works as a whole, provided Your use,
-      reproduction, and distribution of the Work otherwise complies with
-      the conditions stated in this License.
-
-   5. Submission of Contributions. Unless You explicitly state otherwise,
-      any Contribution intentionally submitted for inclusion in the Work
-      by You to the Licensor shall be under the terms and conditions of
-      this License, without any additional terms or conditions.
-      Notwithstanding the above, nothing herein shall supersede or modify
-      the terms of any separate license agreement you may have executed
-      with Licensor regarding such Contributions.
-
-   6. Trademarks. This License does not grant permission to use the trade
-      names, trademarks, service marks, or product names of the Licensor,
-      except as required for reasonable and customary use in describing the
-      origin of the Work and reproducing the content of the NOTICE file.
-
-   7. Disclaimer of Warranty. Unless required by applicable law or
-      agreed to in writing, Licensor provides the Work (and each
-      Contributor provides its Contributions) on an "AS IS" BASIS,
-      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-      implied, including, without limitation, any warranties or conditions
-      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
-      PARTICULAR PURPOSE. You are solely responsible for determining the
-      appropriateness of using or redistributing the Work and assume any
-      risks associated with Your exercise of permissions under this License.
-
-   8. Limitation of Liability. In no event and under no legal theory,
-      whether in tort (including negligence), contract, or otherwise,
-      unless required by applicable law (such as deliberate and grossly
-      negligent acts) or agreed to in writing, shall any Contributor be
-      liable to You for damages, including any direct, indirect, special,
-      incidental, or consequential damages of any character arising as a
-      result of this License or out of the use or inability to use the
-      Work (including but not limited to damages for loss of goodwill,
-      work stoppage, computer failure or malfunction, or any and all
-      other commercial damages or losses), even if such Contributor
-      has been advised of the possibility of such damages.
-
-   9. Accepting Warranty or Additional Liability. While redistributing
-      the Work or Derivative Works thereof, You may choose to offer,
-      and charge a fee for, acceptance of support, warranty, indemnity,
-      or other liability obligations and/or rights consistent with this
-      License. However, in accepting such obligations, You may act only
-      on Your own behalf and on Your sole responsibility, not on behalf
-      of any other Contributor, and only if You agree to indemnify,
-      defend, and hold each Contributor harmless for any liability
-      incurred by, or claims asserted against, such Contributor by reason
-      of your accepting any such warranty or additional liability.
-
-   END OF TERMS AND CONDITIONS
-
-   APPENDIX: How to apply the Apache License to your work.
-
-      To apply the Apache License to your work, attach the following
-      boilerplate notice, with the fields enclosed by brackets "{}"
-      replaced with your own identifying information. (Don't include
-      the brackets!)  The text should be enclosed in the appropriate
-      comment syntax for the file format. We also recommend that a
-      file or class name and description of purpose be included on the
-      same "printed page" as the copyright notice for easier
-      identification within third-party archives.
-
-   Copyright {yyyy} {name of copyright owner}
-
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-
-       http://www.apache.org/licenses/LICENSE-2.0
-
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
-````
-
 ### Go module inline license
 
 Source files: `github.com/go-logr/logr@v1.4.4/funcr/funcr.go`
@@ -2282,7 +2716,7 @@ limitations under the License.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE)`, `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE; Windows desktop/installer)`, `go.opentelemetry.io/auto/sdk@v1.2.2 (go.opentelemetry.io/auto/sdk/LICENSE)`, `go.opentelemetry.io/auto/sdk@v1.2.2 (go.opentelemetry.io/auto/sdk/LICENSE; Windows desktop/installer)`
+Source files: `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE)`, `github.com/go-logr/stdr@v1.2.2 (github.com/go-logr/stdr/LICENSE; Windows desktop/installer)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/pdf/jpx/LICENSE)`, `go.opentelemetry.io/auto/sdk@v1.2.2 (go.opentelemetry.io/auto/sdk/LICENSE)`, `go.opentelemetry.io/auto/sdk@v1.2.2 (go.opentelemetry.io/auto/sdk/LICENSE; Windows desktop/installer)`
 
 ````text
                                  Apache License
@@ -2853,7 +3287,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Android gomobile AAR)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; Windows desktop/installer)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; iOS gomobile XCFramework)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop arm64)`, `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop)`
+Source files: `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE)`, `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE; Android gomobile AAR)`, `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI arm64)`, `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE; Linux WebUI)`, `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE; Windows desktop/installer)`, `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE; iOS gomobile XCFramework)`, `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop arm64)`, `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/LICENSE; macOS desktop)`
 
 ````text
 MIT License
@@ -2881,7 +3315,7 @@ SOFTWARE.
 
 ### Go module supplemental license/notice
 
-Source files: `github.com/quic-go/quic-go@v0.66.0 (github.com/quic-go/quic-go/assets/LICENSE.md)`
+Source files: `github.com/quic-go/quic-go@v0.67.0 (github.com/quic-go/quic-go/assets/LICENSE.md)`
 
 ````text
 # quic-go Logo and Trademark Usage Policy
@@ -2913,9 +3347,1155 @@ You may NOT:
 The quic-go project reserves the right to revoke this authorization at any time if usage is found to be confusing, misleading, or detrimental to the project's reputation.
 ````
 
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/gpu/NOTICE.md)`
+
+````text
+# Notice
+
+Ebitengine bundles the following third-party libraries. Their licenses are reproduced below.
+
+## GLFW
+
+https://github.com/glfw/glfw
+
+
+```
+Copyright (c) 2002-2006 Marcus Geelnard
+
+Copyright (c) 2006-2019 Camilla Löwy
+
+This software is provided 'as-is', without any express or implied
+warranty. In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would
+   be appreciated but is not required.
+
+2. Altered source versions must be plainly marked as such, and must not
+   be misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source
+   distribution.
+```
+
+## Go
+
+https://cs.opensource.google/go/go
+
+
+```
+Copyright (c) 2009 The Go Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## go-gl/gl
+
+https://github.com/go-gl/gl
+
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2014 Eric Woroshow
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## go-gl/glfw
+
+https://github.com/go-gl/glfw
+
+
+```
+Copyright (c) 2012 The glfw3-go Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## oksvg
+
+https://github.com/srwiley/oksvg
+
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2018, Steven R Wiley
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/gpu/testdata/LICENSE.md)`
+
+````text
+# License
+
+## ebiten.png
+
+```
+https://web.archive.org/web/20200110174435/http://www.sozai-page.com/02_sozai/b/b04/b04_002/b04_002.html
+https://web.archive.org/web/20191229033100/http://www.sozai-page.com/rule/rule1.html
+
+● 商用・個人使用を問わず自由に使用できます。
+● 画像の内容、画質、状態などにより生じた結果に当方は一切責任を負いません。
+● 全ての画像は自由に加工・修正できます。
+　 ただし、加工により生じた結果に当方は一切責任を負いません。
+● 加工・修正に関わらず、許可無く画像として再配布・販売することを禁止します。
+
+これはあくまで「お願い」なのですが、出版・放送等メディア関係の方は使用の際にご連絡いただけると助かります。印刷物やテレビ放送での使用に制限はありませんが、書名、雑誌名、番組名、また発売日・放送日が決まっているようでしたらお知らせいただけないでしょうか。
+当サイトの画像がどのように利用されたのか、今後の参考にいたします。
+```
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/gpu/text/testdata/LICENSE.md)`
+
+````text
+# Licenses
+
+## `MPLUS1p-Regular.ttf`
+
+https://fonts.google.com/specimen/M+PLUS+1p
+
+```
+Copyright 2016 The M+ Project Authors.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+## `Roboto-Regular.ttf`
+
+https://fonts.google.com/specimen/Roboto
+
+
+```
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+```
+
+## `RobotoFlex.ttf`
+
+https://github.com/googlefonts/roboto-flex
+
+```
+Copyright 2011 The Roboto Flex Project Authors (https://github.com/googlefonts/roboto-flex)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+## `chromacheck-cbdt.ttf`, `chromacheck-colr.ttf`, `chromacheck-sbix.ttf`, and `chromacheck-svg.ttf`
+
+https://github.com/RoelN/ChromaCheck
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2018 Roel Nieskens, https://pixelambacht.nl
+Copyright (c) 2018 Google LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## `TerminusTTF-4.49.3.ttf`
+
+
+```
+Copyright (c) 2010 Dimitar Toshkov Zhekov,
+with Reserved Font Name "Terminus Font".
+
+Copyright (c) 2011-2023 Tilman Blumenbach,
+with Reserved Font Name "Terminus (TTF)".
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/LICENSE)`
+
+````text
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/NOTICE)`
+
+````text
+The JBIG2 decoder in this directory is an in-repository implementation. It is
+derived in part from the Apache-2.0 licensed gobig2 project and retains the
+applicable copyright and license notices in its source files. See LICENSE in
+this directory.
+
+It has been repackaged under the FluidUI PDF reader and keeps the segment,
+arithmetic, MMR, Huffman, generic-region, symbol, text-region, halftone and
+page-composition decoders needed for PDF JBIG2Decode streams and
+JBIG2Globals.
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/pdf/jpx/NOTICE)`
+
+````text
+The JPEG 2000 decoder in this directory is an in-repository, decode-only
+implementation. It is derived in part from the Apache-2.0 licensed
+go-jpeg2000 project and retains the applicable copyright and license notices
+in its source files. See LICENSE in this directory.
+
+It has been adapted for the FluidUI PDF reader with a scalar (non-SIMD) DWT and
+color pipeline and no encoder, rate-control or packet-writing code.
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/reference/upstream/LICENSE.md)`
+
+````text
+MIT License
+
+Copyright (c) 2023 shadcn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/third_party/videojs/LICENSE)`
+
+````text
+   Copyright 2025-present Video.js contributors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+------------------------------------------------------------------
+
+Trademark Notice:
+“Video.js” is a registered trademark of Brightcove Inc.
+The project is maintained independently by the open-source community,
+governed by the Video.js Technical Steering Committee.
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/typesetting/LICENSE)`
+
+````text
+This project is provided under the terms of the UNLICENSE or
+the BSD license denoted by the following SPDX identifier:
+
+SPDX-License-Identifier: Unlicense OR BSD-3-Clause
+
+You may use the project under the terms of either license.
+
+Both licenses are reproduced below.
+
+----
+The BSD 3 Clause License
+
+Copyright 2021 The go-text authors
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+---
+
+
+
+---
+The UNLICENSE
+
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <https://unlicense.org/>
+---
+````
+
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/fluidui/typesetting/harfbuzz/LICENSE)`
+
+````text
+MIT License
+
+Copyright (c) 2021 B. KUGLER
+Copyright © 2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020  Google, Inc.
+Copyright © 2018,2019,2020  Ebrahim Byagowi
+Copyright © 2019,2020  Facebook, Inc. 
+Copyright © 2012  Mozilla Foundation
+Copyright © 2011  Codethink Limited
+Copyright © 2008,2010  Nokia Corporation and/or its subsidiary(-ies)
+Copyright © 2009  Keith Stribley
+Copyright © 2009  Martin Hosken and SIL International
+Copyright © 2007  Chris Wilson
+Copyright © 2006  Behdad Esfahbod
+Copyright © 2005  David Turner
+Copyright © 2004,2007,2008,2009,2010  Red Hat, Inc.
+Copyright © 1998-2004  David Turner and Werner Lemberg
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+````
+
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE; Windows desktop/installer)`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE; Windows desktop/installer)`
 
 ````text
 MIT License
@@ -2943,7 +4523,7 @@ SOFTWARE.
 
 ### Go module supplemental license/notice
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE)`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE)`
 
 ````text
 MIT License
@@ -2971,7 +4551,7 @@ SOFTWARE.
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE; Windows desktop/installer)`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE)`, `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE; Windows desktop/installer)`
 
 ````text
 ISC License (ISC)
@@ -2992,9 +4572,59 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ````
 
+### Go module supplemental license/notice
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0 (github.com/wailsapp/wails/v3/pkg/fluidui/lucide/LICENSE)`
+
+````text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+````
+
 ### Go module inline license
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/internal/assetserver/ringqueue.go`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/assetserver/ringqueue.go`
 
 ````text
 // Code from https://github.com/erikdubbelboer/ringqueue
@@ -3025,7 +4655,506 @@ SOFTWARE.
 
 ### Go module inline license
 
-Source files: `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/internal/webview2/pkg/edge/guid.go`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/internal/webview2/pkg/webview2/com.go`, `github.com/wailsapp/wails/v3@v3.2.0-nightly.20261205/pkg/w32/guid.go`
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/doc.go`
+
+````text
+// Copyright 2014 Hajime Hoshi
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Package ebiten provides graphics and input API to develop a 2D game.
+//
+// You can start the game by calling the function RunGame.
+//
+//	// Game implements ebiten.Game interface.
+//	type Game struct{}
+//
+//	// Update proceeds the game state.
+//	// Update is called every tick (1/60 [s] by default).
+//	func (g *Game) Update() error {
+//	    // Write your game's logical update.
+//	    return nil
+//	}
+//
+//	// Draw draws the game screen.
+//	// Draw is called every frame (typically 1/60[s] for 60Hz display).
+//	func (g *Game) Draw(screen *ebiten.Image) {
+//	    // Write your game's rendering.
+//	}
+//
+//	// Layout takes the outside size (e.g., the window size) and returns the (logical) screen size.
+//	// If you don't have to adjust the screen size with the outside size, just return a fixed size.
+//	func (g *Game) Layout(outsideWidth, outsideHeight int) (screenWidth, screenHeight int) {
+//	    return 320, 240
+//	}
+//
+//	func main() {
+//	    game := &Game{}
+//	    // Specify the window size as you like. Here, a doubled size is specified.
+//	    ebiten.SetWindowSize(640, 480)
+//	    ebiten.SetWindowTitle("Your game's title")
+//	    // Call ebiten.RunGame to start your game loop.
+//	    if err := ebiten.RunGame(game); err != nil {
+//	        log.Fatal(err)
+//	    }
+//	}
+//
+// In the API document, 'the main thread' means the goroutine in init(), main() and their callees without 'go'
+// statement. It is assured that 'the main thread' runs on the OS main thread. There are some Ebitengine functions (e.g.,
+// DeviceScaleFactor) that must be called on the main thread under some conditions (typically, before ebiten.RunGame
+// is called).
+//
+// # Environment variables
+//
+// `EBITENGINE_SCREENSHOT_KEY` environment variable specifies the key
+// to take a screenshot. For example, if you run your game with
+// `EBITENGINE_SCREENSHOT_KEY=q`, you can take a game screen's screenshot
+// by pressing Q key. This works only on desktops and browsers.
+//
+// `EBITENGINE_INTERNAL_IMAGES_KEY` environment variable specifies the key
+// to dump all the internal images. This is valid only when the build tag
+// 'ebitenginedebug' is specified. This works only on desktops and browsers.
+//
+// `EBITENGINE_GRAPHICS_LIBRARY` environment variable specifies the graphics library.
+// If the specified graphics library is not available, RunGame returns an error.
+// This environment variable works when RunGame is called or RunGameWithOptions is called with GraphicsLibraryAuto.
+// This can take one of the following value:
+//
+//	"auto":         Ebitengine chooses the graphics library automatically. This is the default value.
+//	"opengl":       OpenGL, OpenGL ES, or WebGL.
+//	"directx":      DirectX. This works only on Windows.
+//	"metal":        Metal. This works only on macOS or iOS.
+//
+// `EBITENGINE_DIRECTX` environment variable specifies various parameters for DirectX.
+// You can specify multiple values separated by a comma. The default value is empty (i.e. no parameters).
+//
+//	"debug":                      Use a debug layer.
+//	"dred":                       Enable Device Removed Extended Data to diagnose a device removal. This is for DirectX 12.
+//	"warp":                       Use WARP (i.e. software rendering).
+//	"version=VERSION":            Specify a DirectX version (e.g. 11).
+//	"featurelevel=FEATURE_LEVEL": Specify a feature level (e.g. 11_0). This is for DirectX 12.
+//
+// The options taking arguments are exclusive, and if multiples are specified, the lastly specified value is adopted.
+//
+// The possible values for the option "version" are "11" and "12".
+// If the version is not specified, the default version 11 is adopted.
+// On Xbox, the "version" option is ignored and DirectX 12 is always adopted.
+//
+// The option "featurelevel" is valid only for DirectX 12.
+// The possible values are "11_0", "11_1", "12_0", "12_1", and "12_2". The default value is "11_0".
+//
+// The option "dred" is valid only for DirectX 12 and is independent of "debug".
+// On a device removal, it reports the GPU's last command and the page-fault address via log/slog.
+//
+// # Build tags
+//
+// `ebitenginedebug` outputs a log of graphics commands. This is useful to know what happens in Ebitengine. In general, the
+// number of graphics commands affects the performance of your game.
+//
+// `ebitenginegldebug` enables a debug mode for OpenGL. This is valid only when the graphics library is OpenGL.
+// This affects performance very much.
+//
+// `ebitenginesinglethread` disables Ebitengine's thread safety to unlock maximum performance. If you use this you will have
+// to manage threads yourself. Functions like `SetWindowSize` will no longer be concurrent-safe with this build tag.
+// They must be called from the main thread or the same goroutine as the given game's callback functions like Update.
+// `ebitenginesinglethread` works only with desktops and consoles.
+// `ebitenginesinglethread` was deprecated as of v2.7. Use RunGameOptions.SingleThread instead.
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/inpututil/inpututil.go`
+
+````text
+// Copyright 2018 The Ebiten Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Package inpututil provides utility functions of input like keyboard or mouse.
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/builtinshader/defs.go`
+
+````text
+// Code generated by gen.go using 'go generate'. DO NOT EDIT.
+
+// Copyright 2024 The Ebitengine Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// This file is intended for precompiled shaders that will be introduced in the future.
+// All constant names are underscores and not actually used,
+// so they do not affect the binary file size.
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/colormshader/defs.go`
+
+````text
+// Code generated by gen.go using 'go generate'. DO NOT EDIT.
+
+// Copyright 2026 The Ebitengine Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// This file is intended for precompiled shaders that will be introduced in the future.
+// All constant names are underscores and not actually used,
+// so they do not affect the binary file size.
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/cocoa_init_darwin.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2009-2019 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/cocoa_monitor_darwin.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/cocoa_platform_darwin.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/cocoa_window_darwin.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/nsgl_context_darwin.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/wgl_context_windows.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/win32_init_windows.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/win32_platform_windows.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/win32_window_windows.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2002-2006 Marcus Geelnard
+// SPDX-FileCopyrightText: 2006-2019 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/cocoa_time_darwin.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2009-2016 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/context.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/glfw3.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/input.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/internal.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/monitor.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2002-2006 Marcus Geelnard
+// SPDX-FileCopyrightText: 2006-2019 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build darwin || freebsd || linux || netbsd || windows
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/egl_context_linbsd.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/glx_context_linbsd.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/x11_init_linbsd.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/x11_monitor_linbsd.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/x11_platform_linbsd.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/x11_window_linbsd.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2002-2006 Marcus Geelnard
+// SPDX-FileCopyrightText: 2006-2019 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/error_darwin.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/native_darwin.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2012 The glfw3-go Authors
+// SPDX-FileCopyrightText: 2023 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/init.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2002-2006 Marcus Geelnard
+// SPDX-FileCopyrightText: 2006-2018 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build darwin || freebsd || linux || netbsd || windows
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/init_linbsd.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2002-2006 Marcus Geelnard
+// SPDX-FileCopyrightText: 2006-2018 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/native_x11_linbsd.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2012 The glfw3-go Authors
+// SPDX-FileCopyrightText: 2006-2019 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+
+//go:build freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/win32_monitor_windows.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2021 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/window.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2002-2006 Marcus Geelnard
+// SPDX-FileCopyrightText: 2006-2019 Camilla Löwy <elmindreda@glfw.org>
+// SPDX-FileCopyrightText: 2012 Torsten Walluhn <tw@mad-cad.net>
+// SPDX-FileCopyrightText: 2022 The Ebitengine Authors
+
+//go:build darwin || freebsd || linux || netbsd || windows
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/glfw/xkb_unicode_linbsd.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2014 Jonas Ådahl <jadahl@gmail.com>
+// SPDX-FileCopyrightText: 2024 The Ebitengine Authors
+
+//go:build freebsd || linux || netbsd
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/internal/png/generate.go`
+
+````text
+// Copyright 2018 The Ebiten Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//go:generate go run gen.go
+
+// This package is a copy of the standard lib 'image/png' without registering
+// the decoder by image.RegisterFormat. Thus, users of this package don't
+// have to care about side-effect of registering format.
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/fallback_face.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/typesetting/font/fluid_morx_diagnostic.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/typesetting/font/fluid_variation_axes.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/typesetting/fontscan/fluid_font_loader.go`
+
+````text
+// Copyright 2026 The fluidui Authors
+// SPDX-License-Identifier: Apache-2.0
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/chunk/chunk.go`
+
+````text
+// Copyright 2026 The Ebitengine Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Package chunk places cache-friendly boundaries within a single line
+// of text. Callers use the returned ranges as keys for per-chunk shape
+// caches: an edit confined to one chunk reshapes only that chunk,
+// rather than the whole line. Each returned range carries its bidi
+// embedding level so callers can apply UAX #9 L2 to walk chunks in
+// visual order during composition.
+//
+// Chunk boundaries fall at bidi-level transitions, sentence
+// terminators, or whitespace within long no-terminator spans — none
+// of which sit inside a typical ligature. Ligatures are therefore
+// unlikely to be split across two chunks. This is a property of the
+// boundary placement rather than a hard guarantee: exotic
+// constructions could in principle straddle a cut, but for ordinary
+// text the per-chunk shape matches whole-text shape closely enough
+// to be a workable trade-off.
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/definitions.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/draw.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/icon_cursor.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/path_cursor.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/path_style.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/public.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/svg_icon.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/svg_path.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/text/internal/oksvg/utils.go`
+
+````text
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2017 The oksvg Authors
+// SPDX-FileCopyrightText: 2026 The Ebitengine Authors
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/gpu/textinput/textinput.go`
+
+````text
+// Copyright 2023 The Ebitengine Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Package textinput provides a text-inputting controller.
+// This package is experimental and the API might be changed in the future.
+//
+// This package is supported on Windows, macOS, Linux, iOS, Android, other
+// UNIX-like systems with X11, and Web browsers so far.
+// It also works in a virtualization guest regardless of the operating system,
+// with the host serving text inputting (see exp/vmhost).
+//
+// # Virtual keyboards
+//
+// On iOS and Android, a virtual keyboard appears during text inputting.
+// While the keyboard would cover the caret reported by
+// [SessionOptions.CaretBounds], the rendering is shifted so that the caret
+// stays visible, and the shift is undone when the keyboard disappears.
+// Web browsers scroll the page by themselves instead.
+//
+// When the user dismisses the virtual keyboard, e.g. with the Back gesture
+// on Android, text inputting ends: [Composer.OnEndByUser] is called, and a
+// focused [Field] loses its focus.
+//
+// # Android
+//
+// The soft-input mode (android:windowSoftInputMode) is left to the app,
+// since EbitenView can be embedded in any activity. Every mode works: the
+// keyboard's occlusion is measured from the actual geometry, not assumed
+// from the mode. adjustNothing is the most predictable, as the caret is
+// kept visible by the shift described above without the window being
+// resized or panned.
+//
+// EbitenView contains a hidden text-editing view that takes the focus
+// during text inputting. When embedding EbitenView in a custom view
+// hierarchy, no ancestor view must prevent its descendants from taking
+// the focus.
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/fluidui/typesetting/fontscan/langset_gen.go`
+
+````text
+// Code generated by typesetting-utils/generators/langsamples. DO NOT EDIT
+
+// Copyright © 2002 Keith Packard
+//
+// Permission to use, copy, modify, distribute, and sell this software and its
+// documentation for any purpose is hereby granted without fee, provided that
+// the above copyright notice appear in all copies and that both that
+// copyright notice and this permission notice appear in supporting
+// documentation, and that the name of the author(s) not be used in
+// advertising or publicity pertaining to distribution of the software without
+// specific, written prior permission.  The authors make no
+// representations about the suitability of this software for any purpose.  It
+// is provided "as is" without express or implied warranty.
+//
+// THE AUTHOR(S) DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+// INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO
+// EVENT SHALL THE AUTHOR(S) BE LIABLE FOR ANY SPECIAL, INDIRECT OR
+// CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
+// DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+// TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+// PERFORMANCE OF THIS SOFTWARE.
+
+// languagesRunes stores the runes commonly used to write a language
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/internal/webview2/pkg/edge/guid.go`, `github.com/wailsapp/wails/v3@v3.2.0/internal/webview2/pkg/webview2/com.go`, `github.com/wailsapp/wails/v3@v3.2.0/pkg/w32/guid.go`
 
 ````text
 // This code has been adapted from: https://github.com/go-ole/go-ole
@@ -3055,6 +5184,33 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 */
+````
+
+### Go module inline license
+
+Source files: `github.com/wailsapp/wails/v3@v3.2.0/pkg/fluidui/command.go`
+
+````text
+// commandScore follows cmdk 1.1.1's command-score, including word boundaries,
+// gaps, case penalties and adjacent transpositions. UTF-16 offsets preserve the
+// browser scorer's treatment of supplementary characters.
+//
+// Copyright (c) 2022 Paco Coursey. MIT License:
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
 ````
 
 ### Go module inline license
@@ -6053,7 +8209,7 @@ shall terminate as of the date such litigation is filed.
 
 ### BSD-3-Clause (Go Authors), Go module license, Go module supplemental license/notice, Go standard library vendored license
 
-Source files: `go1.27.5 Go standard library/runtime (GOROOT/LICENSE)`, `go1.27.5 src/vendor/golang.org/x/crypto/LICENSE`, `go1.27.5 src/vendor/golang.org/x/net/LICENSE`, `go1.27.5 src/vendor/golang.org/x/sys/LICENSE`, `go1.27.5 src/vendor/golang.org/x/text/LICENSE`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Android gomobile AAR)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Linux WebUI arm64)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Linux WebUI)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Windows desktop/installer)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; macOS desktop arm64)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; macOS desktop)`, `golang.org/x/mobile@v0.0.0-20261202152028-1141fba19917 (golang.org/x/mobile/LICENSE)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Android gomobile AAR)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Linux WebUI arm64)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Linux WebUI)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Windows desktop/installer)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; macOS desktop arm64)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; Linux WebUI)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; Windows desktop/installer)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; Android gomobile AAR)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; Linux WebUI arm64)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE; macOS desktop)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Android gomobile AAR)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Linux WebUI arm64)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Linux WebUI)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Windows desktop/installer)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; macOS desktop arm64)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; macOS desktop)`
+Source files: `go1.27.5 Go standard library/runtime (GOROOT/LICENSE)`, `go1.27.5 src/vendor/golang.org/x/crypto/LICENSE`, `go1.27.5 src/vendor/golang.org/x/net/LICENSE`, `go1.27.5 src/vendor/golang.org/x/sys/LICENSE`, `go1.27.5 src/vendor/golang.org/x/text/LICENSE`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Android gomobile AAR)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Linux WebUI arm64)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Linux WebUI)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; Windows desktop/installer)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; macOS desktop arm64)`, `golang.org/x/crypto@v0.61.0 (golang.org/x/crypto/LICENSE; macOS desktop)`, `golang.org/x/mobile@v0.0.0-20261202152028-1141fba19917 (golang.org/x/mobile/LICENSE)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Android gomobile AAR)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Linux WebUI arm64)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Linux WebUI)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; Windows desktop/installer)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; macOS desktop arm64)`, `golang.org/x/net@v0.65.0 (golang.org/x/net/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; Linux WebUI)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; Windows desktop/installer)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/LICENSE; macOS desktop)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; Android gomobile AAR)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; Linux WebUI arm64)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/sys@v0.51.0 (golang.org/x/sys/unix/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE; Windows desktop/installer)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE; macOS desktop arm64)`, `golang.org/x/term@v0.49.0 (golang.org/x/term/LICENSE; macOS desktop)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Android gomobile AAR)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Linux WebUI arm64)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Linux WebUI)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; Windows desktop/installer)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; iOS gomobile XCFramework)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; macOS desktop arm64)`, `golang.org/x/text@v0.45.0 (golang.org/x/text/LICENSE; macOS desktop)`
 
 ````text
 Copyright 2009 The Go Authors.
@@ -7670,34 +9826,6 @@ format, which is covered by the license:
 
 ### MIT
 
-Source files: `hey-listen@1.0.8 (LICENSE)`
-
-````text
-MIT License
-
-Copyright (c) 2018 Popmotion
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-````
-
-### MIT
-
 Source files: `magic-string@0.30.21 (LICENSE)`
 
 ````text
@@ -7708,62 +9836,6 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-````
-
-### MIT
-
-Source files: `motion-dom@14.14.0 (LICENSE.md)`, `motion-utils@14.7.0 (LICENSE.md)`
-
-````text
-The MIT License (MIT)
-
-Copyright (c) 2024 [Motion](https://motion.dev) B.V.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-````
-
-### MIT
-
-Source files: `motion-v@2.13.0 (LICENSE)`
-
-````text
-MIT License
-
-Copyright (c) 2024 Rick Huang
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ````
 
 ### MIT

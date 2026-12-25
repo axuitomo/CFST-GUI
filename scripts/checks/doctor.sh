@@ -95,15 +95,15 @@ if [[ "$go_version" != "go1.27.5" ]]; then
   required_missing=$((required_missing + 1))
 fi
 node_version="$(node --version 2>/dev/null)"
-if [[ "$node_version" != "v26.12.1" ]]; then
-  printf 'mismatch %-18s required Node.js 26.12.1, found %s\n' "node" "${node_version:-unknown}" >&2
+if [[ "$node_version" != "v26.15.1" ]]; then
+  printf 'mismatch %-18s required Node.js 26.15.1, found %s\n' "node" "${node_version:-unknown}" >&2
   required_missing=$((required_missing + 1))
 fi
 check_cmd "node" node 1 "node --version"
 check_cmd "pnpm" pnpm 1 "pnpm --version"
 pnpm_version="$(pnpm --version 2>/dev/null)"
-if [[ "$pnpm_version" != "12.16.1" ]]; then
-  printf 'mismatch %-18s required pnpm 12.16.1, found %s\n' "pnpm" "${pnpm_version:-unknown}" >&2
+if [[ "$pnpm_version" != "12.30.1" ]]; then
+  printf 'mismatch %-18s required pnpm 12.30.1, found %s\n' "pnpm" "${pnpm_version:-unknown}" >&2
   required_missing=$((required_missing + 1))
 fi
 if ((android)); then
@@ -111,8 +111,8 @@ if ((android)); then
 else
   check_cmd "wails3" wails3 1 "wails3 version 2>&1"
   wails_version="$(wails3 version 2>&1 | sed -n 's/^v//p' | head -n 1)"
-  if [[ "$wails_version" != "3.2.0-nightly.20261205" ]]; then
-    printf 'mismatch %-18s required Wails 3.2.0-nightly.20261205, found %s\n' "wails3" "${wails_version:-unknown}" >&2
+  if [[ "$wails_version" != "3.2.0" ]]; then
+    printf 'mismatch %-18s required Wails 3.2.0, found %s\n' "wails3" "${wails_version:-unknown}" >&2
     required_missing=$((required_missing + 1))
   fi
 fi

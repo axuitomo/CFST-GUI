@@ -78,7 +78,7 @@ require_android_pattern "$ANDROID_DIR/build.gradle" 'JavaVersion.VERSION_25' "JD
 require_android_pattern "$ANDROID_DIR/build.gradle" 'ext.androidJavaBytecodeVersion = JavaVersion.VERSION_25' "Java 25 bytecode baseline"
 require_android_absent_pattern "$ANDROID_DIR/app/build.gradle" "apply plugin: 'org.jetbrains.kotlin.android'" "AGP 9 built-in Kotlin without legacy module plugin"
 require_android_absent_pattern "$ANDROID_DIR/app/build.gradle" 'JvmTarget.JVM_25' "AGP 9 built-in Kotlin uses Java compile target"
-require_android_pattern "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties" 'gradle-9.9.3-bin.zip' "Gradle wrapper 9.9.3 baseline"
+require_android_pattern "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties" 'gradle-9.9.4-bin.zip' "Gradle wrapper 9.9.4 baseline"
 require_android_absent_pattern "$ANDROID_DIR/gradle.properties" 'android.suppressUnsupportedCompileSdk' "compile SDK 37 no longer needs AGP warning suppression"
 
 cfst_log "Checking Android Kotlin buildscript classpath"
