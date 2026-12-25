@@ -97,10 +97,13 @@ export const desktopAdapter: PlatformAdapter = {
   async invokePlatform<T>(method: PlatformMethodName, payload?: Record<string, unknown>) {
     const bridge = appBridge();
     const fn = bridge[method] as (arg?: Record<string, unknown>) => Promise<unknown>;
-    return normalizeCommandResult<T>(payload ? await fn.call(bridge, payload) : await bridge.GetAppInfo());
+    return normalizeCommandResult<T>(payload ? await fn.call(bridge, payload) : await fn.call(bridge));
   },
 
   async subscribeProbeEvents({ onEvent }: ProbeEventSubscriptionOptions) {
+    if (!isWailsDesktopHost() && !isWailsRuntimeAvailable()) {
+      return () => {};
+    }
     return EventsOn("probe:event", (payload: unknown) => {
       const event = normalizeProbeEvent(payload);
       if (event) {

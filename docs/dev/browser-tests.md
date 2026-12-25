@@ -32,6 +32,11 @@ pnpm exec playwright test --project=firefox --project=webkit --grep-invert @layo
 - `packages/frontend/src/components/ui/sourceControls.browser.test.ts`：反馈状态的响应式替换、重复添加同类来源、输入组模式更新、禁用按钮、实际计算的 OKLab 颜色、主题往返、390px 宽度和手机布局过渡。
 - `tests/ui-regression.spec.ts`:5 个主页面在桌面 1280×900 与手机 390×844 下的 Aria 快照与布局断言；系统主题往返；固定主题保存与刷新恢复；URL 收起隐藏、编辑时显示以及切换主题后保留同一个编辑器与草稿；1023/1024px 边界反复切换时只挂载一个 Shell。用例结束时检查未捕获的页面错误。
 - `tests/sources-workflow.spec.ts`：输入组复制、来源校验、预览失效、旧模式兼容及节点筛选；主动延迟旧输入组保存响应，验证空组的新筛选设置不会被回写覆盖。它与整页回归复用 `tests/helpers/source-backend.ts` 的有状态 API fixture。
+- `tests/dns-workflow.spec.ts`：DNS 读取页多平台切换、作用域筛选与自检交互。
+- `tests/download-speed-rows.spec.ts`：文件测速实时速率行显示与预热期状态。
+- `tests/i18n-locale.spec.ts`：中英双语切换与本地化文案渲染。
+- `tests/results-virtualization.spec.ts`：结果页虚拟滚动及移动端底部导航视口约束。
+- `tests/webui-smoke.spec.ts`：WebUI 根组件挂载、关于页许可证展示与核心路由冒烟测试。
 
 颜色转换保留最多 7 位小数；`oklab()` 精度不作额外截断，避免为满足格式规则而改变原色。
 

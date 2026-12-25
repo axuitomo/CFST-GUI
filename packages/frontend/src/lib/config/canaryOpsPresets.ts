@@ -6,6 +6,14 @@ import type { SettingsForm } from "./settingsForm";
 export type CanaryOpsPresetId = "light" | "balanced" | "scheduled" | "custom";
 export type CanaryOpsBuiltinPresetId = Exclude<CanaryOpsPresetId, "custom">;
 
+export const CANARY_PEAK_HOURS_START_MINUTES = 19 * 60 + 30;
+export const CANARY_PEAK_HOURS_END_MINUTES = 60;
+export const CANARY_PEAK_HOURS_LABEL = "19:30–01:00";
+
+export function isCanaryPeakHours(minutesOfDay: number) {
+  return minutesOfDay >= CANARY_PEAK_HOURS_START_MINUTES || minutesOfDay < CANARY_PEAK_HOURS_END_MINUTES;
+}
+
 export interface CanaryOpsPresetDefinition {
   description: string;
   id: CanaryOpsBuiltinPresetId;
@@ -17,7 +25,7 @@ export function canaryOpsPresetOptions(): CanaryOpsPresetDefinition[] {
     {
       id: "light",
       label: L("轻量防掉线", "Light Guard"),
-      description: L("5 分钟快速巡检，有效 IP 不足时自动补货", "Fast 5-minute checks with auto replenish when IPs run low"),
+      description: L("5 分钟快速巡检（拦截与失联检测），有效 IP 不足时自动补货", "Fast 5-minute interception & reachability check with auto replenish when IPs run low"),
     },
     {
       id: "balanced",
@@ -153,7 +161,7 @@ export function canaryOpsPolicySummary(settings: SettingsForm, providerCount: nu
     parts.push(L("有效 IP 少于 {count} 个时自动补货", "auto replenish when healthy IPs drop below {count}", { count: settings.canaryMinKeepIPs }));
   }
   if (settings.canaryDisableLevel3DuringPeakHours) {
-    parts.push(L("晚高峰 19:30–01:00 暂停全量补货", "full replenish paused during 19:30–01:00"));
+    parts.push(L("晚高峰 {window} 暂停全量补货", "full replenish paused during {window}", { window: CANARY_PEAK_HOURS_LABEL }));
   }
   parts.push(L("补货后冷静 {minutes} 分钟", "cooldown {minutes} min after replenish", { minutes: settings.canaryCooldownMinutes }));
   return parts.join(L("；", "; ")) + L("。", ".");

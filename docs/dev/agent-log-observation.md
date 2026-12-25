@@ -6,10 +6,10 @@ Read this document before diagnosing a probe run, adding a debug event, or chang
 
 | Sink | Format | Gate | Rotation | Purpose |
 | --- | --- | --- | --- | --- |
-| `cfip-log.txt` | JSONL by default, `freeform` optional | only written when `debug` is on (`SetEnabled(cfg.Debug)`) | 5 MB × 3 files total (1 active + 2 `.txt.gz` archives), rotates on start only when `>= 1 MB` or day changed | Whole-run narrative: `probe.*`, `stage.*` |
-| `error-log.txt` | always JSONL, `level=error` | always appended | 5 MB × 5 `.txt.gz` archives (plus active), no rotate on start | Failures only |
-| `bridge-debug.log` | JSONL, `level=trace` | after mobile `Init`; Go outcome/events and `bridge.trace` | 2 MB per file, 3 `.log.gz` archives; bounded metadata only | One Go outcome per ordinary call; Kotlin/frontend failures and event metadata (stored in `<runtimeDir>/logs/`, read via `adb` / Device Explorer) |
-| diagnostics zip | zip of `cfip-log.txt`, `error-log.txt`, and state | manual export | — | One-shot redacted evidence bundle (excludes `bridge-debug.log` and rotated `.gz` archives) |
+| `logs/cfip-log.txt` | JSONL by default, `freeform` optional | only written when `debug` is on (`SetEnabled(cfg.Debug)`) | 5 MB × 3 files total (1 active + 2 `.txt.gz` archives), rotates on start only when `>= 1 MB` or day changed | Whole-run narrative: `probe.*`, `stage.*` |
+| `logs/error-log.txt` | always JSONL, `level=error` | always appended | 5 MB × 5 `.txt.gz` archives (plus active), no rotate on start | Failures only |
+| `logs/bridge-debug.log` | JSONL, `level=trace` | after mobile `Init`; Go outcome/events and `bridge.trace` | 2 MB per file, 3 `.log.gz` archives; bounded metadata only | One Go outcome per ordinary call; Kotlin/frontend failures and event metadata (stored in `<runtimeDir>/logs/`, read via `adb` / Device Explorer) |
+| diagnostics zip | zip of `logs/cfip-log.txt`, `logs/error-log.txt`, and state | manual export | — | One-shot redacted evidence bundle (excludes `logs/bridge-debug.log` and rotated `.gz` archives) |
 
 Three facts decide what you can see at all:
 
@@ -132,7 +132,7 @@ Adding a per-IP event in a hot loop is a regression: it either floods the file o
 - **Port groups repeat stage events.** With several port groups, `stage1`/`stage2`/`stage3` distribution events repeat per group under one `task_id`; group by `stage` when aggregating.
 - **Truncation records counts, not identities.** `stage_limit_dropped` says how many IPs were cut, never which ones. Correlate with `stage_sample` to see who survived.
 - **Stage0 per-IP rejection is not logged.** Invalid and duplicate entries are only counted (`counts.invalid`, `counts.filtered`) in `stage.complete`.
-- **`error-log.txt` appends synchronously** (open, write, close, no buffer, no process-wide lock). Frequent `mobile.snapshot.persist_failed` or `*.persist_failed` entries on mobile can partly be that path's own IO cost.
+- **`error-log.txt` appends synchronously** (open, write, close, no buffer; holds process-local `errorLogMu`, no cross-process lock). Frequent `mobile.snapshot.persist_failed` or `*.persist_failed` entries on mobile can partly be that path's own IO cost.
 - **Encoding failures surface as `debug.encode_failed`.** Seeing only that line means a field was not serializable, not that the probe failed.
 
 ## Baseline Discipline

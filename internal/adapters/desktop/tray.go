@@ -21,7 +21,7 @@ func (a *App) hideOnClose() bool {
 }
 
 func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
-	a.ctx = ctx
+	a.setContext(ctx)
 	a.host.PrepareRuntime(ctx)
 	a.startTray()
 	a.host.ReloadSchedulerFromDisk()

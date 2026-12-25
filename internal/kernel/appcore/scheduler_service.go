@@ -48,35 +48,37 @@ func (s *Service) invokeSchedulerRefresh(payloadJSON string) CommandResult {
 		}
 		snapshot = loaded.Snapshot
 	}
-	status, err := s.RefreshSchedulerStatus(snapshot)
+	cfg := s.CanaryOpsConfig(snapshot)
+	normalizeSavedSource := len(explicit) == 0
+	failureMessage := strings.TrimSpace(stringValue(firstNonNil(payload["failure_message"], payload["failureMessage"]), ""))
+	preserveDue := boolValue(firstNonNil(payload["preserve_due"], payload["preserveDue"]), true)
+	failureStage := strings.TrimSpace(stringValue(firstNonNil(payload["failure_stage"], payload["failureStage"]), ""))
+	if failureStage != "skipped" {
+		failureStage = "start_failed"
+	}
+	probeStatus := "failed"
+	if failureStage == "skipped" {
+		probeStatus = "skipped"
+	}
+	now := s.now()
+	status, err := s.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		prevStatus := *st
+		applyCanarySchedulerRefresh(st, cfg, now)
+		if normalizeSavedSource && st.ConfigSource != "saved" {
+			st.ConfigSource = "saved"
+		}
+		if failureMessage != "" && st.NextRunAt != "" && !SchedulerStageActive(st.WorkflowStage) {
+			st.LastProbeStatus = probeStatus
+			st.WorkflowStage = failureStage
+			st.LastMessage = failureMessage
+			if failureStage == "start_failed" && preserveDue {
+				preserveDueCanaryTimes(st, prevStatus, now, time.Hour, cfg)
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return NewCommandResult("SCHEDULER_REFRESH_FAILED", nil, err.Error(), false, nil, nil)
-	}
-	normalizeSavedSource := len(explicit) == 0 && status.ConfigSource != "saved"
-	failureMessage := strings.TrimSpace(stringValue(firstNonNil(payload["failure_message"], payload["failureMessage"]), ""))
-	applyFailure := failureMessage != "" && status.NextRunAt != ""
-	if normalizeSavedSource || applyFailure {
-		failureStage := strings.TrimSpace(stringValue(firstNonNil(payload["failure_stage"], payload["failureStage"]), ""))
-		if failureStage != "skipped" {
-			failureStage = "start_failed"
-		}
-		probeStatus := "failed"
-		if failureStage == "skipped" {
-			probeStatus = "skipped"
-		}
-		if updated, updateErr := s.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
-			if normalizeSavedSource {
-				st.ConfigSource = "saved"
-			}
-			if applyFailure && !SchedulerStageActive(st.WorkflowStage) {
-				st.LastProbeStatus = probeStatus
-				st.WorkflowStage = failureStage
-				st.LastMessage = failureMessage
-			}
-			return nil
-		}); updateErr == nil {
-			status = updated
-		}
 	}
 	return NewCommandResult("SCHEDULER_REFRESH_OK", status, i18n.Text("定时任务已刷新。", "Scheduler refreshed."), true, nil, nil)
 }
@@ -103,43 +105,48 @@ func (s *Service) CurrentSchedulerStatus() (SchedulerStatus, error) {
 
 func (s *Service) RefreshSchedulerStatus(snapshot map[string]any) (SchedulerStatus, error) {
 	cfg := s.CanaryOpsConfig(snapshot)
+	now := s.now()
 	return s.UpdateSchedulerStatus(func(status *SchedulerStatus) error {
-		activeRun := SchedulerStageActive(status.WorkflowStage)
-		status.Enabled = cfg.Enabled
-		status.ConfigSource = cfg.ConfigSource
-		if !cfg.Enabled {
-			status.NextRunAt = ""
-			status.NextRunLevel = ""
-			status.Level1NextRunAt = ""
-			status.Level2NextRunAt = ""
-			status.Level3NextRunAt = ""
-			if !activeRun {
-				status.WorkflowStage = ""
-				status.LastMessage = i18n.Text("金丝雀运维未启用。", "Canary ops is disabled.")
-			}
-			return nil
-		}
-		plan := ComputeCanarySchedule(s.now(), *status, cfg)
-		status.Level1NextRunAt = formatOptionalRFC3339(plan.Level1NextRunAt)
-		status.Level2NextRunAt = formatOptionalRFC3339(plan.Level2NextRunAt)
-		status.Level3NextRunAt = formatOptionalRFC3339(plan.Level3NextRunAt)
-		if plan.NextRunAt.IsZero() {
-			status.Enabled = false
-			status.NextRunAt = ""
-			status.NextRunLevel = ""
-			if !activeRun {
-				status.LastMessage = i18n.Text("金丝雀运维已启用，但没有可用的间隔或每日时间规则。", "Canary ops is enabled, but no valid interval or daily time rule is configured.")
-			}
-			return nil
-		}
-		status.NextRunAt = plan.NextRunAt.Format(time.RFC3339)
-		status.NextRunLevel = plan.NextRunLevel
-		if !activeRun && (status.WorkflowStage == "" || status.WorkflowStage == "load_config_failed" || strings.TrimSpace(status.LastMessage) == "") {
-			status.WorkflowStage = ""
-			status.LastMessage = i18n.Text("金丝雀运维已启用。", "Canary ops is enabled.")
-		}
+		applyCanarySchedulerRefresh(status, cfg, now)
 		return nil
 	})
+}
+
+func applyCanarySchedulerRefresh(status *SchedulerStatus, cfg CanaryOpsConfig, now time.Time) {
+	activeRun := SchedulerStageActive(status.WorkflowStage)
+	status.Enabled = cfg.Enabled
+	status.ConfigSource = cfg.ConfigSource
+	if !cfg.Enabled {
+		status.NextRunAt = ""
+		status.NextRunLevel = ""
+		status.Level1NextRunAt = ""
+		status.Level2NextRunAt = ""
+		status.Level3NextRunAt = ""
+		if !activeRun {
+			status.WorkflowStage = ""
+			status.LastMessage = i18n.Text("金丝雀运维未启用。", "Canary ops is disabled.")
+		}
+		return
+	}
+	plan := ComputeCanarySchedule(now, *status, cfg)
+	status.Level1NextRunAt = formatOptionalRFC3339(plan.Level1NextRunAt)
+	status.Level2NextRunAt = formatOptionalRFC3339(plan.Level2NextRunAt)
+	status.Level3NextRunAt = formatOptionalRFC3339(plan.Level3NextRunAt)
+	if plan.NextRunAt.IsZero() {
+		status.Enabled = false
+		status.NextRunAt = ""
+		status.NextRunLevel = ""
+		if !activeRun {
+			status.LastMessage = i18n.Text("金丝雀运维已启用，但没有可用的间隔或每日时间规则。", "Canary ops is enabled, but no valid interval or daily time rule is configured.")
+		}
+		return
+	}
+	status.NextRunAt = plan.NextRunAt.Format(time.RFC3339)
+	status.NextRunLevel = plan.NextRunLevel
+	if !activeRun && (status.WorkflowStage == "" || status.WorkflowStage == "load_config_failed" || strings.TrimSpace(status.LastMessage) == "") {
+		status.WorkflowStage = ""
+		status.LastMessage = i18n.Text("金丝雀运维已启用。", "Canary ops is enabled.")
+	}
 }
 
 func (s *Service) SchedulerConfig(snapshot map[string]any) SchedulerConfig {
@@ -209,7 +216,54 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	if level == scheduler.CanaryLevel1 || level == scheduler.CanaryLevel2 {
 		return s.runCanaryInspection(ctx, level, snapshot, selection.Source, cfg, status, taskID, now)
 	}
-	return s.runCanaryLevel3(ctx, snapshot, selection.Source, cfg, status, taskID, now, false, nil)
+	manual := strings.TrimSpace(request.Level) != ""
+	return s.runCanaryLevel3(ctx, snapshot, selection.Source, cfg, status, taskID, now, false, manual, nil)
+}
+
+func preserveDueCanaryTimes(target *SchedulerStatus, prev SchedulerStatus, now time.Time, maxAge time.Duration, cfg CanaryOpsConfig) {
+	keepIfDue := func(raw string) bool {
+		ts := parseSchedulerTimestamp(raw)
+		return !ts.IsZero() && !ts.After(now) && now.Sub(ts) <= maxAge
+	}
+	changed := false
+	if target.Level1NextRunAt != "" && keepIfDue(prev.Level1NextRunAt) {
+		target.Level1NextRunAt = prev.Level1NextRunAt
+		changed = true
+	}
+	if target.Level2NextRunAt != "" && keepIfDue(prev.Level2NextRunAt) {
+		target.Level2NextRunAt = prev.Level2NextRunAt
+		changed = true
+	}
+	if target.Level3NextRunAt != "" && (!cfg.DisableLevel3DuringPeakHours || !scheduler.IsCanaryPeakHours(now)) && keepIfDue(prev.Level3NextRunAt) {
+		target.Level3NextRunAt = prev.Level3NextRunAt
+		changed = true
+	}
+	if !changed {
+		return
+	}
+	var earliest time.Time
+	earliestLevel := ""
+	for _, candidate := range []struct {
+		level string
+		raw   string
+	}{
+		{scheduler.CanaryLevel3, target.Level3NextRunAt},
+		{scheduler.CanaryLevel2, target.Level2NextRunAt},
+		{scheduler.CanaryLevel1, target.Level1NextRunAt},
+	} {
+		ts := parseSchedulerTimestamp(candidate.raw)
+		if ts.IsZero() {
+			continue
+		}
+		if earliest.IsZero() || ts.Before(earliest) {
+			earliest = ts
+			earliestLevel = candidate.level
+		}
+	}
+	if !earliest.IsZero() {
+		target.NextRunAt = earliest.Format(time.RFC3339)
+		target.NextRunLevel = earliestLevel
+	}
 }
 
 func (s *Service) runCanaryLevel3(
@@ -221,6 +275,7 @@ func (s *Service) runCanaryLevel3(
 	taskID string,
 	now time.Time,
 	wokenUp bool,
+	manual bool,
 	priorWarnings []string,
 ) CommandResult {
 	status.Enabled = cfg.Enabled
@@ -246,7 +301,7 @@ func (s *Service) runCanaryLevel3(
 	clearSchedulerProgress(&status)
 	status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, false)
 
-	if cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(now) {
+	if !wokenUp && cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(now) {
 		status.LastProbeStatus = "skipped"
 		status.WorkflowStage = "skipped"
 		status.LastMessage = i18n.Text("当前处于高峰期（19:30 至次日 01:00），已按配置跳过 3 级全量测速。", "Currently in peak hours (19:30 to 01:00 next day); skipped Level 3 full probe as configured.")
@@ -255,7 +310,19 @@ func (s *Service) runCanaryLevel3(
 		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
 	}
 
-	if cfg.SkipIfActive && s.hasActiveProbeRuntime() {
+	if !wokenUp && !manual {
+		cooldownUntil := parseSchedulerTimestamp(status.CooldownUntil)
+		if !cooldownUntil.IsZero() && cooldownUntil.After(now) {
+			status.LastProbeStatus = "skipped"
+			status.WorkflowStage = "skipped"
+			status.LastMessage = i18n.Textf("当前处于冷却期至 %s，已跳过定时 3 级全量测速。", "In cooldown until %s; skipped scheduled Level 3 full probe.", cooldownUntil.Format(time.RFC3339))
+			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
+			status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+			return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
+		}
+	}
+
+	if s.hasActiveProbeRuntime() {
 		status.LastProbeStatus = "skipped"
 		status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次定时任务已跳过。", "A probe task is already running or paused; skipped this scheduled run.")
 		status.WorkflowStage = "skipped"
@@ -264,10 +331,18 @@ func (s *Service) runCanaryLevel3(
 		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
 	}
 
-	selectedProviderIDs := canarySelectedProviderIDs(cfg.ProviderIDs)
+	selectedProviders := canarySelectedProviders(snapshot, cfg.ProviderIDs)
+	selectedProviderIDs := make([]string, 0, len(selectedProviders))
+	for _, provider := range selectedProviders {
+		selectedProviderIDs = append(selectedProviderIDs, provider.ID)
+	}
 	pushDNS := (cfg.AutoDNSPush || wokenUp) && len(selectedProviderIDs) > 0
-	if cfg.AutoDNSPush && len(selectedProviderIDs) == 0 {
-		priorWarnings = append(priorWarnings, i18n.Text("未勾选任何维护平台，3 级 DNS 回写已跳过。", "No managed DNS provider is selected; Level 3 DNS write skipped."))
+	if (cfg.AutoDNSPush || wokenUp) && len(selectedProviderIDs) == 0 {
+		if len(canarySelectedProviderIDs(cfg.ProviderIDs)) == 0 {
+			priorWarnings = append(priorWarnings, i18n.Text("未勾选任何维护平台，3 级 DNS 回写已跳过。", "No managed DNS provider is selected; Level 3 DNS write skipped."))
+		} else {
+			priorWarnings = append(priorWarnings, i18n.Text("已勾选的维护平台均已停用、删除或配置不完整，3 级 DNS 回写已跳过。", "All selected managed DNS providers are disabled, deleted, or incomplete; Level 3 DNS write skipped."))
+		}
 	}
 	notifyUpload := pushDNS || cfg.AutoGitHubExport
 	var notificationTopEntries []contracts.UploadNotificationTopEntry

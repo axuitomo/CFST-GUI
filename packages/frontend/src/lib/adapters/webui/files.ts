@@ -6,7 +6,7 @@ import { isObject, toStringValue } from "../../bridge/values";
 import { L } from "../../i18n";
 import { browseWebUIPath, browseWebUIDirectory as pickWebUIDirectory, type WebUIFileList, type WebUIPickerResult } from "./directoryPicker";
 import { sha256Hex } from "./sha256";
-import { ensureWebUIToken, webUIFetch, webUIJSON } from "./transport";
+import { ensureWebUIToken, webUIFetch, webUIJSON, WebUIRequestError } from "./transport";
 
 function arrayBufferToBase64(buffer: ArrayBuffer) {
   const bytes = new Uint8Array(buffer);
@@ -120,7 +120,7 @@ async function selectBrowserFile(mode: string): Promise<CommandResult<PathSelect
       mode,
       path: `browser-upload:${file.name}`,
     },
-    { message: L("已选择配置压缩包。", "Selected configuration archive.") },
+    { message: isJSON ? L("已选择配置文件。", "Selected configuration file.") : L("已选择配置压缩包。", "Selected configuration archive.") },
   );
 }
 
@@ -207,7 +207,7 @@ export async function selectWebUIPath(payload: Record<string, unknown>) {
   const title = toStringValue(payload.title);
   const defaultFileName = toStringValue(payload.default_file_name ?? payload.defaultFileName).trim() || "result.csv";
   if (mode === "config_archive_import" || mode === "config_import" || mode === "import_config") {
-    return selectBrowserFile("config_archive_import");
+    return selectBrowserFile(mode);
   }
   if (mode === "source_file") {
     const selected = await browseWebUIPath({
@@ -237,7 +237,7 @@ export async function selectWebUIPath(payload: Record<string, unknown>) {
       { message },
     );
   }
-  if (mode === "config_archive_export" || mode === "config_export" || mode === "save_file") {
+  if (mode === "config_archive_export" || mode === "config_export" || mode === "export_file" || mode === "save_file") {
     return commandResult<PathSelectionPayload>(
       "PATH_SELECTED",
       {
@@ -274,7 +274,10 @@ export async function openWebUIPath(targetPath: string) {
     await fetchWebUIFileList(targetPath);
     await browseWebUIDirectory(targetPath, L("浏览服务端目录", "Browse Server Directory"));
     return;
-  } catch {
+  } catch (error) {
+    if (!(error instanceof WebUIRequestError) || error.status !== 400) {
+      throw error;
+    }
     const token = await ensureWebUIToken();
     window.open(`/api/files/download?path=${encodeURIComponent(targetPath)}${token ? `&token=${encodeURIComponent(token)}` : ""}`, "_blank", "noopener,noreferrer");
   }

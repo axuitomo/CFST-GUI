@@ -29,12 +29,20 @@ export async function setKeepAliveEnabled(enabled: boolean) {
 
 /** 把当前主题同步给原生窗口与 WebView 底色（Android / iOS）；其他运行环境直接跳过。 */
 export async function setNativeSurfaceTheme(dark: boolean, followSystem?: boolean): Promise<void> {
-  await getPlatformAdapter().native?.setSurfaceTheme(dark, followSystem);
+  try {
+    await getPlatformAdapter().native?.setSurfaceTheme(dark, followSystem);
+  } catch {
+    // 主题底色同步属于尽力而为，原生桥异常不得打断启动或主题切换。
+  }
 }
 
 /** 同步 Android 预测性返回拦截开关，仅在有浮层/非首页时开启。 */
 export async function setAndroidBackIntercept(enabled: boolean): Promise<void> {
-  await getPlatformAdapter().native?.setBackIntercept?.(enabled);
+  try {
+    await getPlatformAdapter().native?.setBackIntercept?.(enabled);
+  } catch {
+    // 返回拦截同步属于尽力而为，原生桥异常不得打断导航。
+  }
 }
 
 /** 同步系统常亮/息屏计时器开关：任务运行期间保持屏幕常亮，结束后恢复自动锁屏；其他环境跳过。 */

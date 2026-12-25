@@ -93,4 +93,16 @@ describe("useScheduler", () => {
     expect(deps.showToast).toHaveBeenCalledWith("已提交前台服务");
     expect(loadSchedulerStatus).not.toHaveBeenCalled();
   });
+
+  it("每日时间失焦：按级别独立校验，L3 未填完时不阻塞保存 L2", async () => {
+    const { deps, settings } = makeDeps();
+    settings.canaryLevel2TriggerMode = "daily";
+    settings.canaryLevel2DailyTimes = "6:00";
+    settings.schedulerTriggerMode = "daily";
+    settings.schedulerDailyTimes = "";
+    const api = useScheduler(deps);
+    await api.handleSchedulerDailyTimesBlur("level2");
+    expect(settings.canaryLevel2DailyTimes).toBe("06:00");
+    expect(deps.persistCurrentConfig).toHaveBeenCalled();
+  });
 });

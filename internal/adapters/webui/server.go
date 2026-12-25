@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -193,9 +194,9 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 		result := appcore.NewCommandResult("RUNTIME_DIAGNOSTICS_LOCAL_ONLY", map[string]any{
 			"diagnostics_enabled": runtimecleanup.DiagnosticsEnabled(),
 			"remote_enabled":      runtimecleanup.DiagnosticsRemoteEnabled(),
-			"token_required":      strings.TrimSpace(os.Getenv("CFST_WEBUI_TOKEN")) == "",
+			"token_required":      strings.TrimSpace(os.Getenv("CFST_WEBUI_TOKEN")) != "",
 		}, i18n.Text("运行时诊断默认只允许本机访问。", "Runtime diagnostics are restricted to localhost by default."), false, nil, nil)
-		writeWebUIJSON(w, http.StatusOK, result)
+		writeWebUIJSON(w, http.StatusForbidden, result)
 		return
 	}
 	defer r.Body.Close()
@@ -275,8 +276,11 @@ func (a *App) webUIAuth(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		provided := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-		if provided == "" {
+		provided := ""
+		if authHeader := strings.TrimSpace(r.Header.Get("Authorization")); len(authHeader) >= 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
+			provided = strings.TrimSpace(authHeader[7:])
+		}
+		if provided == "" && r.Method == http.MethodGet && (r.URL.Path == "/api/events/probe" || r.URL.Path == "/api/files/download") {
 			provided = strings.TrimSpace(r.URL.Query().Get("token"))
 		}
 		if subtle.ConstantTimeCompare([]byte(provided), []byte(token)) != 1 {
@@ -343,20 +347,20 @@ func (a *App) handleWebUIPlatformCommand(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var result any
-	switch command {
-	case "GetAppInfo":
+	switch strings.ToLower(command) {
+	case "getappinfo":
 		result = a.GetAppInfo()
-	case "CheckForUpdates":
+	case "checkforupdates":
 		result = a.CheckForUpdates(payload)
-	case "DownloadAndInstallUpdate":
+	case "downloadandinstallupdate":
 		if err := validateWebUIMapPaths(payload); err != nil {
 			writeWebUIJSON(w, http.StatusForbidden, appcore.NewCommandResult("WEBUI_PATH_FORBIDDEN", nil, err.Error(), false, nil, nil))
 			return
 		}
 		result = a.DownloadAndInstallUpdate(payload)
-	case "OpenReleasePage":
-		result = appcore.NewCommandResult("RELEASE_OPENED", map[string]any{"release_url": host.ReleasePageURL}, i18n.Text("已准备打开发行页。", "Ready to open release page."), true, nil, nil)
-	case "OpenLogDirectory":
+	case "openreleasepage":
+		result = a.OpenReleasePage()
+	case "openlogdirectory":
 		result = a.OpenLogDirectory(payload)
 	default:
 		writeWebUIJSON(w, http.StatusNotFound, appcore.NewCommandResult("PLATFORM_COMMAND_UNKNOWN", nil, fmt.Sprintf("unknown platform command: %s", command), false, nil, nil))
@@ -457,7 +461,7 @@ func (a *App) handleWebUIFileList(w http.ResponseWriter, r *http.Request) {
 	}
 	directory, target, err := openWebUIAllowedPath(r.URL.Query().Get("path"))
 	if err != nil {
-		writeWebUIError(w, http.StatusBadRequest, err)
+		writeWebUIError(w, webUIPathErrorStatus(err), err)
 		return
 	}
 	defer directory.Close()
@@ -503,7 +507,7 @@ func (a *App) handleWebUIFileDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	file, target, err := openWebUIAllowedPath(r.URL.Query().Get("path"))
 	if err != nil {
-		writeWebUIError(w, http.StatusBadRequest, err)
+		writeWebUIError(w, webUIPathErrorStatus(err), err)
 		return
 	}
 	defer file.Close()
@@ -520,39 +524,64 @@ func (a *App) handleWebUIFileDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, filepath.Base(target), info.ModTime(), file)
 }
 
+func webUIPathErrorStatus(err error) int {
+	switch {
+	case errors.Is(err, errWebUIPathForbidden):
+		return http.StatusForbidden
+	case errors.Is(err, os.ErrNotExist):
+		return http.StatusNotFound
+	default:
+		return http.StatusBadRequest
+	}
+}
+
 func openWebUIAllowedPath(rawPath string) (*os.File, string, error) {
 	roots := webUIAllowedRoots()
 	if len(roots) == 0 {
-		return nil, "", errors.New(i18n.Text("未配置 WebUI 可访问目录", "No WebUI accessible directories configured"))
+		return nil, "", newWebUIPathForbiddenError(i18n.Text("未配置 WebUI 可访问目录", "No WebUI accessible directories configured"))
 	}
 	if strings.TrimSpace(rawPath) == "" {
 		rawPath = roots[0]
 	}
-	target, err := filepath.Abs(filepath.Clean(rawPath))
+	absTarget, err := filepath.Abs(filepath.Clean(rawPath))
+	if err != nil {
+		return nil, "", err
+	}
+	resolvedRoots := resolveWebUIAllowedRoots(roots)
+	if !matchesAnyWebUIRoot(absTarget, resolvedRoots) {
+		return nil, "", newWebUIPathForbiddenError(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
+	}
+	resolvedTarget, err := resolvePathThroughExistingAncestor(absTarget)
 	if err != nil {
 		return nil, "", err
 	}
 	var openErr error
-	for _, root := range roots {
-		rel, err := filepath.Rel(root, target)
+	for _, root := range resolvedRoots {
+		if !isWithinWebUIRoot(root.resolved, resolvedTarget) {
+			continue
+		}
+		rel, err := filepath.Rel(root.resolved, resolvedTarget)
 		if err != nil || !filepath.IsLocal(rel) {
 			continue
 		}
-		// Open through the root so symlinks and concurrent renames cannot escape it.
-		file, err := os.OpenInRoot(root, rel)
+		// Open through the resolved root so symlinks and concurrent renames cannot escape it.
+		file, err := os.OpenInRoot(root.resolved, rel)
 		if err == nil {
-			return file, target, nil
+			return file, absTarget, nil
 		}
 		openErr = err
 	}
 	if openErr != nil {
 		return nil, "", openErr
 	}
-	return nil, "", errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
+	return nil, "", newWebUIPathForbiddenError(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
 }
 
 func webUIAllowedRoots() []string {
-	values := []string{"/data", host.StorageRoot()}
+	values := []string{host.StorageRoot()}
+	if runtime.GOOS != "windows" {
+		values = append([]string{"/data"}, values...)
+	}
 	values = append(values, strings.FieldsFunc(os.Getenv("CFST_WEBUI_ALLOWED_ROOTS"), func(r rune) bool {
 		return r == ',' || r == os.PathListSeparator
 	})...)

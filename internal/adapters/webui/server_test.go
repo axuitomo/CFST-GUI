@@ -130,28 +130,34 @@ func TestWebUIHostIsLoopback(t *testing.T) {
 }
 
 // TestWebUIAuthRequiresTokenWhenConfigured 覆盖 webUIAuth：未配置令牌时放行，配置令牌后
-// 必须携带 Bearer 头或 token 查询参数，否则返回 401。绑定非回环地址时的安全边界依赖它。
+// POST 命令必须携带 Bearer 头（禁止 URL query token），仅浏览器 GET 事件流/下载路由允许 query token。
 func TestWebUIAuthRequiresTokenWhenConfigured(t *testing.T) {
 	handler := NewApp().webUIAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	cases := []struct {
 		name   string
+		method string
+		path   string
 		token  string
 		header string
 		query  string
 		want   int
 	}{
-		{name: "no token configured", want: http.StatusOK},
-		{name: "missing credentials", token: "secret", want: http.StatusUnauthorized},
-		{name: "wrong bearer token", token: "secret", header: "Bearer nope", want: http.StatusUnauthorized},
-		{name: "bearer token", token: "secret", header: "Bearer secret", want: http.StatusOK},
-		{name: "query token", token: "secret", query: "?token=secret", want: http.StatusOK},
+		{name: "no token configured", method: http.MethodPost, path: "/api/command/runtime.status", want: http.StatusOK},
+		{name: "missing credentials", method: http.MethodPost, path: "/api/command/runtime.status", token: "secret", want: http.StatusUnauthorized},
+		{name: "wrong bearer token", method: http.MethodPost, path: "/api/command/runtime.status", token: "secret", header: "Bearer nope", want: http.StatusUnauthorized},
+		{name: "raw token without bearer scheme", method: http.MethodPost, path: "/api/command/runtime.status", token: "secret", header: "secret", want: http.StatusUnauthorized},
+		{name: "bearer token", method: http.MethodPost, path: "/api/command/runtime.status", token: "secret", header: "Bearer secret", want: http.StatusOK},
+		{name: "lowercase bearer token", method: http.MethodPost, path: "/api/command/runtime.status", token: "secret", header: "bearer secret", want: http.StatusOK},
+		{name: "query token rejected on post command", method: http.MethodPost, path: "/api/command/runtime.status", token: "secret", query: "?token=secret", want: http.StatusUnauthorized},
+		{name: "query token allowed on sse", method: http.MethodGet, path: "/api/events/probe", token: "secret", query: "?token=secret", want: http.StatusOK},
+		{name: "query token allowed on download", method: http.MethodGet, path: "/api/files/download", token: "secret", query: "?token=secret", want: http.StatusOK},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("CFST_WEBUI_TOKEN", tc.token)
-			req := httptest.NewRequest(http.MethodPost, "/api/command/runtime.status"+tc.query, strings.NewReader(`{}`))
+			req := httptest.NewRequest(tc.method, tc.path+tc.query, strings.NewReader(`{}`))
 			req.Host = "localhost:34115"
 			if tc.header != "" {
 				req.Header.Set("Authorization", tc.header)
@@ -193,9 +199,16 @@ func TestWebUIRuntimeStatusRejectsRemoteByDefault(t *testing.T) {
 			request.RemoteAddr = "203.0.113.10:12345"
 			recorder := httptest.NewRecorder()
 			app.handleWebUICommand(recorder, request)
+			if recorder.Code != http.StatusForbidden {
+				t.Fatalf("runtime.status status = %d, want 403", recorder.Code)
+			}
 			result := decodeWebUICommandForTest(t, recorder.Body.String())
 			if result.OK || result.Code != "RUNTIME_DIAGNOSTICS_LOCAL_ONLY" {
 				t.Fatalf("runtime.status = %#v, want local-only rejection", result)
+			}
+			data, _ := result.Data.(map[string]any)
+			if data["token_required"] != false {
+				t.Fatalf("token_required = %#v, want false when CFST_WEBUI_TOKEN is unset", data["token_required"])
 			}
 		})
 	}

@@ -85,10 +85,26 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
 
     private fun rearmSchedulerAfterFailure(context: Context, failureMessage: String) {
         try {
+            val attempt = incrementStartFailureRetries(context)
+            val retryDelay = retryDelayForAttempt(attempt)
             val response =
                 CfstRuntime.service()
-                    .invoke("scheduler.refresh", failureRefreshPayload(failureMessage))
-            scheduleFromStatus(context, response, minDelayMs = FAILURE_RETRY_MIN_DELAY_MS)
+                    .invoke(
+                        "scheduler.refresh",
+                        failureRefreshPayload(
+                            failureMessage,
+                            preserveDue = retryDelay != null,
+                        ),
+                    )
+            if (retryDelay == null && isOkResponse(response)) {
+                clearStartFailureRetries(context)
+            }
+            scheduleFromStatus(
+                context,
+                response,
+                minDelayMs = FAILURE_RETRY_MIN_DELAY_MS,
+                overrideDelayMs = retryDelay,
+            )
         } catch (_: Exception) {
             // Keep WorkManager failure handling simple; scheduler can be rearmed on next config
             // save/app launch.
@@ -107,15 +123,54 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
     companion object {
         private const val TAG = "SchedulerWorker"
         private const val UNIQUE_WORK_NAME = "cfst-android-scheduler"
+        private const val PREFS_NAME = "cfst_android_scheduler"
+        private const val KEY_RETRY_COUNT = "start_failure_retry_count"
         internal const val FAILURE_RETRY_MIN_DELAY_MS = 60_000L
+        private val START_FAILURE_RETRY_BACKOFF_MS = longArrayOf(60_000L, 5 * 60_000L, 15 * 60_000L)
         internal const val START_FAILED_STAGE = "start_failed"
         internal const val SKIPPED_STAGE = "skipped"
+
+        internal fun isOkResponse(raw: String?): Boolean =
+            try {
+                !raw.isNullOrBlank() && JSONObject(raw).optBoolean("ok", false)
+            } catch (_: Exception) {
+                false
+            }
+
+        internal fun retryDelayForAttempt(attempt: Int): Long? =
+            if (attempt in 1..START_FAILURE_RETRY_BACKOFF_MS.size) {
+                START_FAILURE_RETRY_BACKOFF_MS[attempt - 1]
+            } else {
+                null
+            }
+
+        private fun incrementStartFailureRetries(context: Context): Int {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val next = prefs.getInt(KEY_RETRY_COUNT, 0) + 1
+            prefs.edit().putInt(KEY_RETRY_COUNT, next).commit()
+            return next
+        }
+
+        @JvmStatic
+        fun clearStartFailureRetries(context: Context) {
+            context
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .remove(KEY_RETRY_COUNT)
+                .apply()
+        }
 
         internal fun failureRefreshPayload(
             message: String,
             stage: String = START_FAILED_STAGE,
-        ): String =
-            JSONObject().put("failure_stage", stage).put("failure_message", message).toString()
+            preserveDue: Boolean = true,
+        ): String {
+            val obj = JSONObject().put("failure_stage", stage).put("failure_message", message)
+            if (!preserveDue) {
+                obj.put("preserve_due", false)
+            }
+            return obj.toString()
+        }
 
         private fun extractStatusObject(data: JSONObject?, requireOk: Boolean): JSONObject? =
             when {
@@ -130,6 +185,7 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             now: Instant = Instant.now(),
             requireOk: Boolean = false,
             minDelayMs: Long = 0L,
+            overrideDelayMs: Long? = null,
         ): SchedulePlan {
             if (response.isNullOrBlank()) {
                 return SchedulePlan.Keep
@@ -143,6 +199,7 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
                     SchedulePlan.Keep
                 status == null -> SchedulePlan.Keep
                 !status.optBoolean("enabled", false) || nextRunAt.isEmpty() -> SchedulePlan.Cancel
+                overrideDelayMs != null -> SchedulePlan.Delay(overrideDelayMs)
                 else ->
                     SchedulePlan.Delay(
                         maxOf(
@@ -190,6 +247,7 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             response: String?,
             requireOk: Boolean = false,
             minDelayMs: Long = 0L,
+            overrideDelayMs: Long? = null,
         ) {
             try {
                 when (
@@ -198,6 +256,7 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
                             response,
                             requireOk = requireOk,
                             minDelayMs = minDelayMs,
+                            overrideDelayMs = overrideDelayMs,
                         )
                 ) {
                     SchedulePlan.Keep -> return

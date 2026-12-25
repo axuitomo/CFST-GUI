@@ -358,6 +358,7 @@ class ProbeForegroundService : Service() {
     ) {
         serviceRuntime.executor().execute {
             try {
+                SchedulerWorker.clearStartFailureRetries(applicationContext)
                 val response =
                     serviceRuntime.invoke("scheduler.run", payload.orEmpty().ifBlank { "{}" })
                 if (response.isNullOrBlank()) {

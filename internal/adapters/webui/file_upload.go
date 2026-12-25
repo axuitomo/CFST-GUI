@@ -44,7 +44,7 @@ func (a *App) handleWebUIFileUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := webUIOrigins.Check(r); err != nil {
-		http.Error(w, "cross-origin writes are not allowed", http.StatusForbidden)
+		writeWebUIUploadError(w, http.StatusForbidden, "WEBUI_ORIGIN_FORBIDDEN", "cross-origin writes are not allowed")
 		return
 	}
 	expectedHash, err := normalizeSHA256Hex(r.Header.Get(webUIUploadSHA256Header))

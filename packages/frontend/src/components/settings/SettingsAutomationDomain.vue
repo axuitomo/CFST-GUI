@@ -18,7 +18,7 @@ const props = defineProps<{
 
 defineEmits<{
   (event: "run-scheduler-level", level: string): void;
-  (event: "scheduler-daily-times-blur"): void;
+  (event: "scheduler-daily-times-blur", level?: "level2" | "level3"): void;
   (event: "select-export-target"): void;
 }>();
 
@@ -73,7 +73,7 @@ const exportTargetDisplay = computed(() => {
         :sections="sections"
         :settings="settings"
         @run-scheduler-level="$emit('run-scheduler-level', $event)"
-        @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur')"
+        @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur', $event)"
       />
       <details :open="sections.isOpen('export')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('export', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">

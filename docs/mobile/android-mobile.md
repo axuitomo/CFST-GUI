@@ -8,7 +8,7 @@ Android 端要求 Android System WebView 111+（Huawei WebView 沿用 Capacitor 
 Android 页面切换不使用整页快照过渡，以减少 WebView 绘制负担；桌面端的页面过渡保持不变。
 展开/收起不做过渡：容器高度瞬时到位，内容不淡入也不位移。淡入（`opacity`）与位移会跟同一帧的布局变化叠成一次闪烁，比硬跳更刺眼；逐帧改高度的过渡又会触发布局、不进合成层。所以折叠面板接受一次瞬时位移，换取不闪。
 设置页不再区分普通/高级模式：所有分区默认展示，折叠的分区首次展开时才构建表单内容。配置中的 `ui.settings_mode` 仍写入 `advanced`，旧配置的 `basic` 值读取时忽略。
-软键盘弹出时窗口由 Native `insetHost` 父容器（`MainActivity` 对 `WebView` 的父容器设 `padding`，严禁直接对 `bridge.webView` 设 `padding`）统一承担系统栏安全区与 IME 的物理避让；Capacitor 内置 `SystemBars` 插件配置为 `insetsHandling: "disable"`、`Keyboard` 配置为 `resize: "none"` 且 `resizeOnFullScreen: false`，前端 `html[data-cfst-android="true"]` 将 `--cfst-safe-*` 归零并通过 Flex `height: 100%` 占据安全可用视口，彻底消除双重留白与双重缩容。横屏 914×411 视口弹出键盘时剩余高度仅约 124 CSS px，因此仍需在判定为键盘打开时通过 `html[data-cfst-android-keyboard="open"]` 收起底部导航（并在极矮横屏高度下收起移动标题栏），并在视口尺寸稳定后通过 `getBoundingClientRect()` 按需执行无动画 `scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" })`（`packages/frontend/src/lib/app/androidViewport.ts` 与 `packages/frontend/src/composables/useAndroidSelectPicker.ts`），保证输入中的字段可见且不引入逐帧布局重排或触摸取消后的假死。
+软键盘弹出时窗口由 Native `insetHost` 父容器（`MainActivity` 对 `WebView` 的父容器设 `padding`，严禁直接对 `bridge.webView` 设 `padding`）统一承担系统栏安全区与 IME 的物理避让；Capacitor 内置 `SystemBars` 插件配置为 `insetsHandling: "disable"`、`Keyboard` 配置为 `resize: "none"` 且 `resizeOnFullScreen: false`，前端 `html[data-cfst-android="true"]` 将 `--cfst-safe-*` 归零并通过 Flex `height: 100%` 占据安全可用视口，彻底消除双重留白与双重缩容。横屏 914×411 视口弹出键盘时剩余高度仅约 124 CSS px，因此仍需在判定为键盘打开时通过 `html[data-cfst-android-keyboard="open"]` 收起底部导航（并在极矮横屏高度下收起移动标题栏），并在底部选择抽屉定位时通过 `getBoundingClientRect()` 按需执行无动画 `scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" })`（`packages/frontend/src/composables/useAndroidSelectPicker.ts`），保证输入中的字段可见且不引入逐帧布局重排或触摸取消后的假死。
 WebView 的 renderer 优先级由 `MainActivity.applyWebViewRendererPolicy()` 在启动时设置为 `RENDERER_PRIORITY_IMPORTANT` + `waivedWhenNotVisible`：可见时保持正常优先级，切到后台后把回收优先级让给系统的内存压力判断，减少被整进程 low-memory kill 的概率。它只影响不可见时的回收顺序，不暂停 JS，探测进度与通知照常；renderer 真被回收时仍走 `onRenderProcessGone` 的 WebView 重建路径。
 
 Android 原生层已从单体 Java plugin 迁移为 Kotlin。Capacitor 入口仍是 `CfstPlugin.kt`，但 SAF、导入导出、存储迁移、更新下载、通知权限、前台任务和调度等职责拆分到同目录下的 `Android*` Kotlin 文件，并配套迁移为 Kotlin 单元测试。
@@ -125,7 +125,7 @@ bash scripts/checks/android-doctor.sh
 bash scripts/checks/check-android.sh \
   apps/android/app/libs/mobileapi.aar \
   apps/android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-bash scripts/checks/release-preflight.sh 2.1.6 --allow-dirty
+bash scripts/checks/release-preflight.sh 2.3.5 --allow-dirty
 ```
 
 `scripts/checks/check-android.sh` 对显式传入的 AAR/APK 同时检查 16KB ELF/zipalign 和 APK 内最终 manifest：SDK 版本、Android 13 通知权限、Android 14 dataSync 前台服务、FileProvider authority、更新清理 receiver、私有 `files/update_downloads/` 更新包路径、APK 安装权限、WorkManager 合并组件和敏感组件导出状态。
@@ -147,7 +147,7 @@ bash scripts/checks/android-doctor.sh --device-smoke \
 
 前端统一调用 `packages/frontend/src/lib/bridge.ts`：
 
-- Wails bridge 存在时优先走桌面端 `window.go.app.App`，并兼容旧生成物的 `window.go.main.App`。
+- Wails bridge 存在时优先走桌面端 `window.go.desktop.App` / `window.go.app.App`，并兼容旧生成物的 `window.go.main.App`。
 - Android native 环境且无 Wails bridge 时走 Capacitor `Cfst` plugin。
 
 Android plugin 位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/CfstPlugin.kt`。gomobile 生成的 `mobileapi.Service` 只公开 `Initialize`、`SetEventSink` 和 `Invoke`；Kotlin 对共享业务统一转发 `Invoke(command, payloadJSON)`，只分流前台服务、WorkManager、SAF、权限、电池设置和更新安装等 Android 系统能力。probe 事件通过 `probe:event` 回传给前端。
@@ -187,7 +187,7 @@ Android 原生 select 在部分 WebView 中会显示为系统白色大面板；�
 - Android 任务快照和分页结果缓存默认保存在 app 私有运行时目录下的 `tasks/`，用于进程重建后的恢复读取；`task.results` 对流式 JSON/CSV 做筛选分页，结果 JSON 超过 16MiB 会失败。
 - 输入源文件和配置导入通过 SAF 文件选择器完成，输入源文件会复制到 app 私有 `imports/` 目录供 Go 侧读取；本地文件和远程 HTTP 输入源都按 32MiB 上限读取。
 - Android SAF 持久化权限只用于导出目录，不参与配置读取或应用数据持久化。
-- `scripts/checks/android-doctor.sh` 和 `scripts/checks/release-preflight.sh` 会阻塞隐藏 Android 状态栏/系统栏、启用 WebView 自动暗化、输入框聚焦强制居中滚动，以及用 `visualViewport` 驱动 app 根高度的改动。
+- `scripts/checks/android-doctor.sh` 和 `scripts/checks/release-preflight.sh` 会阻塞隐藏 Android 状态栏/系统栏、启用 WebView 自动暗化、`App.vue` 在输入框聚焦时强制居中滚动（`scrollIntoView({ block: "center"`），以及用 `visualViewport` 驱动 app 根高度的改动。
 - `probe.failed` / `probe.completed` 事件会携带 `failure_stage` 与 `trace_diagnostics`，便于前端展示更接近真实原因的错误摘要；Android 原生 bridge / storage fallback 会额外写入 `Logcat`，默认 tag 为 `CfstPlugin`。
 - Android 调度执行单任务测速；DNS 推送和 GitHub 导出仍可作为测速后的后续动作配置。
 - Android 14 及以下的通知栏保活是 best-effort 机制：它不执行网络轮询、不持有 wake lock，也不会绕过用户强停、系统省电或厂商后台限制；Android 13/14 需要通知权限才能显示常驻通知并启动保活服务。Android 15 及以上明确不启动常驻 `dataSync` 保活服务，遗留服务收到系统超时回调时会立即清理并停止。
@@ -199,5 +199,5 @@ Android 原生 select 在部分 WebView 中会显示为系统白色大面板；�
 - 当前恢复能力仍以“恢复快照、结果、进度语义和暂停/运行状态”为主，还没有做到跨进程无缝重连到底层完整运行时对象；若原生 runtime 已丢失，前端会把该任务标记为 `persisted_only` 并提示重新启动。
 - Android 构建要求 JDK 25（当前验证环境为 `25.0.4.1`）；`apps/android/build.gradle` 会强制校验当前 Gradle JVM，并将 Android 子项目 compile options 统一覆盖为 Java 25 bytecode。
 - Android 发布基线为 Capacitor `9.2.1`、Cordova Android `15.1.0`、AGP `9.5.3`、Gradle `9.9.4`、AGP 9 内置 Kotlin（顶层 KGP classpath 固定 `2.5.0`）、SDK platform `android-37.0`、Build Tools `37.0.0`、cmdline-tools `20.0` 和 NDK `30.0.16248370`。AGP `9.5.3` 的最低 Gradle 版本为 9.6.0，因此 wrapper 跟着升到当前最新稳定的 `9.9.4`；再升 Gradle 主版本或降回 9.6.0 以下都需要重新验证 AGP 兼容性。
-- AndroidX 依赖按最新稳定更新；`androidx.core` 升到 `1.19.1`，因此 compile SDK 同步升到 `android-37.0`。
+- AndroidX 依赖按最新稳定更新；`androidx.core` 升到 `1.20.0`，因此 compile SDK 同步升到 `android-37.0`。
 - `app/capacitor.build.gradle` 等带有 “DO NOT EDIT” 注释的文件由 `pnpm exec cap sync android` 生成；如果模板默认值写 Java 21，不手工编辑生成文件，以顶层 Gradle 的 Java 25 bytecode 覆盖保持一致。AGP 9 已内置 Kotlin 支持，`app/build.gradle` 不再显式应用 `org.jetbrains.kotlin.android`。

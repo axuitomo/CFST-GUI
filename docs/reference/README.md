@@ -16,7 +16,7 @@
 | --- | --- |
 | 功能总览、探测策略、DNS 读取链路和 GUI/探测/预览运行链路 | [功能与运行链路](./capabilities-and-flows.md) |
 | 三端统一命令、返回结构、能力矩阵、WebUI HTTP API、前端 Bridge 和 `probe:event` 事件 | [接口契约](./api-contracts.md) |
-| 配置文件位置、配置快照字段、输入源结构和配置归档 | [配置与数据结构](./configuration-and-data.md) |
+| 配置文件位置、调试日志事件、配置归档约束与结果 CSV 列（字段默认值统一见 `docs/guide/configuration.md`） | [配置与数据结构](./configuration-and-data.md) |
 | 对外部 HTTP 与 Cloudflare DNS API 的调用，以及输入、输出形态 | [外部接口与输入输出](./external-interfaces.md) |
 | 已知限制与注意事项、按主题定位源码的参考表 | [已知限制与代码定位](./limits-and-code-location.md) |
 

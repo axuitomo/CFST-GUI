@@ -10,9 +10,9 @@ import (
 func (a *App) emitProbeEvent(event appcore.ProbeEvent) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			_ = utils.AppendErrorLog(host.ErrorLogFilePath(), "desktop.probe_event_emit_failed", map[string]any{
+			_ = utils.AppendErrorLog(host.ErrorLogFilePath(), "webui.probe_event_emit_failed", map[string]any{
 				"event":   event.Event,
-				"message": i18n.Textf("桌面探测事件发送失败：%v", "Failed to emit desktop probe event: %v", recovered),
+				"message": i18n.Textf("WebUI 探测事件发送失败：%v", "Failed to emit WebUI probe event: %v", recovered),
 				"task_id": event.TaskID,
 			})
 		}

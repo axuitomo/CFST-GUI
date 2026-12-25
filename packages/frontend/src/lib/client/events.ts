@@ -7,6 +7,7 @@ let disposeRuntimeProbeListener: (() => void) | null = null;
 let runtimeProbeMode: BridgeMode | null = null;
 let runtimeProbeSubscriptionKey = "";
 let runtimeProbeBindPromise: Promise<void> | null = null;
+let runtimeProbeBindGeneration = 0;
 
 function buildIdempotentDisposer(dispose: () => void) {
   let disposed = false;
@@ -20,6 +21,7 @@ function buildIdempotentDisposer(dispose: () => void) {
 }
 
 function clearProbeRuntimeListener() {
+  runtimeProbeBindGeneration += 1;
   runtimeProbeMode = null;
   runtimeProbeSubscriptionKey = "";
   if (!disposeRuntimeProbeListener) {
@@ -52,6 +54,7 @@ function bindRuntimeProbeListener(): Promise<void> {
       return;
     }
     clearProbeRuntimeListener();
+    const bindGeneration = runtimeProbeBindGeneration;
 
     const unsubscribe = await adapter.subscribeProbeEvents({
       onEvent: emitProbeEvent,
@@ -61,6 +64,10 @@ function bindRuntimeProbeListener(): Promise<void> {
         }
       },
     });
+    if (probeListeners.size === 0 || runtimeProbeBindGeneration !== bindGeneration) {
+      unsubscribe();
+      return;
+    }
     disposeRuntimeProbeListener = buildIdempotentDisposer(unsubscribe);
     runtimeProbeMode = mode;
     runtimeProbeSubscriptionKey = subscriptionKey;

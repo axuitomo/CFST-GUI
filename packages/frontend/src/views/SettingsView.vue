@@ -72,7 +72,7 @@ defineEmits<{
   (event: "open-release-page"): void;
   (event: "auto-save"): void;
   (event: "select-export-target"): void;
-  (event: "scheduler-daily-times-blur"): void;
+  (event: "scheduler-daily-times-blur", level?: "level2" | "level3"): void;
   (event: "run-scheduler-level", level: string): void;
   (event: "restore-config-webdav"): void;
   (event: "test-webdav"): void;
@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
       :sections="sections"
       :settings="settings"
       @run-scheduler-level="$emit('run-scheduler-level', $event)"
-      @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur')"
+      @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur', $event)"
       @select-export-target="$emit('select-export-target')"
     />
 

@@ -16,7 +16,10 @@ func Run(args []string, resources host.Resources) {
 	if shouldRunWebUIHealthcheck(args) {
 		os.Exit(runWebUIHealthcheck(context.Background(), os.Getenv("CFST_WEBUI_ADDR"), webUIHealthcheckClient))
 	}
-	_ = host.HandleRemovedCLI(args)
+	if dropped := host.HandleRemovedCLI(args); len(dropped) > 0 {
+		fmt.Fprintln(os.Stderr, i18n.Text("WebUI 模式不接受命令行文件参数。", "WebUI mode does not accept file arguments."))
+		os.Exit(2)
+	}
 	if err := runWebUI(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

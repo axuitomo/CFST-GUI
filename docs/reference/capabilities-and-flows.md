@@ -26,12 +26,12 @@
 | --- | --- | --- |
 | 阶段 0 IP池 | 读取输入源、清洗并展开候选 IP/CIDR/域名，并推送 `probe.preprocessed` | `internal/kernel/appcore/source_service.go`、`source_entries.go` |
 | 阶段 1 TCP测延迟 | 强制执行 TCP 建连测速，`delayMs` 定义为 TCP 平均延迟 | `internal/kernel/domain/probe/task/tcping.go`、`internal/kernel/domain/probe/probecore/stage_workflow.go` |
-| 阶段 2 追踪探测 | 对 TCP 通过候选执行 GET `/cdn-cgi/trace`，GUI 默认并发 30，最大并发 30，用于筛选和地区码 | `internal/kernel/domain/probe/task/head.go`、`internal/kernel/domain/probe/task/colo.go` |
+| 阶段 2 追踪探测 | 对 TCP 通过候选执行 GET `/cdn-cgi/trace`，默认并发 6，最大并发 100，用于筛选和地区码 | `internal/kernel/domain/probe/task/head.go`、`internal/kernel/domain/probe/task/colo.go` |
 | 阶段 3 文件测速 | `full` 策略追加文件下载测速，可按配置使用受限并发；下载时间按单 IP 生效 | `internal/kernel/domain/probe/task/download.go`、`internal/kernel/domain/probe/probecore/stage_workflow.go` |
 | 阈值过滤 | 支持 TCP 延迟上限/下限、丢包率上限（硬上限 100%，默认 15%）、下载速度下限 | `internal/kernel/domain/probe/probecore/probe_config.go`、`stage_workflow.go` |
 | 地区码识别 | 追踪响应 body `colo=XXX` 优先，`CF-RAY` 正则备用，并兼容 CloudFront、Fastly、Gcore、CDN77、Bunny 响应头 | `internal/kernel/domain/probe/task/colo.go` |
 | 403 / 1034 处理 | 没有开关：阶段 2 追踪与阶段 3 文件测速遇到 403 一律直接淘汰该 IP，不重试、不计入连续失败冷却，也不会进结果。阶段 2 读到 403 正文里的 1034 标记（`error code: 1034`、`Edge IP Restricted`、`errorCode: 1034`，大小写不敏感，Cloudflare 边缘 IP 受限）会提前淘汰，不再进入文件测速——但 1034 是 zone 级响应，默认追踪 URL 落在 Cloudflare 官方 zone，该 zone 不返回 1034，只有把 `trace_url` 填成自己站点的 `/cdn-cgi/trace` 时阶段 2 才可能命中；阶段 3 打的是 `url`，同样要指向真实站点才可能看到 1034。日志用 `reason=edge_ip_restricted` / `forbidden` 加 `note` 区分，界面进程面板另外收到 `probe.edge_rejected` 事件（不需要打开调试日志），该事件按 250 ms 窗口合并、明细在 `items` 里 | `internal/kernel/domain/probe/task/head.go`、`trace_filter.go`、`download.go`、`internal/kernel/infra/utils/csv.go` |
-| CSV 导出 | 默认导出 `result.csv`，可配置目标目录和文件名；任务自写文件与结果页导出/GitHub 导出共用同一组 11 列（地区码之后是国家/地区，末两列为追踪延迟与备注），列定义见 [配置与数据结构](configuration-and-data.md#5-结果-csv) | `internal/kernel/infra/utils/csv.go`、`internal/kernel/domain/github/githubcore/github.go`、`internal/kernel/appcore/probe_service.go` |
+| CSV 导出 | 默认导出 `result.csv`，可配置目标目录和文件名；任务自写文件与结果页导出/GitHub 导出共用同一套表头（默认 `separate_column` 为 12 列含「测速端口」，`same_column` 为 11 列），列定义见 [配置与数据结构](configuration-and-data.md#4-结果-csv) | `internal/kernel/infra/utils/csv.go`、`internal/kernel/domain/github/githubcore/github.go`、`internal/kernel/appcore/probe_service.go` |
 | 请求身份 | 支持自定义 User-Agent；Host Header / SNI 四个字段非空即生效，留空时 Host 与 SNI 自动跟随 URL；调试拨号目标可单独启用/关闭 | `internal/kernel/infra/httpcfg/profile.go`、`internal/kernel/domain/probe/task/request_profile.go` |
 
 ### 1.3 输入源管理
@@ -57,13 +57,13 @@
 
 | 策略 | 说明 |
 | --- | --- |
-| `fast` | 默认策略，执行阶段 0/1/2：IP池、TCP测延迟、追踪探测，跳过文件测速 |
-| `full` | 执行阶段 0/1/2/3：在追踪通过后追加文件测速 |
+| `fast` | 执行阶段 0/1/2：IP池、TCP测延迟、追踪探测，跳过文件测速 |
+| `full` | 默认策略，执行阶段 0/1/2/3：在追踪通过后追加文件测速 |
 
 设置页把三个阶段和 MICS 抽样各折叠成一行摘要：收起时读得到端口、并发、延迟区间、丢包上限、有效状态码、地区码白黑名单、单 IP 测速时长、速率依据、结果条数，以及 MICS 的预算与并发（自动显示推导值、手动显示具体数值）；展开才出现该块字段。展开区内单位以内嵌后缀呈现，0 值字段显示「不限制」；丢包率按整数百分比填写（配置仍存 0~1 小数）；延迟上下限合并为区间并在下限不小于上限时标红；阶段1 超时小于延迟上限时给出警告条。第二阶段按准入与 COLO 策略、追踪请求配置、地区码过滤三段排列，地区码为标签容器（回车/逗号添加、点 × 删除、可套用预设）；追踪有效状态码固定显示 200，不再提供 0/204 选项。第三阶段分核心目标、底层调优两层，输入上限归入核心目标、底层 6 项默认不渲染。极速模式下第三阶段整块不渲染，摘要标注「已跳过」。字段与配置键未变。
 阶段 1 TCP 默认发包 4 次，启用跳过首包时首包不计入平均延迟和丢包统计。当前结果页、前端 `tcp_latency_ms` 和 CSV 延迟列只展示 TCP 平均延迟；阶段 2 追踪延迟通过 `traceDelayMs` / `trace_latency_ms` 提供给 UI，CSV 保持旧列格式。
 
-阶段 2 追踪探测使用独立并发闸门，默认并发为 6，可设 1 到 100。旧配置中 `concurrency.stage2` 超过 100 时会归一化为 100。阶段 3 文件测速只在 `full` 策略运行，外层文件测速并发由 `concurrency.stage3` 控制，默认 1、最大 16（默认值保证测量口径，调大会在对大列表缩短总耗时的同时让并发下载互相抢带宽）；单 IP 内部默认使用 4 个 HTTP Range GET 分片聚合测速，服务端不支持 Range 时回退完整流式 GET。文件测速在单 IP 时长内遇到 EOF、短文件完成或临时断流时会自动对同一 IP 续连，并累计预热后的有效测量窗口。下载协议 `auto` 在 Linux ARM 和 Android 上会回退到 `tcp`；Android 明文 `http://` 测速 URL 会给出 warning，系统默认也会拦截该请求。
+阶段 2 追踪探测使用独立并发闸门，默认并发为 6，可设 1 到 100。旧配置中 `concurrency.stage2` 超过 100 时会归一化为 100。阶段 3 文件测速只在 `full` 策略运行，外层文件测速并发由 `concurrency.stage3` 控制，默认 1、最大 16（默认值保证测量口径，调大会在对大列表缩短总耗时的同时让并发下载互相抢带宽）；单 IP 内部默认使用 4 个 HTTP Range GET 分片聚合测速，服务端不支持 Range 时回退完整流式 GET。文件测速在单 IP 时长内遇到 EOF、短文件完成或临时断流时会自动对同一 IP 续连，并累计预热后的有效测量窗口。下载协议 `auto` 在 Linux ARM 和 Android 上会回退到 `tcp`；Android 的明文策略仅作用于 Java/WebView 网络栈，Go 原生测速引擎仍可访问明文 `http://`，但配置归一化会给出建议 warning（建议改用 `https://`）。
 
 高级参数包括 TCP并发线程、测速上限、单 IP 下载测速时间、下载预热时间、GET 分片并发、下载协议、下载缓冲、端口、追踪 URL、User-Agent、自定义 Host/SNI 四个字段、通用请求 Headers、地区码过滤、调试抓包开关和目标等；追踪有效状态码固定 200 不再可调。文件测速 URL 在「探测策略」里同样可改。旧配置中的 `download_count` 仅作为 `stage_limits.stage3` 的兼容读取来源；`stage_limits.stage3` 仍是完整模式进入文件测速的候选上限。
 

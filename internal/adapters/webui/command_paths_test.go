@@ -1,7 +1,10 @@
 package webui
 
 import (
+	"errors"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -48,5 +51,44 @@ func TestValidateWebUISourceSkipsInactiveKindPath(t *testing.T) {
 	}
 	if err := validateWebUICommandPayloadPaths([]byte(`{"sources":[{"path":"` + outside + `"}]}`)); err == nil {
 		t.Fatal("omitted-kind source with outside path was accepted")
+	}
+}
+
+func TestValidateWebUICommandPayloadPathsRejectsMixedCaseKeys(t *testing.T) {
+	t.Setenv("CFST_GUI_PORTABLE_ROOT", t.TempDir())
+	t.Setenv("CFST_WEBUI_ALLOWED_ROOTS", "")
+	outside := "/outside/secret.txt"
+	cases := []string{
+		`{"Source":{"Kind":"file","Path":"` + outside + `"}}`,
+		`{"Sources":[{"kInD":"file","pAtH":"` + outside + `"}]}`,
+		`{"Sources":[{"kind":"url","Kind":"file","path":"` + outside + `"}]}`,
+		`{"Store":{"Items":[{"Sources":[{"Kind":"file","Path":"` + outside + `"}]}]}}`,
+		`{"Config_Snapshot":{"Export":{"Target_Dir":"` + outside + `"}}}`,
+		"{\"\u017fource\":{\"kind\":\"file\",\"path\":\"" + outside + "\"}}",
+		"{\"sources\":[{\"kind\":\"url\",\"\u212aind\":\"file\",\"path\":\"" + outside + "\"}]}",
+		"{\"\u017ftore\":{\"items\":[{\"sources\":[{\"kind\":\"file\",\"path\":\"" + outside + "\"}]}]}}",
+	}
+	for _, payload := range cases {
+		err := validateWebUICommandPayloadPaths([]byte(payload))
+		if err == nil {
+			t.Fatalf("case-folded payload bypassed path validation: %s", payload)
+		}
+		if !errors.Is(err, errWebUIPathForbidden) || strings.HasPrefix(err.Error(), errWebUIPathForbidden.Error()+":") {
+			t.Fatalf("unexpected forbidden error wrapping: %v", err)
+		}
+	}
+}
+
+func TestOpenWebUIAllowedPathRejectsOutsideRootWithoutStatOracle(t *testing.T) {
+	t.Setenv("CFST_GUI_PORTABLE_ROOT", t.TempDir())
+	t.Setenv("CFST_WEBUI_ALLOWED_ROOTS", "")
+	outside := filepath.Join(t.TempDir(), "missing", "secret.txt")
+	file, _, err := openWebUIAllowedPath(outside)
+	if file != nil {
+		_ = file.Close()
+		t.Fatal("expected outside path to be rejected")
+	}
+	if !errors.Is(err, errWebUIPathForbidden) {
+		t.Fatalf("expected forbidden error for outside path, got %v", err)
 	}
 }

@@ -23,8 +23,9 @@ func (a *App) emitProbeEvent(event appcore.ProbeEvent) {
 	if body := uploadNotificationBody(event); body != "" {
 		go sendDesktopNotification(i18n.Text("CFST 上传结论", "CFST Upload Summary"), body)
 	}
-	if a.ctx == nil {
+	ctx := a.currentContext()
+	if ctx == nil {
 		return
 	}
-	wailsruntime.EventsEmit(a.ctx, appcore.ProbeEventChannel, event)
+	wailsruntime.EventsEmit(ctx, appcore.ProbeEventChannel, event)
 }

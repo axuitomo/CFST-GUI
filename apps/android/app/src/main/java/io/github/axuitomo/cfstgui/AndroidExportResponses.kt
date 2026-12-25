@@ -3,7 +3,6 @@ package io.github.axuitomo.cfstgui
 import android.content.Context
 import android.util.Base64
 import java.nio.charset.StandardCharsets
-import org.json.JSONArray
 import org.json.JSONObject
 
 object AndroidExportResponses {
@@ -23,7 +22,7 @@ object AndroidExportResponses {
                 "Android 配置导出到系统文件失败：",
                 "Failed to export Android config to the system file: ",
             ),
-            null,
+            FailedCommand("CONFIG_EXPORT_WRITE_FAILED"),
         )
     }
 
@@ -46,7 +45,7 @@ object AndroidExportResponses {
                 "Android 配置压缩包导出到系统文件失败：",
                 "Failed to export Android config archive to the system file: ",
             ),
-            null,
+            FailedCommand("CONFIG_ARCHIVE_EXPORT_WRITE_FAILED"),
         )
     }
 
@@ -205,30 +204,13 @@ object AndroidExportResponses {
         message: String,
         failedCommand: FailedCommand?,
     ): String {
-        appendWarning(command, data, message)
+        AndroidPluginCommands.appendWarning(command, data, message)
         if (failedCommand != null) {
             command.put("code", failedCommand.code)
             command.put("message", message)
             command.put("ok", false)
         }
         return command.toString()
-    }
-
-    private fun appendWarning(command: JSONObject, data: JSONObject?, warning: String) {
-        var topWarnings = command.optJSONArray("warnings")
-        if (topWarnings == null) {
-            topWarnings = JSONArray()
-            command.put("warnings", topWarnings)
-        }
-        topWarnings.put(warning)
-        if (data != null) {
-            var dataWarnings = data.optJSONArray("warnings")
-            if (dataWarnings == null) {
-                dataWarnings = JSONArray()
-                data.put("warnings", dataWarnings)
-            }
-            dataWarnings.put(warning)
-        }
     }
 
     private class FailedCommand(val code: String)

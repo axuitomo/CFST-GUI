@@ -1,7 +1,7 @@
 import { isObject, toStringArray, toStringValue } from "./values";
 import type { CommandResult } from "./types";
 
-export const SCHEMA_VERSION = "phase1-bridge-v1";
+export const SCHEMA_VERSION = "cfst-gui-command-v2";
 
 export function normalizeCommandResult<T = Record<string, unknown> | null>(input: unknown): CommandResult<T> {
   if (!isObject(input)) {
@@ -20,7 +20,7 @@ export function normalizeCommandResult<T = Record<string, unknown> | null>(input
     code: toStringValue(source.code) || "UNKNOWN",
     data: (source.data as T | null) ?? null,
     message: toStringValue(source.message),
-    ok: source.ok !== false,
+    ok: source.ok === true,
     schema_version: toStringValue(source.schema_version) || SCHEMA_VERSION,
     task_id: toStringValue(source.task_id) || null,
     warnings: toStringArray(source.warnings),

@@ -10,6 +10,7 @@ export interface CommandResult<T = Record<string, unknown> | null> {
 }
 
 export interface AppInfo {
+  battery_optimization_supported?: boolean;
   current_version: string;
   install_mode: string;
   platform: string;

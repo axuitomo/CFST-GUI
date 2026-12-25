@@ -94,7 +94,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
     level2_min_download_mb_s: nonNegativeNumber(canary.level2_min_download_mb_s ?? canary.level2MinDownloadMBs ?? canary.level2MinDownloadMbs, 0),
     level3_daily_times: normalizeSchedulerDailyTimes(hasCanary ? canaryLevel3DailyTimes : schedulerDailyTimes),
     level3_interval_minutes: nonNegativeInteger(hasCanary ? (canary.level3_interval_minutes ?? canary.level3IntervalMinutes) : (scheduler.interval_minutes ?? scheduler.intervalMinutes), 0),
-    min_keep_ips: nonNegativeInteger(canary.min_keep_ips ?? canary.minKeepIps ?? canary.minKeepIPs, 1),
+    min_keep_ips: positiveInteger(canary.min_keep_ips ?? canary.minKeepIps ?? canary.minKeepIPs, 1),
     post_run_source_profile_action: toStringValue(hasCanary ? (canary.post_run_source_profile_action ?? canary.postRunSourceProfileAction) : (scheduler.post_run_source_profile_action ?? scheduler.postRunSourceProfileAction)) || "update_recent_run_source_profile",
     provider_ids: Array.isArray(canaryProviderIds) ? toStringArray(canaryProviderIds, { trim: true }).filter(Boolean) : [],
     skip_if_active: toBoolean(hasCanary ? (canary.skip_if_active ?? canary.skipIfActive) : (scheduler.skip_if_active ?? scheduler.skipIfActive), true),

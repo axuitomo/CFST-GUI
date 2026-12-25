@@ -4,7 +4,7 @@
 
 ## Core Principles
 
-1. Preserve correctness, stability, and backward compatibility across desktop, WebUI, Android, CLI, and config data unless the task explicitly asks for a breaking change and migration path.
+1. Preserve correctness, stability, and backward compatibility across desktop, WebUI, Android, iOS, and config data unless the task explicitly asks for a breaking change and migration path.
 2. Prefer KISS / YAGNI. Make the smallest change that solves the real current problem.
 3. Reuse shared capabilities before adding local one-off logic. Common behavior should prefer `internal/kernel/appcore`, `internal/kernel/domain/...`, `internal/kernel/infra/...`, `packages/frontend/src/lib`, or another existing shared module.
 4. After code changes, decide whether user or developer documentation must also change. Update `README.md` or `docs/` when behavior, commands, config, APIs, builds, or platform support change.
@@ -24,7 +24,7 @@
 - Follow existing project style and ownership boundaries; avoid unrelated refactors, generated churn, and broad formatting sweeps.
 - Use PowerShell 7 (`pwsh`) from the real Windows drive as the preferred repository environment; fall back to Windows PowerShell only when unavailable or compatibility requires it. Read [`docs/dev/agent-workflow-validation.md`](docs/dev/agent-workflow-validation.md) for command and toolchain details.
 - Keep functions focused, names accurate, control flow clear, and core logic testable.
-- Configuration schema, CLI arguments, API response shapes, bridge fields, and mobile behavior require explicit compatibility handling when changed.
+- Configuration schema, startup arguments, API response shapes, bridge fields, and mobile behavior require explicit compatibility handling when changed.
 - Ordinary product docs, deployment docs, API docs, and release notes must not trigger edits to this file. Modify `AGENTS.MD` only when agent collaboration rules themselves change.
 - After every code edit, run `pnpm check:fast` and fix reported errors before handoff; use `scripts/checks/check.ps1` and `scripts/checks/lint.ps1` (or CI Quality) for broader handoff/architecture validation. If validation cannot be run, state why and list the remaining risk.
 - Never assemble structured data, configs, URLs, scripts, or HTML/CSS/JS via manual string concatenation; use typed serializers, dedicated source/template files, or build-time bundling/embedding.

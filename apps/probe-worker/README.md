@@ -4,7 +4,7 @@
 
 ## 它解决什么，不解决什么
 
-先排除一个误解：**光识别 COLO 不需要这个 Worker**。Cloudflare 对任意前置域名都自己回答 `/cdn-cgi/trace`，所以把「追踪 URL」指向本域名的 `/cdn-cgi/trace` 就能拿到 `colo=XXX`，哪怕 `worker.js` 一行都没部署（实测把 `https://probe.609909.xyz/cdn-cgi/trace` 换成任意 CF 站点同样有效）。
+先排除一个误解：**光识别 COLO 不需要这个 Worker**。Cloudflare 对任意前置域名都自己回答 `/cdn-cgi/trace`，所以把「追踪 URL」指向本域名的 `/cdn-cgi/trace` 就能拿到 `colo=XXX`，哪怕 `worker.js` 一行都没部署（把 `https://probe.example.com/cdn-cgi/trace` 换成任意 CF 站点同样有效）。
 
 它真正多给的是三件事：
 
@@ -77,8 +77,6 @@ curl -s https://probe.example.com/ | head -c 200
 2. 「追踪 URL（可选）」填 `https://probe.example.com/trace`。
 3. 「第二阶段 COLO 获取模式」选「追踪URL」。
 4. 保存后跑一次任务，结果的地区码来自 `/trace` 的 `colo=` 行。
-
-CLI 模式注意：CLI 从 `-url` 派生 `/cdn-cgi/trace`，没有单独的追踪 URL 参数；不过同一域名的 `/cdn-cgi/trace` 由 Cloudflare 直接回答，所以把 `-url` 指向本域名同样能拿到 colo，只是用不上 JSON 里的出口信息。
 
 ## 把第二阶段整体换成探针
 

@@ -184,7 +184,7 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
   const peakCheckbox = advancedSection.getByRole("checkbox", { name: /晚高峰暂停 3 级补货/ });
   await expect(peakCheckbox).toBeVisible();
   await expect(peakCheckbox).not.toBeChecked();
-  await expect(advancedSection.getByText(/每天 19:30 至次日 01:00/)).toBeVisible();
+  await expect(advancedSection.getByText(/每天 19:30–01:00/)).toBeVisible();
 
   // 在「域名解析平台配置」启用 Cloudflare 并开启允许修改 CNAME，验证托管平台卡片与未勾选提示
   const providersSection = page.locator("details").filter({

@@ -140,6 +140,20 @@ func TestServiceSchedulerRunReportsAbortedWhenProbeCanceled(t *testing.T) {
 	var events []ProbeEvent
 	service.SetEventSink(EventSinkFunc(func(_ context.Context, event ProbeEvent) { events = append(events, event) }))
 	snapshot := schedulerSnapshotForTest(true)
+	snapshot["dns_providers"] = []map[string]any{
+		{
+			"id":          "cloudflare",
+			"name":        "CF",
+			"provider":    "cloudflare",
+			"enabled":     true,
+			"api_token":   "cf-test-token",
+			"zone_id":     "zone-1",
+			"record_name": "edge.example.com",
+			"record_type": "A",
+			"top_n":       2,
+			"ttl":         300,
+		},
+	}
 	canary := mapValue(snapshot["canary_ops"])
 	canary["enabled"] = true
 	canary["provider_ids"] = []string{"cloudflare"}
@@ -432,12 +446,116 @@ func TestServiceSchedulerLevel3UsesFinishTimeAndCancelsOnContextDone(t *testing.
 	}
 }
 
+func TestServiceSchedulerRefreshPreservesDueDailyRunOnStartFailed(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	dueAt := time.Date(2026, 12, 25, 6, 0, 0, 0, loc)
+	now := dueAt.Add(30 * time.Second)
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) { return nil, nil })
+	service.mu.Lock()
+	service.options.Clock = func() time.Time { return now }
+	service.mu.Unlock()
+	snapshot := schedulerSnapshotForTest(true)
+	canary := mapValue(snapshot["canary_ops"])
+	canary["enabled"] = true
+	canary["level3_interval_minutes"] = 0
+	canary["level3_daily_times"] = []string{"06:00"}
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.Level3NextRunAt = dueAt.Format(time.RFC3339)
+		st.NextRunAt = dueAt.Format(time.RFC3339)
+		st.NextRunLevel = "level3"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res := service.Invoke("scheduler.refresh", `{"failure_stage":"start_failed","failure_message":"blocked"}`)
+	if !res.OK {
+		t.Fatalf("refresh failed: %#v", res)
+	}
+	st := res.Data.(SchedulerStatus)
+	if st.Level3NextRunAt != dueAt.Format(time.RFC3339) || st.NextRunAt != dueAt.Format(time.RFC3339) {
+		t.Fatalf("expected due daily run preserved on start_failed, got %#v", st)
+	}
+	resExhausted := service.Invoke("scheduler.refresh", `{"failure_stage":"start_failed","failure_message":"blocked","preserve_due":false}`)
+	stExhausted := resExhausted.Data.(SchedulerStatus)
+	if stExhausted.Level3NextRunAt == dueAt.Format(time.RFC3339) {
+		t.Fatalf("expected next day scheduled when preserve_due=false, got %#v", stExhausted)
+	}
+}
+
+func TestServiceSchedulerRefreshDoesNotResurrectDisabledOrPeakDeferredLevels(t *testing.T) {
+	now := time.Date(2026, 12, 25, 19, 30, 30, 0, time.Local)
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) { return nil, nil })
+	service.mu.Lock()
+	service.options.Clock = func() time.Time { return now }
+	service.mu.Unlock()
+	snapshot := schedulerSnapshotForTest(true)
+	canary := mapValue(snapshot["canary_ops"])
+	canary["level1_interval_minutes"] = 0
+	canary["level3_interval_minutes"] = 15
+	canary["disable_level3_during_peak_hours"] = true
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	staleDue := now.Add(-1 * time.Minute).Format(time.RFC3339)
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.Level1NextRunAt = staleDue
+		st.Level3NextRunAt = staleDue
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res := service.Invoke("scheduler.refresh", `{"failure_stage":"start_failed","failure_message":"blocked"}`)
+	if !res.OK {
+		t.Fatalf("refresh failed: %#v", res)
+	}
+	st := res.Data.(SchedulerStatus)
+	if st.Level1NextRunAt != "" {
+		t.Fatalf("expected disabled level1 not resurrected, got %#v", st)
+	}
+	if st.Level3NextRunAt == staleDue {
+		t.Fatalf("expected peak-deferred level3 not resurrected, got %#v", st)
+	}
+}
+
+func TestServiceScheduledLevel3RespectsCooldown(t *testing.T) {
+	now := time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)
+	ran := false
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) {
+		ran = true
+		return nil, nil
+	})
+	service.mu.Lock()
+	service.options.Clock = func() time.Time { return now }
+	service.mu.Unlock()
+	if _, err := service.SaveConfig(schedulerSnapshotForTest(true)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.CooldownUntil = now.Add(15 * time.Minute).Format(time.RFC3339)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{TaskID: "scheduled-cooldown"})
+	if !res.OK || res.Code != "SCHEDULER_RUN_SKIPPED" || ran {
+		t.Fatalf("expected scheduled level3 skipped during cooldown, res=%#v ran=%v", res, ran)
+	}
+}
+
 func schedulerSnapshotForTest(enabled bool) map[string]any {
 	snapshot := probecore.DefaultConfigSnapshot(probecore.ConfigSnapshotOptions{IncludeSchedulerMetadata: true, SchedulerConfigSource: "saved", SchedulerSourceProfileAction: SchedulerSourceProfileActionUpdate})
 	probe := mapValue(snapshot["probe"])
 	probe["disable_trace"] = true
 	probe["disable_download"] = true
 	probe["print_num"] = 0
+	canary := mapValue(snapshot["canary_ops"])
+	canary["enabled"] = enabled
+	canary["level3_interval_minutes"] = 15
+	canary["auto_dns_push"] = true
+	canary["auto_github_export"] = true
 	scheduler := mapValue(snapshot["scheduler"])
 	scheduler["enabled"] = enabled
 	scheduler["interval_minutes"] = 15

@@ -133,7 +133,10 @@ export const nativeAdapter: PlatformAdapter = {
 
   async openPath(targetPath: string) {
     await ensureNativeBridge();
-    await cfstNative.OpenPath({ targetPath });
+    const result = normalizeCommandResult(normalizeNativePayload(await cfstNative.OpenPath({ targetPath })));
+    if (!result.ok) {
+      throw new Error(result.message || L("打开路径失败。", "Failed to open path."));
+    }
   },
 
   async openLogDirectory(payload: Record<string, unknown>) {

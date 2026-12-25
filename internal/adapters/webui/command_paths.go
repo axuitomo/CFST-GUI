@@ -12,20 +12,72 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
+var errWebUIPathForbidden = errors.New("path is outside WebUI allowed directories")
+
+type webUIPathForbiddenError struct {
+	message string
+}
+
+func (e webUIPathForbiddenError) Error() string { return e.message }
+func (e webUIPathForbiddenError) Unwrap() error { return errWebUIPathForbidden }
+
+func newWebUIPathForbiddenError(message string) error {
+	return webUIPathForbiddenError{message: message}
+}
+
+type webUIResolvedRoot struct {
+	abs      string
+	resolved string
+}
+
+func resolveWebUIAllowedRoots(roots []string) []webUIResolvedRoot {
+	out := make([]webUIResolvedRoot, 0, len(roots))
+	for _, root := range roots {
+		absRoot, err := filepath.Abs(filepath.Clean(root))
+		if err != nil {
+			continue
+		}
+		resolvedRoot, err := resolvePathThroughExistingAncestor(absRoot)
+		if err != nil {
+			continue
+		}
+		out = append(out, webUIResolvedRoot{abs: absRoot, resolved: resolvedRoot})
+	}
+	return out
+}
+
+func matchesAnyWebUIRoot(absTarget string, roots []webUIResolvedRoot) bool {
+	for _, root := range roots {
+		if isWithinWebUIRoot(root.abs, absTarget) || isWithinWebUIRoot(root.resolved, absTarget) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchWebUIKey(key string, names ...string) bool {
+	for _, name := range names {
+		if strings.EqualFold(key, name) {
+			return true
+		}
+	}
+	return false
+}
+
 var webUITopLevelPathKeys = []string{
 	"path",
 	"target_path",
-	"targetPath",
+	"targetpath",
 	"target_dir",
-	"targetDir",
+	"targetdir",
 	"temp_file_path",
-	"tempFilePath",
+	"tempfilepath",
 	"source_path",
-	"sourcePath",
+	"sourcepath",
 	"export_path",
-	"exportPath",
+	"exportpath",
 	"download_dir",
-	"downloadDir",
+	"downloaddir",
 }
 
 func validateWebUICommandPayloadPaths(raw []byte) error {
@@ -45,37 +97,86 @@ func validateWebUIMapPaths(payload map[string]any) error {
 		return nil
 	}
 	roots := webUIAllowedRoots()
-	for _, key := range webUITopLevelPathKeys {
-		if value, ok := payload[key].(string); ok {
-			if err := validateWebUIAllowedPath(value, roots); err != nil {
+	// Match keys with EqualFold so Unicode simple-folding keys (e.g. \u017f, \u212a)
+	// cannot bypass validation before encoding/json decodes into Go structs.
+	for key, val := range payload {
+		if matchWebUIKey(key, webUITopLevelPathKeys...) {
+			if value, ok := val.(string); ok {
+				if err := validateWebUIAllowedPath(value, roots); err != nil {
+					return err
+				}
+			}
+		}
+		switch {
+		case matchWebUIKey(key, "source"):
+			if err := validateWebUISource(val, roots); err != nil {
 				return err
+			}
+		case matchWebUIKey(key, "profile", "source_profile", "sourceprofile"):
+			if m, ok := val.(map[string]any); ok {
+				if err := validateWebUIProfileObject(m, roots); err != nil {
+					return err
+				}
+			}
+		case matchWebUIKey(key, "source_profiles", "sourceprofiles", "store", "profiles"):
+			if err := validateWebUIProfileCollection(val, roots); err != nil {
+				return err
+			}
+		case matchWebUIKey(key, "config", "config_snapshot", "configsnapshot", "snapshot", "draft", "current_config_snapshot", "currentconfigsnapshot", "backup_config_snapshot", "backupconfigsnapshot"):
+			if snapshot, ok := val.(map[string]any); ok {
+				if err := validateWebUIConfigSnapshot(snapshot, roots); err != nil {
+					return err
+				}
 			}
 		}
 	}
-	if err := validateWebUISource(payload["source"], roots); err != nil {
-		return err
+	return validateWebUIConfigSnapshot(payload, roots)
+}
+
+func validateWebUIConfigSnapshot(snapshot map[string]any, roots []string) error {
+	if len(snapshot) == 0 {
+		return nil
 	}
-	if err := validateWebUISourceList(payload["sources"], roots); err != nil {
-		return err
-	}
-	for _, key := range []string{"profile", "source_profile", "sourceProfile"} {
-		if m, ok := payload[key].(map[string]any); ok {
-			if err := validateWebUISourceList(m["sources"], roots); err != nil {
-				return err
+	for key, val := range snapshot {
+		switch {
+		case matchWebUIKey(key, "export"):
+			if exportCfg, ok := val.(map[string]any); ok {
+				for eKey, eVal := range exportCfg {
+					if matchWebUIKey(eKey, "target_dir", "targetdir", "target_path", "targetpath", "path") {
+						if value, ok := eVal.(string); ok {
+							if err := validateWebUIAllowedPath(value, roots); err != nil {
+								return err
+							}
+						}
+					}
+				}
 			}
-		}
-	}
-	for _, key := range []string{"source_profiles", "sourceProfiles", "store", "profiles"} {
-		if err := validateWebUIProfileCollection(payload[key], roots); err != nil {
-			return err
-		}
-	}
-	if err := validateWebUIConfigSnapshot(payload, roots); err != nil {
-		return err
-	}
-	for _, key := range []string{"config", "config_snapshot", "configSnapshot", "snapshot", "draft", "current_config_snapshot", "currentConfigSnapshot", "backup_config_snapshot", "backupConfigSnapshot"} {
-		if snapshot, ok := payload[key].(map[string]any); ok {
-			if err := validateWebUIConfigSnapshot(snapshot, roots); err != nil {
+		case matchWebUIKey(key, "probe"):
+			if probeCfg, ok := val.(map[string]any); ok {
+				for pKey, pVal := range probeCfg {
+					if matchWebUIKey(pKey, "output_file", "outputfile") {
+						if value, ok := pVal.(string); ok {
+							trimmed := strings.TrimSpace(value)
+							if trimmed == "" {
+								continue
+							}
+							candidate := trimmed
+							if !filepath.IsAbs(candidate) && filepath.VolumeName(candidate) == "" && !strings.ContainsAny(candidate, "/\\") {
+								if trimmed == "." || trimmed == ".." {
+									return newWebUIPathForbiddenError(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", value))
+								}
+								// Resolve legacy bare output filenames under the allowed export root.
+								candidate = filepath.Join(host.StorageRoot(), "exports", trimmed)
+							}
+							if err := validateWebUIAllowedPath(candidate, roots); err != nil {
+								return err
+							}
+						}
+					}
+				}
+			}
+		case matchWebUIKey(key, "sources"):
+			if err := validateWebUISourceList(val, roots); err != nil {
 				return err
 			}
 		}
@@ -83,51 +184,10 @@ func validateWebUIMapPaths(payload map[string]any) error {
 	return nil
 }
 
-func validateWebUIConfigSnapshot(snapshot map[string]any, roots []string) error {
-	if len(snapshot) == 0 {
-		return nil
-	}
-	if exportCfg, ok := snapshot["export"].(map[string]any); ok {
-		for _, key := range []string{"target_dir", "targetDir", "target_path", "targetPath", "path"} {
-			if value, ok := exportCfg[key].(string); ok {
-				if err := validateWebUIAllowedPath(value, roots); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	if probeCfg, ok := snapshot["probe"].(map[string]any); ok {
-		for _, key := range []string{"output_file", "outputFile"} {
-			if value, ok := probeCfg[key].(string); ok {
-				trimmed := strings.TrimSpace(value)
-				if trimmed == "" {
-					continue
-				}
-				candidate := trimmed
-				if !filepath.IsAbs(candidate) && filepath.VolumeName(candidate) == "" && !strings.ContainsAny(candidate, "/\\") {
-					if trimmed == "." || trimmed == ".." {
-						return errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", value))
-					}
-					// Resolve legacy bare output filenames under the allowed export root.
-					candidate = filepath.Join(host.StorageRoot(), "exports", trimmed)
-				}
-				if err := validateWebUIAllowedPath(candidate, roots); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return validateWebUISourceList(snapshot["sources"], roots)
-}
-
-func validateWebUIArchiveImport(snapshot map[string]any, profiles contracts.SourceProfileStore) error {
-	roots := webUIAllowedRoots()
-	if err := validateWebUIConfigSnapshot(snapshot, roots); err != nil {
-		return err
-	}
-	for _, item := range profiles.Items {
-		for _, source := range item.Sources {
-			if err := validateWebUIAllowedPath(source.Path, roots); err != nil {
+func validateWebUIProfileObject(profile map[string]any, roots []string) error {
+	for key, val := range profile {
+		if matchWebUIKey(key, "sources") {
+			if err := validateWebUISourceList(val, roots); err != nil {
 				return err
 			}
 		}
@@ -140,24 +200,28 @@ func validateWebUIProfileCollection(value any, roots []string) error {
 	case []any:
 		for _, item := range typed {
 			if m, ok := item.(map[string]any); ok {
-				if err := validateWebUISourceList(m["sources"], roots); err != nil {
+				if err := validateWebUIProfileObject(m, roots); err != nil {
 					return err
 				}
 			}
 		}
 	case []map[string]any:
 		for _, item := range typed {
-			if err := validateWebUISourceList(item["sources"], roots); err != nil {
+			if err := validateWebUIProfileObject(item, roots); err != nil {
 				return err
 			}
 		}
 	case map[string]any:
-		if err := validateWebUISourceList(typed["sources"], roots); err != nil {
-			return err
-		}
-		for _, key := range []string{"items", "profiles"} {
-			if err := validateWebUIProfileCollection(typed[key], roots); err != nil {
-				return err
+		for key, val := range typed {
+			switch {
+			case matchWebUIKey(key, "sources"):
+				if err := validateWebUISourceList(val, roots); err != nil {
+					return err
+				}
+			case matchWebUIKey(key, "items", "profiles"):
+				if err := validateWebUIProfileCollection(val, roots); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -188,15 +252,50 @@ func validateWebUISourceList(value any, roots []string) error {
 	return nil
 }
 
+func validateWebUIArchiveImport(snapshot map[string]any, profiles contracts.SourceProfileStore) error {
+	roots := webUIAllowedRoots()
+	if err := validateWebUIConfigSnapshot(snapshot, roots); err != nil {
+		return err
+	}
+	for _, item := range profiles.Items {
+		for _, source := range item.Sources {
+			if err := validateWebUIAllowedPath(source.Path, roots); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func validateWebUISource(value any, roots []string) error {
 	switch source := value.(type) {
 	case map[string]any:
-		kind := webUISourceKind(source)
-		if kind != "" && kind != "file" {
+		hasKind := false
+		mustValidatePath := false
+		for key, val := range source {
+			if matchWebUIKey(key, "kind", "type") {
+				if raw, ok := val.(string); ok {
+					trimmed := strings.ToLower(strings.TrimSpace(raw))
+					if trimmed != "" {
+						hasKind = true
+						if trimmed == "file" {
+							mustValidatePath = true
+						}
+					}
+				}
+			}
+		}
+		if hasKind && !mustValidatePath {
 			return nil
 		}
-		if sourcePath, ok := source["path"].(string); ok {
-			return validateWebUIAllowedPath(sourcePath, roots)
+		for key, val := range source {
+			if matchWebUIKey(key, "path") {
+				if sourcePath, ok := val.(string); ok {
+					if err := validateWebUIAllowedPath(sourcePath, roots); err != nil {
+						return err
+					}
+				}
+			}
 		}
 	case contracts.Source:
 		kind := strings.ToLower(strings.TrimSpace(source.Kind))
@@ -208,45 +307,35 @@ func validateWebUISource(value any, roots []string) error {
 	return nil
 }
 
-func webUISourceKind(source map[string]any) string {
-	if raw, ok := source["kind"].(string); ok && strings.TrimSpace(raw) != "" {
-		return strings.ToLower(strings.TrimSpace(raw))
-	}
-	if raw, ok := source["type"].(string); ok && strings.TrimSpace(raw) != "" {
-		return strings.ToLower(strings.TrimSpace(raw))
-	}
-	return ""
-}
-
 func validateWebUIAllowedPath(rawPath string, roots []string) error {
 	trimmed := strings.TrimSpace(rawPath)
 	if trimmed == "" {
 		return nil
 	}
 	if strings.HasPrefix(strings.ToLower(trimmed), "content://") {
-		return errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
+		return newWebUIPathForbiddenError(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
 	}
 	if len(roots) == 0 {
-		return errors.New(i18n.Text("未配置 WebUI 可访问目录", "No WebUI accessible directories configured"))
+		return newWebUIPathForbiddenError(i18n.Text("未配置 WebUI 可访问目录", "No WebUI accessible directories configured"))
 	}
 	absTarget, err := filepath.Abs(filepath.Clean(trimmed))
 	if err != nil {
 		return err
 	}
+	resolvedRoots := resolveWebUIAllowedRoots(roots)
+	if !matchesAnyWebUIRoot(absTarget, resolvedRoots) {
+		return newWebUIPathForbiddenError(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
+	}
 	resolvedTarget, err := resolvePathThroughExistingAncestor(absTarget)
 	if err != nil {
 		return err
 	}
-	for _, root := range roots {
-		resolvedRoot, rootErr := resolvePathThroughExistingAncestor(root)
-		if rootErr != nil {
-			continue
-		}
-		if isWithinWebUIRoot(resolvedRoot, resolvedTarget) {
+	for _, root := range resolvedRoots {
+		if isWithinWebUIRoot(root.resolved, resolvedTarget) {
 			return nil
 		}
 	}
-	return errors.New(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
+	return newWebUIPathForbiddenError(i18n.Textf("路径不在 WebUI 允许访问范围内: %s", "Path is outside WebUI allowed directories: %s", rawPath))
 }
 
 func isWithinWebUIRoot(root, target string) bool {

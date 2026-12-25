@@ -59,7 +59,8 @@ class AndroidExportResponsesTest {
         val data = command.getJSONObject("data")
         assertEquals("配置压缩包内容为空，未写入系统选择的目标。", command.getJSONArray("warnings").getString(0))
         assertEquals("配置压缩包内容为空，未写入系统选择的目标。", data.getJSONArray("warnings").getString(0))
-        assertTrue(command.getBoolean("ok"))
+        assertEquals("CONFIG_ARCHIVE_EXPORT_WRITE_FAILED", command.getString("code"))
+        assertFalse(command.getBoolean("ok"))
         assertTrue(data.has("content_base64"))
     }
 

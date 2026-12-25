@@ -37,8 +37,10 @@ export function useScheduler(deps: UseSchedulerDeps) {
     }
   }
 
-  async function handleSchedulerDailyTimesBlur() {
-    if (settings.canaryLevel2TriggerMode === "daily") {
+  async function handleSchedulerDailyTimesBlur(level?: "level2" | "level3") {
+    const checkLevel2 = (!level || level === "level2") && settings.canaryLevel2TriggerMode === "daily";
+    const checkLevel3 = (!level || level === "level3") && settings.schedulerTriggerMode === "daily";
+    if (checkLevel2) {
       const l2DailyTimes = schedulerDailyTimesFromText(settings.canaryLevel2DailyTimes);
       if (l2DailyTimes.length === 0) {
         showToast(L("请填写有效的 2 级每日定时时间", "Please enter valid Level-2 daily schedule times"), "error");
@@ -46,7 +48,7 @@ export function useScheduler(deps: UseSchedulerDeps) {
       }
       settings.canaryLevel2DailyTimes = l2DailyTimes.join("\n");
     }
-    if (settings.schedulerTriggerMode === "daily") {
+    if (checkLevel3) {
       const dailyTimes = schedulerDailyTimesFromText(settings.schedulerDailyTimes);
       if (dailyTimes.length === 0) {
         showToast(L("请填写有效的每日定时时间", "Please enter valid daily schedule times"), "error");

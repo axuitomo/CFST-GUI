@@ -1,6 +1,6 @@
 # CFST-GUI — Cross-Platform Cloudflare CDN IP Speed Test & DNS Auto-Update GUI
 
-[![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261205-f36f45?style=flat-square)](https://wails.io/)
+[![Wails](https://img.shields.io/badge/Wails-v3.2.0-f36f45?style=flat-square)](https://wails.io/)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
@@ -16,11 +16,10 @@ One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/
 
 ## Beginner Guide
 
-New to CFST-GUI? Follow these guides first to configure sources and find fast Cloudflare / CDN IPs in minutes:
+New to CFST-GUI? Start with the unified beginner guide (4-step checklist, install notes, Error 1034, and parameter reference):
 
-- **[Complete Beginner Walkthrough (Recommended)](docs/guide/CFST-GUI入门教程.en.md)**: Full guide covering the COLO dictionary, input sources, MICS sampling, Error 1034 troubleshooting, stage parameter tuning, and starting a test.
-- **[4-Step Quick Start](docs/guide/quick-start.en.md)**: Minimal checklist for export directory, COLO dictionary, sources, and speed testing.
-- **[Product Overview & Install Advice](docs/guide/介绍产品.en.md)**: Platform positioning and release artifact selection for Windows, Android, and WebUI.
+- **[CFST-GUI Beginner Guide (Recommended)](docs/guide/beginner-guide.en.md)**: Merged 4-step quick start, install notes, COLO dictionary, input sources, MICS sampling, Error 1034 troubleshooting, and stage parameters.
+- **[Deployment & Build](docs/guide/deployment.md)**: Release assets, Docker Compose, and build instructions for Windows, macOS, Linux, Android, and iOS.
 
 ## Speed Test URLs & Input Sources
 
@@ -60,7 +59,7 @@ CFST1:ztZFPS8MwGIe_Sum5S7qtdOhxE2HiYCf_bJSRtmmb2aa1Sbq2pwmCevOwg3gTPPgFPCn4ZTbmv
 
 | Capability | Description |
 | --- | --- |
-| Desktop speed test | Fixed 4 stages: IP pool → TCP latency → trace probe → file speed test. Full mode (default) runs all four stages; fast mode runs only the first three stages. Supports a packet-loss ceiling (default 15%, maximum 100%), region-code and download-speed threshold filtering; the result page supports sorting, paging, and IPv4/IPv6 filtering. |
+| Desktop speed test | Fixed 4 stages: IP pool → TCP latency → trace probe → file speed test. Full mode (default) runs all four stages; fast mode runs only the first three stages. Supports a packet-loss ceiling (default 15%, maximum 100%), region-code and download-speed threshold filtering; the result page supports sorting, paging, IPv4/IPv6 and country/region filtering, 30-day local result history (deduplicated by latest IP across batches by default), and Top-N IP copy. |
 | Task control | Running or paused tasks can be explicitly terminated; termination interrupts input source loading, network probing, retry waits, and post-test pushing, ending in a "terminated" state that counts as neither failure nor completion. Pause covers input source preparation, probing, retry/cooldown, CSV export, pushing, and result persistence; non-rollbackable external writes finish the current safe step first. |
 | Input sources | Remote URLs, local files, or manual input. Lines are cleaned per line, skipping empty lines and `#` comments, then parsed as IP/CIDR or domains (domains resolve through the system local DNS). Candidate handling supports `traverse` and MICS sampling, with the total candidate count bounded by `probe.source_pool_limit` (default 65536). Desktop uses the system file dialog, Android uses the SAF picker (imported files are copied into the app private directory; persistent grants are used only for the export directory). |
 | Probe strategy | The settings page folds the three stages and MICS sampling into a four-row summary; expanding it edits concurrency, timeouts, accepted status codes, region-code allow/deny lists, test duration, and rate basis. Units sit inline at the right of each input, `0` renders as "unlimited", conflicting ranges get a red outline, and a stage-1 timeout below the latency ceiling gets a yellow warning with one-click sync. Full definitions live in the [configuration reference](docs/guide/configuration.md) and [behavior baseline](docs/dev/behavior-baseline.md). |
@@ -77,9 +76,7 @@ Complete usage, deployment, and interface documentation lives in [`docs/`](docs/
 
 | Topic | Document |
 | --- | --- |
-| Beginner walkthrough: adding input sources, handling COLO, setting up trace, starting a test | [docs/guide/CFST-GUI入门教程.en.md](docs/guide/CFST-GUI入门教程.en.md) |
-| First use: export directory, COLO dictionary, input sources, and speed test | [docs/guide/quick-start.en.md](docs/guide/quick-start.en.md) |
-| Product positioning, release assets, and installation advice | [docs/guide/介绍产品.en.md](docs/guide/介绍产品.en.md) |
+| Beginner guide (4-step checklist, Error 1034, troubleshooting) | [docs/guide/beginner-guide.en.md](docs/guide/beginner-guide.en.md) |
 | Running, deploying, building, and signing | [docs/guide/deployment.md](docs/guide/deployment.md) |
 | Config directory, field defaults, and legacy config compatibility | [docs/guide/configuration.md](docs/guide/configuration.md) |
 | All development, check, and release commands | [docs/dev/commands.md](docs/dev/commands.md) |
@@ -104,14 +101,14 @@ Main files:
 - `storage.json`: storage bootstrap; the legacy custom `storage_dir` is only used for a one-time migration
 - `desktop-config.json` / `mobile-config.json`: current config snapshots for the desktop GUI / WebUI and Android, structurally identical; `config.json` stays compatible with the legacy bridge structure
 - `source-profiles.json`: input groups (`items[].sources`)
-- `cfip-log.txt`: debug log, JSONL by default, with free-form format and record granularity selectable
+- `logs/cfip-log.txt`: debug log, JSONL by default, with free-form format and record granularity selectable
 - `exports/`, `imports/`, `backups/`: result exports, imported files, and pre-import backups
 
 Fields missing from old configs are filled with current defaults on read. Unknown fields never fail the read, but are cleaned to the canonical format after saving, importing, writing back through WebDAV, or switching profiles. Field-level details are in the [configuration reference](docs/guide/configuration.md).
 
 ## Notes
 
-- The default file speed test URL is `https://speed.cloudflare.com/__down?bytes=99999999` (that endpoint rejects values ≥ `100000000`), paired with the built-in backup `https://st.net24.de5.net/512m` and 429 URL rotation enabled by default (automatically rotating to the next configured URL and retesting immediately on HTTP 429, with multi-URL management and quick switching in settings); the default from older versions follows automatically during config normalization, and custom addresses are unaffected.
+- The default file speed test URL is `https://speed.cloudflare.com/__down?bytes=99999999` (that endpoint rejects values ≥ `100000000`), paired with built-in backups `https://st.net24.de5.net/512m` and `https://st.net64.loc.cc/512m` and 429 URL rotation enabled by default (automatically rotating to the next configured URL and retesting immediately on HTTP 429, with multi-URL management and quick switching in settings); the default from older versions follows automatically during config normalization, and custom addresses are unaffected.
 - All HTTP egress uses the shared client. The file speed test prefers HTTP/3 and falls back to HTTP/1.1/2 over TCP; source fetching and trace probing always use TCP so QUIC handshakes cannot eat into fetch or trace timeouts. Speed test GETs send `no-store`/`no-cache` and validate length, Range, and the Digest/MD5/SHA256 response headers. TLS certificate verification is off by default and can be enabled in "Network & Tasks → TLS certificate verification"; remote source fetching and update packages always verify.
 - Speed test results depend on proxies, carriers, router policies, and local network conditions; trace probing, file speed tests, and large scans may trigger remote or network-side rate limiting.
 - The DNS read page never modifies live records; scheduled tasks and push-after-test really create, update, or delete records, so read and confirm record names and routing rules before enabling them.

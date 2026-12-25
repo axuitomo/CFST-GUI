@@ -233,32 +233,36 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 			h.schedulerMu.Unlock()
 			continue
 		}
-		_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
-			h.schedulerMu.Lock()
-			unchanged := h.schedulerGen == gen
-			h.schedulerMu.Unlock()
-			if unchanged {
-				st.Enabled = cfg.Enabled
-				st.NextRunAt = next.Format(time.RFC3339)
-				st.NextRunLevel = plan.NextRunLevel
-				if !plan.Level1NextRunAt.IsZero() {
-					st.Level1NextRunAt = plan.Level1NextRunAt.Format(time.RFC3339)
-				} else {
-					st.Level1NextRunAt = ""
+		nextStr := next.Format(time.RFC3339)
+		l1NextStr := ""
+		if !plan.Level1NextRunAt.IsZero() {
+			l1NextStr = plan.Level1NextRunAt.Format(time.RFC3339)
+		}
+		l2NextStr := ""
+		if !plan.Level2NextRunAt.IsZero() {
+			l2NextStr = plan.Level2NextRunAt.Format(time.RFC3339)
+		}
+		l3NextStr := ""
+		if !plan.Level3NextRunAt.IsZero() {
+			l3NextStr = plan.Level3NextRunAt.Format(time.RFC3339)
+		}
+		if status.Enabled != cfg.Enabled || status.NextRunAt != nextStr || status.NextRunLevel != plan.NextRunLevel ||
+			status.Level1NextRunAt != l1NextStr || status.Level2NextRunAt != l2NextStr || status.Level3NextRunAt != l3NextStr {
+			_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
+				h.schedulerMu.Lock()
+				unchanged := h.schedulerGen == gen
+				h.schedulerMu.Unlock()
+				if unchanged {
+					st.Enabled = cfg.Enabled
+					st.NextRunAt = nextStr
+					st.NextRunLevel = plan.NextRunLevel
+					st.Level1NextRunAt = l1NextStr
+					st.Level2NextRunAt = l2NextStr
+					st.Level3NextRunAt = l3NextStr
 				}
-				if !plan.Level2NextRunAt.IsZero() {
-					st.Level2NextRunAt = plan.Level2NextRunAt.Format(time.RFC3339)
-				} else {
-					st.Level2NextRunAt = ""
-				}
-				if !plan.Level3NextRunAt.IsZero() {
-					st.Level3NextRunAt = plan.Level3NextRunAt.Format(time.RFC3339)
-				} else {
-					st.Level3NextRunAt = ""
-				}
-			}
-			return nil
-		})
+				return nil
+			})
+		}
 		timer := time.NewTimer(time.Until(next))
 		select {
 		case <-stopCh:

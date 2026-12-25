@@ -76,6 +76,7 @@ type sharedBehaviorGolden struct {
 func TestSharedBehaviorGolden(t *testing.T) {
 	fixture := loadSharedBehaviorGolden(t)
 	t.Run("config migration", func(t *testing.T) { assertConfigMigrationGolden(t, fixture) })
+	t.Run("real sanitizer migration", func(t *testing.T) { assertRealSanitizerMigration(t, fixture) })
 	t.Run("commands", func(t *testing.T) { assertCommandGolden(t, fixture) })
 	t.Run("port groups", func(t *testing.T) { assertPortGroupsGolden(t, fixture) })
 	t.Run("upload selection", func(t *testing.T) { assertUploadGolden(t, fixture) })
@@ -120,6 +121,32 @@ func assertConfigMigrationGolden(t *testing.T, fixture sharedBehaviorGolden) {
 	}
 	if _, err := os.Stat(path + ".v1.bak"); err != nil {
 		t.Fatalf("legacy backup: %v", err)
+	}
+}
+
+func assertRealSanitizerMigration(t *testing.T, fixture sharedBehaviorGolden) {
+	t.Helper()
+	root := t.TempDir()
+	path := filepath.Join(root, "desktop-config.json")
+	if err := os.WriteFile(path, []byte(fixture.ConfigMigration.Legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service := appcore.NewService(appcore.ServiceOptions{
+		Storage:      appcore.StorageLayout{Root: root, ConfigFileName: "desktop-config.json"},
+		ConfigPolicy: appcore.NewConfigPolicy(probecore.DesktopConfigSnapshotOptions()),
+	})
+	loaded, err := service.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.CompatInfo.IgnoredTrailingContent {
+		t.Fatalf("expected trailing content compat flag, got %#v", loaded.CompatInfo)
+	}
+	if _, ok := loaded.Snapshot["canary_ops"].(map[string]any); !ok {
+		t.Fatalf("expected canary_ops map after real sanitizer migration, got %#v", loaded.Snapshot["canary_ops"])
+	}
+	if _, ok := loaded.Snapshot["probe"].(map[string]any); !ok {
+		t.Fatalf("expected probe map after real sanitizer migration, got %#v", loaded.Snapshot["probe"])
 	}
 }
 

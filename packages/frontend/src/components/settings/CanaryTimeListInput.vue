@@ -27,6 +27,7 @@ function addTime(value: string) {
   const normalized = schedulerDailyTimesFromText(value)[0] || "";
   if (!normalized || times.value.includes(normalized)) return;
   write([...times.value, normalized]);
+  emit("blur");
 }
 
 function handleBlur() {
@@ -40,7 +41,11 @@ function addDraft() {
 }
 
 function removeTime(value: string) {
-  write(times.value.filter((entry) => entry !== value));
+  const next = times.value.filter((entry) => entry !== value);
+  write(next);
+  if (next.length > 0) {
+    emit("blur");
+  }
 }
 </script>
 

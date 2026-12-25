@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { PhCaretDown, PhGauge, PhLightning } from "@phosphor-icons/vue";
 import type { AppInfo, SchedulerStatus } from "../../lib/bridge";
 import type { CanaryLevel1TriggerMode, CanaryLevel2TriggerMode, SchedulerTriggerMode, SettingsForm } from "../../lib/config/settingsForm";
-import { applyCanaryOpsPreset, canaryOpsPolicySummary, canaryOpsPresetLabel, canaryOpsPresetOptions, detectCanaryOpsPreset, formatCanaryInterval, type CanaryOpsBuiltinPresetId } from "../../lib/config/canaryOpsPresets";
+import { applyCanaryOpsPreset, CANARY_PEAK_HOURS_LABEL, canaryOpsPolicySummary, canaryOpsPresetLabel, canaryOpsPresetOptions, detectCanaryOpsPreset, formatCanaryInterval, isCanaryPeakHours, type CanaryOpsBuiltinPresetId } from "../../lib/config/canaryOpsPresets";
 import { currentLocalMinutes, formatLocalTimeZoneLabel } from "../../lib/app/time";
 import { schedulerDailyTimesFromText } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
@@ -21,7 +21,7 @@ const props = defineProps<{
 
 defineEmits<{
   (event: "run-scheduler-level", level: string): void;
-  (event: "scheduler-daily-times-blur"): void;
+  (event: "scheduler-daily-times-blur", level?: "level2" | "level3"): void;
 }>();
 
 const INTERVAL_CHIPS = [5, 10, 15, 30, 60, 360];
@@ -149,8 +149,7 @@ const timeZoneLabel = computed(() => formatLocalTimeZoneLabel());
 
 const peakHoursActive = computed(() => {
   if (!props.settings.canaryDisableLevel3DuringPeakHours) return false;
-  const minutes = currentLocalMinutes();
-  return minutes >= 19 * 60 + 30 || minutes < 60;
+  return isCanaryPeakHours(currentLocalMinutes());
 });
 
 const observedAbnormalIPs = computed(() => {
@@ -412,7 +411,7 @@ function isRunningLevel(level: string) {
           <div class="rounded-xl border border-slate-200 bg-white p-3">
             <label class="flex min-w-0 items-start gap-2 text-sm font-medium text-slate-700 sm:items-center">
               <input :checked="settings.canaryLevel1TriggerMode === 'interval'" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary sm:mt-0" @change="level1TriggerModeModel = settings.canaryLevel1TriggerMode === 'interval' ? 'disabled' : 'interval'" />
-              <span>{{ L("快速巡检（仅检查是否被拦截，不测速）", "Fast Check (interception only, no speed test)") }}</span>
+              <span>{{ L("快速巡检（拦截与失联检测，不测速）", "Fast Check (interception & reachability, no speed test)") }}</span>
             </label>
             <div v-if="settings.canaryLevel1TriggerMode === 'interval'" class="mt-2 flex flex-wrap items-center gap-2">
               <span class="text-xs text-slate-500">{{ L("间隔", "Every") }}</span>
@@ -470,7 +469,7 @@ function isRunningLevel(level: string) {
               </div>
             </div>
             <div v-else-if="settings.canaryLevel2TriggerMode === 'daily'" class="mt-2">
-              <CanaryTimeListInput :model-value="settings.canaryLevel2DailyTimes" :suggestions="LEVEL2_TIME_SUGGESTIONS" @update:model-value="settings.canaryLevel2DailyTimes = $event" @blur="$emit('scheduler-daily-times-blur')" />
+              <CanaryTimeListInput :model-value="settings.canaryLevel2DailyTimes" :suggestions="LEVEL2_TIME_SUGGESTIONS" @update:model-value="settings.canaryLevel2DailyTimes = $event" @blur="$emit('scheduler-daily-times-blur', 'level2')" />
             </div>
           </div>
 
@@ -510,7 +509,7 @@ function isRunningLevel(level: string) {
               </div>
             </div>
             <div v-else-if="settings.schedulerTriggerMode === 'daily'" class="mt-2">
-              <CanaryTimeListInput :model-value="settings.schedulerDailyTimes" :suggestions="LEVEL3_TIME_SUGGESTIONS" @update:model-value="settings.schedulerDailyTimes = $event" @blur="$emit('scheduler-daily-times-blur')" />
+              <CanaryTimeListInput :model-value="settings.schedulerDailyTimes" :suggestions="LEVEL3_TIME_SUGGESTIONS" @update:model-value="settings.schedulerDailyTimes = $event" @blur="$emit('scheduler-daily-times-blur', 'level3')" />
             </div>
           </div>
         </div>
@@ -542,7 +541,7 @@ function isRunningLevel(level: string) {
           </div>
           <div v-if="cooldownRemainingMinutes > 0 || peakHoursActive || observedAbnormalIPs.length > 0" class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
             <span v-if="cooldownRemainingMinutes > 0" class="ui-pill ui-pill-warning max-w-full">{{ L("冷却中 · 剩余 {minutes} 分钟", "Cooling down · {minutes} min left", { minutes: cooldownRemainingMinutes }) }}</span>
-            <span v-if="peakHoursActive" class="ui-pill ui-pill-subtle max-w-full">{{ L("高峰期静默中（19:30–01:00）", "Peak hours (19:30–01:00)") }}</span>
+            <span v-if="peakHoursActive" class="ui-pill ui-pill-subtle max-w-full">{{ L("高峰期静默中（{window}）", "Peak hours ({window})", { window: CANARY_PEAK_HOURS_LABEL }) }}</span>
             <template v-if="observedAbnormalIPs.length > 0">
               <span class="text-xs font-medium text-amber-700">{{ L("观察中异常 IP：", "Watching abnormal IPs:") }}</span>
               <span v-for="[ip, count] in observedAbnormalIPs" :key="ip" class="ui-pill ui-pill-warning max-w-full break-all font-mono">{{ ip }}×{{ count }}</span>
@@ -590,17 +589,10 @@ function isRunningLevel(level: string) {
               <p class="mt-1 text-xs text-slate-500">{{ L("补货完成或全量不合格后进入冷却期，防止反复唤醒死循环。", "Cooldown after replenish or zero-pass run to prevent rapid retry loops.") }}</p>
             </label>
             <label class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3 md:col-span-2">
-              <input v-model="settings.schedulerSkipIfActive" type="checkbox" class="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary" />
-              <span class="min-w-0">
-                <span class="block text-sm font-medium text-slate-700">{{ L("已有任务运行时自动跳过本次运维任务", "Skip if Another Task Is Running") }}</span>
-                <span class="text-xs text-slate-500">{{ L("避免后台运维与手动测速争用同一套任务状态。", "Prevents background runs from colliding with manual probes.") }}</span>
-              </span>
-            </label>
-            <label class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3 md:col-span-2">
               <input v-model="settings.canaryDisableLevel3DuringPeakHours" type="checkbox" class="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary" />
               <span class="min-w-0">
                 <span class="block text-sm font-medium text-slate-700">{{ L("晚高峰暂停 3 级补货", "Pause Level 3 During Peak Hours") }}</span>
-                <span class="text-xs text-slate-500">{{ L("高峰期：每天 19:30 至次日 01:00（本地时间 {zone}）。开启后此时段仅保留 1·2 级巡检与剔除。", "Peak hours: 19:30 to 01:00 next day (local time {zone}). Only Level 1/2 checks and pruning run during this window.", { zone: timeZoneLabel }) }}</span>
+                <span class="text-xs text-slate-500">{{ L("高峰期：每天 {window}（本地时间 {zone}）。开启后此时段仅保留 1·2 级巡检与剔除。", "Peak hours: {window} daily (local time {zone}). Only Level 1/2 checks and pruning run during this window.", { window: CANARY_PEAK_HOURS_LABEL, zone: timeZoneLabel }) }}</span>
               </span>
             </label>
             <label class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3">

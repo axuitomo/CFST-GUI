@@ -194,10 +194,14 @@ func shellQuote(value string) string {
 }
 
 func OpenExternalURL(rawURL string) error {
-	if _, err := url.ParseRequestURI(rawURL); err != nil {
+	parsed, err := url.ParseRequestURI(rawURL)
+	if err != nil {
 		return err
 	}
-	return OpenPathDetached(rawURL)
+	if !strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https") {
+		return fmt.Errorf("unsupported external URL scheme: %s", parsed.Scheme)
+	}
+	return OpenPathDetached(parsed.String())
 }
 
 func OpenPathDetached(targetPath string) error {

@@ -32,6 +32,7 @@ import org.json.JSONObject
 )
 class CfstPlugin : Plugin() {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val controlExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val coloExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val sourceExecutor: ExecutorService = Executors.newFixedThreadPool(2)
     private var selectPathLauncher: ActivityResultLauncher<Intent>? = null
@@ -148,13 +149,28 @@ class CfstPlugin : Plugin() {
             }
             "probe.pause",
             "probe.cancel" -> {
-                try {
-                    val response = service.invoke(command, payload)
-                    call.resolve(
-                        JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)),
-                    )
-                } catch (error: Exception) {
-                    rejectWithLog(call, "Invoke($command)", error)
+                controlExecutor.execute {
+                    try {
+                        call.resolve(
+                            JSObject(
+                                AndroidPluginCommands.finalizeServiceResponse(
+                                    context,
+                                    CfstRuntime.service().invoke(command, payload),
+                                ),
+                            ),
+                        )
+                    } catch (error: Exception) {
+                        rejectWithLog(call, "Invoke($command)", error)
+                    }
+                }
+            }
+            "bridge.trace" -> {
+                executor.execute {
+                    try {
+                        call.resolve(JSObject(service.invoke(command, payload)))
+                    } catch (error: Exception) {
+                        rejectWithLog(call, "Invoke(bridge.trace)", error)
+                    }
                 }
             }
             "config.export",
@@ -909,17 +925,19 @@ class CfstPlugin : Plugin() {
         if (call == null) {
             return
         }
-        try {
-            call.resolve(
-                AndroidPathSelectionResults.commandForResult(
-                    context,
-                    call.getString("mode", ""),
-                    result.resultCode,
-                    result.data,
-                ),
-            )
-        } catch (error: Exception) {
-            call.reject(error.message, error)
+        executor.execute {
+            try {
+                call.resolve(
+                    AndroidPathSelectionResults.commandForResult(
+                        context,
+                        call.getString("mode", ""),
+                        result.resultCode,
+                        result.data,
+                    ),
+                )
+            } catch (error: Exception) {
+                call.reject(error.message, error)
+            }
         }
     }
 

@@ -993,3 +993,44 @@ func TestSanitizeConfigSnapshotPreservesRoutingRulesAndFiltersInvalidDNSProvider
 		t.Fatalf("sanitized provider = %#v, want aliyun-1 aliyun ttl=600 with custom_ext preserved", provider)
 	}
 }
+
+func TestSanitizeConfigSnapshotCompatRegressions(t *testing.T) {
+	snapshot := SanitizeConfigSnapshot(map[string]any{
+		"probe": map[string]any{
+			"timeouts": map[string]any{"stage3_ms": 1500},
+		},
+		"sources": []any{
+			map[string]any{"path": "/data/list.txt"},
+			map[string]any{"content": "1.1.1.1"},
+		},
+		"telegram": map[string]any{
+			"enabled":               true,
+			"token":                 "secret-token",
+			"chat_id":               "12345",
+			"upload_recipient_mode": nil,
+			"recipient_mode":        "personal",
+		},
+	}, SharedConfigSnapshotOptions())
+
+	probe := testConfigMap(t, snapshot["probe"])
+	if got := probe["download_time_seconds"]; got != 2 {
+		t.Fatalf("download_time_seconds from stage3_ms=1500 = %#v, want 2", got)
+	}
+	sources, ok := snapshot["sources"].([]map[string]any)
+	if !ok || len(sources) != 2 {
+		t.Fatalf("sources = %#v, want 2", snapshot["sources"])
+	}
+	if sources[0]["kind"] != "file" || sources[0]["path"] != "/data/list.txt" {
+		t.Fatalf("omitted-kind file source = %#v, want kind=file with path preserved", sources[0])
+	}
+	if sources[1]["kind"] != "inline" || sources[1]["content"] != "1.1.1.1" {
+		t.Fatalf("omitted-kind inline source = %#v, want kind=inline with content preserved", sources[1])
+	}
+	telegram := testConfigMap(t, testConfigMap(t, snapshot["notifications"])["telegram"])
+	if telegram["bot_token"] != "secret-token" || telegram["chat_id"] != "12345" || telegram["enabled"] != true {
+		t.Fatalf("root telegram migration = %#v, want bot_token/chat_id/enabled preserved", telegram)
+	}
+	if telegram["upload_recipient_mode"] != "personal" {
+		t.Fatalf("null upload_recipient_mode blocked recipient_mode fallback: %#v", telegram)
+	}
+}

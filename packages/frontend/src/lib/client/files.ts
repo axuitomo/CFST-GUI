@@ -3,6 +3,9 @@ import type { CommandResult } from "../bridge/types";
 import { isObject, toStringValue } from "../bridge/values";
 
 export function triggerExportDownload(result: CommandResult<unknown>, fallbackName: string, mimeType: string, encoding: "utf8" | "base64" = "base64") {
+  if (!result.ok) {
+    return result;
+  }
   const download = getPlatformAdapter().downloadExportedFile;
   if (!download) {
     return result;

@@ -16,8 +16,6 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
-const legacyDesktopSchemaVersion = "cfst-gui-wails-v1"
-const defaultFileTestURL = probecore.DefaultFileTestURL
 const (
 	defaultSchedulerConfigSource        = "saved"
 	defaultSchedulerSourceProfileAction = appcore.SchedulerSourceProfileActionUpdate
@@ -106,7 +104,7 @@ func NewHost(opts Options) *Host {
 					}, nil
 				},
 			},
-			ConfigPolicy:          appcore.NewConfigPolicy([]string{legacyDesktopSchemaVersion}, probeOptions),
+			ConfigPolicy:          appcore.NewConfigPolicy(probeOptions),
 			ProbeConfigOptions:    probeOptions,
 			ValidateArchiveImport: opts.ValidateArchiveImport,
 		}),
@@ -174,9 +172,9 @@ func (h *Host) GetHealth() HealthResult {
 		ConfigPath:     h.Core.StorageLayout().ConfigPath(),
 		Online:         true,
 		SchemaVersion:  appcore.CommandSchemaVersion,
-		Service:        "CFST Wails Bridge",
+		Service:        "CFST-GUI Host",
 		Version:        AppVersion(),
-		WailsTransport: "window.go.app.App",
+		WailsTransport: "wails-v3",
 	}
 }
 

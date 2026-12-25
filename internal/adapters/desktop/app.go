@@ -4,11 +4,10 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/desktop/wailsruntime"
@@ -21,13 +20,29 @@ import (
 
 type App struct {
 	host          *host.Host
-	ctx           context.Context
+	ctx           atomic.Pointer[context.Context]
 	trayStartOnce sync.Once
 	trayStopOnce  sync.Once
 	trayMu        sync.Mutex
 	trayAvailable bool
 	trayMenus     any
 	quitting      bool
+}
+
+func (a *App) setContext(ctx context.Context) {
+	if ctx == nil {
+		a.ctx.Store(nil)
+		return
+	}
+	a.ctx.Store(&ctx)
+}
+
+func (a *App) currentContext() context.Context {
+	ptr := a.ctx.Load()
+	if ptr == nil {
+		return nil
+	}
+	return *ptr
 }
 
 func NewApp() *App {
@@ -75,32 +90,34 @@ func (a *App) scheduleQuitAfterUpdate() {
 	go func() {
 		time.Sleep(200 * time.Millisecond)
 		a.markQuitting()
-		if a.ctx != nil {
-			wailsruntime.Quit(a.ctx)
+		if ctx := a.currentContext(); ctx != nil {
+			wailsruntime.Quit(ctx)
 		}
 	}()
 }
 
 func (a *App) ShowMainWindow() appcore.CommandResult {
-	if a.ctx == nil {
+	ctx := a.currentContext()
+	if ctx == nil {
 		return appcore.NewCommandResult("WINDOW_UNAVAILABLE", nil, i18n.Text("主窗口尚未初始化。", "Main window is not initialized yet."), false, nil, nil)
 	}
-	wailsruntime.WindowShow(a.ctx)
+	wailsruntime.WindowShow(ctx)
 	return appcore.NewCommandResult("WINDOW_SHOWN", nil, i18n.Text("主界面已打开。", "Main window opened."), true, nil, nil)
 }
 
 func (a *App) HideMainWindow() appcore.CommandResult {
-	if a.ctx == nil {
+	ctx := a.currentContext()
+	if ctx == nil {
 		return appcore.NewCommandResult("WINDOW_UNAVAILABLE", nil, i18n.Text("主窗口尚未初始化。", "Main window is not initialized yet."), false, nil, nil)
 	}
-	wailsruntime.WindowHide(a.ctx)
+	wailsruntime.WindowHide(ctx)
 	return appcore.NewCommandResult("WINDOW_HIDDEN", nil, i18n.Text("主界面已隐藏。", "Main window hidden."), true, nil, nil)
 }
 
 func (a *App) QuitApplication() appcore.CommandResult {
 	a.markQuitting()
-	if a.ctx != nil {
-		wailsruntime.Quit(a.ctx)
+	if ctx := a.currentContext(); ctx != nil {
+		wailsruntime.Quit(ctx)
 	}
 	return appcore.NewCommandResult("APP_QUIT_REQUESTED", nil, i18n.Text("已请求关闭软件。", "Quit requested."), true, nil, nil)
 }
@@ -110,17 +127,7 @@ func (a *App) OpenPath(targetPath string) error {
 	if targetPath == "" {
 		return nil
 	}
-
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", targetPath)
-	case "darwin":
-		cmd = exec.Command("open", targetPath)
-	default:
-		cmd = exec.Command("xdg-open", targetPath)
-	}
-	return cmd.Start()
+	return host.OpenPathDetached(targetPath)
 }
 
 func (a *App) OpenLogDirectory(payload map[string]any) appcore.CommandResult {
@@ -144,7 +151,8 @@ func (a *App) OpenLogDirectory(payload map[string]any) appcore.CommandResult {
 }
 
 func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
-	if a.ctx == nil {
+	ctx := a.currentContext()
+	if ctx == nil {
 		return appcore.NewCommandResult("PATH_DIALOG_UNAVAILABLE", nil, i18n.Text("系统文件选择器尚未初始化。", "System file picker is not initialized yet."), false, nil, nil)
 	}
 
@@ -173,7 +181,7 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 		if title == "" {
 			title = i18n.Text("选择导出目录", "Select Export Directory")
 		}
-		selected, err := wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		selected, err := wailsruntime.OpenDirectoryDialog(ctx, wailsruntime.OpenDialogOptions{
 			Title:            title,
 			DefaultDirectory: defaultDir,
 		})
@@ -206,7 +214,7 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 				{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 			}
 		}
-		selected, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		selected, err := wailsruntime.OpenFileDialog(ctx, wailsruntime.OpenDialogOptions{
 			Title:            title,
 			DefaultDirectory: defaultDir,
 			Filters:          filters,
@@ -276,7 +284,7 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 				{DisplayName: i18n.Text("所有文件 (*.*)", "All Files (*.*)"), Pattern: "*.*"},
 			}
 		}
-		selected, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+		selected, err := wailsruntime.SaveFileDialog(ctx, wailsruntime.SaveDialogOptions{
 			Title:            title,
 			DefaultDirectory: defaultDir,
 			DefaultFilename:  defaultFileName,
@@ -297,7 +305,7 @@ func (a *App) SelectPath(payload map[string]any) appcore.CommandResult {
 		if title == "" {
 			title = i18n.Text("选择输入源文件", "Select Source File")
 		}
-		selected, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		selected, err := wailsruntime.OpenFileDialog(ctx, wailsruntime.OpenDialogOptions{
 			Title:            title,
 			DefaultDirectory: defaultDir,
 			Filters: []wailsruntime.FileFilter{

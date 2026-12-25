@@ -32,7 +32,7 @@ var configSnapshotFieldAliases = map[string][]string{
 	"level3_interval_minutes":           {"level3IntervalMinutes"},
 	"min_keep_ips":                      {"minKeepIps", "minKeepIPs"},
 	"provider_ids":                      {"providerIds", "providerIDs"},
-	"bot_token":                         {"botToken"},
+	"bot_token":                         {"botToken", "token"},
 	"chat_id":                           {"chatId", "targetChatId", "channelChatId", "groupChatId"},
 	"cloudflare_enabled":                {"cloudflareEnabled"},
 	"backoff_ms":                        {"backoffMs"},
@@ -109,6 +109,7 @@ var configSnapshotFieldAliases = map[string][]string{
 	"skip_first_latency_sample":         {"skipFirstLatencySample"},
 	"skip_if_active":                    {"skipIfActive"},
 	"source_colo_filter_phase":          {"sourceColoFilterPhase"},
+	"source_ip_mode":                    {"sourceIpMode"},
 	"source_pool_limit":                 {"sourcePoolLimit"},
 	"doh_url":                           {"dohUrl", "dohURL"},
 	"ech":                               {"echEnabled"},
@@ -260,7 +261,7 @@ func applyConfigProbeCompat(snapshot map[string]any, probeSource map[string]any)
 	// 旧配置只有 stage3_ms 时按秒迁移到 download_time_seconds；该字段已不再保存。
 	if !hasConfigSnapshotField(probeSource, "download_time_seconds") && !hasConfigSnapshotField(probeSource, "downloadTimeSeconds") {
 		if ms := configSnapshotIntValue(firstConfigSnapshotNonNil(timeoutsSource["stage3_ms"], timeoutsSource["stage3Ms"]), 0); ms > 0 {
-			probe["download_time_seconds"] = ms / 1000
+			probe["download_time_seconds"] = max(1, (ms+500)/1000)
 		}
 	}
 	if !hasConfigSnapshotField(probeSource, "download_speed_sample_interval_ms") {
@@ -403,7 +404,7 @@ func applyConfigCanaryOpsCompat(snapshot map[string]any, snapshotSource map[stri
 	}
 	canary["level3_interval_minutes"] = max(0, configSnapshotIntValue(canary["level3_interval_minutes"], 0))
 	canary["level3_daily_times"] = configSnapshotStringSlice(canary["level3_daily_times"])
-	canary["min_keep_ips"] = max(0, configSnapshotIntValue(canary["min_keep_ips"], DefaultCanaryMinKeepIPs))
+	canary["min_keep_ips"] = max(1, configSnapshotIntValue(canary["min_keep_ips"], DefaultCanaryMinKeepIPs))
 	canary["cooldown_minutes"] = max(0, configSnapshotIntValue(canary["cooldown_minutes"], DefaultCanaryCooldownMinutes))
 	canary["provider_ids"] = configSnapshotStringSlice(canary["provider_ids"])
 
@@ -445,10 +446,19 @@ func applyConfigUICompat(snapshot map[string]any) {
 func applyConfigTelegramCompat(snapshot map[string]any, snapshotSource map[string]any) {
 	notifications := configSnapshotMap(snapshot["notifications"])
 	telegram := configSnapshotMap(notifications["telegram"])
-	notificationSource := configSnapshotMap(firstExistingConfigSnapshotValue(snapshotSource, "notifications"))
+	notificationValue := firstExistingConfigSnapshotValue(snapshotSource, "notifications")
+	if notificationValue == nil {
+		notificationValue, _ = lookupConfigSnapshotValue(snapshotSource, "notification")
+	}
+	notificationSource := configSnapshotMap(notificationValue)
 	telegramSource := configSnapshotMap(firstExistingConfigSnapshotValue(notificationSource, "telegram"))
 	if len(telegramSource) == 0 {
 		telegramSource = configSnapshotMap(firstExistingConfigSnapshotValue(snapshotSource, "telegram"))
+		if len(telegramSource) > 0 {
+			for key := range telegram {
+				setConfigFieldFromLegacy(telegram, key, nil, telegramSource, append([]string{key}, configSnapshotFieldAliases[key]...)...)
+			}
+		}
 	}
 	applyConfigTelegramLegacyRecipientMode(telegram, telegramSource)
 	notifications["telegram"] = telegram
@@ -537,7 +547,22 @@ func sanitizeConfigSnapshotSources(value any, options ConfigSnapshotOptions) []m
 	for index, item := range items {
 		source := configSnapshotMap(item)
 		sanitized := sanitizeConfigSnapshotMap(defaultConfigSourceConfig(index, options), source, options)
-		switch strings.ToLower(strings.TrimSpace(configSnapshotStringValue(sanitized["kind"], ""))) {
+		rawKind := ""
+		if kindValue, hasKind := lookupConfigSnapshotValue(source, "kind", "type"); hasKind {
+			rawKind = strings.ToLower(strings.TrimSpace(configSnapshotStringValue(kindValue, "")))
+		}
+		if rawKind == "" {
+			hasPath := strings.TrimSpace(configSnapshotStringValue(sanitized["path"], "")) != ""
+			hasContent := strings.TrimSpace(configSnapshotStringValue(sanitized["content"], "")) != ""
+			hasURL := strings.TrimSpace(configSnapshotStringValue(sanitized["url"], "")) != ""
+			switch {
+			case hasPath && !hasContent && !hasURL:
+				rawKind = "file"
+			case hasContent && !hasPath && !hasURL:
+				rawKind = "inline"
+			}
+		}
+		switch rawKind {
 		case "inline":
 			sanitized["kind"] = "inline"
 			sanitized["path"] = ""

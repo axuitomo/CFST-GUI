@@ -66,7 +66,7 @@ CFST-GUI 需要填写 Cloudflare `Zone ID`。获取方式：
 
 ## 在 CFST-GUI 中填写
 
-进入设置页的“Cloudflare 配置”区域，填写：
+进入设置页的“网络与任务 → 域名解析平台配置”，添加或展开 Cloudflare 平台条目，填写：
 
 | 字段 | 示例 | 说明 |
 | --- | --- | --- |

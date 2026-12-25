@@ -14,7 +14,7 @@
 | Android | Capacitor `9.2.1`、Cordova Android `15.1.0`、gomobile、AGP `9.5.3`、Gradle `9.9.4`、AGP 9 内置 Kotlin（顶层 KGP classpath `2.5.0`）、Android SDK platform `android-37.0`、Build Tools `37.0.0`、cmdline-tools `20.0`、NDK `30.0.16248370` |
 | JDK | Android 构建要求 JDK 25（当前验证环境为 `25.0.4.1`）；Gradle JVM 和 Android 子项目 compile options 都以 Java 25 bytecode 为发布基线 |
 
-除非本表或对应构建文件明确要求精确版本，开发机和 CI 使用的环境版本不得低于上述基线；升级版本还必须满足仓库锁文件、插件和目标平台的兼容性要求。Wails 当前用 `3.2.0` 线的夜版（`v3.2.0-nightly.<日期>`）：夜版之间可能带 API 或 CLI 参数变化，必须按仓库钉住的这一个版本判定，不能凭语义版本号认为“更高的数字就更安全”，也不要跨日期混用 Go 模块、`wails3` CLI 和 `@wailsio/runtime` 三端版本。
+除非本表或对应构建文件明确要求精确版本，开发机和 CI 使用的环境版本不得低于上述基线；升级版本还必须满足仓库锁文件、插件和目标平台的兼容性要求。Go 模块、`wails3` CLI 和 `@wailsio/runtime` 三端 Wails 版本必须保持与仓库钉住的版本一致（当前为稳定版 `v3.2.0`），避免跨版本混用。
 
 版本基线的来源是仓库实际配置：`go.mod`、`packages/frontend/package.json`、Android Gradle 配置、Gradle wrapper 和 GitHub Actions 工作流。修改这些基线时，必须同步更新构建脚本、doctor/preflight 检查、CI 配置和本节文档。
 
@@ -117,7 +117,7 @@ bash scripts/build/build-release.sh linux-arm64
 
 Windows amd64 安装器由 `scripts/build/build-release.sh` 生成：先编译并签名桌面主程序 `build/bin/cfst-gui.exe`，同时另存为便携版 `cfst-gui-windows-amd64-portable.exe`；再把已签名的主程序作为载荷放进 `apps/installer/payload/`，用 `wails3 generate syso` 为安装器生成带图标、`requireAdministrator` 清单与 PE 版本信息的版本资源，最后用 `go build -ldflags "-X main.version=$VERSION"` 编译 `./apps/installer` 并签名，输出 `build/artifacts/release/desktop/cfst-gui-windows-amd64.exe`；安装器未注入版本时默认 `2.3.5`。桌面程序以 `-H windowsgui` 链接为 GUI 子系统，双击不弹出控制台；构建前脚本会用 `wails3 generate syso` 按当前 `CFST_VERSION` 现场渲染版本信息生成 `.syso` 到 `apps/desktop/`，让桌面程序在文件属性中带 `ProductVersion`。本地与 CI 都走这条路径，需要 Wails v3 CLI、Go 工具链、Windows SDK `SignTool.exe` 和代码签名证书（缺省时按自签设置生成临时证书），不再需要 NSIS。
 
-安装器本身是一个 Wails v3 应用：560×380 无边框窗口，界面是内嵌 HTML/CSS/JS（`apps/installer/ui/` 的 `index.html` + `installer.css` + `installer.js`，深色单色阶 + 1px 网格 + 等宽字体），界面与安装日志全部为简体中文，通过同源 HTTP 与 SSE 与安装引擎通信。安装器底部提供“查看许可证”，安装前即可读取内嵌的 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`；安装时同一份文本会写入安装目录。安装或卸载前会检查目标目录里的主程序是否正在运行，界面先询问用户是否关闭应用并继续，静默安装则直接提示先退出应用。因为界面依赖 WebView2，运行时检测放在创建窗口之前用原生 MessageBox 完成，缺失时打开微软下载页并以状态码 66 退出。静默安装（`/S`、`--silent`）走完全无窗口路径，支持 `/D=` 指定目录、`--no-desktop`、`--no-launch`。卸载器是安装器自身的副本，装在 `$INSTDIR\uninstall.exe`，带 `--uninstall` 启动即执行卸载（`--uninstall --silent` 供 `QuietUninstallString` 使用），因此卸载界面与安装器完全一致。
+安装器本身是一个 Wails v3 应用：560×380 无边框窗口，界面是内嵌 HTML/CSS/JS（`apps/installer/ui/` 的 `index.html` + `installer.css` + `installer.js`，深色单色阶 + 1px 网格 + 等宽字体），界面与安装日志支持中英双语（按 Windows 显示语言自动选择，可用 `CFST_INSTALLER_LANG=zh|en` 强制覆盖），通过同源 HTTP 与 SSE 与安装引擎通信。安装器底部提供“查看许可证”，安装前即可读取内嵌的 `LICENSE` 与 `THIRD-PARTY-NOTICES.md`；安装时同一份文本会写入安装目录。安装或卸载前会检查目标目录里的主程序是否正在运行，界面先询问用户是否关闭应用并继续，静默安装则直接提示先退出应用。因为界面依赖 WebView2，运行时检测放在创建窗口之前用原生 MessageBox 完成，缺失时打开微软下载页并以状态码 66 退出。静默安装（`/S`、`--silent`）走完全无窗口路径，支持 `/D=` 指定目录、`--no-desktop`、`--no-launch`。卸载器是安装器自身的副本，装在 `$INSTDIR\uninstall.exe`，带 `--uninstall` 启动即执行卸载（`--uninstall --silent` 供 `QuietUninstallString` 使用），因此卸载界面与安装器完全一致。
 macOS 是原生 Wails 桌面 GUI，默认启动时会自适应最大化到当前屏幕可用区域，并可在设置页切换固定验收尺寸后恢复“自适应”。Linux 目标不是 Wails 桌面包，而是独立 WebUI 入口 `./apps/webui` 的 HTTP 服务 bundle；统一脚本里的 `linux` 目标会一次构建 `amd64` 和 `arm64` 两种 bundle，单独 target 则只生成指定架构。它随浏览器 viewport 响应式自适应，设置页仅允许刷新“自适应”状态，固定验收尺寸仅 Wails 桌面支持。macOS 产物应在对应 macOS runner 或主机上构建，并验证 darwin-amd64、darwin-arm64 两种架构。
 本地执行 `windows` 目标时，脚本从 PATH 与 Windows SDK 标准目录查找 `SignTool.exe`；如需显式指定，可设置 `CFST_WINDOWS_SIGNING_TOOL`。签名材料由 `CFST_WINDOWS_SIGNING_CERT`（PFX 路径）提供，或改用 `CFST_WINDOWS_SIGNING_CERT_SUBJECT` / `CFST_WINDOWS_SIGNING_CERT_THUMBPRINT` 配合 `CFST_WINDOWS_SIGNING_PASSWORD` 让脚本从本机证书存储导出到缓存目录。未提供任何证书时，默认的 `CFST_WINDOWS_ALLOW_SELF_SIGNED=1` 会让脚本生成临时自签代码签名证书，导出 PFX 后立即从证书存储移除；设置 `CFST_WINDOWS_ALLOW_SELF_SIGNED=0` 可恢复「缺少可用证书即失败」的严格行为。`SignTool` 的警告（例如自签链或时间戳链不受信）只写入日志，不终止构建；真正的签名错误仍然失败。
 
@@ -354,13 +354,13 @@ Android 新配置默认开启探测调试日志，已有配置中明确关闭日
 
 Android 发布基线固定为 Capacitor `9.2.1`、Cordova Android `15.1.0`、AGP `9.5.3`、Gradle `9.9.4`、AGP 9 内置 Kotlin（顶层 KGP classpath 固定 `2.5.0`）、SDK platform `android-37.0`、Build Tools `37.0.0`、cmdline-tools `20.0` 和 NDK `30.0.16248370`。`apps/android/build.gradle` 会强制校验当前 Gradle JVM 是 JDK 25，并通过顶层 `subprojects` 配置把 Android 子项目 compile options 统一覆盖为 Java 25 bytecode；`app/build.gradle` 不再显式应用 `org.jetbrains.kotlin.android`。`app/capacitor.build.gradle` 等带有 “DO NOT EDIT” 注释的文件由 `pnpm exec cap sync android` 生成，如果模板默认值写 Java 21，不手工编辑生成文件，以顶层覆盖保持一致。
 
-AndroidX 依赖按最新稳定更新；`androidx.core` 升到 `1.19.1`，因此 compile SDK 同步升到 `android-37.0`。本地 Android SDK 需要安装 `cmdline-tools;latest`、`platforms;android-37.0`、`build-tools;37.0.0` 和 `ndk;30.0.16248370` 后再运行 Android 构建。
+AndroidX 依赖按最新稳定更新；`androidx.core` 升到 `1.20.0`，因此 compile SDK 同步升到 `android-37.0`。本地 Android SDK 需要安装 `cmdline-tools;latest`、`platforms;android-37.0`、`build-tools;37.0.0` 和 `ndk;30.0.16248370` 后再运行 Android 构建。
 
 Android 原生代码位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui/`，当前以 Kotlin 为唯一主语言；`CfstPlugin.kt` 保持 Capacitor plugin 入口，具体能力拆分到 `Android*` Kotlin 文件并由 `src/test` 下的 Kotlin 单元测试覆盖。
 
 Android 端要求 Android System WebView 111+（Huawei WebView 沿用 Capacitor 默认的最低主版本 10）；启动时 `MainActivity` 会检查当前 WebView 主版本，低于要求时显示原生更新提示并跳转应用商店。
 
-Android Activity 保持 edge-to-edge WebView 布局，但不隐藏状态栏或导航栏；状态栏、导航栏和刘海屏/打孔屏等异形屏由 `viewport-fit=cover`、safe-area padding、`adjustResize` 和 Android P+ display cutout 短边布局共同适配。前端 Android viewport 状态只在键盘 inset 或键盘开闭状态真实变化时写入 DOM，不再驱动 app 根容器高度，也不在输入框聚焦时强制居中滚动，避免安装确认页返回后点击输入框触发重复重排抖动。
+Android Activity 保持 edge-to-edge WebView 布局，但不隐藏状态栏或导航栏；状态栏、导航栏和刘海屏/打孔屏等异形屏由 `viewport-fit=cover`、safe-area padding、`adjustResize` 和 Android P+ display cutout 短边布局共同适配。前端 Android viewport 状态只在键盘 inset 或键盘开闭状态真实变化时写入 DOM，不再驱动 app 根容器高度；`App.vue` 不在输入框聚焦时强制居中滚动（`android-doctor.sh` 阻止 `scrollIntoView({ block: "center"`），避免安装确认页返回后点击输入框触发重复重排抖动。
 
 Android 原生层关闭 theme force dark、WebView `FORCE_DARK_OFF` 和 Android 13+ algorithmic darkening，避免 WebView 或系统深色策略把按钮背景自动变淡、把按钮文字改成低对比颜色。
 
@@ -406,7 +406,7 @@ node --test scripts/build/inline-license-notices.test.mjs scripts/build/legal-as
 
 ## GitHub Release
 
-`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.3.5-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows（安装器与便携版）、macOS（`cfst-gui-darwin-{amd64,arm64}.app.zip`）、Android Release APK、iOS ad-hoc 签名 IPA（`cfst-gui-ios-arm64.ipa`）、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux tar.gz 或 Docker 镜像（Linux WebUI 通过 GHCR 发布）。本地生成 `cfst-gui-update-manifest.json` 时，仅当 Linux tar.gz 存在且 `CFST_MANIFEST_INCLUDE_LINUX` 不为 `0` 才登记 Linux 条目；CI 发布流程显式设置 `CFST_MANIFEST_INCLUDE_LINUX=0`，与不发布 Linux tar.gz 的资产范围保持一致。
+`.github/workflows/release.yml` 由 `v*` tag、推送 `test` 分支或手动操作触发。`test` 分支会生成 `2.3.5-preview.<run_number>` 形式的唯一版本；任何包含 `-` 后缀的版本均发布为 GitHub Pre-release，纯数字版本发布为正式 Release。Release 正文会附实际构建提交的 Corresponding Source 源码归档、构建说明和当前 tag 的源码链接；资产包含 Windows（安装器与便携版）、macOS（`cfst-gui-darwin-{amd64,arm64}.app.zip`）、Android Release APK、iOS ad-hoc 签名 IPA（`cfst-gui-ios-arm64.ipa` 与 AltStore / SideStore 官方 Source `cfst-gui-ios-source.json`）、`LICENSE`、`THIRD-PARTY-NOTICES.md` 和 `cfst-gui-update-manifest.json`，不包含 Linux tar.gz 或 Docker 镜像（Linux WebUI 通过 GHCR 发布）。本地生成 `cfst-gui-update-manifest.json` 时，仅当 Linux tar.gz 存在且 `CFST_MANIFEST_INCLUDE_LINUX` 不为 `0` 才登记 Linux 条目；CI 发布流程显式设置 `CFST_MANIFEST_INCLUDE_LINUX=0`，与不发布 Linux tar.gz 的资产范围保持一致。
 
 发布前的质量门禁与 `Quality` 工作流共用 `.github/actions/quality-gate`（同一套工具链版本、同一套检查范围，都基于 `scripts/checks/ci-local.sh`），所以 tag 推送不会重新引入「只在发布时才跑」的检查；要调整门禁只改这个 composite action。`desktop`、`android` 与 `ios` 任务都 `needs: quality`，门禁红即整次发布中止。
 

@@ -225,10 +225,19 @@ func maskedConfigSecretField(snapshot map[string]any) string {
 	if value := strings.TrimSpace(stringValue(mapValue(mapValue(snapshot["export"])["github"])["token"], "")); value != "" && dns.IsMaskedSecret(value) {
 		return "export.github.token"
 	}
-	notifications := mapValue(snapshot["notifications"])
-	telegram := mapValue(notifications["telegram"])
-	if value := strings.TrimSpace(stringValue(firstNonNil(telegram["bot_token"], telegram["botToken"]), "")); value != "" && dns.IsMaskedSecret(value) {
-		return "notifications.telegram.bot_token"
+	notifications := mapValue(firstNonNil(snapshot["notifications"], snapshot["notification"]))
+	for _, item := range []struct {
+		section map[string]any
+		label   string
+	}{
+		{mapValue(notifications["telegram"]), "notifications.telegram.bot_token"},
+		{mapValue(notifications["tg"]), "notifications.tg.bot_token"},
+		{mapValue(snapshot["telegram"]), "telegram.bot_token"},
+		{mapValue(snapshot["tg"]), "tg.bot_token"},
+	} {
+		if value := strings.TrimSpace(stringValue(firstNonNil(item.section["bot_token"], item.section["botToken"], item.section["token"]), "")); value != "" && dns.IsMaskedSecret(value) {
+			return item.label
+		}
 	}
 	webhook := mapValue(notifications["webhook"])
 	for _, key := range []string{"dingtalk_secret", "dingtalkSecret", "wecom_secret", "wecomSecret"} {
@@ -373,7 +382,7 @@ func backupLegacyConfigOnce(path string) error {
 	var envelope struct {
 		SchemaVersion string `json:"schema_version"`
 	}
-	if json.Unmarshal(raw, &envelope) == nil && envelope.SchemaVersion == contracts.ConfigSchemaVersion {
+	if _, err := jsoncompat.UnmarshalJSONCompat(raw, &envelope); err == nil && envelope.SchemaVersion == contracts.ConfigSchemaVersion {
 		return nil
 	}
 	backupPath := path + ".v1.bak"

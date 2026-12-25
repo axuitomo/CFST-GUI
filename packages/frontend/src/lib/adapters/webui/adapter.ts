@@ -3,7 +3,9 @@ import { normalizeProbeEvent } from "../../bridge/normalize";
 import { isObject, toStringValue } from "../../bridge/values";
 import type { PlatformAdapter, PlatformMethodName, ProbeEventSubscriptionOptions } from "../types";
 import { downloadBase64File, downloadBlobFile, openWebUIPath, selectWebUIPath } from "./files";
-import { ensureWebUIToken, setWebUIAuthRefreshedHandler, webUIApp, webUIFetch, webUIJSON, webUITokenQuery } from "./transport";
+import { ensureWebUIToken, setWebUIAuthRefreshedHandler, webUIApp, webUIFetch, webUIJSON } from "./transport";
+
+let lastWebUIEventId = "";
 
 export const webUIAdapter: PlatformAdapter = {
   mode: "webui",
@@ -38,8 +40,19 @@ export const webUIAdapter: PlatformAdapter = {
 
   async subscribeProbeEvents({ onEvent, onTransportDrift }: ProbeEventSubscriptionOptions) {
     const token = await ensureWebUIToken();
-    const source = new EventSource(`/api/events/probe${webUITokenQuery(token)}`);
+    const params = new URLSearchParams();
+    if (token) {
+      params.set("token", token);
+    }
+    if (lastWebUIEventId) {
+      params.set("last_event_id", lastWebUIEventId);
+    }
+    const query = params.toString();
+    const source = new EventSource(`/api/events/probe${query ? `?${query}` : ""}`);
     source.onmessage = (message) => {
+      if (message.lastEventId) {
+        lastWebUIEventId = message.lastEventId;
+      }
       try {
         const event = normalizeProbeEvent(JSON.parse(message.data));
         if (event) {

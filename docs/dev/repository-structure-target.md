@@ -12,7 +12,7 @@
 
 - 业务域使用简短、稳定的业务名词，如 `probe`、`config`、`update`、`archive`。
 - 技术层使用职责名词，如 `core`、`app`、`store`、`transport`。只有代码量和依赖边界足以支撑时才在业务域内增加子目录。
-- 平台适配使用实际平台或通道名，如 `desktop`、`webui`、`android`、`cli`。共享逻辑不得以平台名命名。
+- 平台适配使用实际平台或通道名，如 `desktop`、`webui`、`android`、`ios`。共享逻辑不得以平台名命名。
 - Go 包名使用小写、简短且无冗余后缀；路径应表达唯一职责。保留已形成稳定含义的现有包名，不为命名对齐批量改名。
 - 前端继续使用 Vue 生态约定的 `views`、`components`、`composables`、`lib`，不另造 Go 风格层名。
 
@@ -26,8 +26,10 @@
 │   ├── installer/                       # Windows 安装器与自绘 HTML/CSS/JS UI
 │   ├── android/                         # Android 原生壳（Capacitor + Kotlin）
 │   │   └── bridge/                      # Android Go bridge 传输适配（mobileapi/、sqlitegate/、tools.go）
+│   ├── ios/                             # iOS 原生壳（Capacitor + Swift + Mobileapi.xcframework）
 │   └── probe-worker/                    # 可选 Cloudflare Worker 探测探针
 ├── build/                               # 共享构建资源与配置（buildassets：assets*.go、icons、config.yml）
+├── devtools/                            # CDP 调试工具链
 ├── packages/
 │   └── frontend/                        # 前端 Workspace 包（frontendassets：assets.go -> //go:embed all:dist）
 │       └── src/
@@ -42,6 +44,7 @@
 │               ├── app/                 # 应用级工具（labels、time、surfaceTheme、androidViewport 等）
 │               ├── config/              # 配置快照与表单状态辅助
 │               ├── dns/                 # DNS 平台表单与注册表
+│               ├── i18n/                # 双语国际化文案与 locale 工具
 │               ├── probe/               # 探测任务状态与事件归并
 │               ├── results/             # 结果视图、历史、导出与本地看板缓存
 │               ├── sources/             # 输入源分组、名称、URL 与类型契约
@@ -72,7 +75,7 @@
 │   │   │   ├── probe/                   # 探测域（colodict、mcis、probecore、task）
 │   │   │   ├── sourceparse/             # 多域复用的输入源解析能力
 │   │   │   └── updatecore/              # 更新版本比较与资产匹配
-│   │   └── infra/                       # L1 基础设施（fileio、httpcfg、httpclient、jsoncompat、runtimecleanup、sqliteprobe、utils）
+│   │   └── infra/                       # L1 基础设施（fileio、httpcfg、httpclient、i18n、jsoncompat、runtimecleanup、sqliteprobe、utils）
 │   └── contracttest/                    # 跨端契约测试（同时驱动 desktop、webui 与 mobileapi）
 └── tests/                               # Playwright 端到端与视觉布局回归
 ```
@@ -111,8 +114,8 @@ apps/android ──> apps/android/bridge/mobileapi ─────────�
 | 探测域 | `internal/kernel/domain/probe/{probecore,task,mcis,colodict}`、`internal/kernel/domain/sourceparse` | 探测规则、执行引擎、批量抽样、COLO 字典与输入源解析。 |
 | DNS 域 | `internal/kernel/domain/dns/{alidnscore,cloudflarecore,dnshecore,dnspodcore,dnspush,doh}` | DNS 平台适配、对账同步引擎与 DoH 解析。 |
 | 更新与归档/导出域 | `internal/kernel/domain/{updatecore,archivecore}`、`internal/kernel/domain/github/{githubcore,githubdownload}` | 共享更新规则、配置归档与 GitHub 导出/下载解析。 |
-| 基础设施 | `internal/kernel/infra/{fileio,httpcfg,httpclient,jsoncompat,runtimecleanup,sqliteprobe,utils}` | 零业务语义技术底座。 |
-| Android Go bridge 与原生端 | `apps/android/bridge/{mobileapi,sqlitegate}`、`apps/android` | 保持桥接协议稳定；原生权限、前台服务、SAF 和安装能力留在 Android 侧。 |
+| 基础设施 | `internal/kernel/infra/{fileio,httpcfg,httpclient,i18n,jsoncompat,runtimecleanup,sqliteprobe,utils}` | 零业务语义技术底座。 |
+| 移动端 Go bridge 与原生端 | `apps/android/bridge/{mobileapi,sqlitegate}`、`apps/android`、`apps/ios` | 保持桥接协议稳定；原生权限、前台服务、SAF/Files 和安装能力留在对应端侧。 |
 | 前端与三端适配器 | `packages/frontend/src/{views,components,composables}`、`lib/{bridge*,client/*,adapters/*}` 及分域子目录 | 门面、纯协议契约、客户端与三端适配器单向分层；共享 API 通过统一 `PlatformAdapter` 接口委托到三端适配器；由 `frontend-architecture.mjs` 强制无环向下依赖。 |
 
 表中映射描述职责对应关系，不表示所有包都要搬到目标示意树中。Go 的 `internal` 可见性、现有导入路径和外部工具调用也是迁移成本，必须纳入评估。

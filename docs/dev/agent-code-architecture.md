@@ -10,7 +10,7 @@ Read this document before changing architecture, adding files, choosing where co
 - Keep app entrypoints (`apps/desktop/`, `apps/webui/`, `apps/installer/`) as thin entry/resource adapters; shared embedded asset packages live in `build/` (`package buildassets`) and `packages/frontend/assets.go` (`package frontendassets`). Do not add new root Go packages unless a public module boundary is explicitly intended.
 - Put cross-platform business behavior in `internal/kernel/appcore` (or its subpackages) or a focused `internal/kernel/domain/...` package before wiring it through `internal/adapters/{host,desktop,webui}` or `apps/android/bridge/mobileapi`.
 - Keep CFST probe stage/config workflow in `internal/kernel/domain/probe/probecore` and the instantiated probe execution engine in `internal/kernel/domain/probe/task`; keep internal technical primitives in `internal/kernel/infra/...`. All `internal/kernel/**` packages are internal implementation details, not public APIs.
-- Keep frontend pages (`packages/frontend/src/views`) as orchestration; shared UI-independent logic belongs in `packages/frontend/src/lib/` (facade `bridge.ts`, pure contracts/codecs `bridge/*`, platform-agnostic RPC clients `client/*`, domain helpers) or `packages/frontend/src/composables`, and platform-specific runtime/channel implementations live solely in `packages/frontend/src/lib/adapters/`.
+- Keep frontend pages (`packages/frontend/src/views`) as orchestration; shared UI-independent logic belongs in `packages/frontend/src/lib/` (facade `bridge.ts`, pure contracts/codecs `bridge/*`, platform-agnostic RPC clients `client/*`, domain helpers including `i18n/`) or `packages/frontend/src/composables`, and platform-specific runtime/channel implementations live solely in `packages/frontend/src/lib/adapters/`.
 - Treat config schema, bridge fields, API shapes, event payloads, storage paths, release assets, and update manifests as compatibility contracts.
 
 ## Go Layered Dependencies
@@ -22,7 +22,7 @@ Go dependencies follow a strict one-way hierarchy: `L4 Platform Shells -> L3 App
 | L4 Platform shells / transport adapters | `apps/desktop`, `apps/webui`, `apps/installer`, `internal/adapters/{host,desktop,webui}`, `apps/android/bridge/{mobileapi,sqlitegate}` |
 | L3 Application orchestration | `internal/kernel/appcore` (including its subpackages) |
 | L2 Domain capabilities | `internal/kernel/domain/**` (`archivecore`, `config`, `dns/*`, `github/*`, `probe/*`, `sourceparse`, `updatecore`) |
-| L1 Infrastructure | `internal/kernel/infra/**` (`fileio`, `httpcfg`, `httpclient`, `jsoncompat`, `runtimecleanup`, `sqliteprobe`, `utils`) |
+| L1 Infrastructure | `internal/kernel/infra/**` (`fileio`, `httpcfg`, `httpclient`, `i18n`, `jsoncompat`, `runtimecleanup`, `sqliteprobe`, `utils`) |
 
 - Every new Go package must belong to a layer: `internal/kernel/infra/**` (L1) and `internal/kernel/domain/**` (L2) are covered automatically by directory-prefix globs in `.golangci.yml`. Adding a non-`kernel/` package under `internal/` (outside `adapters` and `contracttest`) fails `internal/kernel/appcore/dependency_boundary_test.go`; new L4 shell packages must also be registered in `.golangci.yml` `depguard` rules.
 - Go layered dependencies are enforced by `.golangci.yml` (`depguard`). Never bypass a violation by removing rules or adding `//nolint:depguard`; each `deny` entry's `desc` specifies the fix (sink shared types downward, inject interfaces/callbacks, or orchestrate from a higher layer).
@@ -49,4 +49,4 @@ pnpm typecheck
 pnpm build
 ```
 
-For documentation-only changes, run `pnpm lint:md` and verify modified links, scripts, and paths (`bash scripts/checks/docs-check.sh`, or `rg` and `Test-Path` in PowerShell).
+For documentation-only changes, run `pnpm lint:md` and `node scripts/checks/docs-check.mjs` (or `bash scripts/checks/docs-check.sh` on POSIX shells).

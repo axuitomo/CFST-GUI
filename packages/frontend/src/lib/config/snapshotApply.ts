@@ -163,7 +163,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
     settings.canaryLevel2TriggerMode = "disabled";
   }
   settings.canaryLevel2MinDownloadMBs = asNumber(canary.level2_min_download_mb_s, 0);
-  settings.canaryMinKeepIPs = nonNegativeCount(canary.min_keep_ips, 1);
+  settings.canaryMinKeepIPs = positiveCount(canary.min_keep_ips, 1);
   settings.canaryCooldownMinutes = nonNegativeCount(canary.cooldown_minutes, 30);
   settings.canaryDisableLevel3DuringPeakHours = canary.disable_level3_during_peak_hours;
   settings.schedulerAutoDnsPush = canary.auto_dns_push;

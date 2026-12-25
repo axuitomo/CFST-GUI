@@ -10,14 +10,13 @@
 - 定时任务完成后，可以按 scheduler 配置自动执行 DNS 推送和 GitHub 导出。
 - DNS 页面可读取所选 DNS 平台的线上记录（Cloudflare、DNSHE、阿里云 DNS、DNSPod），仍为只读，不执行创建、更新或删除。
 
-## 共享筛选
+## 筛选与分流
 
-DNS 平台和 GitHub 上传共用 `upload.shared_filter`：
+旧版 `upload.shared_filter` 已移除（读取和保存时会兼容清理）。推送统一遵循三级收敛链路：**阶段测试过滤 → 域名解析平台配置过滤（记录类型 `A`/`AAAA`/`ALL` + 分流规则）→ Top N 截取**：
 
-- 可按探测状态、IP 版本、COLO 白名单或黑名单筛选。
-- 可限制最大丢包率、TCP 延迟、追踪延迟和最低下载速度。
-- 每个 DNS 平台使用自己的 `top_n`，GitHub 使用自己的 Top N。
-- 所有 DNS 平台都可以在共享筛选后继续按记录类型、COLO 和记录名拆分（分流规则）；主目标为空时只推送分流目标。
+- 每个 DNS 平台使用自己的 `top_n`，GitHub 使用顶层 `github.top_n`。
+- 四个 DNS 平台都支持在主目标之外按记录类型、COLO 和记录名配置分流规则（`routing_enabled` / `routing_rules`）；主目标为空时只推送分流目标。
+- 筛选均先按记录类型过滤，再按 `top_n` 截断，避免双栈结果中另一地址族挤占名额。
 
 共享实现位于：
 
@@ -60,7 +59,7 @@ Cloudflare 上传前会归一化 IP 并按地址族分组：IPv4 写入 A，IPv6
 | --- | --- |
 | 结果页手动推送 | 使用当前结果和结果页选择平台的参数执行，`provider_id` 指定单个平台。 |
 | 测速后自动推送 | 单任务完成后按 `post_probe_push.cloudflare_enabled` 执行全部启用平台。 |
-| 定时任务 DNS 推送 | 单任务调度完成后按 `scheduler.auto_dns_push` 执行全部启用平台。 |
+| 定时任务 DNS 推送 | 金丝雀运维 3 级调度完成后按 `canary_ops.auto_dns_push`（兼容旧 `scheduler.auto_dns_push`）执行全部启用平台。 |
 
 ## GitHub 导出
 
@@ -72,7 +71,7 @@ GitHub 导出复用仓库、分支、路径模板、文件格式、行模板和�
 | --- | --- |
 | 结果页手动导出 | 使用当前结果和 GitHub Top N 执行。 |
 | 测速后自动推送 | 单任务完成后按 `post_probe_push.github_enabled` 执行。 |
-| 定时任务 GitHub 导出 | 单任务调度完成后按 `scheduler.auto_github_export` 执行。 |
+| 定时任务 GitHub 导出 | 金丝雀运维 3 级调度完成后按 `canary_ops.auto_github_export`（兼容旧 `scheduler.auto_github_export`）执行。 |
 
 ## 通知与去重
 

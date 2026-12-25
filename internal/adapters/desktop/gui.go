@@ -166,7 +166,9 @@ func runGUI() {
 			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
 				if dropped := host.SecondInstanceDroppedSources(data.Args); len(dropped) > 0 {
 					app.host.DroppedSources.Add(dropped)
-					application.Get().Event.Emit(host.DroppedSourcesEvent)
+					if currentApp := application.Get(); currentApp != nil {
+						currentApp.Event.Emit(host.DroppedSourcesEvent)
+					}
 				}
 				app.ShowMainWindow()
 			},

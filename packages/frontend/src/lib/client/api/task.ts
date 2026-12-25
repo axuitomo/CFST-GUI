@@ -28,7 +28,7 @@ export async function startProbe(payload: Record<string, unknown>) {
     };
     const desktopResult = await invokeCore<ProbeRunResultPayload>("probe.start", requestPayload);
     return commandResult(desktopResult.code || "PROBE_ACCEPTED", desktopResult.data, {
-      message: desktopResult.message || L("桌面探测任务已提交。", "Probe task submitted."),
+      message: desktopResult.message || L("探测任务已提交。", "Probe task submitted."),
       ok: desktopResult.ok,
       taskId: desktopResult.task_id || taskId,
       warnings: desktopResult.warnings,

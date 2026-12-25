@@ -30,7 +30,7 @@ func NewService() *Service {
 			SchedulerFileName:  "scheduler-status.json",
 			SourceProfilesFile: "source-profiles.json",
 		},
-		ConfigPolicy:       appcore.NewConfigPolicy([]string{legacyMobileSchemaVersion}, probeOptions),
+		ConfigPolicy:       appcore.NewConfigPolicy(probeOptions),
 		ProbeConfigOptions: probeOptions,
 		SourceHTTPTimeout:  20 * time.Second,
 	})

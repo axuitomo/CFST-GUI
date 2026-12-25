@@ -151,15 +151,13 @@ func (layout StorageLayout) LegacyPath(name string) string {
 }
 
 type ConfigPolicy struct {
-	LegacySchemaVersions []string
-	DefaultSnapshot      func() map[string]any
-	SanitizeSnapshot     func(map[string]any) map[string]any
+	DefaultSnapshot  func() map[string]any
+	SanitizeSnapshot func(map[string]any) map[string]any
 }
 
 // NewConfigPolicy builds default/sanitize callbacks from shared probecore snapshot options.
-func NewConfigPolicy(legacySchemas []string, probeOpts probecore.ConfigSnapshotOptions) ConfigPolicy {
+func NewConfigPolicy(probeOpts probecore.ConfigSnapshotOptions) ConfigPolicy {
 	return ConfigPolicy{
-		LegacySchemaVersions: append([]string(nil), legacySchemas...),
 		DefaultSnapshot: func() map[string]any {
 			return probecore.DefaultConfigSnapshot(probeOpts)
 		},

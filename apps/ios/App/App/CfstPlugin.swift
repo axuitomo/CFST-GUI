@@ -17,6 +17,38 @@ private final class CfstEventSink: NSObject, MobileapiEventSinkProtocol {
     }
 }
 
+private final class CfstUpdateRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    private static let allowedHosts: Set<String> = [
+        "api.github.com",
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "github-releases.githubusercontent.com",
+    ]
+
+    static func isAllowedURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased() else {
+            return false
+        }
+        return allowedHosts.contains(host)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        if let target = request.url, Self.isAllowedURL(target) {
+            completionHandler(request)
+            return
+        }
+        completionHandler(nil)
+    }
+}
+
 @objc(CfstPlugin)
 public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     public let identifier = "CfstPlugin"
@@ -39,6 +71,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
 
     private static let releasePageURL = "https://github.com/axuitomo/CFST-GUI/releases/latest"
     private static let latestReleaseAPI = "https://api.github.com/repos/axuitomo/CFST-GUI/releases/latest"
+    private static let maxUpdateMetadataBytes = 2 * 1024 * 1024
     private static let updateManifestName = "cfst-gui-update-manifest.json"
     private static let iosAssetName = "cfst-gui-ios-arm64.ipa"
     private static let exportBookmarkKey = "cfst.ios.export.bookmark"
@@ -77,6 +110,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     private var initialized = false
     private var pendingSelectCall: CAPPluginCall?
     private var pendingSelectMode: String = "source_file"
+    private var pendingExportBookmarks: [String: Data] = [:]
 
     override public func load() {
         executor.async { [weak self] in
@@ -94,7 +128,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         executor.async { [weak self] in
             guard let self else { return }
             do {
-                let raw = try self.ensureServiceInitialized(forceInit: true)
+                let raw = try self.ensureServiceInitialized(forceInit: false)
                 call.resolve(self.decodeJSONObject(raw))
             } catch {
                 call.reject(error.localizedDescription, nil, error)
@@ -147,7 +181,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 call.resolve(decodeJSONObject(response))
             }
         } catch {
-            bridgeTrace(event: "invoke.reject", fields: ["action": "Invoke(\(command))", "error": error.localizedDescription])
+            bridgeTrace(event: "invoke.reject", fields: ["action": "Invoke(\(command))", "error_type": String(describing: type(of: error))])
             call.reject(error.localizedDescription, nil, error)
         }
     }
@@ -201,6 +235,12 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 }
 
                 let expectedSHA = Self.extractSHA256(from: ipaAsset)
+                guard Self.isValidSHA256(expectedSHA) else {
+                    throw NSError(domain: "CfstPlugin", code: 4, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub Release 缺少有效的 iOS IPA SHA-256 校验值。", "GitHub Release is missing a valid SHA-256 checksum for the iOS IPA.")])
+                }
+                guard CfstUpdateRedirectDelegate.isAllowedURL(downloadURL) else {
+                    throw NSError(domain: "CfstPlugin", code: 5, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("已拒绝非受信任的 iOS 更新下载地址。", "Rejected untrusted iOS update download URL.")])
+                }
                 let destinationDir = self.documentsRootDirectory().appendingPathComponent("Updates", isDirectory: true)
                 try FileManager.default.createDirectory(at: destinationDir, withIntermediateDirectories: true)
                 let destinationFile = destinationDir.appendingPathComponent(Self.iosAssetName)
@@ -216,12 +256,10 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                     )
                 }
 
-                if !expectedSHA.isEmpty {
-                    let actualSHA = try Self.sha256Hex(of: destinationFile)
-                    if actualSHA.caseInsensitiveCompare(expectedSHA) != .orderedSame {
-                        try? FileManager.default.removeItem(at: destinationFile)
-                        throw NSError(domain: "CfstPlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("下载的 iOS IPA 校验和不一致。", "Downloaded iOS IPA checksum does not match.")])
-                    }
+                let actualSHA = try Self.sha256Hex(of: destinationFile)
+                if actualSHA.caseInsensitiveCompare(expectedSHA) != .orderedSame {
+                    try? FileManager.default.removeItem(at: destinationFile)
+                    throw NSError(domain: "CfstPlugin", code: 3, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("下载的 iOS IPA 校验和不一致。", "Downloaded iOS IPA checksum does not match.")])
                 }
 
                 info["asset_name"] = Self.iosAssetName
@@ -423,25 +461,42 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             if let remoteURL = URL(string: targetPath),
                let scheme = remoteURL.scheme?.lowercased(),
                scheme == "http" || scheme == "https" {
-                UIApplication.shared.open(remoteURL)
-                call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: Self.localizedText("已打开链接。", "Link opened."), ok: true))
+                UIApplication.shared.open(remoteURL, options: [:]) { opened in
+                    call.resolve(
+                        Self.commandResponse(
+                            code: opened ? "OPEN_PATH_OK" : "OPEN_PATH_FAILED",
+                            data: ["target_path": targetPath],
+                            message: opened
+                                ? Self.localizedText("已打开链接。", "Link opened.")
+                                : Self.localizedText("无法打开链接。", "Failed to open link."),
+                            ok: opened
+                        )
+                    )
+                }
                 return
             }
             let fileURL = targetPath.hasPrefix("file://") ? (URL(string: targetPath) ?? URL(fileURLWithPath: targetPath)) : URL(fileURLWithPath: targetPath)
-            if FileManager.default.fileExists(atPath: fileURL.path), let vc = self.bridge?.viewController {
-                var isDir: ObjCBool = false
-                FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDir)
-                if isDir.boolValue {
-                    let documentsRoot = self.documentsRootDirectory().standardizedFileURL.path
-                    let resolvedTarget = fileURL.standardizedFileURL.path
-                    let insideDocuments = resolvedTarget == documentsRoot || resolvedTarget.hasPrefix(documentsRoot + "/")
-                    self.openInFiles(insideDocuments ? fileURL : self.documentsRootDirectory())
-                } else {
-                    let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
-                    self.setCenteredPopover(activity)
-                    vc.present(activity, animated: true)
-                }
+            guard FileManager.default.fileExists(atPath: fileURL.path) else {
+                call.resolve(Self.commandResponse(code: "OPEN_PATH_FAILED", data: ["target_path": targetPath], message: Self.localizedText("目标路径不存在。", "Target path does not exist."), ok: false))
+                return
             }
+            var isDir: ObjCBool = false
+            FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDir)
+            if isDir.boolValue {
+                let documentsRoot = self.documentsRootDirectory().standardizedFileURL.path
+                let resolvedTarget = fileURL.standardizedFileURL.path
+                let insideDocuments = resolvedTarget == documentsRoot || resolvedTarget.hasPrefix(documentsRoot + "/")
+                self.openInFiles(insideDocuments ? fileURL : self.documentsRootDirectory())
+                call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: Self.localizedText("已打开目标。", "Target opened."), ok: true))
+                return
+            }
+            guard let vc = self.bridge?.viewController else {
+                call.resolve(Self.commandResponse(code: "OPEN_PATH_FAILED", data: ["target_path": targetPath], message: Self.localizedText("主视图控制器尚未就绪。", "Main view controller is not ready."), ok: false))
+                return
+            }
+            let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            self.setCenteredPopover(activity)
+            vc.present(activity, animated: true)
             call.resolve(Self.commandResponse(code: "OPEN_PATH_OK", data: ["target_path": targetPath], message: Self.localizedText("已打开目标。", "Target opened."), ok: true))
         }
     }
@@ -648,8 +703,14 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         switch mode {
         case "export_target", "export_dir", "export_directory", "export_file", "save_file", "config_export", "config_archive_export":
             if let bookmark = try? url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
-                UserDefaults.standard.set(bookmark, forKey: Self.exportBookmarkKey)
-                UserDefaults.standard.set(displayName, forKey: Self.exportFolderNameKey)
+                if mode == "export_target" || mode == "export_dir" || mode == "export_directory" {
+                    UserDefaults.standard.set(bookmark, forKey: Self.exportBookmarkKey)
+                    UserDefaults.standard.set(displayName, forKey: Self.exportFolderNameKey)
+                } else {
+                    stateLock.lock()
+                    pendingExportBookmarks[url.absoluteString] = bookmark
+                    stateLock.unlock()
+                }
             }
             data["target_uri"] = url.absoluteString
             data["path"] = displayName.isEmpty ? url.path : displayName
@@ -799,9 +860,14 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         }
 
         if let writtenURL {
+            let requestedTargetURI: String? = {
+                guard let obj = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else { return nil }
+                let raw = (obj["target_uri"] as? String ?? obj["targetUri"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                return raw.isEmpty ? nil : raw
+            }()
             data["file_name"] = targetName
             data["path"] = writtenURL.path
-            let copyResult = tryCopyToSavedExportBookmark(from: writtenURL, fileName: targetName)
+            let copyResult = tryCopyToSavedExportBookmark(from: writtenURL, fileName: targetName, requestedTargetURI: requestedTargetURI)
             if let copiedURL = copyResult.url {
                 data["target_uri"] = copiedURL.absoluteString
                 data["saved_to_target"] = true
@@ -834,8 +900,16 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         return rawResponse
     }
 
-    private func tryCopyToSavedExportBookmark(from sourceURL: URL, fileName: String) -> (url: URL?, error: String?) {
-        guard let bookmark = UserDefaults.standard.data(forKey: Self.exportBookmarkKey) else {
+    private func consumePendingExportBookmark(for targetURI: String?) -> Data? {
+        guard let targetURI, !targetURI.isEmpty else { return nil }
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return pendingExportBookmarks.removeValue(forKey: targetURI)
+    }
+
+    private func tryCopyToSavedExportBookmark(from sourceURL: URL, fileName: String, requestedTargetURI: String? = nil) -> (url: URL?, error: String?) {
+        let pendingBookmark = consumePendingExportBookmark(for: requestedTargetURI)
+        guard let bookmark = pendingBookmark ?? UserDefaults.standard.data(forKey: Self.exportBookmarkKey) else {
             return (nil, nil)
         }
         var stale = false
@@ -848,7 +922,8 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
                 folderURL.stopAccessingSecurityScopedResource()
             }
         }
-        if stale, let refreshed = try? folderURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
+        if stale, pendingBookmark == nil,
+           let refreshed = try? folderURL.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil) {
             UserDefaults.standard.set(refreshed, forKey: Self.exportBookmarkKey)
         }
         let targetURL = folderURL.appendingPathComponent(fileName)
@@ -872,18 +947,21 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     }
 
     private func fetchLatestRelease() throws -> [String: Any] {
-        guard let url = URL(string: Self.latestReleaseAPI) else {
+        guard let url = URL(string: Self.latestReleaseAPI), CfstUpdateRedirectDelegate.isAllowedURL(url) else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("CFST-GUI/\(appVersion()) (iOS)", forHTTPHeaderField: "User-Agent")
 
+        let delegate = CfstUpdateRedirectDelegate()
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
         let semaphore = DispatchSemaphore(value: 0)
         var resultData: Data?
         var resultResponse: URLResponse?
         var resultError: Error?
-        URLSession.shared.dataTask(with: request) { data, response, error in
+        session.dataTask(with: request) { data, response, error in
             resultData = data
             resultResponse = response
             resultError = error
@@ -895,8 +973,10 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         if let http = resultResponse as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw NSError(domain: "CfstPlugin", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub API 返回状态码 \(http.statusCode)", "GitHub API returned status code \(http.statusCode)")])
         }
-        guard let resultData,
-              let json = try JSONSerialization.jsonObject(with: resultData) as? [String: Any] else {
+        guard let resultData, resultData.count <= Self.maxUpdateMetadataBytes else {
+            throw NSError(domain: "CfstPlugin", code: 20, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub Release 响应超过大小上限或为空。", "GitHub Release response is empty or exceeds the size limit.")])
+        }
+        guard let json = try JSONSerialization.jsonObject(with: resultData) as? [String: Any] else {
             throw NSError(domain: "CfstPlugin", code: 20, userInfo: [NSLocalizedDescriptionKey: Self.localizedText("GitHub Release 响应格式无效。", "Invalid GitHub Release response format.")])
         }
         return json
@@ -942,15 +1022,21 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     }
 
     private func downloadFile(from url: URL, to destination: URL, onProgress: @escaping (Int64, Int64, Int) -> Void) throws {
+        guard CfstUpdateRedirectDelegate.isAllowedURL(url) else {
+            throw URLError(.unsupportedURL)
+        }
         var request = URLRequest(url: url, timeoutInterval: 120)
         request.setValue("CFST-GUI/\(appVersion()) (iOS)", forHTTPHeaderField: "User-Agent")
 
+        let delegate = CfstUpdateRedirectDelegate()
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
         let semaphore = DispatchSemaphore(value: 0)
         var resultResponse: URLResponse?
         var resultError: Error?
         var moveError: Error?
         var moved = false
-        let task = URLSession.shared.downloadTask(with: request) { location, response, error in
+        let task = session.downloadTask(with: request) { location, response, error in
             resultResponse = response
             resultError = error
             let statusOK = (response as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? true
@@ -1120,9 +1206,26 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         return ""
     }
 
+    private static func isValidSHA256(_ value: String) -> Bool {
+        guard value.count == 64 else { return false }
+        return value.utf8.allSatisfy { byte in
+            (byte >= 48 && byte <= 57) || (byte >= 65 && byte <= 70) || (byte >= 97 && byte <= 102)
+        }
+    }
+
     private static func sha256Hex(of fileURL: URL) throws -> String {
-        let data = try Data(contentsOf: fileURL)
-        let digest = SHA256.hash(data: data)
-        return digest.map { String(format: "%02x", $0) }.joined()
+        let handle = try FileHandle(forReadingFrom: fileURL)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while true {
+            let chunk: Data = try autoreleasepool {
+                try handle.read(upToCount: 64 * 1024) ?? Data()
+            }
+            if chunk.isEmpty {
+                break
+            }
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

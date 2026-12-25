@@ -37,9 +37,8 @@ export interface ConfigSnapshotInput<S extends { status_text: string } = { statu
   sources: S[];
 }
 
-export function schedulerIntervalMinutesForSnapshot(settings: SettingsForm, enabled: boolean) {
-  const value = Number.isFinite(settings.schedulerIntervalMinutes) && settings.schedulerIntervalMinutes > 0 ? settings.schedulerIntervalMinutes : 60;
-  return enabled ? positiveCount(value, 60) : nonNegativeCount(value, 0);
+export function schedulerIntervalMinutesForSnapshot(settings: SettingsForm) {
+  return nonNegativeCount(settings.schedulerIntervalMinutes, 0);
 }
 
 export function canaryLevel1IntervalMinutesForSnapshot(settings: SettingsForm) {
@@ -293,20 +292,10 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       level2_interval_minutes: canaryLevel2IntervalMinutesForSnapshot(input.settings),
       level2_min_download_mb_s: nonNegativeNumber(input.settings.canaryLevel2MinDownloadMBs, 0),
       level3_daily_times: input.settings.schedulerTriggerMode === "daily" ? schedulerDailyTimesFromText(input.settings.schedulerDailyTimes) : [],
-      level3_interval_minutes: input.settings.schedulerTriggerMode === "interval" ? schedulerIntervalMinutesForSnapshot(input.settings, input.settings.schedulerEnabled) : 0,
-      min_keep_ips: nonNegativeCount(input.settings.canaryMinKeepIPs, 1),
+      level3_interval_minutes: input.settings.schedulerTriggerMode === "interval" ? schedulerIntervalMinutesForSnapshot(input.settings) : 0,
+      min_keep_ips: positiveCount(input.settings.canaryMinKeepIPs, 1),
       post_run_source_profile_action: "update_recent_run_source_profile",
       provider_ids: [...new Set(input.settings.canaryProviderIds.map((id) => id.trim()).filter(Boolean))],
-      skip_if_active: input.settings.schedulerSkipIfActive,
-    },
-    scheduler: {
-      auto_dns_push: input.settings.schedulerAutoDnsPush,
-      auto_github_export: input.settings.schedulerAutoGithubExport,
-      config_source: "saved",
-      daily_times: input.settings.schedulerTriggerMode === "daily" ? schedulerDailyTimesFromText(input.settings.schedulerDailyTimes) : [],
-      enabled: input.settings.schedulerEnabled,
-      interval_minutes: input.settings.schedulerTriggerMode === "interval" ? schedulerIntervalMinutesForSnapshot(input.settings, input.settings.schedulerEnabled) : 0,
-      post_run_source_profile_action: "update_recent_run_source_profile",
       skip_if_active: input.settings.schedulerSkipIfActive,
     },
     source_ip_mode: input.sourceIPMode,

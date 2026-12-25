@@ -56,7 +56,7 @@ Run the narrowest useful automatic validation, then broaden for handoff when sco
   - For Android native/bridge changes, run the Gradle unit/lint checks and `bash scripts/checks/android-doctor.sh` as detailed in [`commands.md`](commands.md).
   - For build or release scripts, run the smallest affected script target, or explain why a full run was not possible.
 - **Documentation-only changes**:
-  - Run `pnpm lint:md` (`rumdl`) and `bash scripts/checks/docs-check.sh` (or verify links, scripts, commands, and paths in PowerShell with `rg` and `Test-Path`).
+  - Run `pnpm lint:md` (`rumdl`) and `node scripts/checks/docs-check.mjs` (cross-platform; `bash scripts/checks/docs-check.sh` wraps it on POSIX shells).
 
 If validation fails or cannot run, record what was attempted, the exact failure or blocker, and the remaining risk.
 

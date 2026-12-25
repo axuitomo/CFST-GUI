@@ -49,7 +49,7 @@ CFST-GUI 的 GitHub 导出使用 GitHub Contents API。导出时会先读取目�
 
 ## 在 CFST-GUI 中填写
 
-进入设置页的“执行 / DNS / GitHub”区域，找到“GitHub 结果导出”，填写：
+进入设置页的“网络与任务 → GitHub 结果导出”，填写：
 
 | 字段 | 示例 | 说明 |
 | --- | --- | --- |

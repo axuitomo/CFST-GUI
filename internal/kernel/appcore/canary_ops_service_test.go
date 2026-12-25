@@ -908,3 +908,165 @@ func TestCanaryLevel3SkipsDNSWriteWhenNoProviderSelected(t *testing.T) {
 		t.Fatalf("expected no DNS write without selected providers, status=%#v created=%v", st, fakeCF.created)
 	}
 }
+
+func TestCanaryLevel2AllFailCircuitBreakerSkipsPrune(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, []cloudflarecore.Record{
+		{ID: "r1", Name: "edge.example.com", Type: "A", Content: "1.1.1.1", TTL: 300},
+		{ID: "r2", Name: "edge.example.com", Type: "A", Content: "1.1.1.2", TTL: 300},
+	})
+	level3Called := false
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Storage:              StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel2Probe: func(context.Context, map[string]any, []string, float64) (map[string]bool, map[string]bool, error) {
+				return map[string]bool{}, map[string]bool{}, nil
+			},
+		},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				level3Called = true
+				return nil, nil
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel2})
+	st := res.Data.(SchedulerStatus)
+	if !res.OK || res.Code != "SCHEDULER_RUN_SKIPPED" || len(fakeCF.deleted) != 0 || level3Called {
+		t.Fatalf("expected circuit breaker skip without deletions/wakeup, res=%#v status=%#v deleted=%v l3=%v", res, st, fakeCF.deleted, level3Called)
+	}
+}
+
+func TestCanaryLevel1UnreachableAndCircuitBreaker(t *testing.T) {
+	service := NewService(ServiceOptions{
+		Storage: StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				return input[:1]
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	failed, err := service.executeCanaryLevel1Trace(context.Background(), "t1", snapshot, []string{"1.1.1.1", "1.1.1.2"})
+	if err != nil || failed["1.1.1.1"] || !failed["1.1.1.2"] {
+		t.Fatalf("expected only unreachable 1.1.1.2 flagged, failed=%#v err=%v", failed, err)
+	}
+
+	serviceAllDown := NewService(ServiceOptions{
+		Storage: StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTrace: func(*task.Engine, utils.PingDelaySet) utils.PingDelaySet {
+				return nil
+			},
+		},
+	})
+	_, err = serviceAllDown.executeCanaryLevel1Trace(context.Background(), "t2", snapshot, []string{"1.1.1.1", "1.1.1.2"})
+	if !errors.Is(err, errCanaryLocalNetworkSuspected) {
+		t.Fatalf("expected errCanaryLocalNetworkSuspected when all IPs unreachable, got %v", err)
+	}
+}
+
+func TestCanaryCooldownProtectsMinKeepIPsFromDeletion(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, []cloudflarecore.Record{
+		{ID: "r1", Name: "edge.example.com", Type: "A", Content: "1.1.1.1", TTL: 300},
+		{ID: "r2", Name: "edge.example.com", Type: "A", Content: "1.1.1.2", TTL: 300},
+	})
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel2Probe: func(context.Context, map[string]any, []string, float64) (map[string]bool, map[string]bool, error) {
+				return map[string]bool{"1.1.1.1": true}, map[string]bool{}, nil
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.CooldownUntil = now.Add(20 * time.Minute).Format(time.RFC3339)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel2})
+	st := res.Data.(SchedulerStatus)
+	if len(fakeCF.deleted) != 0 || st.LastPrunedCount != 0 || st.LastWakeupTriggered {
+		t.Fatalf("expected min_keep_ips preserved during cooldown, status=%#v deleted=%v", st, fakeCF.deleted)
+	}
+}
+
+func TestCanaryLevel1PreservesFailCountWhenProtectedByCooldown(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, []cloudflarecore.Record{
+		{ID: "r1", Name: "edge.example.com", Type: "A", Content: "1.1.1.1", TTL: 300},
+		{ID: "r2", Name: "edge.example.com", Type: "A", Content: "1.1.1.2", TTL: 300},
+	})
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel1Trace: func(context.Context, map[string]any, []string) (map[string]bool, error) {
+				return map[string]bool{"1.1.1.1": true}, nil
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	mapValue(snapshot["canary_ops"])["level1_fail_threshold"] = 1
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.CooldownUntil = now.Add(20 * time.Minute).Format(time.RFC3339)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel1})
+	st := res.Data.(SchedulerStatus)
+	if len(fakeCF.deleted) != 0 || st.Level1FailCounts["1.1.1.1"] < 1 {
+		t.Fatalf("expected protected IP to keep fail count >= threshold, status=%#v deleted=%v", st, fakeCF.deleted)
+	}
+}
+
+func TestCanaryLevel3WarnsWhenSelectedProvidersInvalid(t *testing.T) {
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		Clock:   func() time.Time { return now },
+		Storage: StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				input[0].Colo = "LAX"
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["canary_ops"])["provider_ids"] = []string{"deleted-provider"}
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	joined := strings.Join(res.Warnings, " ")
+	if !strings.Contains(joined, "停用") && !strings.Contains(joined, "disabled") {
+		t.Fatalf("expected warning for deleted/disabled provider IDs, got warnings=%v", res.Warnings)
+	}
+}

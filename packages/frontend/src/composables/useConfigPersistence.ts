@@ -362,7 +362,9 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
         window.clearTimeout(draftSaveTimer);
         draftSaveTimer = undefined;
       }
-      lastSavedSnapshotSignature = currentStillMatchesRequest ? currentSnapshotSignature() : snapshotSignature(normalizedSnapshot);
+      const normalizedWithoutScheduler = { ...normalizedSnapshot };
+      delete (normalizedWithoutScheduler as Record<string, unknown>).scheduler;
+      lastSavedSnapshotSignature = currentStillMatchesRequest ? currentSnapshotSignature() : snapshotSignature(normalizedWithoutScheduler);
       lastDraftSnapshotSignature = "";
       if (currentStillMatchesRequest) {
         markSourceSaveBaselines();

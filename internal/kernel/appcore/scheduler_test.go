@@ -187,3 +187,53 @@ func TestResolveDueCanaryLevelIgnoresEarlyWakeWhenNextRunInFuture(t *testing.T) 
 		t.Fatalf("due level = %q, want level1", got)
 	}
 }
+
+func TestComputeCanarySchedulePreservesInitialIntervalAndPeakEndBoundary(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, loc)
+	existing := now.Add(3 * time.Minute).Format(time.RFC3339)
+	cfg := CanaryOpsConfig{Enabled: true, Level1IntervalMinutes: 10}
+	plan := ComputeCanarySchedule(now, SchedulerStatus{Level1NextRunAt: existing}, cfg)
+	if got := plan.Level1NextRunAt.Format(time.RFC3339); got != existing {
+		t.Fatalf("expected initial future run preserved (%s), got %s", existing, got)
+	}
+	// Shortening the interval recomputes down to now+2m.
+	cfg.Level1IntervalMinutes = 2
+	plan = ComputeCanarySchedule(now, SchedulerStatus{Level1NextRunAt: existing}, cfg)
+	want := now.Add(2 * time.Minute).Format(time.RFC3339)
+	if got := plan.Level1NextRunAt.Format(time.RFC3339); got != want {
+		t.Fatalf("expected shortened interval to recompute (%s), got %s", want, got)
+	}
+	beforePeak := time.Date(2026, 12, 19, 19, 15, 0, 0, loc)
+	if got := scheduler.NextCanaryPeakEnd(beforePeak); got.Day() != 19 || got.Hour() != 1 {
+		t.Fatalf("NextCanaryPeakEnd(19:15) = %v, want same day 01:00", got)
+	}
+	inPeak := time.Date(2026, 12, 19, 19, 30, 0, 0, loc)
+	if got := scheduler.NextCanaryPeakEnd(inPeak); got.Day() != 20 || got.Hour() != 1 {
+		t.Fatalf("NextCanaryPeakEnd(19:30) = %v, want next day 01:00", got)
+	}
+}
+
+func TestSchedulerCompletionMessageCoversCombinedOutcomes(t *testing.T) {
+	if got := scheduler.SchedulerCompletionMessage("", "completed", "completed"); got == "" || got == "定时测速已完成。" {
+		t.Fatalf("unexpected completed/completed message: %q", got)
+	}
+	failedBoth := scheduler.SchedulerCompletionMessage("", "failed", "failed")
+	if failedBoth != "定时测速已完成，DNS 推送与 GitHub 导出失败。" && failedBoth != "Scheduled speed test completed; DNS push and GitHub export failed." {
+		t.Fatalf("unexpected failed/failed message: %q", failedBoth)
+	}
+	dnsPartialGhFailed := scheduler.SchedulerCompletionMessage("", "partial", "failed")
+	if dnsPartialGhFailed != "定时测速已完成，DNS 推送部分完成，GitHub 导出失败。" && dnsPartialGhFailed != "Scheduled speed test completed; DNS push partially completed; GitHub export failed." {
+		t.Fatalf("unexpected partial/failed message: %q", dnsPartialGhFailed)
+	}
+}
+
+func TestCanaryOpsDisabledDoesNotReactivateFromStaleScheduler(t *testing.T) {
+	cfg := scheduler.CanaryOpsConfigFromSnapshot(map[string]any{
+		"canary_ops": map[string]any{"enabled": false},
+		"scheduler":  map[string]any{"enabled": true, "interval_minutes": 60},
+	}, SchedulerConfig{SkipIfActive: true, AutoDNSPush: true, AutoGitHubExport: true})
+	if cfg.Enabled {
+		t.Fatalf("disabled canary_ops was reactivated from stale scheduler: %#v", cfg)
+	}
+}

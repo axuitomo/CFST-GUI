@@ -23,7 +23,7 @@ func configSnapshotFieldValue(source map[string]any, key string) (any, bool) {
 
 func lookupConfigSnapshotValue(source map[string]any, keys ...string) (any, bool) {
 	for _, key := range keys {
-		if value, exists := source[key]; exists {
+		if value, exists := source[key]; exists && value != nil {
 			return value, true
 		}
 	}

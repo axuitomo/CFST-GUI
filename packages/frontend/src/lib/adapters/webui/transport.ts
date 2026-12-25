@@ -8,8 +8,20 @@ const WEBUI_HEALTH_TIMEOUT_MS = 3000;
 const WEBUI_TOKEN_STORAGE_KEY = "cfst-webui-token";
 
 let webUIAuthRequiredPromise: Promise<boolean> | null = null;
+let tokenRefreshPromise: Promise<string> | null = null;
+let lastNotifiedToken = "";
 let authRefreshedHandler: (() => Promise<void>) | null = null;
 let tokenPromptHandler: (() => Promise<string | null>) | null = null;
+
+export class WebUIRequestError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "WebUIRequestError";
+    this.status = status;
+  }
+}
 
 export function setWebUIAuthRefreshedHandler(handler: (() => Promise<void>) | null) {
   authRefreshedHandler = handler;
@@ -24,20 +36,51 @@ export function setWebUITokenPromptHandler(handler: (() => Promise<string | null
 // HTTP 状态会在普通静态托管或 dev 代理下给出错误的令牌结论。
 function webUIAuthRequired() {
   if (!webUIAuthRequiredPromise) {
-    webUIAuthRequiredPromise = fetch("/api/health", {
+    const pending = fetch("/api/health", {
       cache: "no-store",
       signal: AbortSignal.timeout(WEBUI_HEALTH_TIMEOUT_MS),
     })
       .then(async (response) => {
+        if (response.status >= 500) {
+          throw new Error(`health check failed with ${response.status}`);
+        }
         if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
           return false;
         }
         const payload = await response.json();
         return isObject(payload) && payload.service === "cfst-webui" && Boolean(payload.auth_required);
       })
-      .catch(() => false);
+      .catch(() => {
+        if (webUIAuthRequiredPromise === pending) {
+          webUIAuthRequiredPromise = null;
+        }
+        return false;
+      });
+    webUIAuthRequiredPromise = pending;
   }
   return webUIAuthRequiredPromise;
+}
+
+function refreshWebUITokenSingleFlight(rejectedToken: string): Promise<string> {
+  if (!tokenRefreshPromise) {
+    const pending = (async () => {
+      const currentToken = (localStorage.getItem(WEBUI_TOKEN_STORAGE_KEY) || "").trim();
+      if (currentToken && currentToken !== rejectedToken) {
+        return currentToken;
+      }
+      localStorage.removeItem(WEBUI_TOKEN_STORAGE_KEY);
+      lastNotifiedToken = "";
+      // 令牌被拒时重探一次：首次探测可能失败过，或服务端刚开启令牌要求。
+      webUIAuthRequiredPromise = null;
+      return ensureWebUIToken();
+    })().finally(() => {
+      if (tokenRefreshPromise === pending) {
+        tokenRefreshPromise = null;
+      }
+    });
+    tokenRefreshPromise = pending;
+  }
+  return tokenRefreshPromise;
 }
 
 export async function ensureWebUIToken() {
@@ -56,12 +99,12 @@ export async function ensureWebUIToken() {
   return token.trim();
 }
 
-export async function webUIFetch(path: string, init: RequestInit = {}, retry = true) {
+export async function webUIFetch(path: string, init: RequestInit = {}, retry = true, tokenOverride?: string): Promise<Response> {
   const headers = new Headers(init.headers || {});
   if (!headers.has("Content-Type") && init.body) {
     headers.set("Content-Type", "application/json");
   }
-  const token = await ensureWebUIToken();
+  const token = tokenOverride !== undefined ? tokenOverride : await ensureWebUIToken();
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
@@ -70,16 +113,23 @@ export async function webUIFetch(path: string, init: RequestInit = {}, retry = t
     headers,
   });
   if (response.status === 401 && retry) {
-    localStorage.removeItem(WEBUI_TOKEN_STORAGE_KEY);
-    // 令牌被拒时重探一次：首次探测可能失败过，或服务端刚开启令牌要求。
-    webUIAuthRequiredPromise = null;
-    await ensureWebUIToken();
-    if (authRefreshedHandler) {
-      await authRefreshedHandler();
+    const refreshedToken = await refreshWebUITokenSingleFlight(token);
+    const retried = await webUIFetch(path, init, false, refreshedToken);
+    if (authRefreshedHandler && refreshedToken && lastNotifiedToken !== refreshedToken) {
+      lastNotifiedToken = refreshedToken;
+      try {
+        await authRefreshedHandler();
+      } catch {
+        lastNotifiedToken = "";
+      }
     }
-    return webUIFetch(path, init, false);
+    return retried;
   }
   if (!response.ok) {
+    if (response.status === 401 && token && localStorage.getItem(WEBUI_TOKEN_STORAGE_KEY) === token) {
+      localStorage.removeItem(WEBUI_TOKEN_STORAGE_KEY);
+      lastNotifiedToken = "";
+    }
     let message = L(`WebUI 请求失败 (${response.status})`, `WebUI request failed (${response.status})`);
     try {
       const body = await response.json();
@@ -89,7 +139,7 @@ export async function webUIFetch(path: string, init: RequestInit = {}, retry = t
     } catch {
       // Keep the status-based message when the response is not JSON.
     }
-    throw new Error(message);
+    throw new WebUIRequestError(message, response.status);
   }
   return response;
 }
@@ -108,8 +158,4 @@ export async function webUIApp<T = unknown>(method: string, payload: Record<stri
     method: "POST",
   });
   return await webUIJSON<T>(response);
-}
-
-export function webUITokenQuery(token: string) {
-  return token ? `?token=${encodeURIComponent(token)}` : "";
 }

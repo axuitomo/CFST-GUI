@@ -186,7 +186,7 @@ func CanaryOpsConfigFromSnapshot(snapshot map[string]any, defaults SchedulerConf
 		Level3IntervalMinutes:        max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["level3_interval_minutes"], rawCanary["level3IntervalMinutes"]), defaults.IntervalMinutes)),
 		Level3DailyTimes:             schedulerStringSlice(configvalue.FirstNonNil(rawCanary["level3_daily_times"], rawCanary["level3DailyTimes"]), defaults.DailyTimes),
 		DisableLevel3DuringPeakHours: configvalue.Bool(configvalue.FirstNonNil(rawCanary["disable_level3_during_peak_hours"], rawCanary["disableLevel3DuringPeakHours"], rawCanary["peak_hours_disable_level3"], rawCanary["peakHoursDisableLevel3"]), false),
-		MinKeepIPs:                   max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["min_keep_ips"], rawCanary["minKeepIps"], rawCanary["minKeepIPs"]), probecore.DefaultCanaryMinKeepIPs)),
+		MinKeepIPs:                   max(1, configvalue.Int(configvalue.FirstNonNil(rawCanary["min_keep_ips"], rawCanary["minKeepIps"], rawCanary["minKeepIPs"]), probecore.DefaultCanaryMinKeepIPs)),
 		CooldownMinutes:              max(0, configvalue.Int(configvalue.FirstNonNil(rawCanary["cooldown_minutes"], rawCanary["cooldownMinutes"]), probecore.DefaultCanaryCooldownMinutes)),
 		AutoDNSPush:                  configvalue.Bool(configvalue.FirstNonNil(rawCanary["auto_dns_push"], rawCanary["autoDnsPush"]), defaults.AutoDNSPush),
 		AutoGitHubExport:             configvalue.Bool(configvalue.FirstNonNil(rawCanary["auto_github_export"], rawCanary["autoGithubExport"]), defaults.AutoGitHubExport),
@@ -194,18 +194,13 @@ func CanaryOpsConfigFromSnapshot(snapshot map[string]any, defaults SchedulerConf
 		ConfigSource:                 schedulerString(configvalue.FirstNonNil(rawCanary["config_source"], rawCanary["configSource"]), defaults.ConfigSource),
 		PostRunSourceProfileAction:   schedulerString(configvalue.FirstNonNil(rawCanary["post_run_source_profile_action"], rawCanary["postRunSourceProfileAction"]), defaults.PostRunSourceProfileAction),
 	}
-	if !parsed.Enabled && !parsed.HasAnySchedule() {
-		if legacy := legacyFromScheduler(); legacy.Enabled {
-			parsed = legacy
-		}
-	}
 	return parsed
 }
 
 func NextCanaryPeakEnd(now time.Time) time.Time {
 	localNow := now
 	day := localNow
-	if localNow.Hour() >= 19 {
+	if localNow.Hour()*60+localNow.Minute() >= 19*60+30 {
 		day = localNow.AddDate(0, 0, 1)
 	}
 	return time.Date(day.Year(), day.Month(), day.Day(), 1, 0, 0, 0, localNow.Location())
@@ -239,20 +234,20 @@ func ComputeCanarySchedule(now time.Time, status SchedulerStatus, cfg CanaryOpsC
 		l3Last = parseTimeRFC3339(status.LastRunAt)
 	}
 	plan := CanarySchedulePlan{
-		Level1NextRunAt: NextSchedulerRun(now, l1Last, SchedulerTimingConfig{
+		Level1NextRunAt: keepInitialIntervalRun(now, l1Last, status.Level1NextRunAt, cfg.Level1IntervalMinutes, NextSchedulerRun(now, l1Last, SchedulerTimingConfig{
 			Enabled:         cfg.Level1IntervalMinutes > 0,
 			IntervalMinutes: cfg.Level1IntervalMinutes,
-		}),
-		Level2NextRunAt: NextSchedulerRun(now, l2Last, SchedulerTimingConfig{
+		})),
+		Level2NextRunAt: keepInitialIntervalRun(now, l2Last, status.Level2NextRunAt, cfg.Level2IntervalMinutes, NextSchedulerRun(now, l2Last, SchedulerTimingConfig{
 			Enabled:         cfg.Level2IntervalMinutes > 0 || len(cfg.Level2DailyTimes) > 0,
 			IntervalMinutes: cfg.Level2IntervalMinutes,
 			DailyTimes:      cfg.Level2DailyTimes,
-		}),
-		Level3NextRunAt: NextSchedulerRun(now, l3Last, SchedulerTimingConfig{
+		})),
+		Level3NextRunAt: keepInitialIntervalRun(now, l3Last, status.Level3NextRunAt, cfg.Level3IntervalMinutes, NextSchedulerRun(now, l3Last, SchedulerTimingConfig{
 			Enabled:         cfg.Level3IntervalMinutes > 0 || len(cfg.Level3DailyTimes) > 0,
 			IntervalMinutes: cfg.Level3IntervalMinutes,
 			DailyTimes:      cfg.Level3DailyTimes,
-		}),
+		})),
 	}
 	if cfg.DisableLevel3DuringPeakHours && !plan.Level3NextRunAt.IsZero() && IsCanaryPeakHours(plan.Level3NextRunAt) {
 		plan.Level3NextRunAt = NextCanaryPeakEnd(plan.Level3NextRunAt)
@@ -319,6 +314,18 @@ func ResolveDueCanaryLevel(now time.Time, status SchedulerStatus, cfg CanaryOpsC
 	return CanaryLevel3
 }
 
+func keepInitialIntervalRun(now, lastRun time.Time, existingRaw string, intervalMinutes int, computed time.Time) time.Time {
+	if !lastRun.IsZero() || intervalMinutes <= 0 || computed.IsZero() {
+		return computed
+	}
+	existing := parseTimeRFC3339(existingRaw)
+	maxNext := now.Add(time.Duration(intervalMinutes) * time.Minute)
+	if existing.After(now) && !existing.After(maxNext) && existing.Before(computed) {
+		return existing
+	}
+	return computed
+}
+
 func parseTimeRFC3339(raw string) time.Time {
 	parsed, _ := time.Parse(time.RFC3339, strings.TrimSpace(raw))
 	return parsed
@@ -382,80 +389,58 @@ func SchedulerCompletionMessage(prefix, dnsStatus, githubStatus string) string {
 	if strings.TrimSpace(prefix) != "" {
 		base = strings.TrimSpace(prefix) + " "
 	}
-	switch githubStatus {
-	case "completed":
-		switch dnsStatus {
-		case "completed":
-			return base + i18n.Text("定时测速、DNS 推送与 GitHub 导出流程已完成。", "Scheduled speed test, DNS push, and GitHub export completed.")
-		case "half_success":
-			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送半成功。", "Scheduled speed test and GitHub export completed; DNS push partially succeeded.")
-		case "partial":
-			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送部分完成。", "Scheduled speed test and GitHub export completed; DNS push partially completed.")
-		case "failed":
-			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送失败。", "Scheduled speed test and GitHub export completed; DNS push failed.")
-		case "skipped":
-			return base + i18n.Text("定时测速与 GitHub 导出流程已完成，DNS 推送已跳过。", "Scheduled speed test and GitHub export completed; DNS push skipped.")
-		default:
-			return base + i18n.Text("定时测速与 GitHub 导出流程已完成。", "Scheduled speed test and GitHub export completed.")
+	dnsDone := dnsStatus == "completed"
+	ghDone := githubStatus == "completed"
+	switch {
+	case dnsDone && ghDone:
+		return base + i18n.Text("定时测速、DNS 推送与 GitHub 导出流程已完成。", "Scheduled speed test, DNS push, and GitHub export completed.")
+	case dnsDone:
+		return base + appendStatusSuffix(
+			i18n.Text("定时测速与 DNS 推送流程已完成", "Scheduled speed test and DNS push completed"),
+			schedulerOutcomeClause(githubStatus, i18n.Text("GitHub 导出", "GitHub export")),
+		)
+	case ghDone:
+		return base + appendStatusSuffix(
+			i18n.Text("定时测速与 GitHub 导出流程已完成", "Scheduled speed test and GitHub export completed"),
+			schedulerOutcomeClause(dnsStatus, i18n.Text("DNS 推送", "DNS push")),
+		)
+	}
+	clauses := make([]string, 0, 2)
+	if dnsStatus == githubStatus && (dnsStatus == "half_success" || dnsStatus == "failed" || dnsStatus == "skipped") {
+		clauses = append(clauses, schedulerOutcomeClause(dnsStatus, i18n.Text("DNS 推送与 GitHub 导出", "DNS push and GitHub export")))
+	} else {
+		if clause := schedulerOutcomeClause(dnsStatus, i18n.Text("DNS 推送", "DNS push")); clause != "" {
+			clauses = append(clauses, clause)
 		}
+		if clause := schedulerOutcomeClause(githubStatus, i18n.Text("GitHub 导出", "GitHub export")); clause != "" {
+			clauses = append(clauses, clause)
+		}
+	}
+	return base + appendStatusSuffix(
+		i18n.Text("定时测速已完成", "Scheduled speed test completed"),
+		strings.Join(clauses, i18n.Text("，", "; ")),
+	)
+}
+
+func appendStatusSuffix(head, tail string) string {
+	if tail == "" {
+		return head + i18n.Text("。", ".")
+	}
+	return head + i18n.Text("，", "; ") + tail + i18n.Text("。", ".")
+}
+
+func schedulerOutcomeClause(status, label string) string {
+	switch status {
 	case "half_success":
-		switch dnsStatus {
-		case "completed":
-			return base + i18n.Text("定时测速与 DNS 推送流程已完成，GitHub 导出半成功。", "Scheduled speed test and DNS push completed; GitHub export partially succeeded.")
-		case "half_success":
-			return base + i18n.Text("定时测速已完成，DNS 推送与 GitHub 导出半成功。", "Scheduled speed test completed; DNS push and GitHub export partially succeeded.")
-		case "partial":
-			return base + i18n.Text("定时测速已完成，DNS 推送部分完成，GitHub 导出半成功。", "Scheduled speed test completed; DNS push partially completed and GitHub export partially succeeded.")
-		case "failed":
-			return base + i18n.Text("定时测速已完成，DNS 推送失败，GitHub 导出半成功。", "Scheduled speed test completed; DNS push failed and GitHub export partially succeeded.")
-		case "skipped":
-			return base + i18n.Text("定时测速已完成，DNS 推送已跳过，GitHub 导出半成功。", "Scheduled speed test completed; DNS push skipped and GitHub export partially succeeded.")
-		default:
-			return base + i18n.Text("定时测速已完成，GitHub 导出半成功。", "Scheduled speed test completed; GitHub export partially succeeded.")
-		}
+		return i18n.Textf("%s半成功", "%s partially succeeded", label)
+	case "partial":
+		return i18n.Textf("%s部分完成", "%s partially completed", label)
 	case "failed":
-		switch dnsStatus {
-		case "completed":
-			return base + i18n.Text("定时测速与 DNS 推送流程已完成，GitHub 导出失败。", "Scheduled speed test and DNS push completed; GitHub export failed.")
-		case "half_success":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送半成功，GitHub 导出失败。", "Scheduled speed test completed; DNS push partially succeeded and GitHub export failed.")
-		case "partial":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送部分完成，GitHub 导出失败。", "Scheduled speed test completed; DNS push partially completed and GitHub export failed.")
-		case "failed":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送与 GitHub 导出失败。", "Scheduled speed test completed; DNS push and GitHub export failed.")
-		case "skipped":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送已跳过，GitHub 导出失败。", "Scheduled speed test completed; DNS push skipped and GitHub export failed.")
-		default:
-			return base + i18n.Text("定时测速流程已完成，GitHub 导出失败。", "Scheduled speed test completed; GitHub export failed.")
-		}
+		return i18n.Textf("%s失败", "%s failed", label)
 	case "skipped":
-		switch dnsStatus {
-		case "completed":
-			return base + i18n.Text("定时测速与 DNS 推送流程已完成，GitHub 导出已跳过。", "Scheduled speed test and DNS push completed; GitHub export skipped.")
-		case "half_success":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送半成功，GitHub 导出已跳过。", "Scheduled speed test completed; DNS push partially succeeded and GitHub export skipped.")
-		case "partial":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送部分完成，GitHub 导出已跳过。", "Scheduled speed test completed; DNS push partially completed and GitHub export skipped.")
-		case "failed":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送失败，GitHub 导出已跳过。", "Scheduled speed test completed; DNS push failed and GitHub export skipped.")
-		case "skipped":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送与 GitHub 导出已跳过。", "Scheduled speed test completed; DNS push and GitHub export skipped.")
-		default:
-			return base + i18n.Text("定时测速流程已完成，GitHub 导出已跳过。", "Scheduled speed test completed; GitHub export skipped.")
-		}
+		return i18n.Textf("%s已跳过", "%s skipped", label)
 	default:
-		switch dnsStatus {
-		case "completed":
-			return base + i18n.Text("定时测速与 DNS 推送流程已完成。", "Scheduled speed test and DNS push completed.")
-		case "half_success":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送半成功。", "Scheduled speed test completed; DNS push partially succeeded.")
-		case "partial":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送部分完成。", "Scheduled speed test completed; DNS push partially completed.")
-		case "failed":
-			return base + i18n.Text("定时测速流程已完成，DNS 推送失败。", "Scheduled speed test completed; DNS push failed.")
-		default:
-			return base + i18n.Text("定时测速流程已完成。", "Scheduled speed test completed.")
-		}
+		return ""
 	}
 }
 

@@ -26,15 +26,14 @@ describe("stableSnapshotValue / snapshotSignature", () => {
 });
 
 describe("schedulerIntervalMinutesForSnapshot", () => {
-  it("falls back to 60 when committed value invalid", () => {
+  it("preserves non-positive values as 0 instead of silently forcing 60", () => {
     const settings = createDefaultSettingsForm();
     // default: schedulerIntervalMinutes 0
-    expect(schedulerIntervalMinutesForSnapshot(settings, true)).toBe(60);
-    expect(schedulerIntervalMinutesForSnapshot(settings, false)).toBe(60);
+    expect(schedulerIntervalMinutesForSnapshot(settings)).toBe(0);
     settings.schedulerIntervalMinutes = 30;
-    expect(schedulerIntervalMinutesForSnapshot(settings, true)).toBe(30);
+    expect(schedulerIntervalMinutesForSnapshot(settings)).toBe(30);
     settings.schedulerIntervalMinutes = -5;
-    expect(schedulerIntervalMinutesForSnapshot(settings, true)).toBe(60);
+    expect(schedulerIntervalMinutesForSnapshot(settings)).toBe(0);
   });
 });
 
@@ -63,9 +62,10 @@ describe("buildConfigSnapshot defaults", () => {
     expect(snap.ui.hide_dns_view).toBe(false);
     expect(snap.ui.theme_dark_start).toBe("19:00");
     expect(snap.ui.theme_light_start).toBe("07:00");
-    expect(snap.scheduler.config_source).toBe("saved");
-    expect(snap.scheduler.interval_minutes).toBe(0);
-    expect(snap.scheduler.daily_times).toEqual([]);
+    expect(snap.canary_ops.config_source).toBe("saved");
+    expect(snap.canary_ops.level3_interval_minutes).toBe(0);
+    expect(snap.canary_ops.level3_daily_times).toEqual([]);
+    expect("scheduler" in snap).toBe(false);
     expect(snap.backup.webdav.remote_path).toBe("cfst-gui-config.zip");
     expect(snap.backup.webdav.timeout_seconds).toBe(30);
   });
@@ -131,8 +131,8 @@ describe("strategy / scheduler mode mapping", () => {
     const snap = buildConfigSnapshot(makeInput({ settings }));
     expect(snap.probe.strategy).toBe("fast");
     expect(snap.probe.disable_download).toBe(true);
-    expect(snap.scheduler.interval_minutes).toBe(0);
-    expect(snap.scheduler.daily_times).toEqual(["07:30", "19:00"]);
+    expect(snap.canary_ops.level3_interval_minutes).toBe(0);
+    expect(snap.canary_ops.level3_daily_times).toEqual(["07:30", "19:00"]);
   });
 
   it("canaryLevel1IntervalMinutesForSnapshot writes 0 when disabled and falls back to 5 when interval", () => {

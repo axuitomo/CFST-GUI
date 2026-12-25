@@ -108,5 +108,34 @@ class SchedulerWorkerTest {
             JSONObject(SchedulerWorker.failureRefreshPayload("busy", SchedulerWorker.SKIPPED_STAGE))
         assertEquals(SchedulerWorker.SKIPPED_STAGE, skipped.getString("failure_stage"))
         assertEquals("busy", skipped.getString("failure_message"))
+
+        val exhausted =
+            JSONObject(
+                SchedulerWorker.failureRefreshPayload("blocked", preserveDue = false),
+            )
+        assertEquals(false, exhausted.getBoolean("preserve_due"))
+    }
+
+    @Test
+    fun checksOkResponseForRetryReset() {
+        assertTrue(SchedulerWorker.isOkResponse("""{"ok":true,"data":{}}"""))
+        assertTrue(!SchedulerWorker.isOkResponse("""{"ok":false,"code":"ERR"}"""))
+        assertTrue(!SchedulerWorker.isOkResponse(""))
+        assertTrue(!SchedulerWorker.isOkResponse("{invalid"))
+    }
+
+    @Test
+    fun retriesBlockedStartWithBoundedBackoffAndOverrideDelay() {
+        assertEquals(60_000L, SchedulerWorker.retryDelayForAttempt(1))
+        assertEquals(300_000L, SchedulerWorker.retryDelayForAttempt(2))
+        assertEquals(900_000L, SchedulerWorker.retryDelayForAttempt(3))
+        assertEquals(null, SchedulerWorker.retryDelayForAttempt(4))
+
+        val now = Instant.parse("2026-12-25T10:00:00Z")
+        val nextDay = """{"ok":true,"data":{"enabled":true,"next_run_at":"2026-12-26T06:00:00Z"}}"""
+        assertEquals(
+            SchedulerWorker.SchedulePlan.Delay(60_000L),
+            SchedulerWorker.resolveSchedulePlan(nextDay, now, overrideDelayMs = 60_000L),
+        )
     }
 }

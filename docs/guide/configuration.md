@@ -62,7 +62,7 @@
 | `probe` | 探测策略、并发、阈值、超时、调试等核心参数。 |
 | `source_ip_mode` | 当前输入组的 IP 模式，统一应用到本组所有来源。 |
 | `sources` | 输入源列表。 |
-| `scheduler` | 自动任务调度偏好。 |
+| `canary_ops` | 金丝雀运维配置（兼容旧 `scheduler` 镜像字段）。 |
 | `ui` | UI 行为偏好。 |
 
 `desktop-draft.json` 使用相同外层结构。前端会防抖调用 `draft.save` 写入草稿；`config.load` 会返回 `draft_status`，当草稿 `saved_at` 新于正式配置时，界面会提示恢复或丢弃。正式执行 `config.save` 成功后会清理草稿，避免下次启动重复恢复。
@@ -98,8 +98,8 @@
 | `top_n` | `5` | 该平台的目标上传数量；`0` 表示不限，仅推送阶段测试通过的结果。 |
 | `api_token` | 空 | Cloudflare API Token（敏感）。 |
 | `zone_id` | 空 | Cloudflare Zone ID。 |
-| `routing_enabled` | `false` | 仅 Cloudflare：是否启用分流规则。 |
-| `routing_rules` | `[]` | 仅 Cloudflare：分流规则数组，字段与旧 `cloudflare.routing_rules` 相同。 |
+| `routing_enabled` | `false` | 四平台通用：是否启用分流规则。 |
+| `routing_rules` | `[]` | 四平台通用：分流规则数组，按记录类型、COLO 与记录名拆分推送目标。 |
 | `api_key` | 空 | DNSHE API Key、阿里云 AccessKey ID、DNSPod SecretId（敏感）。 |
 | `api_secret` | 空 | DNSHE API Secret、阿里云 AccessKey Secret、DNSPod SecretKey（敏感）。 |
 | `subdomain` | 空 | DNSHE 子域名。可填账号下已注册的子域名标签或完整域名；裸标签在账号里没有同名子域时按 `<标签>.<record_name>` 解释（例如 `test` + `axuitomo.l.cd` → `test.axuitomo.l.cd`），账号里存在同名子域时仍按该子域解析。 |
@@ -125,9 +125,9 @@ DNSPod 走腾讯云 API 3.0（`https://dnspod.tencentcloudapi.com/`，`TC3-HMAC-
 | `enabled` | `false` | 是否启用 Cloudflare 配置；测速后自动推送需要该项开启。 |
 | `record_name` | 空 | 当前配置记录读取和默认推送目标使用的 DNS 记录名。读取时优先级最高：填写后按它读，留空则退回第一条启用的分流域名。 |
 | `record_type` | `A` | 默认记录类型；推送逻辑会按 IP 类型处理，分流规则可单独覆盖。 |
-| `proxied` | `false` | 是否开启 Cloudflare proxy。 |
+| `proxied` | `false` | 兼容字段；当前推送链路固定写入 `false`（灰色解析/直连）。 |
 | `ttl` | `300` | DNS TTL，默认 300 秒。 |
-| `allow_cname` | `false` | 兼容字段；是否允许覆盖同名 CNAME。默认关闭，语义与 `dns_providers[].allow_cname` 一致。 |
+| `allow_cname` | `false` | 旧兼容读取字段（新快照不再在顶层 `cloudflare` 写出，已下沉至 `dns_providers[].allow_cname`）。默认关闭。 |
 | `comment` | 空 | 写入 DNS 记录的备注。 |
 | `top_n` | `5` | Cloudflare 目标上传数量；`0` 表示不限。 |
 | `routing_enabled` | `false` | 是否启用 Cloudflare 分流规则。 |
@@ -251,7 +251,7 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `concurrency.stage1` | 桌面 `200`，Android / iOS `64` | TCP 延迟测速并发，最大 `1000`。参考区间：Windows `128-384`、Linux `128-768`、macOS `96-256`、Android `32-128`（蜂窝或省电模式 `16-64`）、iOS `32-96`（蜂窝或低电量模式 `16-48`）。 |
-| `concurrency.stage2` | `30` | 追踪探测并发，可设 `1-100`；超过 `100` 会归一化为 `100`（与后端 `task.MaxTraceRoutines` 一致）。 |
+| `concurrency.stage2` | `6` | 追踪探测并发，可设 `1-100`；超过 `100` 会归一化为 `100`（与后端 `task.MaxTraceRoutines` 一致）。 |
 | `concurrency.stage3` | `1` | 文件测速阶段并发，可设 `1-16`。默认 `1` 保证单个 IP 独占带宽的测量口径；调大可缩短大列表的总耗时，但并发下载会互相抢带宽，测得速度偏低。超过 `16` 会归一化为 `16`。 |
 | `mcis.budget` | `0`（自动） | MICS 抽样预算；自动按输入源候选池上限（`source_pool_limit`）×3 计算，正数可手动指定且不设固定最大值。候选数少于预算时按去重后的唯一候选网络收敛，IPv4 按地址、IPv6 按 `/64` 去重。 |
 | `mcis.concurrency` | `0`（自动） | MICS 抽样并发；自动与 TCP 并发线程数同步，正数可手动指定，不按平台设置上限。 |
@@ -371,17 +371,17 @@ Android 端固定从 app 私有运行时目录读取配置、档案、任务快�
 | --- | --- | --- |
 | `enabled` | `false` | 是否启用金丝雀运维（含原定时任务）。 |
 | `provider_ids` | `[]` | 1·2 级巡检勾选的已启用 DNS 解析平台 ID 列表，覆盖主域名与已启用分流规则域名。 |
-| `level1_interval_minutes` | `0` | 1 级（轻量边缘巡检，仅第二阶段探测）固定间隔分钟数，`0` 表示关闭。 |
-| `level1_fail_threshold` | `3` | 1 级连续 `403 (1034)` 防抖阈值，达到次数才剔除异常 IP。 |
+| `level1_interval_minutes` | `0` | 1 级（轻量边缘巡检：拦截 `403/1034` 与失联检测，不测速）固定间隔分钟数，`0` 表示关闭。 |
+| `level1_fail_threshold` | `3` | 1 级连续异常（`403/1034` 或失联）防抖阈值，达到次数才剔除异常 IP；全量同时失联且无拦截/限流特征时触发本机网络熔断跳过。 |
 | `level2_interval_minutes` | `0` | 2 级（线上 IP 完整测速，含 1 级能力）固定间隔分钟数，`0` 表示不按间隔触发。 |
 | `level2_daily_times` | `[]` | 2 级每日固定触发时间列表。 |
 | `level2_min_download_mb_s` | `0` | 2 级最低下载速度阈值（MB/s）。 |
 | `level3_interval_minutes` | `0` | 3 级（全量补货 / 原定时任务）固定间隔分钟数，`0` 表示不按间隔触发。 |
 | `level3_daily_times` | `[]` | 3 级每日固定触发时间列表。 |
-| `disable_level3_during_peak_hours` | `false` | 高峰期（本地时间当天 19:30 至次日 01:00）关闭 3 级补货及 3 级定时模式，仅保留 1·2 级巡检与剔除。 |
-| `min_keep_ips` | `1` | 单域名最低保留有效 `A/AAAA` 记录数，低于阈值时自动唤醒 3 级补货。 |
-| `cooldown_minutes` | `30` | 3 级冷却期分钟数，冷却期内禁止 1·2 级自动唤醒 3 级。 |
-| `skip_if_active` | `true` | 当前已有任务运行或暂停时是否跳过本次调度。 |
+| `disable_level3_during_peak_hours` | `false` | 高峰期（运行所在本地时间当天 19:30 至次日 01:00；Docker 默认 UTC，请通过 `TZ` 指定时区）关闭 3 级补货及 3 级定时模式，仅保留 1·2 级巡检与剔除，且不会把有效记录删到低于 `min_keep_ips`。 |
+| `min_keep_ips` | `1` | 单域名最低保留有效 `A/AAAA` 记录数（最小值 `1`），低于阈值时自动唤醒 3 级补货。 |
+| `cooldown_minutes` | `30` | 3 级冷却期分钟数，冷却期内禁止 1·2 级自动唤醒及定时 3 级重跑（手动「立即补货」仍可执行）。 |
+| `skip_if_active` | `true` | 兼容保留字段（旧配置可读取，UI 已移除）；全平台单任务锁下遇到运行中或暂停任务均强制跳过。 |
 | `auto_dns_push` | `true` | 3 级任务完成后是否自动执行 DNS 推送。 |
 | `auto_github_export` | `true` | 3 级任务完成后是否自动执行 GitHub 结果导出。 |
 | `config_source` | `saved` | 调度配置来源；全端自动排期统一只认正式配置 `saved`（外部命令显式传入时仍兼容 `draft`、`draft_preferred`、`payload`）。 |
@@ -389,8 +389,9 @@ Android 端固定从 app 私有运行时目录读取配置、档案、任务快�
 
 补充说明：
 
-- 旧配置中的 `scheduler` 段在加载时会自动平滑迁移至 `canary_ops` 的 3 级调度；保存时会同步写回兼容的 `scheduler` 镜像字段。
+- 旧配置中的 `scheduler` 段在加载时会自动平滑迁移至 `canary_ops` 的 3 级调度；前端快照仅写 `canary_ops`，后端归一化仍保留兼容的 `scheduler` 镜像字段。
 - `allow_cname` 边界：未开启 `allow_cname` 时，纯 `CNAME` 域名严格跳过不修改；开启后视作 `0` 条有效 `A/AAAA` 记录并触发 3 级补货替换。
+- 当 1·2 级巡检出现“至少 2 个线上 IP 全部同时失败且无 `403/1034` 拦截（及 1 级无限流）”时，视作疑似本机网络或测速服务异常并跳过整批剔除，避免误删全部线上记录。
 - 当 3 级全量测速未获得任何合格 IP，或测速有结果但过滤后无可用 IP 时，会强制进入冷却期并发送任务失败告警通知。
 - `auto_dns_push = false` 会跳过 3 级定期任务的 DNS 推送（1·2 级低于保留阈值自动唤醒补货仍会执行 DNS 推送）。
 - `auto_github_export = false` 会跳过本次 3 级任务的 GitHub 导出。

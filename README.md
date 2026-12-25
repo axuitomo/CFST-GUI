@@ -1,6 +1,6 @@
 # CFST-GUI — Cloudflare CDN 优选 IP 测速与 DNS 自动推送工具
 
-[![Wails](https://img.shields.io/badge/Wails-v3.2.0--nightly.20261205-f36f45?style=flat-square)](https://wails.io/)
+[![Wails](https://img.shields.io/badge/Wails-v3.2.0-f36f45?style=flat-square)](https://wails.io/)
 [![Go Version](https://img.shields.io/github/go-mod/go-version/axuitomo/CFST-GUI?style=flat-square&label=Go&color=00ADD8&logo=go)](go.mod)
 [![Release](https://img.shields.io/github/v/release/axuitomo/CFST-GUI?style=flat-square&label=Release&logo=github&color=00ADD8)](https://github.com/axuitomo/CFST-GUI/releases/latest)
 [![License](https://img.shields.io/github/license/axuitomo/CFST-GUI?style=flat-square&label=License)](LICENSE)
@@ -17,11 +17,10 @@
 
 ## 新手教程
 
-首次使用建议先按以下文档快速完成基础配置（5 分钟内跑出真实可用的优选 IP）：
+首次使用建议先阅读入门指南（含 4 步速览、安装提示、Error 1034 排查与参数参考）：
 
-- **[CFST-GUI 新手入门教程（推荐）](docs/guide/CFST-GUI入门教程.md)**：从 COLO 地理词典、输入源添加、MICS 抽样、Error 1034 原理排查到三大阶段参数与启动测速的完整教程。
-- **[四步快速上手](docs/guide/quick-start.md)**：只覆盖一次测速前的核心四步——设置导出目录、处理 COLO 词典、设置输入源、启动测速。
-- **[产品定位与安装建议](docs/guide/介绍产品.md)**：了解 Windows / Android / WebUI 各平台发行资产与适用场景。
+- **[CFST-GUI 入门指南（推荐）](docs/guide/beginner-guide.md)**：合并四步快速上手、首次安装提示、COLO 词典、输入源、MICS 抽样、Error 1034 与各阶段参数参考。
+- **[部署与构建](docs/guide/deployment.md)**：Windows / macOS / Linux Docker / Android / iOS 发行资产、部署与构建说明。
 
 ## 测速地址与输入源
 
@@ -78,9 +77,7 @@ CFST1:ztZFPS8MwGIe_Sum5S7qtdOhxE2HiYCf_bJSRtmmb2aa1Sbq2pwmCevOwg3gTPPgFPCn4ZTbmv
 
 | 场景 | 文档 |
 | --- | --- |
-| 新手入门：从添加输入源、处理 COLO 与设置 trace，到启动测速 | [docs/guide/CFST-GUI入门教程.md](docs/guide/CFST-GUI入门教程.md) |
-| 首次使用：导出目录、COLO 词典、输入源和测速 | [docs/guide/quick-start.md](docs/guide/quick-start.md) |
-| 产品定位、发行资产和安装建议 | [docs/guide/介绍产品.md](docs/guide/介绍产品.md) |
+| 首次使用与入门教程（含四步速览、Error 1034 与排错） | [docs/guide/beginner-guide.md](docs/guide/beginner-guide.md) |
 | 运行、部署、构建与签名 | [docs/guide/deployment.md](docs/guide/deployment.md) |
 | 配置目录、字段默认值和旧配置兼容 | [docs/guide/configuration.md](docs/guide/configuration.md) |
 | 全部开发、检查与发版命令 | [docs/dev/commands.md](docs/dev/commands.md) |
@@ -105,14 +102,14 @@ CFST1:ztZFPS8MwGIe_Sum5S7qtdOhxE2HiYCf_bJSRtmmb2aa1Sbq2pwmCevOwg3gTPPgFPCn4ZTbmv
 - `storage.json`：储存 bootstrap，旧版自定义 `storage_dir` 只用于一次性迁移
 - `desktop-config.json` / `mobile-config.json`：桌面 GUI / WebUI 与 Android 的当前配置快照，结构同构；`config.json` 兼容旧桥接结构
 - `source-profiles.json`：输入组（`items[].sources`）
-- `cfip-log.txt`：调试日志，默认 JSONL，可切换自由格式和记录粒度
+- `logs/cfip-log.txt`：调试日志，默认 JSONL，可切换自由格式和记录粒度
 - `exports/`、`imports/`、`backups/`：结果导出、导入文件和导入前备份
 
 旧配置缺少的字段在读取时补当前默认值，未知字段不会导致读取失败，但保存、导入、WebDAV 写回或切换档案后会被清理为规范格式。字段级说明见[配置详解](docs/guide/configuration.md)。
 
 ## 注意事项
 
-- 默认文件测速 URL 为 `https://speed.cloudflare.com/__down?bytes=99999999`（该端点拒绝 ≥ `100000000`），内置备用地址 `https://st.net24.de5.net/512m` 并默认开启 429 轮换模式（遇到 429 自动切换下一个测速地址并立即重测，支持添加多个地址与快捷切换）；旧版本的默认地址在配置归一化时自动跟随，自定义地址不受影响。
+- 默认文件测速 URL 为 `https://speed.cloudflare.com/__down?bytes=99999999`（该端点拒绝 ≥ `100000000`），内置备用地址 `https://st.net24.de5.net/512m`、`https://st.net64.loc.cc/512m` 并默认开启 429 轮换模式（遇到 429 自动切换下一个测速地址并立即重测，支持添加多个地址与快捷切换）；旧版本的默认地址在配置归一化时自动跟随，自定义地址不受影响。
 - HTTP 出口统一使用共享客户端，文件测速默认优先 HTTP/3，失败回退 TCP 上的 HTTP/1.1/2；来源抓取与追踪探测固定走 TCP，不让 QUIC 握手吃掉抓取或追踪超时；测速 GET 带 `no-store`/`no-cache` 并校验长度、Range 与 Digest/MD5/SHA256 响应头。TLS 证书校验默认关闭，可在「网络与任务 → TLS 证书校验」开启；远端来源抓取和更新包始终校验。
 - 测速结果会受代理、运营商、路由器策略和本地网络状态影响；追踪探测、文件测速与大规模扫描可能触发远端或网络侧限制。
 - DNS 读取页不会修改线上记录；定时任务和测速后自动推送会真实创建、更新或删除记录，启用前请先读取并确认记录名与分流规则。
