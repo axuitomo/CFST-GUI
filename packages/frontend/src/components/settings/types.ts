@@ -114,6 +114,7 @@ export function workflowLabel(value: string) {
     scheduled: L("3 级定时任务", "Level 3 Scheduled"),
     skipped: L("跳过", "Skipped"),
     speedtest: L("2 级线上测速", "Level 2 Speedtest"),
+    start_failed: L("后台启动被拦截", "Background start blocked"),
     update_recent_run_source_profile: L("更新最近运行输入组", "Update Recent Run Profile"),
     upload_selection_failed: L("上传筛选失败", "Upload Filter Failed"),
   };

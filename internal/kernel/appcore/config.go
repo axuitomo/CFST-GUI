@@ -87,27 +87,34 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 		if !profiles.OK {
 			warnings = append(warnings, profiles.Message)
 		}
-		schedulerStatus, schedulerErr := s.RefreshSchedulerStatus(snapshot)
-		if schedulerErr != nil {
-			warnings = append(warnings, i18n.Textf("刷新定时任务状态失败：%v", "Failed to refresh scheduler status: %v", schedulerErr))
+		data := map[string]any{
+			"configPath":      s.StorageLayout().ConfigPath(),
+			"config_snapshot": snapshot,
+			"draft_status":    s.DraftStatus().Payload(),
+			"source_profiles": profiles.Data,
+			"storage":         s.archiveStorageState(),
 		}
-		s.mu.RLock()
-		savedHook := s.options.ConfigSavedHook
-		s.mu.RUnlock()
-		if savedHook != nil {
-			savedHook(cloneServiceMap(snapshot))
-		}
-		return NewCommandResult("CONFIG_SAVE_OK", map[string]any{
-			"configPath":       s.StorageLayout().ConfigPath(),
-			"config_snapshot":  snapshot,
-			"draft_status":     s.DraftStatus().Payload(),
-			"scheduler_status": schedulerStatus,
-			"source_profiles":  profiles.Data,
-			"storage":          s.archiveStorageState(),
-		}, i18n.Text("配置已保存。", "Configuration saved."), true, nil, warnings)
+		warnings = s.finishConfigSaved(snapshot, data, warnings)
+		return NewCommandResult("CONFIG_SAVE_OK", data, i18n.Text("配置已保存。", "Configuration saved."), true, nil, warnings)
 	default:
 		return NewCommandResult("COMMAND_UNKNOWN", nil, fmt.Sprintf("unknown command: %s", strings.TrimSpace(command)), false, nil, nil)
 	}
+}
+
+func (s *Service) finishConfigSaved(snapshot, data map[string]any, warnings []string) []string {
+	schedulerStatus, schedulerErr := s.RefreshSchedulerStatus(snapshot)
+	if schedulerErr != nil {
+		warnings = append(warnings, i18n.Textf("刷新定时任务状态失败：%v", "Failed to refresh scheduler status: %v", schedulerErr))
+	} else {
+		data["scheduler_status"] = schedulerStatus
+	}
+	s.mu.RLock()
+	savedHook := s.options.ConfigSavedHook
+	s.mu.RUnlock()
+	if savedHook != nil {
+		savedHook(cloneServiceMap(snapshot))
+	}
+	return warnings
 }
 
 func (s *Service) configSnapshotWarnings(snapshot map[string]any) []string {

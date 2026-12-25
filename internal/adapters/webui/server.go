@@ -13,10 +13,12 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
@@ -40,7 +42,8 @@ type webUIFileEntry struct {
 
 func runWebUI() error {
 	app := NewApp()
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	app.startup(ctx)
 	defer app.shutdown()
 
@@ -82,12 +85,39 @@ func runWebUI() error {
 
 	server := &http.Server{
 		Addr:              addr,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Handler:           webUIRequestLog(mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
 	log.Printf("CFST WebUI listening on http://%s", addr)
-	return server.ListenAndServe()
+	return serveHTTPWithContext(ctx, server, listener)
+}
+
+func serveHTTPWithContext(ctx context.Context, server *http.Server, listener net.Listener) error {
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- server.Serve(listener)
+	}()
+	select {
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		err := server.Shutdown(shutdownCtx)
+		if serveErr := <-errCh; serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) && err == nil {
+			err = serveErr
+		}
+		return err
+	}
 }
 
 const webUISlowRequestThreshold = 200 * time.Millisecond

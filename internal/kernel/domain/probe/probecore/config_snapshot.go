@@ -24,7 +24,7 @@ const (
 	DefaultThemeMode                      = "auto_time"
 	DefaultThemeLightStart                = "07:00"
 	DefaultThemeDarkStart                 = "19:00"
-	DefaultSchedulerConfigSource          = "draft_preferred"
+	DefaultSchedulerConfigSource          = "saved"
 	DefaultSchedulerSourceProfileAction   = "update_recent_run_source_profile"
 	DefaultConfigSnapshotSourceIPLimit    = 500
 	DefaultConfigSnapshotExportTargetFile = "result.csv"

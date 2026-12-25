@@ -37,19 +37,46 @@ func (s *Service) invokeSchedulerRefresh(payloadJSON string) CommandResult {
 	if err != nil {
 		return NewCommandResult("SCHEDULER_REFRESH_FAILED", nil, err.Error(), false, nil, nil)
 	}
-	snapshot := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
-	if len(snapshot) == 0 {
+	explicit := mapValue(firstNonNil(payload["config"], payload["config_snapshot"], payload["configSnapshot"]))
+	var snapshot map[string]any
+	if len(explicit) > 0 {
+		snapshot = s.sanitizeConfig(explicit)
+	} else {
 		loaded, loadErr := s.LoadConfig()
 		if loadErr != nil {
 			return NewCommandResult("SCHEDULER_REFRESH_FAILED", nil, loadErr.Error(), false, nil, nil)
 		}
 		snapshot = loaded.Snapshot
-	} else {
-		snapshot = s.sanitizeConfig(snapshot)
 	}
 	status, err := s.RefreshSchedulerStatus(snapshot)
 	if err != nil {
 		return NewCommandResult("SCHEDULER_REFRESH_FAILED", nil, err.Error(), false, nil, nil)
+	}
+	normalizeSavedSource := len(explicit) == 0 && status.ConfigSource != "saved"
+	failureMessage := strings.TrimSpace(stringValue(firstNonNil(payload["failure_message"], payload["failureMessage"]), ""))
+	applyFailure := failureMessage != "" && status.NextRunAt != ""
+	if normalizeSavedSource || applyFailure {
+		failureStage := strings.TrimSpace(stringValue(firstNonNil(payload["failure_stage"], payload["failureStage"]), ""))
+		if failureStage != "skipped" {
+			failureStage = "start_failed"
+		}
+		probeStatus := "failed"
+		if failureStage == "skipped" {
+			probeStatus = "skipped"
+		}
+		if updated, updateErr := s.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+			if normalizeSavedSource {
+				st.ConfigSource = "saved"
+			}
+			if applyFailure && !SchedulerStageActive(st.WorkflowStage) {
+				st.LastProbeStatus = probeStatus
+				st.WorkflowStage = failureStage
+				st.LastMessage = failureMessage
+			}
+			return nil
+		}); updateErr == nil {
+			status = updated
+		}
 	}
 	return NewCommandResult("SCHEDULER_REFRESH_OK", status, i18n.Text("定时任务已刷新。", "Scheduler refreshed."), true, nil, nil)
 }
@@ -87,6 +114,7 @@ func (s *Service) RefreshSchedulerStatus(snapshot map[string]any) (SchedulerStat
 			status.Level2NextRunAt = ""
 			status.Level3NextRunAt = ""
 			if !activeRun {
+				status.WorkflowStage = ""
 				status.LastMessage = i18n.Text("金丝雀运维未启用。", "Canary ops is disabled.")
 			}
 			return nil
@@ -106,7 +134,8 @@ func (s *Service) RefreshSchedulerStatus(snapshot map[string]any) (SchedulerStat
 		}
 		status.NextRunAt = plan.NextRunAt.Format(time.RFC3339)
 		status.NextRunLevel = plan.NextRunLevel
-		if !activeRun {
+		if !activeRun && (status.WorkflowStage == "" || status.WorkflowStage == "load_config_failed" || strings.TrimSpace(status.LastMessage) == "") {
+			status.WorkflowStage = ""
 			status.LastMessage = i18n.Text("金丝雀运维已启用。", "Canary ops is enabled.")
 		}
 		return nil
@@ -132,8 +161,12 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	selection, err := s.selectSchedulerRunConfig(request)
 	if err != nil {
 		status, _ := s.CurrentSchedulerStatus()
+		status.Enabled = false
 		status.NextRunAt = ""
 		status.NextRunLevel = ""
+		status.Level1NextRunAt = ""
+		status.Level2NextRunAt = ""
+		status.Level3NextRunAt = ""
 		status.LastRunAt = now.Format(time.RFC3339)
 		status.LastTaskID = taskID
 		status.LastProbeStatus = "failed"
@@ -241,6 +274,7 @@ func (s *Service) runCanaryLevel3(
 	var notificationFunnel *contracts.UploadNotificationFunnel
 	var notificationDurationMS int64
 	finalize := func(result CommandResult) CommandResult {
+		finishNow := s.now()
 		if len(priorWarnings) > 0 {
 			result.Warnings = notify.DedupeStrings(append(append([]string(nil), priorWarnings...), result.Warnings...))
 		}
@@ -251,11 +285,21 @@ func (s *Service) runCanaryLevel3(
 			status = updated
 			result.Warnings = notify.DedupeStrings(append(result.Warnings, warnings...))
 		}
-		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+		status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 		result.Data = status
 		return result
 	}
 
+	stopCancelWatch := make(chan struct{})
+	if ctx.Done() != nil {
+		go func() {
+			select {
+			case <-ctx.Done():
+				_ = s.CancelProbe(ProbeControlRequest{TaskID: taskID})
+			case <-stopCancelWatch:
+			}
+		}()
+	}
 	probeResult, runErr := s.RunProbe(contracts.ProbePayload{
 		Config:               snapshot,
 		ConfigSource:         configSource,
@@ -263,6 +307,8 @@ func (s *Service) runCanaryLevel3(
 		Sources:              sources.SourcesFromAny(snapshot["sources"]),
 		TaskID:               taskID,
 	})
+	close(stopCancelWatch)
+	finishNow := s.now()
 	if runErr != nil {
 		var taskErr *ProbeTaskError
 		if errors.As(runErr, &taskErr) && taskErr.Code == "PROBE_ALREADY_RUNNING" {
@@ -270,7 +316,7 @@ func (s *Service) runCanaryLevel3(
 			status.LastProbeStatus = "skipped"
 			status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次定时任务已跳过。", "A probe task is already running or paused; skipped this scheduled run.")
 			status.WorkflowStage = "skipped"
-			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
+			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
 			return finalize(NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, probeResult.Warnings))
 		}
 		if errors.Is(runErr, probecore.ErrProbeCanceled) {
@@ -281,7 +327,7 @@ func (s *Service) runCanaryLevel3(
 			status.LastGitHubStatus = schedulerAbortedStatus(cfg.AutoGitHubExport)
 			status.LastMessage = i18n.Text("定时测速被终止，本次上传与导出未执行。", "Scheduled probe was terminated; upload and export did not run.")
 			status.WorkflowStage = "aborted"
-			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
+			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
 			return finalize(NewCommandResult("SCHEDULER_RUN_ABORTED", status, status.LastMessage, false, &taskID, probeResult.Warnings))
 		}
 		status.LastProbeStatus = "failed"
@@ -290,10 +336,10 @@ func (s *Service) runCanaryLevel3(
 		status.LastMessage = runErr.Error()
 		status.WorkflowStage = "probe_failed"
 		forcedCooldown := effectiveForcedCooldownMinutes(cfg.CooldownMinutes)
-		status.CooldownUntil = now.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
-		status.LastAlertAt = now.Format(time.RFC3339)
+		status.CooldownUntil = finishNow.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
+		status.LastAlertAt = finishNow.Format(time.RFC3339)
 		status.LastAlertMessage = i18n.Textf("金丝雀 3 级全量补货探测失败（%v），已强制进入 %d 分钟冷却期。", "Canary Level 3 full replenishment probe failed (%v); entered mandatory %d-minute cooldown.", runErr, forcedCooldown)
-		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
+		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
 		return finalize(NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, probeResult.Warnings))
 	}
 
@@ -312,7 +358,7 @@ func (s *Service) runCanaryLevel3(
 		}
 		status.LastMessage = i18n.Textf("上传筛选失败：%v", "Upload selection failed: %v", selectionErr)
 		status.WorkflowStage = "upload_selection_failed"
-		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
+		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
 		return finalize(NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, probeResult.Warnings))
 	}
 	status.UploadInputCount = len(selectionResult.InputRows)
@@ -376,25 +422,26 @@ func (s *Service) runCanaryLevel3(
 	}
 
 	var alertWarnings []string
+	finishNow = s.now()
 	forcedCooldown := effectiveForcedCooldownMinutes(cfg.CooldownMinutes)
 	githubEnabled := notify.GitHubProviderEnabledFromSnapshot(snapshot)
 	if alertReason := canaryLevel3NoUsableIPsReason(len(probeResult.Results), selectionResult, status, pushDNS, cfg.AutoGitHubExport, githubEnabled, forcedCooldown); alertReason != "" {
 		// 全量测速无合格 IP、过滤后无可用 IP 或 DNS 推送失败：强制进入冷却期并发送失败告警，防止“剔光->补货失败->再唤醒”死循环。
-		status.CooldownUntil = now.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
-		status.LastAlertAt = now.Format(time.RFC3339)
+		status.CooldownUntil = finishNow.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
+		status.LastAlertAt = finishNow.Format(time.RFC3339)
 		status.LastAlertMessage = alertReason
 		if wokenUp || len(probeResult.Results) > 0 {
 			status.LastMessage = status.LastAlertMessage
 		}
 		alertWarnings = s.sendCanaryFailureAlert(context.WithoutCancel(ctx), snapshot, taskID, status.LastAlertMessage)
-		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
+		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
 	} else {
 		if cfg.CooldownMinutes > 0 {
-			status.CooldownUntil = now.Add(time.Duration(cfg.CooldownMinutes) * time.Minute).Format(time.RFC3339)
+			status.CooldownUntil = finishNow.Add(time.Duration(cfg.CooldownMinutes) * time.Minute).Format(time.RFC3339)
 		} else {
 			status.CooldownUntil = ""
 		}
-		markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, now)
+		markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, finishNow)
 	}
 
 	allWarnings := append(append([]string(nil), probeResult.Warnings...), alertWarnings...)
@@ -424,11 +471,8 @@ func canaryLevel3NoUsableIPsReason(probeCount int, selection notify.UploadSelect
 func (s *Service) selectSchedulerRunConfig(request SchedulerRunRequest) (scheduler.SchedulerConfigSelection, error) {
 	source := strings.TrimSpace(request.ConfigSource)
 	if source == "" {
-		loaded, err := s.LoadConfig()
-		if err != nil {
-			return scheduler.SchedulerConfigSelection{Source: s.schedulerDefaults().ConfigSource}, err
-		}
-		source = s.SchedulerConfig(loaded.Snapshot).ConfigSource
+		// All platforms schedule strictly from saved config unless a caller explicitly requests another source.
+		source = "saved"
 	}
 	return s.SelectSchedulerConfig(source, request.Config)
 }

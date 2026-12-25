@@ -17,6 +17,10 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
     deps.onUpdateProgress?.(event.payload);
     return;
   }
+  if (event.event === "scheduler.updated") {
+    deps.onSchedulerUpdated?.();
+    return;
+  }
   const { task, mcisProgress, shouldRefreshProgressUI, notifyUploadResult, eventDebugLogDisplayPath, eventDebugLogOpenTarget, eventTraceFailureSummary, reconcileTaskData, appendLog, setStatus, pushActivity } = deps;
   const incomingTaskId = asString(event.task_id).trim();
   const currentTaskId = task.taskId.trim();

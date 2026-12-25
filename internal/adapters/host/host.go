@@ -19,7 +19,7 @@ import (
 const legacyDesktopSchemaVersion = "cfst-gui-wails-v1"
 const defaultFileTestURL = probecore.DefaultFileTestURL
 const (
-	defaultSchedulerConfigSource        = "draft_preferred"
+	defaultSchedulerConfigSource        = "saved"
 	defaultSchedulerSourceProfileAction = appcore.SchedulerSourceProfileActionUpdate
 )
 

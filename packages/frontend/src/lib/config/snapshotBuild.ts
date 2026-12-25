@@ -285,7 +285,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
     canary_ops: {
       auto_dns_push: input.settings.schedulerAutoDnsPush,
       auto_github_export: input.settings.schedulerAutoGithubExport,
-      config_source: "draft_preferred",
+      config_source: "saved",
       cooldown_minutes: nonNegativeCount(input.settings.canaryCooldownMinutes, 30),
       disable_level3_during_peak_hours: input.settings.canaryDisableLevel3DuringPeakHours,
       enabled: input.settings.schedulerEnabled,
@@ -304,7 +304,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
     scheduler: {
       auto_dns_push: input.settings.schedulerAutoDnsPush,
       auto_github_export: input.settings.schedulerAutoGithubExport,
-      config_source: "draft_preferred",
+      config_source: "saved",
       daily_times: input.settings.schedulerTriggerMode === "daily" ? schedulerDailyTimesFromText(input.settings.schedulerDailyTimes) : [],
       enabled: input.settings.schedulerEnabled,
       interval_minutes: input.settings.schedulerTriggerMode === "interval" ? schedulerIntervalMinutesForSnapshot(input.settings, input.settings.schedulerEnabled) : 0,

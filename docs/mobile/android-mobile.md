@@ -161,7 +161,7 @@ Android plugin 位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui
 5. 结果页在移动端优先使用窗口化列表渲染，并结合分页读取结果，而不是一次性把全量结果灌进 WebView。
 6. 设置页的“异常保护”区块会展示 Android 电池优化状态，并提供“申请豁免 / 系统电池设置 / 应用详情”入口；“系统电池设置”会先尝试打开常见厂商自启动/后台白名单页面，失败后回退到 Android 标准电池优化设置。
 7. Android 默认保存“通知栏保活”偏好：Android 14 及以下会在通知权限允许时启动独立的 `AndroidKeepAliveForegroundService`；Android 15 及以上不启动该常驻 `dataSync` 服务，避免消耗与真实测速任务共享的系统配额，改由 WorkManager 和系统调度承载后台触发。开关只保存在 Android 原生 `SharedPreferences`，不会进入配置、WebDAV 或导入导出链路。
-8. Android 自动调度由 `SchedulerWorker` 基于 WorkManager 触发；共享核心负责 `config_source` 配置选择、运行状态持久化、测速后 DNS/GitHub 动作及 `post_run_source_profile_action`，Kotlin 只负责系统触发和前台服务生命周期。受系统省电、厂商后台策略和 Doze 影响，实际触发时间可能晚于配置时间。
+8. Android 自动调度由 `SchedulerWorker` 基于 WorkManager 触发；共享核心负责按正式配置 `saved` 计算计划、运行状态持久化、测速后 DNS/GitHub 动作及 `post_run_source_profile_action`，Kotlin 只负责系统触发和前台服务生命周期。`config.save`、`archive.import`、`webdav.backup`、`webdav.restore` 与 `scheduler.run` 直接按返回状态重排 WorkManager（避免重复初始化，缺失 `scheduler_status`、空响应或异常响应时保持现有任务）；时间解析使用 `OffsetDateTime.parse` 兼容 API 26–33 的偏移量格式。后台拉起前台服务被拦截时写入 `start_failed` 状态，且既有运行/失败状态消息会保留到下次运行或关闭运维。Manifest 声明 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 以支持设置页“申请豁免”直达弹窗；受系统省电、厂商后台策略和 Doze 影响，实际触发时间仍可能晚于配置时间。
 
 ## Mobile WebView UX
 

@@ -260,17 +260,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     return true;
   }
 
-  async function persistConfigNow(options: PersistConfigOptions = {}) {
-    const snapshot = buildConfigSnapshot();
-    const requestedSignature = snapshotSignature(snapshot);
-    const requestedSourceSignature = currentSourceSignature();
-    if (options.skipIfUnchanged && requestedSignature === lastSavedSnapshotSignature) {
-      if (saveState.value === "pending") {
-        markSaveState("idle");
-      }
-      return true;
-    }
-
+  function validateCanSave(options: Pick<PersistConfigOptions, "redirectOnMaskedToken" | "silentMaskedToken"> = {}) {
     if (saveBlockedByMaskedToken.value) {
       markSaveState("error");
       if (options.silentMaskedToken) {
@@ -303,6 +293,23 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       });
       pushActivity(L("保存被阻止", "Save Blocked"), L("检测到链接相同的输入源，同一链接只保留一个。", "Duplicate source URLs detected; keep only one source per URL."));
       showToast(duplicateSourceUrlIssueText(), "error");
+      return false;
+    }
+    return true;
+  }
+
+  async function persistConfigNow(options: PersistConfigOptions = {}) {
+    const snapshot = buildConfigSnapshot();
+    const requestedSignature = snapshotSignature(snapshot);
+    const requestedSourceSignature = currentSourceSignature();
+    if (options.skipIfUnchanged && requestedSignature === lastSavedSnapshotSignature) {
+      if (saveState.value === "pending") {
+        markSaveState("idle");
+      }
+      return true;
+    }
+
+    if (!validateCanSave(options)) {
       return false;
     }
 
@@ -419,6 +426,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     persistCurrentConfig,
     saveState,
     scheduleDraftSave,
+    validateCanSave,
     configHydrated: () => configHydrated,
     draftRestoring: () => draftRestoring,
     markConfigHydrated: () => {

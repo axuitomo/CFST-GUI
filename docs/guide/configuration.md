@@ -384,7 +384,7 @@ Android 端固定从 app 私有运行时目录读取配置、档案、任务快�
 | `skip_if_active` | `true` | 当前已有任务运行或暂停时是否跳过本次调度。 |
 | `auto_dns_push` | `true` | 3 级任务完成后是否自动执行 DNS 推送。 |
 | `auto_github_export` | `true` | 3 级任务完成后是否自动执行 GitHub 结果导出。 |
-| `config_source` | `draft_preferred` | 调度配置来源；草稿存在且新于正式配置时优先使用草稿，否则使用正式配置。 |
+| `config_source` | `saved` | 调度配置来源；全端自动排期统一只认正式配置 `saved`（外部命令显式传入时仍兼容 `draft`、`draft_preferred`、`payload`）。 |
 | `post_run_source_profile_action` | `update_recent_run_source_profile` | 3 级任务完成后更新固定 ID `source-profile-recent-run` 的最近运行输入组；若已有配置完全一致的输入组（忽略抓取状态元数据）则直接复用并避免重复复制。 |
 
 补充说明：

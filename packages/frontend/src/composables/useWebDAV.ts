@@ -12,9 +12,12 @@ export interface WebDAVDeps {
   applyNavigation: (view: ViewName) => void;
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
+  flushDraftSave?: () => Promise<void>;
+  validateCanSave?: () => boolean;
+  refreshSchedulerStatus?: () => Promise<void>;
 }
 export function useWebDAV(deps: WebDAVDeps) {
-  const { settings, buildConfigSnapshot, applyImportedConfigData, applyNavigation, appendLog, showToast } = deps;
+  const { settings, buildConfigSnapshot, applyImportedConfigData, applyNavigation, appendLog, showToast, flushDraftSave, validateCanSave, refreshSchedulerStatus } = deps;
   async function testWebDAVSettings() {
     try {
       const result = await testWebDAV({ config_snapshot: buildConfigSnapshot() });
@@ -36,6 +39,10 @@ export function useWebDAV(deps: WebDAVDeps) {
     if (!confirmed) {
       return;
     }
+    if (validateCanSave && !validateCanSave()) {
+      return;
+    }
+    await flushDraftSave?.();
     try {
       const result = await backupConfigToWebDAV({ config_snapshot: buildConfigSnapshot() });
       appendLog("bridge.backup_config_webdav", result);
@@ -44,6 +51,7 @@ export function useWebDAV(deps: WebDAVDeps) {
         return;
       }
       settings.webdavLastBackupAt = new Date().toISOString();
+      await refreshSchedulerStatus?.();
       showToast(result.message || L("已备份到 WebDAV", "Backed up to WebDAV"), "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : L("WebDAV 备份失败", "WebDAV backup failed"), "error");

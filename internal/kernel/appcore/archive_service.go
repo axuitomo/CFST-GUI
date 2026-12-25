@@ -129,14 +129,16 @@ func (s *Service) importConfigArchiveBytes(raw []byte, sourceName string, payloa
 	if err := s.DiscardDraft(); err != nil {
 		warnings = append(warnings, i18n.Textf("配置已导入，但清理草稿失败：%v", "Configuration imported, but failed to discard draft: %v", err))
 	}
-	return NewCommandResult("CONFIG_ARCHIVE_IMPORT_OK", map[string]any{
+	data := map[string]any{
 		"backup_path":     backupPath,
 		"configPath":      layout.ConfigPath(),
 		"config_snapshot": snapshot,
 		"file_name":       sourceName,
 		"source_profiles": profiles,
 		"storage":         s.archiveStorageState(),
-	}, successMessage, true, nil, warnings)
+	}
+	warnings = s.finishConfigSaved(snapshot, data, warnings)
+	return NewCommandResult("CONFIG_ARCHIVE_IMPORT_OK", data, successMessage, true, nil, warnings)
 }
 
 func (s *Service) invokeWebDAVTest(payloadJSON string) CommandResult {
@@ -187,10 +189,17 @@ func (s *Service) invokeWebDAVBackup(payloadJSON string) CommandResult {
 	if status < 200 || status >= 300 {
 		return NewCommandResult("WEBDAV_BACKUP_FAILED", map[string]any{"status": status, "target_url": targetURL}, archivecore.WebDAVHTTPErrorMessage(i18n.Text("WebDAV 备份失败", "WebDAV backup failed"), status, body), false, nil, nil)
 	}
-	if _, err := s.SaveConfig(snapshot); err != nil {
+	snapshot, err = s.SaveConfig(snapshot)
+	if err != nil {
 		return NewCommandResult("WEBDAV_BACKUP_STATE_SAVE_FAILED", nil, err.Error(), false, nil, archivecore.SensitiveArchiveWarnings())
 	}
-	return NewCommandResult("WEBDAV_BACKUP_OK", map[string]any{"remote_path": cfg.RemotePath, "status": status, "target_url": targetURL}, i18n.Text("配置压缩包已备份到 WebDAV。", "Configuration archive backed up to WebDAV."), true, nil, archivecore.SensitiveArchiveWarnings())
+	warnings := archivecore.SensitiveArchiveWarnings()
+	if err := s.DiscardDraft(); err != nil {
+		warnings = append(warnings, i18n.Textf("配置已备份，但清理草稿失败：%v", "Configuration backed up, but failed to discard draft: %v", err))
+	}
+	data := map[string]any{"config_snapshot": snapshot, "remote_path": cfg.RemotePath, "status": status, "target_url": targetURL}
+	warnings = s.finishConfigSaved(snapshot, data, warnings)
+	return NewCommandResult("WEBDAV_BACKUP_OK", data, i18n.Text("配置压缩包已备份到 WebDAV。", "Configuration archive backed up to WebDAV."), true, nil, warnings)
 }
 
 func (s *Service) invokeWebDAVRestore(payloadJSON string) CommandResult {

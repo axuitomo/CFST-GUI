@@ -10,6 +10,7 @@ describe("settings status & workflow formatters", () => {
     expect(workflowLabel("dns")).toBe("推送 DNS 记录");
     expect(workflowLabel("github")).toBe("导出 GitHub");
     expect(workflowLabel("probe_failed")).toBe("测速失败");
+    expect(workflowLabel("start_failed")).toBe("后台启动被拦截");
     expect(workflowLabel("")).toBe("-");
   });
 

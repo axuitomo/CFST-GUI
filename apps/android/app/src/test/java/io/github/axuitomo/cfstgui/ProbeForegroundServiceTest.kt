@@ -144,7 +144,11 @@ class ProbeForegroundServiceTest {
                     payload: JSONObject?,
                 ) = Unit
 
-                override fun scheduleFromStatus(context: Context, statusResponse: String) {
+                override fun scheduleFromStatus(
+                    context: Context,
+                    statusResponse: String,
+                    minDelayMs: Long,
+                ) {
                     rearmedCount.add(statusResponse)
                 }
             }
@@ -187,6 +191,12 @@ class ProbeForegroundServiceTest {
             assertEquals(1, invokedCommands.count { it.first == "probe.run" })
             assertEquals(0, invokedCommands.count { it.first == "scheduler.run" })
             assertEquals(1, rearmedCount.size)
+            val skipRefresh =
+                invokedCommands.firstOrNull { it.first == "scheduler.refresh" }
+                    ?: error("expected scheduler.refresh on skipped scheduled start")
+            val skipPayload = JSONObject(skipRefresh.second)
+            assertEquals(SchedulerWorker.SKIPPED_STAGE, skipPayload.getString("failure_stage"))
+            assertTrue(skipPayload.getString("failure_message").isNotBlank())
 
             allowFinish.countDown()
             executor.submit { firstDone.countDown() }
@@ -247,7 +257,11 @@ class ProbeForegroundServiceTest {
                     syntheticEvents.add(Triple(taskId, event, payload))
                 }
 
-                override fun scheduleFromStatus(context: Context, statusResponse: String) = Unit
+                override fun scheduleFromStatus(
+                    context: Context,
+                    statusResponse: String,
+                    minDelayMs: Long,
+                ) = Unit
             }
 
         val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
@@ -274,6 +288,85 @@ class ProbeForegroundServiceTest {
             assertTrue(cancelInvoked.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
         } finally {
             allowFinish.countDown()
+            executor.shutdownNow()
+            controller.destroy()
+            ProbeForegroundService.serviceRuntime = ProbeForegroundService.defaultRuntime
+        }
+    }
+
+    @Test
+    fun manualScheduledRunForwardsPayloadAndRearmsWithBackoffOnException() {
+        val context = RuntimeEnvironment.getApplication()
+        val done = CountDownLatch(1)
+        val executor = Executors.newSingleThreadExecutor()
+        val invokedCommands = CopyOnWriteArrayList<Pair<String, String>>()
+        val scheduledMinDelays = CopyOnWriteArrayList<Long>()
+        val syntheticEvents = CopyOnWriteArrayList<String>()
+
+        ProbeForegroundService.serviceRuntime =
+            object : ProbeForegroundService.ServiceRuntime {
+                override fun hasRunningOrPausedTask(): Boolean = false
+
+                override fun executor(): Executor = executor
+
+                override fun invoke(command: String, payloadJSON: String): String {
+                    invokedCommands.add(command to payloadJSON)
+                    if (command == "scheduler.run") {
+                        error("boom")
+                    }
+                    return """{"ok":true}"""
+                }
+
+                override fun copyProbeExportToURI(
+                    context: Context,
+                    responseJSON: String,
+                    exportURI: String,
+                ): String = responseJSON
+
+                override fun emitSyntheticProbeEvent(
+                    taskId: String?,
+                    event: String,
+                    payload: JSONObject?,
+                ) {
+                    syntheticEvents.add(event)
+                }
+
+                override fun scheduleFromStatus(
+                    context: Context,
+                    statusResponse: String,
+                    minDelayMs: Long,
+                ) {
+                    scheduledMinDelays.add(minDelayMs)
+                }
+            }
+
+        val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
+        val service = controller.get()
+        try {
+            assertTrue(ProbeForegroundService.markStartQueuedIfIdle())
+            service.onStartCommand(
+                ProbeForegroundService.startScheduledIntent(
+                    context,
+                    """{"level":"level1"}""",
+                    manual = true,
+                ),
+                0,
+                1,
+            )
+            executor.submit { done.countDown() }
+            assertTrue(done.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+
+            val runCall =
+                invokedCommands.firstOrNull { it.first == "scheduler.run" }
+                    ?: error("expected scheduler.run")
+            assertEquals("level1", JSONObject(runCall.second).getString("level"))
+            val refreshCall =
+                invokedCommands.firstOrNull { it.first == "scheduler.refresh" }
+                    ?: error("expected scheduler.refresh on failure")
+            assertEquals("boom", JSONObject(refreshCall.second).getString("failure_message"))
+            assertEquals(listOf(SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS), scheduledMinDelays)
+            assertTrue(syntheticEvents.contains("scheduler.updated"))
+        } finally {
             executor.shutdownNow()
             controller.destroy()
             ProbeForegroundService.serviceRuntime = ProbeForegroundService.defaultRuntime

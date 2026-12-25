@@ -127,7 +127,7 @@
 | `skip_if_active` | 当前已有任务运行时是否跳过本次调度；判定与启动之间若被其他探测抢占，本次同样按跳过记录，不标记为失败 |
 | `auto_dns_push` | 3 级任务完成后是否自动执行 DNS 推送 |
 | `auto_github_export` | 3 级任务完成后是否自动执行 GitHub 结果导出 |
-| `config_source` | 调度配置来源，默认 `draft_preferred`，草稿新于正式配置时使用草稿 |
+| `config_source` | 调度配置来源，默认 `saved`（全端自动排期统一只认正式配置；外部显式传入时仍兼容 `draft`、`draft_preferred`、`payload`） |
 | `post_run_source_profile_action` | 3 级任务完成后记录最近运行输入组（若已有完全一致的输入组则直接复用，不再复制进 `source-profile-recent-run`） |
 
 `probe` 字段中当前会实际映射到后端测速逻辑的配置：

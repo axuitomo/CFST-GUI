@@ -178,7 +178,10 @@ func TestServiceWebDAVTestBackupAndRestore(t *testing.T) {
 	}))
 	defer server.Close()
 
-	service := newArchiveServiceForTest(t, ServiceOptions{})
+	hookCalled := false
+	service := newArchiveServiceForTest(t, ServiceOptions{
+		ConfigSavedHook: func(map[string]any) { hookCalled = true },
+	})
 	snapshot := archiveSnapshotForTest("local.csv", "content://local")
 	snapshot["marker"] = "remote"
 	snapshot["backup"] = map[string]any{"webdav": map[string]any{
@@ -190,11 +193,28 @@ func TestServiceWebDAVTestBackupAndRestore(t *testing.T) {
 	if _, err := service.SaveConfig(snapshot); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := service.SaveDraft(snapshot); err != nil {
+		t.Fatal(err)
+	}
 	if result := service.Invoke("webdav.test", `{}`); !result.OK || result.Code != "WEBDAV_TEST_OK" {
 		t.Fatalf("webdav test = %#v", result)
 	}
-	if result := service.Invoke("webdav.backup", `{}`); !result.OK || result.Code != "WEBDAV_BACKUP_OK" {
-		t.Fatalf("webdav backup = %#v", result)
+	backupResult := service.Invoke("webdav.backup", `{}`)
+	if !backupResult.OK || backupResult.Code != "WEBDAV_BACKUP_OK" {
+		t.Fatalf("webdav backup = %#v", backupResult)
+	}
+	if !hookCalled {
+		t.Fatal("webdav backup did not invoke ConfigSavedHook")
+	}
+	if status := service.DraftStatus(); status.Exists {
+		t.Fatalf("webdav backup did not discard stale draft: %#v", status)
+	}
+	backupData := mapValue(backupResult.Data)
+	if _, ok := backupData["scheduler_status"].(SchedulerStatus); !ok {
+		t.Fatalf("webdav backup missing scheduler_status: %#v", backupData)
+	}
+	if len(mapValue(backupData["config_snapshot"])) == 0 {
+		t.Fatalf("webdav backup missing config_snapshot: %#v", backupData)
 	}
 	if len(remoteArchive) == 0 {
 		t.Fatal("webdav backup did not upload archive")

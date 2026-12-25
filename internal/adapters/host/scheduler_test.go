@@ -142,3 +142,96 @@ func TestStopSchedulerCancelsActiveRunAndWaits(t *testing.T) {
 		t.Fatal("StopScheduler should cancel active run context")
 	}
 }
+
+func TestSchedulerLoopStopsOnLoadConfigFailed(t *testing.T) {
+	_ = isolateStorageForTest(t)
+	application := NewHost(Options{})
+	t.Cleanup(application.Shutdown)
+
+	var runs atomic.Int32
+	application.schedulerMu.Lock()
+	application.scheduledProbeRunner = func(context.Context) appcore.CommandResult {
+		runs.Add(1)
+		st := appcore.SchedulerStatus{
+			Enabled:       false,
+			NextRunAt:     "",
+			WorkflowStage: "load_config_failed",
+			LastMessage:   "broken config",
+		}
+		_ = application.Core.SaveSchedulerStatus(st)
+		return appcore.NewCommandResult("SCHEDULER_RUN_FAILED", st, st.LastMessage, false, nil, nil)
+	}
+	application.schedulerMu.Unlock()
+
+	triggerAt := time.Now().Truncate(time.Second).Add(1 * time.Second).Format("15:04:05")
+	application.ReloadSchedulerFromSnapshot(map[string]any{
+		"scheduler": map[string]any{
+			"enabled":     true,
+			"daily_times": []string{triggerAt},
+		},
+	})
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		application.schedulerMu.Lock()
+		running := application.schedulerRunning
+		application.schedulerMu.Unlock()
+		if runs.Load() >= 1 && !running {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if runs.Load() != 1 {
+		t.Fatalf("expected loop to stop after 1 load_config_failed run, got %d", runs.Load())
+	}
+	st := application.CurrentSchedulerStatus()
+	if st.WorkflowStage != "load_config_failed" || st.NextRunAt != "" {
+		t.Fatalf("expected load_config_failed preserved, got %#v", st)
+	}
+}
+
+func TestLateFailedScheduledRunDoesNotClobberReloadedStatus(t *testing.T) {
+	_ = isolateStorageForTest(t)
+	application := NewHost(Options{})
+	t.Cleanup(application.Shutdown)
+
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	done := make(chan struct{})
+	application.schedulerMu.Lock()
+	application.scheduledProbeRunner = func(context.Context) appcore.CommandResult {
+		close(started)
+		<-release
+		close(done)
+		return appcore.NewCommandResult("SCHEDULER_RUN_FAILED", nil, "stale run error", false, nil, nil)
+	}
+	application.schedulerMu.Unlock()
+
+	triggerAt := time.Now().Truncate(time.Second).Add(1 * time.Second).Format("15:04:05")
+	application.ReloadSchedulerFromSnapshot(map[string]any{
+		"scheduler": map[string]any{
+			"enabled":     true,
+			"daily_times": []string{triggerAt},
+		},
+	})
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for scheduled run to start")
+	}
+
+	application.ReloadSchedulerFromSnapshot(map[string]any{
+		"canary_ops": map[string]any{"enabled": false},
+	})
+	close(release)
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for stale run to finish")
+	}
+	time.Sleep(50 * time.Millisecond)
+	st := application.CurrentSchedulerStatus()
+	if st.LastMessage == "stale run error" || st.Enabled {
+		t.Fatalf("stale failed run clobbered disabled status: %#v", st)
+	}
+}

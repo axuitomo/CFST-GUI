@@ -34,6 +34,7 @@ function makeDeps() {
     applySourceProfileStore: vi.fn(),
     markSourceSaveBaselines: vi.fn(),
     applyStorageStatus: vi.fn(),
+    refreshSchedulerStatus: vi.fn(async () => undefined),
     applyNavigation: vi.fn(),
     appendLog: vi.fn(),
     showToast: vi.fn(),
@@ -132,6 +133,7 @@ describe("useFileExport", () => {
     expect(deps.applySourceProfileStore).toHaveBeenCalled();
     expect(deps.markSourceSaveBaselines).toHaveBeenCalled();
     expect(deps.applyStorageStatus).toHaveBeenCalledWith({ current_dir: "C:/d" });
+    expect(deps.refreshSchedulerStatus).toHaveBeenCalledTimes(1);
     expect(deps.configPath.value).toBe("C:/new.json");
     expect(deps.applyNavigation).toHaveBeenCalledWith("settings");
     expect(deps.showToast).toHaveBeenCalledWith("导入成功", "success");

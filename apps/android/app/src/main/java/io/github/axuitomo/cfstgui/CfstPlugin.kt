@@ -210,12 +210,23 @@ class CfstPlugin : Plugin() {
                     }
                 }
             }
+            "scheduler.run" -> {
+                try {
+                    call.resolve(AndroidProbeStart.startScheduledProbe(context, payload))
+                } catch (error: Exception) {
+                    rejectWithLog(call, "Invoke(scheduler.run)", error)
+                }
+            }
             "scheduler.refresh" -> runAsync(call) { SchedulerWorker.refresh(context) }
             else -> {
                 runAsync(call, "Invoke($command)") {
                     val response = service.invoke(command, payload)
-                    if (command == "config.save") {
-                        SchedulerWorker.refresh(context)
+                    when (command) {
+                        "config.save",
+                        "archive.import",
+                        "webdav.backup",
+                        "webdav.restore" ->
+                            SchedulerWorker.scheduleFromStatus(context, response, requireOk = true)
                     }
                     response
                 }

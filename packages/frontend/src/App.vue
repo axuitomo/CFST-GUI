@@ -465,9 +465,19 @@ const configPersistenceApi = useConfigPersistence({
 });
 const { applyConfigSnapshot, autoSaveSettings, cancelPersistenceTimers, currentSnapshotSignature, flushDraftSave, flushPendingSettingsSave, markSaveState, maybeRestoreDraft, saveState, scheduleDraftSave, markConfigHydrated, setLastSavedSnapshotSignature, lastSavedSnapshotSignature, lastDraftSnapshotSignature } =
   configPersistenceApi;
-const fileExportApi = useFileExport({ settings, sources, configPath, storageStatus, isAndroidApp: () => isAndroidApp.value, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, applyNavigation, appendLog, showToast, setStatus });
+const fileExportApi = useFileExport({ settings, sources, configPath, storageStatus, isAndroidApp: () => isAndroidApp.value, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, refreshSchedulerStatus, applyNavigation, appendLog, showToast, setStatus });
 const { selectSourceFile, selectExportTarget, importConfigFromFile, exportCurrentDebugLog, exportCurrentDiagnosticPackage, openCurrentLogDirectory, exportConfigToFile } = fileExportApi;
-const webdavApi = useWebDAV({ settings, buildConfigSnapshot, applyImportedConfigData: fileExportApi.applyImportedConfigData, applyNavigation, appendLog, showToast });
+const webdavApi = useWebDAV({
+  settings,
+  buildConfigSnapshot,
+  applyImportedConfigData: fileExportApi.applyImportedConfigData,
+  applyNavigation,
+  appendLog,
+  showToast,
+  flushDraftSave: () => configPersistenceApi.flushDraftSave(),
+  validateCanSave: () => configPersistenceApi.validateCanSave({ redirectOnMaskedToken: false }),
+  refreshSchedulerStatus,
+});
 const { testWebDAVSettings, backupToWebDAV, restoreFromWebDAV } = webdavApi;
 
 // 结果页按当前选中的推送平台展示分流状态；Cloudflare 只是其中一个平台。
@@ -627,6 +637,9 @@ const probeEventApplyDeps: ProbeEventApplyDeps = {
     void handleCancelledWithPartialResults(info);
   },
   onUpdateProgress: applyUpdateProgress,
+  onSchedulerUpdated: () => {
+    void refreshSchedulerStatus();
+  },
 };
 
 function applyProbeEvent(event: ProbeEventEnvelope) {

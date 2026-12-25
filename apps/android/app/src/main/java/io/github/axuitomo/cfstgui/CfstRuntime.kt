@@ -17,6 +17,7 @@ object CfstRuntime {
     private val auxiliaryListeners = CopyOnWriteArrayList<ProbeEventListener>()
     private var serviceInstance: Service? = null
     private var pluginListener: ProbeEventListener? = null
+    private var initializedRuntimeDir: String? = null
     private var lastEventSeq = 0
 
     fun interface ProbeEventListener {
@@ -42,7 +43,11 @@ object CfstRuntime {
         synchronized(lock) {
             val current = service()
             current.setEventSink(bridgeSink)
+            if (initializedRuntimeDir == runtimeDir) {
+                return
+            }
             initializeRuntimeChecked { current.initialize(runtimeDir) }
+            initializedRuntimeDir = runtimeDir
         }
     }
 

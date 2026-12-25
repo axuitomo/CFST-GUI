@@ -70,6 +70,7 @@ export function useScheduler(deps: UseSchedulerDeps) {
     const normalized = level.trim();
     if (!normalized || runningCanaryLevel.value) return;
     runningCanaryLevel.value = normalized;
+    let submittedAsync = false;
     try {
       await flushDraftSave();
       const saved = await persistCurrentConfig({
@@ -85,13 +86,16 @@ export function useScheduler(deps: UseSchedulerDeps) {
         showToast(result.message || L("试跑失败。", "Run failed."), "error");
         return;
       }
+      submittedAsync = result.code === "PROBE_ACCEPTED";
       showToast(result.message || L("试跑已完成。", "Run completed."));
     } catch (error) {
       appendLog("bridge.run_scheduler.failed", error instanceof Error ? error.message : String(error));
       showToast(L("试跑失败。", "Run failed."), "error");
     } finally {
       runningCanaryLevel.value = null;
-      await refreshSchedulerStatus();
+      if (!submittedAsync) {
+        await refreshSchedulerStatus();
+      }
     }
   }
 

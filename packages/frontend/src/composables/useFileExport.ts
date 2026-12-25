@@ -21,13 +21,14 @@ export interface FileExportDeps {
   applySourceProfileStore: (value: unknown) => void;
   markSourceSaveBaselines: () => void;
   applyStorageStatus: (value: unknown) => void;
+  refreshSchedulerStatus?: () => Promise<void>;
   applyNavigation: (view: ViewName) => void;
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
 }
 export function useFileExport(deps: FileExportDeps) {
-  const { settings, sources, configPath, storageStatus, isAndroidApp, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, applyNavigation, appendLog, showToast, setStatus } = deps;
+  const { settings, sources, configPath, storageStatus, isAndroidApp, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, refreshSchedulerStatus, applyNavigation, appendLog, showToast, setStatus } = deps;
   const androidLogExportTargetUri = ref("");
 
   function selectedPathValue(data: PathSelectionPayload) {
@@ -359,6 +360,7 @@ export function useFileExport(deps: FileExportDeps) {
       applyStorageStatus(data.storage);
     }
     configPath.value = asString(data.configPath || data.config_path || configPath.value);
+    void refreshSchedulerStatus?.();
   }
 
   return { androidLogExportTargetUri, selectedPathValue, pathLeafName, selectAndroidLogExportTarget, selectSourceFile, selectExportTarget, importConfigFromFile, exportCurrentDebugLog, exportCurrentDiagnosticPackage, openCurrentLogDirectory, exportConfigToFile, applyImportedConfigData };

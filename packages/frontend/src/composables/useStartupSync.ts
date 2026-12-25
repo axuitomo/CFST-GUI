@@ -78,6 +78,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
   let removeDroppedSourcesListener: (() => void) | null = null;
   let removeRuntimeReadyListener: (() => void) | null = null;
   let androidRuntimeReconcileInFlight = false;
+  let schedulerRefreshInFlight = false;
   const ANDROID_START_GRACE_MS = 5000;
 
   const dashboardCache = createDashboardCacheSync({ activityFeed, status, startupSyncing, summary, task, taskSnapshot });
@@ -206,14 +207,28 @@ export function useStartupSync(deps: StartupSyncDeps) {
     }
   }
 
+  async function refreshSchedulerOnForeground() {
+    if (startupSyncing.value || schedulerRefreshInFlight) {
+      return;
+    }
+    schedulerRefreshInFlight = true;
+    try {
+      await refreshSchedulerStatus();
+    } finally {
+      schedulerRefreshInFlight = false;
+    }
+  }
+
   function handleAndroidRuntimeVisibilityChange() {
     if (typeof document !== "undefined" && document.visibilityState === "visible") {
       void reconcileAndroidRuntimeOnForeground();
+      void refreshSchedulerOnForeground();
     }
   }
 
   function handleAndroidRuntimeFocus() {
     void reconcileAndroidRuntimeOnForeground();
+    void refreshSchedulerOnForeground();
   }
 
   async function restoreTaskHistory() {

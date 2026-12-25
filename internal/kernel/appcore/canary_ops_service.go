@@ -158,12 +158,13 @@ func (s *Service) runCanaryInspection(
 	dnsReadCancel()
 
 	if readFailures > 0 && successfulTargets == 0 {
+		finishNow := s.now()
 		dedupedWarnings := notify.DedupeStrings(warnings)
 		status.LastProbeStatus = "failed"
 		status.WorkflowStage = "dns_read_failed"
 		status.LastMessage = i18n.Textf("金丝雀 %s 巡检失败：DNS 记录读取失败（%s）。", "Canary %s inspection failed: failed to read DNS records (%s).", canaryLevelLabel(level), strings.Join(dedupedWarnings, i18n.Text("；", "; ")))
-		markCanaryLevelOwnLastRun(&status, level, now)
-		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+		markCanaryLevelOwnLastRun(&status, level, finishNow)
+		status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 		return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, dedupedWarnings)
 	}
 
@@ -178,19 +179,20 @@ func (s *Service) runCanaryInspection(
 			edgeRejected, probeErr := s.executeCanaryLevel1Trace(probeCtx, taskID, snapshot, uniqueIPs)
 			probeCancel()
 			if probeErr != nil {
+				finishNow := s.now()
 				if errors.Is(probeErr, errCanaryProbeSkippedActive) {
 					status.LastProbeStatus = "skipped"
 					status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次金丝雀巡检已跳过。", "A probe task is already running or paused; this canary inspection was skipped.")
 					status.WorkflowStage = "skipped"
-					markCanaryLevelOwnLastRun(&status, level, now)
-					status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+					markCanaryLevelOwnLastRun(&status, level, finishNow)
+					status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 					return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 				}
 				status.LastProbeStatus = "failed"
 				status.WorkflowStage = "probe_failed"
 				status.LastMessage = i18n.Textf("金丝雀 1 级巡检失败：%v", "Canary Level 1 inspection failed: %v", probeErr)
-				markCanaryLevelOwnLastRun(&status, level, now)
-				status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+				markCanaryLevelOwnLastRun(&status, level, finishNow)
+				status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 				return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, notify.DedupeStrings(warnings))
 			}
 			for _, ip := range uniqueIPs {
@@ -209,19 +211,20 @@ func (s *Service) runCanaryInspection(
 			passed, edgeRejected, probeErr := s.executeCanaryLevel2Probe(probeCtx, taskID, snapshot, uniqueIPs, cfg.Level2MinDownloadMBs)
 			probeCancel()
 			if probeErr != nil {
+				finishNow := s.now()
 				if errors.Is(probeErr, errCanaryProbeSkippedActive) {
 					status.LastProbeStatus = "skipped"
 					status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次金丝雀巡检已跳过。", "A probe task is already running or paused; this canary inspection was skipped.")
 					status.WorkflowStage = "skipped"
-					markCanaryLevelOwnLastRun(&status, level, now)
-					status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+					markCanaryLevelOwnLastRun(&status, level, finishNow)
+					status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 					return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 				}
 				status.LastProbeStatus = "failed"
 				status.WorkflowStage = "probe_failed"
 				status.LastMessage = i18n.Textf("金丝雀 2 级测速失败：%v", "Canary Level 2 probe failed: %v", probeErr)
-				markCanaryLevelOwnLastRun(&status, level, now)
-				status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+				markCanaryLevelOwnLastRun(&status, level, finishNow)
+				status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 				return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, notify.DedupeStrings(warnings))
 			}
 			for _, ip := range uniqueIPs {
@@ -276,13 +279,14 @@ func (s *Service) runCanaryInspection(
 		dnsWriteCancel()
 	}
 
+	finishNow := s.now()
 	status.LastPrunedCount = prunedTotal
-	markCanaryLevelLastRun(&status, level, cfg, now)
+	markCanaryLevelLastRun(&status, level, cfg, finishNow)
 	warningSuffix := canaryWarningSuffix(readFailures, deleteFailures)
 
 	if needsWakeup {
 		cooldownUntil := parseSchedulerTimestamp(status.CooldownUntil)
-		if !cooldownUntil.IsZero() && cooldownUntil.After(now) {
+		if !cooldownUntil.IsZero() && cooldownUntil.After(finishNow) {
 			status.LastProbeStatus = "completed"
 			status.WorkflowStage = "completed"
 			status.LastWakeupTriggered = false
@@ -291,10 +295,10 @@ func (s *Service) runCanaryInspection(
 				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), in cooldown until %s, auto-wakeup skipped.%s",
 				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs, cooldownUntil.Format(time.RFC3339), warningSuffix,
 			)
-			status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+			status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 			return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 		}
-		if cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(now) {
+		if cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(finishNow) {
 			status.LastProbeStatus = "completed"
 			status.WorkflowStage = "completed"
 			status.LastWakeupTriggered = false
@@ -303,17 +307,17 @@ func (s *Service) runCanaryInspection(
 				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), currently in peak hours (19:30 to 01:00), Level 3 replenishment skipped.%s",
 				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs, warningSuffix,
 			)
-			status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+			status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 			return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 		}
 		status.LastWakeupTriggered = true
-		return s.runCanaryLevel3(ctx, snapshot, configSource, cfg, status, taskID, now, true, warnings)
+		return s.runCanaryLevel3(ctx, snapshot, configSource, cfg, status, taskID, finishNow, true, warnings)
 	}
 
 	status.LastProbeStatus = "completed"
 	status.WorkflowStage = "completed"
 	status.LastMessage = i18n.Textf("金丝雀 %s 巡检完成：检查 %d 个线上 IP，剔除 %d 条异常记录。%s", "Canary %s inspection completed: checked %d live IPs, pruned %d unhealthy records.%s", canaryLevelLabel(level), len(uniqueIPs), prunedTotal, warningSuffix)
-	status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
+	status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 	return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 }
 

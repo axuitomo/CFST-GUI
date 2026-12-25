@@ -83,7 +83,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
   const normalizedCanary = {
     auto_dns_push: toBoolean(hasCanary ? (canary.auto_dns_push ?? canary.autoDnsPush) : (scheduler.auto_dns_push ?? scheduler.autoDnsPush), true),
     auto_github_export: toBoolean(hasCanary ? (canary.auto_github_export ?? canary.autoGithubExport) : (scheduler.auto_github_export ?? scheduler.autoGithubExport), true),
-    config_source: toStringValue(hasCanary ? (canary.config_source ?? canary.configSource) : (scheduler.config_source ?? scheduler.configSource)) || "draft_preferred",
+    config_source: toStringValue(hasCanary ? (canary.config_source ?? canary.configSource) : (scheduler.config_source ?? scheduler.configSource)) || "saved",
     cooldown_minutes: nonNegativeInteger(canary.cooldown_minutes ?? canary.cooldownMinutes, 30),
     disable_level3_during_peak_hours: toBoolean(canary.disable_level3_during_peak_hours ?? canary.disableLevel3DuringPeakHours ?? canary.peak_hours_disable_level3 ?? canary.peakHoursDisableLevel3, false),
     enabled: toBoolean(hasCanary ? canary.enabled : scheduler.enabled, false),

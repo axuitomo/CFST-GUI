@@ -1,5 +1,5 @@
 <script setup vapor lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { PhCaretDown, PhGauge, PhLightning } from "@phosphor-icons/vue";
 import type { AppInfo, SchedulerStatus } from "../../lib/bridge";
 import type { CanaryLevel1TriggerMode, CanaryLevel2TriggerMode, SchedulerTriggerMode, SettingsForm } from "../../lib/config/settingsForm";
@@ -58,23 +58,57 @@ const hasAnyRule = computed(() => {
   );
 });
 
+const nowTick = ref(Date.now());
+let statusTickTimer: ReturnType<typeof setInterval> | null = null;
+
+function stopStatusTickTimer() {
+  if (statusTickTimer !== null) {
+    clearInterval(statusTickTimer);
+    statusTickTimer = null;
+  }
+}
+
+watch(
+  () => [props.schedulerStatus?.cooldown_until, props.schedulerStatus?.last_alert_at] as const,
+  ([cooldownUntil, lastAlertAt]) => {
+    stopStatusTickTimer();
+    nowTick.value = Date.now();
+    const cooldownEnd = cooldownUntil ? Date.parse(cooldownUntil) : NaN;
+    const alertEnd = lastAlertAt ? Date.parse(lastAlertAt) + 24 * 60 * 60 * 1000 : NaN;
+    if ((Number.isFinite(cooldownEnd) && cooldownEnd > nowTick.value) || (Number.isFinite(alertEnd) && alertEnd > nowTick.value)) {
+      statusTickTimer = setInterval(() => {
+        nowTick.value = Date.now();
+        const stillCooling = Number.isFinite(cooldownEnd) && cooldownEnd > nowTick.value;
+        const stillAlerting = Number.isFinite(alertEnd) && alertEnd > nowTick.value;
+        if (!stillCooling && !stillAlerting) stopStatusTickTimer();
+      }, 30_000);
+    }
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(stopStatusTickTimer);
+
 const cooldownRemainingMinutes = computed(() => {
   const raw = props.schedulerStatus?.cooldown_until;
   if (!raw) return 0;
   const until = Date.parse(raw);
   if (!Number.isFinite(until)) return 0;
-  return Math.max(0, Math.ceil((until - Date.now()) / 60000));
+  return Math.max(0, Math.ceil((until - nowTick.value) / 60000));
 });
 
 const alertActive = computed(() => {
   const status = props.schedulerStatus;
   if (!status?.last_alert_message) return false;
   const at = Date.parse(status.last_alert_at || "");
-  return Number.isFinite(at) && Date.now() - at < 24 * 60 * 60 * 1000;
+  return Number.isFinite(at) && nowTick.value - at < 24 * 60 * 60 * 1000;
 });
+
+const FAILED_WORKFLOW_STAGES = new Set(["start_failed", "probe_failed", "dns_read_failed", "load_config_failed", "upload_selection_failed"]);
 
 const statusPillTone = computed(() => {
   if (!props.settings.schedulerEnabled) return "ui-pill-subtle";
+  if (FAILED_WORKFLOW_STAGES.has(props.schedulerStatus?.workflow_stage || "")) return "ui-pill-danger";
   if (cooldownRemainingMinutes.value > 0) return "ui-pill-warning";
   if (alertActive.value) return "ui-pill-danger";
   return "ui-pill-subtle";
@@ -89,6 +123,8 @@ function shortLevelLabel(level?: string) {
 
 const statusPill = computed(() => {
   if (!props.settings.schedulerEnabled) return L("未开启", "Off");
+  const stage = props.schedulerStatus?.workflow_stage || "";
+  if (FAILED_WORKFLOW_STAGES.has(stage)) return workflowLabel(stage);
   if (cooldownRemainingMinutes.value > 0) return L("冷却中 · 剩余 {minutes} 分钟", "Cooling down · {minutes} min left", { minutes: cooldownRemainingMinutes.value });
   if (alertActive.value) return L("告警", "Alert");
   const status = props.schedulerStatus;

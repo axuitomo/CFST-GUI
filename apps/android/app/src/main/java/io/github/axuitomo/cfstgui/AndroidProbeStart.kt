@@ -88,6 +88,26 @@ object AndroidProbeStart {
     }
 
     @JvmStatic
+    fun startScheduledProbe(context: Context, payload: String): JSObject {
+        if (!ProbeForegroundService.markStartQueuedIfIdle()) {
+            return commandForAlreadyRunning("")
+        }
+        return try {
+            context.startForegroundService(
+                ProbeForegroundService.startScheduledIntent(context, payload, manual = true),
+            )
+            commandForAccepted("", "")
+        } catch (error: Exception) {
+            ProbeForegroundService.clearQueuedStart()
+            if (isForegroundServiceStartNotAllowedError(error)) {
+                commandForForegroundStartBlocked("")
+            } else {
+                throw error
+            }
+        }
+    }
+
+    @JvmStatic
     fun isForegroundServiceStartNotAllowedError(error: Throwable): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             isForegroundServiceStartNotAllowedApi31(error)

@@ -306,6 +306,16 @@ describe("applyProbeEventFrom 特征测试", () => {
     expect(h.deps.showToast).toHaveBeenCalledWith("探测任务已终止", "info");
   });
 
+  it("scheduler.updated：仅通知刷新调度状态，不扰动当前任务态", () => {
+    const h = makeHarness();
+    const onSchedulerUpdated = vi.fn();
+    h.deps.onSchedulerUpdated = onSchedulerUpdated;
+    applyProbeEventFrom({ event: "scheduler.updated", payload: {}, schema_version: "cfst-gui-event-v2", seq: 9, task_id: "", ts: "" }, h.deps);
+    expect(onSchedulerUpdated).toHaveBeenCalledTimes(1);
+    expect(h.task.lastSeq).toBe(0);
+    expect(h.task.taskId).toBe("task-1");
+  });
+
   it("probe.cooling 可恢复：暂停动作收尾、清测速表并保留进程中的实时测速详情", () => {
     const h = makeHarness();
     applyProbeEventFrom(mk("probe.cooling", { recoverable: true, reason: "限速" }), h.deps);

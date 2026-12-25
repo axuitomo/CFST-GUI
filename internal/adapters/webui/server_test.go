@@ -2,9 +2,11 @@ package webui
 
 import (
 	"compress/gzip"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
@@ -498,6 +501,55 @@ func TestWebUIPlatformCommandRejectsOversizedBodyWith413(t *testing.T) {
 	app.handleWebUIPlatformCommand(rec, req)
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want 413 (body=%s)", rec.Code, rec.Body.String())
+	}
+}
+
+func TestServeHTTPWithContextShutsDownGracefully(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	streamStarted := make(chan struct{})
+	server := &http.Server{
+		BaseContext: func(net.Listener) context.Context { return ctx },
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			w.(http.Flusher).Flush()
+			close(streamStarted)
+			<-r.Context().Done()
+		}),
+	}
+	done := make(chan error, 1)
+	go func() { done <- serveHTTPWithContext(ctx, server, ln) }()
+
+	respCh := make(chan *http.Response, 1)
+	go func() {
+		resp, reqErr := http.Get("http://" + ln.Addr().String() + "/stream")
+		if reqErr == nil {
+			respCh <- resp
+		}
+	}()
+	select {
+	case <-streamStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for streaming request")
+	}
+	cancel()
+	select {
+	case serveErr := <-done:
+		if serveErr != nil {
+			t.Fatalf("serveHTTPWithContext returned error: %v", serveErr)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("serveHTTPWithContext did not shut down promptly on context cancel")
+	}
+	select {
+	case resp := <-respCh:
+		_ = resp.Body.Close()
+	case <-time.After(1 * time.Second):
 	}
 }
 

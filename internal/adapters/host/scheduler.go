@@ -18,6 +18,10 @@ func (h *Host) ReloadSchedulerFromDisk() {
 		_, _ = h.Core.UpdateSchedulerStatus(func(status *appcore.SchedulerStatus) error {
 			status.Enabled = false
 			status.NextRunAt = ""
+			status.NextRunLevel = ""
+			status.Level1NextRunAt = ""
+			status.Level2NextRunAt = ""
+			status.Level3NextRunAt = ""
 			status.LastMessage = i18n.Textf("读取定时任务配置失败：%v", "Failed to read scheduled task config: %v", err)
 			status.WorkflowStage = "load_config_failed"
 			status.ConfigSource = "saved"
@@ -174,6 +178,10 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				if stillDisabled {
 					status.Enabled = false
 					status.NextRunAt = ""
+					status.NextRunLevel = ""
+					status.Level1NextRunAt = ""
+					status.Level2NextRunAt = ""
+					status.Level3NextRunAt = ""
 				}
 				return nil
 			})
@@ -194,8 +202,12 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				unchanged := h.schedulerGen == gen
 				h.schedulerMu.Unlock()
 				if unchanged {
+					st.Enabled = false
 					st.NextRunAt = ""
 					st.NextRunLevel = ""
+					st.Level1NextRunAt = ""
+					st.Level2NextRunAt = ""
+					st.Level3NextRunAt = ""
 					if !appcore.SchedulerStageActive(st.WorkflowStage) {
 						st.LastMessage = i18n.Text("金丝雀运维没有下一次运行时间。", "Canary ops has no next scheduled run time.")
 					}
@@ -272,9 +284,26 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				}
 			}
 			result := h.runScheduledProbe(runCtx)
+			if st, ok := result.Data.(appcore.SchedulerStatus); ok && result.Code == "SCHEDULER_RUN_FAILED" && st.WorkflowStage == "load_config_failed" {
+				h.schedulerMu.Lock()
+				unchanged := h.schedulerGen == gen
+				if unchanged {
+					h.schedulerHasNext = false
+				}
+				h.schedulerMu.Unlock()
+				if unchanged {
+					h.exitSchedulerLoop(stopCh)
+					return
+				}
+			}
 			if !result.OK && strings.TrimSpace(result.Message) != "" {
 				_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
-					st.LastMessage = result.Message
+					h.schedulerMu.Lock()
+					unchanged := h.schedulerGen == gen
+					h.schedulerMu.Unlock()
+					if unchanged {
+						st.LastMessage = result.Message
+					}
 					return nil
 				})
 			}
@@ -289,11 +318,6 @@ func drainTimer(timer *time.Timer) {
 		default:
 		}
 	}
-}
-
-func parseSchedulerTimestamp(raw string) time.Time {
-	parsed, _ := time.Parse(time.RFC3339, strings.TrimSpace(raw))
-	return parsed
 }
 
 func (h *Host) CurrentSchedulerStatus() appcore.SchedulerStatus {

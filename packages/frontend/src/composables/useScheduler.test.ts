@@ -84,4 +84,13 @@ describe("useScheduler", () => {
     expect(api.runningCanaryLevel.value).toBeNull();
     expect(loadSchedulerStatus).toHaveBeenCalled();
   });
+
+  it("立即试跑：Android 异步接收 PROBE_ACCEPTED 时不提前刷新状态", async () => {
+    runScheduler.mockResolvedValue({ ok: true, code: "PROBE_ACCEPTED", message: "已提交前台服务", warnings: [], data: null });
+    const { deps } = makeDeps();
+    const api = useScheduler(deps);
+    await api.runCanaryLevel("level1");
+    expect(deps.showToast).toHaveBeenCalledWith("已提交前台服务");
+    expect(loadSchedulerStatus).not.toHaveBeenCalled();
+  });
 });

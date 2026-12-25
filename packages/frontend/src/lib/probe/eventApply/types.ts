@@ -48,6 +48,7 @@ export interface ProbeEventApplyDeps {
   pushActivity: (title: string, detail: string) => void;
   onCancelledWithPartialResults?: (info: { exportPath: string; payload: Record<string, unknown>; reconcilePromise?: Promise<void>; resultCount: number; taskId: string }) => void;
   onUpdateProgress?: (payload: Record<string, unknown>) => void;
+  onSchedulerUpdated?: () => void;
 }
 
 export interface ProbeEventContext {

@@ -113,7 +113,9 @@ class ProbeForegroundService : Service() {
         if (action != ACTION_START && action != ACTION_START_SCHEDULED) {
             return handleInvalidStartAction(startId)
         }
-        val reservation = reserveExecutionLocked(action, startId)
+        val manual =
+            action == ACTION_START_SCHEDULED && intent?.getBooleanExtra(EXTRA_MANUAL, false) == true
+        val reservation = reserveExecutionLocked(action, startId, manual)
         if (!reservation.accepted) {
             return handleRejectedStart(action, startId, reservation)
         }
@@ -135,7 +137,12 @@ class ProbeForegroundService : Service() {
                 reservation.generation,
             )
         } else {
-            executeScheduledForegroundRun(taskIdForRun, startId, reservation.generation)
+            executeScheduledForegroundRun(
+                taskIdForRun,
+                intent?.getStringExtra(EXTRA_PAYLOAD),
+                startId,
+                reservation.generation,
+            )
         }
         return START_NOT_STICKY
     }
@@ -170,7 +177,13 @@ class ProbeForegroundService : Service() {
             }
         Log.w(TAG, logMessage)
         if (action == ACTION_START_SCHEDULED) {
-            rearmSchedulerSafely()
+            rearmSchedulerSafely(
+                AndroidLocalization.text(
+                    "已有探测任务运行或暂停，本次定时任务已跳过。",
+                    "A probe task is already running or paused; skipped this scheduled run.",
+                ),
+                SchedulerWorker.SKIPPED_STAGE,
+            )
         }
         if (!reservation.keepExistingForeground) {
             try {
@@ -285,7 +298,7 @@ class ProbeForegroundService : Service() {
         Log.e(TAG, "Failed to promote probe service to foreground", error)
         emitForegroundServiceInterrupted(taskIdForRun, message)
         if (action == ACTION_START_SCHEDULED) {
-            rearmSchedulerSafely()
+            rearmSchedulerSafely(message, minDelayMs = SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS)
         }
         stopSelf(stopTargetId)
     }
@@ -339,38 +352,69 @@ class ProbeForegroundService : Service() {
 
     private fun executeScheduledForegroundRun(
         taskIdForRun: String,
+        payload: String?,
         startId: Int,
         generation: Long,
     ) {
         serviceRuntime.executor().execute {
             try {
-                val response = serviceRuntime.invoke("scheduler.run", "{}")
+                val response =
+                    serviceRuntime.invoke("scheduler.run", payload.orEmpty().ifBlank { "{}" })
                 if (response.isNullOrBlank()) {
                     Log.w(TAG, "Scheduled foreground task finished without command response.")
-                    rearmSchedulerSafely()
+                    rearmSchedulerSafely(
+                        AndroidLocalization.text(
+                            "Android 定时任务未返回调度状态。",
+                            "Android scheduled task returned no scheduler status.",
+                        ),
+                        minDelayMs = SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS,
+                    )
                 } else {
                     serviceRuntime.scheduleFromStatus(applicationContext, response)
+                    serviceRuntime.emitSyntheticProbeEvent("", "scheduler.updated", JSONObject())
                 }
             } catch (error: Exception) {
                 Log.e(TAG, "Scheduled foreground task execution failed", error)
                 emitForegroundTaskFailure(taskIdForRun, error)
-                rearmSchedulerSafely()
+                val message =
+                    error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
+                rearmSchedulerSafely(
+                    message,
+                    minDelayMs = SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS,
+                )
             } finally {
                 finishForegroundExecution(generation, startId)
             }
         }
     }
 
-    private fun rearmSchedulerSafely() {
+    private fun rearmSchedulerSafely(
+        failureMessage: String? = null,
+        failureStage: String = SchedulerWorker.START_FAILED_STAGE,
+        minDelayMs: Long = 0L,
+    ) {
         try {
-            val refreshed = serviceRuntime.invoke("scheduler.refresh", "{}").orEmpty()
-            serviceRuntime.scheduleFromStatus(applicationContext, refreshed)
+            val payload =
+                if (failureMessage.isNullOrBlank()) {
+                    "{}"
+                } else {
+                    SchedulerWorker.failureRefreshPayload(failureMessage, failureStage)
+                }
+            val refreshed = serviceRuntime.invoke("scheduler.refresh", payload).orEmpty()
+            if (refreshed.isNotBlank()) {
+                serviceRuntime.scheduleFromStatus(applicationContext, refreshed, minDelayMs)
+                serviceRuntime.emitSyntheticProbeEvent("", "scheduler.updated", JSONObject())
+            }
         } catch (error: Exception) {
             Log.w(TAG, "Failed to rearm scheduler after foreground task", error)
         }
     }
 
-    private fun reserveExecutionLocked(action: String, startId: Int): StartReservation =
+    private fun reserveExecutionLocked(
+        action: String,
+        startId: Int,
+        manualScheduled: Boolean = false,
+    ): StartReservation =
         synchronized(startLock) {
             if (executionActive) {
                 latestStartId = startId
@@ -380,7 +424,7 @@ class ProbeForegroundService : Service() {
                     generation = 0L,
                 )
             }
-            if (action == ACTION_START_SCHEDULED && pendingStart) {
+            if (action == ACTION_START_SCHEDULED && pendingStart && !manualScheduled) {
                 latestStartId = startId
                 return StartReservation(
                     accepted = false,
@@ -398,7 +442,7 @@ class ProbeForegroundService : Service() {
                     generation = 0L,
                 )
             }
-            if (action == ACTION_START) {
+            if (action == ACTION_START || manualScheduled) {
                 pendingStart = false
             }
             executionActive = true
@@ -873,7 +917,11 @@ class ProbeForegroundService : Service() {
 
         fun emitSyntheticProbeEvent(taskId: String?, event: String, payload: JSONObject?)
 
-        fun scheduleFromStatus(context: Context, statusResponse: String)
+        fun scheduleFromStatus(
+            context: Context,
+            statusResponse: String,
+            minDelayMs: Long = 0L,
+        )
     }
 
     companion object {
@@ -883,6 +931,7 @@ class ProbeForegroundService : Service() {
         private const val CHANNEL_ID = "cfst_probe"
         private const val NOTIFICATION_ID = 7010
         private const val EXTRA_PAYLOAD = "payload"
+        private const val EXTRA_MANUAL = "manual"
         private const val EXTRA_EXPORT_URI = "export_uri"
         private const val TAG = "ProbeFgService"
         private const val PROBE_WAKE_LOCK_TIMEOUT_MS = 6L * 60L * 60L * 1000L
@@ -911,8 +960,16 @@ class ProbeForegroundService : Service() {
                     payload: JSONObject?,
                 ) = CfstRuntime.emitSyntheticProbeEvent(taskId, event, payload)
 
-                override fun scheduleFromStatus(context: Context, statusResponse: String) =
-                    SchedulerWorker.scheduleFromStatus(context, statusResponse)
+                override fun scheduleFromStatus(
+                    context: Context,
+                    statusResponse: String,
+                    minDelayMs: Long,
+                ) =
+                    SchedulerWorker.scheduleFromStatus(
+                        context,
+                        statusResponse,
+                        minDelayMs = minDelayMs,
+                    )
             }
 
         @Volatile internal var serviceRuntime: ServiceRuntime = defaultRuntime
@@ -953,9 +1010,20 @@ class ProbeForegroundService : Service() {
             }
 
         @JvmStatic
-        fun startScheduledIntent(context: Context): Intent =
+        @JvmOverloads
+        fun startScheduledIntent(
+            context: Context,
+            payload: String? = null,
+            manual: Boolean = false,
+        ): Intent =
             Intent(context, ProbeForegroundService::class.java).apply {
                 action = ACTION_START_SCHEDULED
+                if (!payload.isNullOrBlank()) {
+                    putExtra(EXTRA_PAYLOAD, payload)
+                }
+                if (manual) {
+                    putExtra(EXTRA_MANUAL, true)
+                }
             }
     }
 }

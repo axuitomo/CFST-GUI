@@ -3,6 +3,7 @@ package appcore
 import (
 	"context"
 	"net"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -221,6 +222,213 @@ func TestServiceSchedulerRunSkipsEarlyWakeWhenNextRunInFuture(t *testing.T) {
 	result := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{TaskID: "scheduled-early"})
 	if !result.OK || result.Code != "SCHEDULER_RUN_SKIPPED" {
 		t.Fatalf("result = %#v", result)
+	}
+}
+
+func TestServiceSchedulerRefreshUsesSavedOnlyAndPreservesStatusMessages(t *testing.T) {
+	now := time.Date(2026, time.August, 9, 14, 0, 0, 0, time.UTC)
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) { return nil, nil })
+	service.options.Clock = func() time.Time { return now }
+	saved := schedulerSnapshotForTest(true)
+	savedCanary := mapValue(saved["canary_ops"])
+	savedCanary["enabled"] = true
+	savedCanary["level3_interval_minutes"] = 15
+	savedCanary["config_source"] = "draft_preferred"
+	if _, err := service.SaveConfig(saved); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Second)
+	draft := schedulerSnapshotForTest(false)
+	draftCanary := mapValue(draft["canary_ops"])
+	draftCanary["enabled"] = false
+	draftCanary["config_source"] = "draft_preferred"
+	if _, err := service.SaveDraft(draft); err != nil {
+		t.Fatal(err)
+	}
+
+	// Automatic refresh and run must strictly read saved config even if a newer draft exists.
+	refresh := service.Invoke("scheduler.refresh", `{"failure_stage":"start_failed","failure_message":"Android blocked background start"}`)
+	if !refresh.OK || refresh.Code != "SCHEDULER_REFRESH_OK" {
+		t.Fatalf("refresh = %#v", refresh)
+	}
+	status := refresh.Data.(SchedulerStatus)
+	if !status.Enabled || status.NextRunAt == "" || status.ConfigSource != "saved" || status.WorkflowStage != "start_failed" || status.LastProbeStatus != "failed" || status.LastMessage != "Android blocked background start" {
+		t.Fatalf("failure refresh status = %#v", status)
+	}
+	runRes := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{TaskID: "scheduled-saved-only"})
+	if !runRes.OK || runRes.Code != "SCHEDULER_RUN_SKIPPED" {
+		t.Fatalf("runRes = %#v, want saved config early-wake skip (not draft disabled)", runRes)
+	}
+	if !strings.Contains(runRes.Message, "尚未到下次计划执行时间") {
+		t.Fatalf("runRes.Message = %q, expected early-wake skip from saved config", runRes.Message)
+	}
+
+	// Subsequent plain refresh (e.g. reopening the app) must keep failure messages visible.
+	reopen := service.Invoke("scheduler.refresh", `{}`)
+	reopenStatus := reopen.Data.(SchedulerStatus)
+	if reopenStatus.WorkflowStage != "start_failed" || reopenStatus.LastMessage != "Android blocked background start" {
+		t.Fatalf("reopen refresh overwrote start_failed: %#v", reopenStatus)
+	}
+	// Unknown or active failure_stage values must be clamped to start_failed so refresh cannot lock itself.
+	clamped := service.Invoke("scheduler.refresh", `{"failure_stage":"probe","failure_message":"clamped error"}`)
+	clampedStatus := clamped.Data.(SchedulerStatus)
+	if clampedStatus.WorkflowStage != "start_failed" || clampedStatus.LastProbeStatus != "failed" || clampedStatus.LastMessage != "clamped error" {
+		t.Fatalf("clamped refresh status = %#v", clampedStatus)
+	}
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.WorkflowStage = "probe_failed"
+		st.LastMessage = "TCP probe failed"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	afterProbeFail, err := service.RefreshSchedulerStatus(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterProbeFail.LastMessage != "TCP probe failed" {
+		t.Fatalf("RefreshSchedulerStatus overwrote probe_failed message: %#v", afterProbeFail)
+	}
+
+	// Load-config failure must clear once a valid saved config is loaded and refreshed.
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.WorkflowStage = "load_config_failed"
+		st.LastMessage = "invalid JSON"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	afterFix, err := service.RefreshSchedulerStatus(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterFix.WorkflowStage != "" || strings.Contains(afterFix.LastMessage, "invalid JSON") {
+		t.Fatalf("RefreshSchedulerStatus kept stale load_config_failed: %#v", afterFix)
+	}
+
+	// Skip stage from foreground service overlap records skipped status rather than failed.
+	skipRefresh := service.Invoke("scheduler.refresh", `{"failure_stage":"skipped","failure_message":"Task already running"}`)
+	skipStatus := skipRefresh.Data.(SchedulerStatus)
+	if skipStatus.WorkflowStage != "skipped" || skipStatus.LastProbeStatus != "skipped" || skipStatus.LastMessage != "Task already running" {
+		t.Fatalf("skip refresh status = %#v", skipStatus)
+	}
+
+	// Disabling automation clears workflow stage and failure message.
+	disabled := schedulerSnapshotForTest(false)
+	if _, err := service.SaveConfig(disabled); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err := service.RefreshSchedulerStatus(disabled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared.Enabled || cleared.WorkflowStage != "" {
+		t.Fatalf("disable did not clear failure stage: %#v", cleared)
+	}
+}
+
+func TestServiceSchedulerRunLoadConfigFailedClearsEnabledAndNextRunTimes(t *testing.T) {
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) { return nil, nil })
+	if err := service.SaveSchedulerStatus(SchedulerStatus{
+		Enabled:         true,
+		NextRunAt:       "2026-12-25T10:05:00Z",
+		Level1NextRunAt: "2026-12-25T10:05:00Z",
+		Level2NextRunAt: "2026-12-25T10:10:00Z",
+		Level3NextRunAt: "2026-12-25T10:15:00Z",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(service.StorageLayout().ConfigPath(), []byte("{invalid"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{})
+	if res.OK || res.Code != "SCHEDULER_RUN_FAILED" {
+		t.Fatalf("res = %#v", res)
+	}
+	st := res.Data.(SchedulerStatus)
+	if st.Enabled || st.WorkflowStage != "load_config_failed" || st.NextRunAt != "" || st.Level1NextRunAt != "" || st.Level2NextRunAt != "" || st.Level3NextRunAt != "" {
+		t.Fatalf("expected enabled and all next run times cleared, got %#v", st)
+	}
+}
+
+func TestServiceImportArchiveRefreshesSchedulerAndCallsSavedHook(t *testing.T) {
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) { return nil, nil })
+	hookCalled := false
+	service.SetConfigSavedHook(func(map[string]any) { hookCalled = true })
+	snapshot := schedulerSnapshotForTest(true)
+	canary := mapValue(snapshot["canary_ops"])
+	canary["enabled"] = true
+	canary["level3_interval_minutes"] = 10
+	raw, _, err := service.buildConfigArchive(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := service.importConfigArchiveBytes(raw, "backup.zip", map[string]any{}, "imported")
+	if !res.OK || !hookCalled {
+		t.Fatalf("import result=%#v hookCalled=%v", res, hookCalled)
+	}
+	data := mapValue(res.Data)
+	st, ok := data["scheduler_status"].(SchedulerStatus)
+	if !ok || !st.Enabled || st.NextRunAt == "" {
+		t.Fatalf("expected refreshed scheduler_status in import data, got %#v", data["scheduler_status"])
+	}
+}
+
+func TestServiceSchedulerLevel3UsesFinishTimeAndCancelsOnContextDone(t *testing.T) {
+	now := time.Date(2026, time.August, 9, 14, 0, 0, 0, time.UTC)
+	service := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) {
+		now = now.Add(12 * time.Minute)
+		return utils.PingDelaySet{}, nil
+	})
+	service.options.Clock = func() time.Time { return now }
+	snapshot := schedulerSnapshotForTest(true)
+	canary := mapValue(snapshot["canary_ops"])
+	canary["enabled"] = true
+	canary["level1_interval_minutes"] = 10
+	canary["level3_interval_minutes"] = 10
+	canary["cooldown_minutes"] = 5
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{TaskID: "scheduled-overrun"})
+	if !res.OK {
+		t.Fatalf("res = %#v", res)
+	}
+	st := res.Data.(SchedulerStatus)
+	wantNext := now.Add(10 * time.Minute).Format(time.RFC3339)
+	if st.Level1NextRunAt != wantNext || st.Level3NextRunAt != wantNext {
+		t.Fatalf("expected next runs anchored to finish time %s, got l1=%s l3=%s", wantNext, st.Level1NextRunAt, st.Level3NextRunAt)
+	}
+	if st.CooldownUntil != now.Add(5*time.Minute).Format(time.RFC3339) {
+		t.Fatalf("cooldown = %s, want %s", st.CooldownUntil, now.Add(5*time.Minute).Format(time.RFC3339))
+	}
+
+	cancelCh := make(chan struct{}, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cancelService := newSchedulerServiceForTest(t, func() (utils.PingDelaySet, error) {
+		cancel()
+		select {
+		case <-cancelCh:
+		case <-time.After(2 * time.Second):
+			t.Error("timed out waiting for RunScheduledProbe ctx cancellation to call CancelProbe")
+		}
+		return nil, probecore.ErrProbeCanceled
+	})
+	cancelService.SetEventSink(EventSinkFunc(func(_ context.Context, event ProbeEvent) {
+		if event.Event == "probe.cooling" && event.TaskID == "scheduled-cancel" {
+			select {
+			case cancelCh <- struct{}{}:
+			default:
+			}
+		}
+	}))
+	if _, err := cancelService.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	aborted := cancelService.RunScheduledProbe(ctx, SchedulerRunRequest{TaskID: "scheduled-cancel"})
+	if aborted.OK || aborted.Code != "SCHEDULER_RUN_ABORTED" {
+		t.Fatalf("aborted = %#v", aborted)
 	}
 }
 
