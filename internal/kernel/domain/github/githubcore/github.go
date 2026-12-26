@@ -157,7 +157,7 @@ func ParseConfigFromSnapshot(config map[string]any, defaults ConfigDefaults) (Co
 	if cfg.Repo == "" {
 		return cfg, warnings, errors.New(i18n.Text("缺少 GitHub repo", "Missing GitHub repo"))
 	}
-	if cfg.Token == "" || isMaskedSecret(cfg.Token) {
+	if cfg.Token == "" || utils.IsMaskedSecret(cfg.Token) {
 		return cfg, warnings, errors.New(i18n.Text("缺少完整 GitHub PAT", "Missing full GitHub PAT"))
 	}
 	return cfg, warnings, nil
@@ -410,9 +410,4 @@ func NormalizeAPIBaseURL(raw string) (string, error) {
 	parsed.RawQuery = ""
 	parsed.Fragment = ""
 	return strings.TrimRight(parsed.String(), "/"), nil
-}
-
-func isMaskedSecret(value string) bool {
-	value = strings.TrimSpace(value)
-	return strings.Contains(value, "...") || strings.Contains(value, "***") || strings.Trim(value, "*") == ""
 }

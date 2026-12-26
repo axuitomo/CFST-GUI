@@ -82,7 +82,7 @@ bash scripts/checks/check-android.sh \
 
 - `llvm-readelf -l` 看到 `libgojni.so` 的 `LOAD` 段 `Align` 为 `0x4000`
 - `zipalign -c -P 16 -v 4` 校验 APK 通过
-- `aapt` 校验 APK 内最终 manifest 中的 SDK、通知权限、dataSync 前台服务、FileProvider 和更新清理 receiver 声明
+- `aapt` 校验 APK 内最终 manifest 中的 SDK、通知权限、dataSync / specialUse 前台服务、FileProvider 和更新清理 receiver 声明
 
 ## Outputs
 
@@ -128,11 +128,11 @@ bash scripts/checks/check-android.sh \
 bash scripts/checks/release-preflight.sh 2.3.5 --allow-dirty
 ```
 
-`scripts/checks/check-android.sh` 对显式传入的 AAR/APK 同时检查 16KB ELF/zipalign 和 APK 内最终 manifest：SDK 版本、Android 13 通知权限、Android 14 dataSync 前台服务、FileProvider authority、更新清理 receiver、私有 `files/update_downloads/` 更新包路径、APK 安装权限、WorkManager 合并组件和敏感组件导出状态。
+`scripts/checks/check-android.sh` 对显式传入的 AAR/APK 同时检查 16KB ELF/zipalign 和 APK 内最终 manifest：SDK 版本、Android 13 通知权限、Android 14 dataSync / specialUse 前台服务（含 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`）、FileProvider authority、更新清理 receiver、私有 `files/update_downloads/` 更新包路径、APK 安装权限、WorkManager 合并组件和敏感组件导出状态。
 
 `scripts/build/build-android-mobile.sh` 和 `scripts/build/build-release.sh android` 会重新构建前端并执行 `pnpm exec cap sync android`；当工作树存在无关前端改动时，优先使用上面的 Gradle 与显式 AAR/APK 检查，避免把前端状态同步进 Android 产物。
 
-`scripts/checks/android-doctor.sh` 还会检查 AGP 内置 Kotlin 使用的 KGP buildscript classpath、Android 13 通知权限、Android 14 dataSync 前台服务声明、WorkManager/安装权限、FileProvider authority、应用内更新下载目录、镜像竞速下载实现和更新清理 receiver。
+`scripts/checks/android-doctor.sh` 还会检查 AGP 内置 Kotlin 使用的 KGP buildscript classpath、Android 13 通知权限、Android 14 dataSync / specialUse 前台服务声明、WorkManager/安装权限、FileProvider authority、应用内更新下载目录、镜像竞速下载实现和更新清理 receiver。
 
 连接真机或可用 AVD 后，先运行设备 smoke：
 
@@ -160,8 +160,8 @@ Android plugin 位于 `apps/android/app/src/main/java/io/github/axuitomo/cfstgui
 4. 前端启动后会先查询 Android 原生运行时状态：若探测任务仍附着在前台服务/Go runtime 上，则自动重新接入当前任务；若只剩快照与已落盘结果，则读取结果行并在看板上提示“当前不可无缝重连”。冷启动一律落在任务看板，不再自动切到结果页。
 5. 结果页在移动端优先使用窗口化列表渲染，并结合分页读取结果，而不是一次性把全量结果灌进 WebView。
 6. 设置页的“异常保护”区块会展示 Android 电池优化状态，并提供“申请豁免 / 系统电池设置 / 应用详情”入口；“系统电池设置”会先尝试打开常见厂商自启动/后台白名单页面，失败后回退到 Android 标准电池优化设置。
-7. Android 默认保存“通知栏保活”偏好：Android 14 及以下会在通知权限允许时启动独立的 `AndroidKeepAliveForegroundService`；Android 15 及以上不启动该常驻 `dataSync` 服务，避免消耗与真实测速任务共享的系统配额，改由 WorkManager 和系统调度承载后台触发。开关只保存在 Android 原生 `SharedPreferences`，不会进入配置、WebDAV 或导入导出链路。
-8. Android 自动调度由 `SchedulerWorker` 基于 WorkManager 触发；共享核心负责按正式配置 `saved` 计算计划、运行状态持久化、测速后 DNS/GitHub 动作及 `post_run_source_profile_action`，Kotlin 只负责系统触发和前台服务生命周期。`config.save`、`archive.import`、`webdav.backup`、`webdav.restore` 与 `scheduler.run` 直接按返回状态重排 WorkManager（避免重复初始化，缺失 `scheduler_status`、空响应或异常响应时保持现有任务）；时间解析使用 `OffsetDateTime.parse` 兼容 API 26–33 的偏移量格式。后台拉起前台服务被拦截时写入 `start_failed` 状态，且既有运行/失败状态消息会保留到下次运行或关闭运维。Manifest 声明 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 以支持设置页“申请豁免”直达弹窗；受系统省电、厂商后台策略和 Doze 影响，实际触发时间仍可能晚于配置时间。
+7. Android 默认保存“通知栏保活”偏好：通知权限允许时启动独立的 `AndroidKeepAliveForegroundService`（Android 14 及以上使用 `specialUse` 类型并声明 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`，Android 13 及以下无类型启动），因此 Android 15 及以上也可常驻通知栏且不占用与真实测速任务（`ProbeForegroundService`）共享的 `dataSync` 6 小时配额。开启自动运维时，常驻通知标题与正文会同步显示下次调度级别/时间及最近上传结论（展开可见两行）；开关只保存在 Android 原生 `SharedPreferences`，不会进入配置、WebDAV 或导入导出链路。
+8. Android 自动调度由 `SchedulerWorker` 基于 WorkManager 触发；共享核心负责按正式配置 `saved` 计算计划、运行状态持久化、测速后 DNS/GitHub 动作及 `post_run_source_profile_action`，Kotlin 只负责系统触发和前台服务生命周期。`config.save`、`archive.import`、`webdav.backup`、`webdav.restore`、`source_profiles.update_current`、`source_profiles.switch` 与 `scheduler.run` 直接按返回状态重排 WorkManager（避免重复初始化，缺失 `scheduler_status`、空响应或异常响应时保持现有任务），`source_profiles.save` 与 `source_profiles.delete` 在返回成功时调用 `SchedulerWorker.refresh` 同步调度；时间解析使用 `OffsetDateTime.parse` 兼容 API 26–33 的偏移量格式。后台拉起前台服务被拦截时写入 `start_failed` 状态，且既有运行/失败状态消息会保留到下次运行或关闭运维。Manifest 声明 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 以支持设置页“申请豁免”直达弹窗；受系统省电、厂商后台策略和 Doze 影响，实际触发时间仍可能晚于配置时间。
 
 ## Mobile WebView UX
 
@@ -190,7 +190,7 @@ Android 原生 select 在部分 WebView 中会显示为系统白色大面板；�
 - `scripts/checks/android-doctor.sh` 和 `scripts/checks/release-preflight.sh` 会阻塞隐藏 Android 状态栏/系统栏、启用 WebView 自动暗化、`App.vue` 在输入框聚焦时强制居中滚动（`scrollIntoView({ block: "center"`），以及用 `visualViewport` 驱动 app 根高度的改动。
 - `probe.failed` / `probe.completed` 事件会携带 `failure_stage` 与 `trace_diagnostics`，便于前端展示更接近真实原因的错误摘要；Android 原生 bridge / storage fallback 会额外写入 `Logcat`，默认 tag 为 `CfstPlugin`。
 - Android 调度执行单任务测速；DNS 推送和 GitHub 导出仍可作为测速后的后续动作配置。
-- Android 14 及以下的通知栏保活是 best-effort 机制：它不执行网络轮询、不持有 wake lock，也不会绕过用户强停、系统省电或厂商后台限制；Android 13/14 需要通知权限才能显示常驻通知并启动保活服务。Android 15 及以上明确不启动常驻 `dataSync` 保活服务，遗留服务收到系统超时回调时会立即清理并停止。
+- 通知栏保活（`specialUse`）是 best-effort 机制：它不执行网络轮询、不持有 wake lock，不占用 `dataSync` 配额，但也不会绕过用户强停、系统省电或厂商后台限制；Android 13+ 需要通知权限才能显示常驻通知并启动保活服务。服务保留 `onTimeout` 清理逻辑作为防御兜底。
 - 暂停与终止分别使用 `probe.pause` 和 `probe.cancel`；TCP、trace、下载、重试与冷却路径均接入共享运行时中断/等待机制，最终状态只提交一次。
 - 文件测速协议 `auto` 在 Android 上会回退到 TCP，避免蜂窝网或禁 UDP 网络上的 H3 握手超时；通知栏速度文案会尊重 `current_ready` / `average_ready`，预热期显示“正在测速中”而不是 `0.00 MB/s`。
 - Android 新配置的 TCP 探测并发默认值为 `64`（桌面端仍为 `200`），推荐区间 `32-128`；蜂窝网络或省电模式建议 `16-64`，设置页会按平台显示对应区间提示。

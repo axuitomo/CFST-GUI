@@ -23,13 +23,15 @@ class ProbeForegroundService : Service() {
         handleProbeEvent(eventJSON)
     }
 
-    @Volatile private var currentTaskId = ""
+    private val taskStateLock = Any()
+    private val wakeLockLock = Any()
+    private var currentTaskId = ""
 
     private var wakeLock: PowerManager.WakeLock? = null
 
     // 阶段汇总是「刚结束那一段」的结论，而下一条进度事件在毫秒内就会到达；只闪一下等于看不到，
     // 所以把它挂在后续进度/测速通知的第二行，直到下一个阶段汇总替换它；新任务启动时清空。
-    @Volatile private var lastStageSummary = ""
+    private var lastStageSummary = ""
 
     private data class StartReservation(
         val accepted: Boolean,
@@ -49,7 +51,7 @@ class ProbeForegroundService : Service() {
         val activeTaskId: String
         synchronized(startLock) {
             wasActive = executionActive
-            activeTaskId = currentTaskId
+            activeTaskId = synchronized(taskStateLock) { currentTaskId }
             foregroundRunning = false
             executionActive = false
             pendingStart = false
@@ -79,13 +81,14 @@ class ProbeForegroundService : Service() {
         val activeTaskId: String
         synchronized(startLock) {
             wasActive = executionActive
-            activeTaskId = currentTaskId
+            activeTaskId = synchronized(taskStateLock) { currentTaskId }
             foregroundRunning = false
             executionActive = false
             pendingStart = false
             latestStartId = 0
             executionGeneration += 1
         }
+        CfstRuntime.unregisterAuxiliaryListener(notificationListener)
         if (wasActive) {
             emitForegroundServiceInterrupted(
                 activeTaskId,
@@ -209,8 +212,10 @@ class ProbeForegroundService : Service() {
     ): Boolean {
         return try {
             synchronized(startLock) {
-                currentTaskId = taskIdForRun
-                lastStageSummary = ""
+                synchronized(taskStateLock) {
+                    currentTaskId = taskIdForRun
+                    lastStageSummary = ""
+                }
                 startForegroundCompat()
                 foregroundRunning = true
             }
@@ -261,24 +266,30 @@ class ProbeForegroundService : Service() {
     }
 
     private fun acquireWakeLock() {
-        releaseWakeLock()
         val manager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
-        try {
-            val lock =
-                manager.newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK,
-                    "$TAG:ProbeTask",
-                )
-            lock.setReferenceCounted(false)
-            lock.acquire(PROBE_WAKE_LOCK_TIMEOUT_MS)
-            wakeLock = lock
-        } catch (error: SecurityException) {
-            Log.w(TAG, "Unable to acquire probe wake lock.", error)
+        synchronized(wakeLockLock) {
+            releaseWakeLockLocked()
+            try {
+                val lock =
+                    manager.newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK,
+                        "$TAG:ProbeTask",
+                    )
+                lock.setReferenceCounted(false)
+                lock.acquire(PROBE_WAKE_LOCK_TIMEOUT_MS)
+                wakeLock = lock
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Unable to acquire probe wake lock.", error)
+            }
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
     private fun releaseWakeLock() {
+        synchronized(wakeLockLock) { releaseWakeLockLocked() }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private fun releaseWakeLockLocked() {
         val lock = wakeLock ?: return
         wakeLock = null
         try {
@@ -686,16 +697,18 @@ class ProbeForegroundService : Service() {
     }
 
     private fun updateNotification(title: String, content: String) {
-        val manager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        manager.notify(NOTIFICATION_ID, buildNotification(title, content))
+        synchronized(startLock) {
+            if (!foregroundRunning) {
+                return
+            }
+            val manager =
+                getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            manager.notify(NOTIFICATION_ID, buildNotification(title, content))
+        }
     }
 
-    @Suppress("LongMethod")
-    private fun handleProbeEvent(eventJSON: String) {
-        try {
-            val event = JSONObject(eventJSON)
-            val taskId = event.optString("task_id", "").trim()
+    private fun updateTaskStageSummary(taskId: String, stageSummaryText: String?): String =
+        synchronized(taskStateLock) {
             if (taskId.isNotEmpty()) {
                 if (taskId != currentTaskId) {
                     // 新任务的首个事件:上一轮的阶段汇总不再适用,清掉避免串到下一次任务。
@@ -703,8 +716,27 @@ class ProbeForegroundService : Service() {
                 }
                 currentTaskId = taskId
             }
+            if (stageSummaryText != null) {
+                lastStageSummary = stageSummaryText
+            }
+            AndroidStageSummary.formatSuffix(lastStageSummary)
+        }
+
+    @Suppress("LongMethod")
+    private fun handleProbeEvent(eventJSON: String) {
+        try {
+            val event = JSONObject(eventJSON)
+            val taskId = event.optString("task_id", "").trim()
+            val eventName = event.optString("event", "")
             val payload = event.optJSONObject("payload")
-            when (event.optString("event", "")) {
+            val stageSummaryText =
+                if (eventName == "probe.stage_summary") {
+                    AndroidStageSummary.formatContent(payload)
+                } else {
+                    null
+                }
+            val summarySuffix = updateTaskStageSummary(taskId, stageSummaryText)
+            when (eventName) {
                 "probe.preprocessed" ->
                     updateNotification(
                         AndroidLocalization.text("正在准备任务", "Preparing task"),
@@ -713,19 +745,17 @@ class ProbeForegroundService : Service() {
                 "probe.progress" ->
                     updateNotification(
                         stageTitle(payload?.optString("stage", "").orEmpty()),
-                        formatProgressContent(payload) + stageSummarySuffix(),
+                        formatProgressContent(payload) + summarySuffix,
                     )
-                "probe.stage_summary" -> {
-                    lastStageSummary = AndroidStageSummary.formatContent(payload)
+                "probe.stage_summary" ->
                     updateNotification(
                         stageSummaryTitle(payload?.optString("stage", "").orEmpty()),
-                        lastStageSummary,
+                        stageSummaryText.orEmpty(),
                     )
-                }
                 "probe.speed" ->
                     updateNotification(
                         AndroidLocalization.text("文件测速中", "Speed testing files"),
-                        formatSpeedContent(payload) + stageSummarySuffix(),
+                        formatSpeedContent(payload) + summarySuffix,
                     )
                 "probe.partial_export" ->
                     updateNotification(
@@ -890,9 +920,6 @@ class ProbeForegroundService : Service() {
         val base = stageTitle(stage, AndroidLocalization.text("阶段", "Stage"))
         return AndroidLocalization.text("${base}汇总", "$base summary")
     }
-
-    // 折叠态只显示第一行(实时进度),展开态(BigTextStyle)能看到上一阶段汇总。
-    private fun stageSummarySuffix(): String = AndroidStageSummary.formatSuffix(lastStageSummary)
 
     private fun extractTaskId(payloadJSON: String?): String {
         if (payloadJSON.isNullOrBlank()) {

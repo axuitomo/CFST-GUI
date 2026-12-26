@@ -77,6 +77,10 @@ export function useStartupSync(deps: StartupSyncDeps) {
   let removeProbeListener: (() => void) | null = null;
   let removeDroppedSourcesListener: (() => void) | null = null;
   let removeRuntimeReadyListener: (() => void) | null = null;
+  let startupFallbackTimer: number | undefined;
+  let prefetchIdleHandle: number | undefined;
+  let prefetchTimeoutHandle: ReturnType<typeof globalThis.setTimeout> | undefined;
+  let unmounted = false;
   let androidRuntimeReconcileInFlight = false;
   let schedulerRefreshInFlight = false;
   const ANDROID_START_GRACE_MS = 5000;
@@ -88,10 +92,29 @@ export function useStartupSync(deps: StartupSyncDeps) {
   const startupTimedOut = ref(false);
   const STARTUP_SYNC_TIMEOUT_MS = 8000;
 
+  function clearStartupFallbackTimer() {
+    if (startupFallbackTimer !== undefined) {
+      window.clearTimeout(startupFallbackTimer);
+      startupFallbackTimer = undefined;
+    }
+  }
+
+  function clearPrefetchTimer() {
+    if (prefetchIdleHandle !== undefined && typeof window.cancelIdleCallback === "function") {
+      window.cancelIdleCallback(prefetchIdleHandle);
+      prefetchIdleHandle = undefined;
+    }
+    if (prefetchTimeoutHandle !== undefined) {
+      globalThis.clearTimeout(prefetchTimeoutHandle);
+      prefetchTimeoutHandle = undefined;
+    }
+  }
+
   // 启动同步收尾：乐观期结束，任务动作按真实状态重新计算。缓存的展示值不需要在这里清空，
   // 真实状态到达时已经逐项覆盖（状态由配置加载覆盖，任务与统计由任务快照覆盖）。
   // 乐观期内所有变化都被节流写入跳过，这里补一次，让缓存与同步结束后的看板一致。
   function finishStartupSync() {
+    clearStartupFallbackTimer();
     startupSyncing.value = false;
 
     scheduleDashboardCacheSave();
@@ -100,8 +123,13 @@ export function useStartupSync(deps: StartupSyncDeps) {
   // 启动与手动重试共用同一条兜底：乐观期内到点没结束，就结束乐观期并重新给出重试入口。
   // 乐观期已经正常结束时 startupSyncing 是 false，这次兜底让位，避免同步结束后误报「读取配置时间较长」。
   function armStartupFallback() {
-    window.setTimeout(() => {
-      if (!startupSyncing.value) {
+    clearStartupFallbackTimer();
+    if (unmounted) {
+      return;
+    }
+    startupFallbackTimer = window.setTimeout(() => {
+      startupFallbackTimer = undefined;
+      if (unmounted || !startupSyncing.value) {
         return;
       }
       startupTimedOut.value = true;
@@ -111,6 +139,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
   }
 
   async function retryStartupSync() {
+    clearStartupFallbackTimer();
     startupTimedOut.value = false;
     startupSyncing.value = true;
     armStartupFallback();
@@ -277,7 +306,13 @@ export function useStartupSync(deps: StartupSyncDeps) {
     appendLog("system.boot", { message: L("桌面端调用链已初始化。", "Bridge runtime initialized.") });
     pushActivity(L("应用已启动", "App Started"), L("正在读取配置与任务状态。", "Loading configuration and task status."));
     const subscribeProbeEvents = async () => {
-      removeProbeListener = await listenToProbeEvents(applyProbeEvent);
+      removeProbeListener = await listenToProbeEvents(applyProbeEvent, {
+        onTransportRecovery: () => {
+          if (task.taskId.trim()) {
+            void reconcileTaskData(task.taskId);
+          }
+        },
+      });
     };
     await runStartupStep("probe.listen", subscribeProbeEvents);
     removeDroppedSourcesListener = subscribeDroppedSources(() => {
@@ -310,17 +345,37 @@ export function useStartupSync(deps: StartupSyncDeps) {
       runStartupStep("result_history.migrate", migrateResultHistory),
     ]);
     finishStartupSync();
+    if (unmounted) {
+      return;
+    }
     void deps.autoCheckForUpdatesOnStartup?.();
     // 启动同步完成后空闲预取其余视图片段，首次切换不必等下载与解析。
+    clearPrefetchTimer();
     const requestIdle = window.requestIdleCallback?.bind(window);
     if (requestIdle) {
-      requestIdle(prefetchViews, { timeout: 3000 });
+      prefetchIdleHandle = requestIdle(
+        () => {
+          prefetchIdleHandle = undefined;
+          if (!unmounted) {
+            prefetchViews();
+          }
+        },
+        { timeout: 3000 },
+      );
     } else {
-      globalThis.setTimeout(prefetchViews, 1200);
+      prefetchTimeoutHandle = globalThis.setTimeout(() => {
+        prefetchTimeoutHandle = undefined;
+        if (!unmounted) {
+          prefetchViews();
+        }
+      }, 1200);
     }
   });
 
   onBeforeUnmount(() => {
+    unmounted = true;
+    clearStartupFallbackTimer();
+    clearPrefetchTimer();
     window.removeEventListener("resize", scheduleViewportSizeRefresh);
     window.removeEventListener("beforeunload", handleBeforeUnload);
     window.removeEventListener("pagehide", flushPendingSettingsSave);

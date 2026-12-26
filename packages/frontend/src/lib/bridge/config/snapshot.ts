@@ -75,8 +75,8 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
   const scheduler = toObjectRecord(source.scheduler);
   const schedulerDailyTimes = scheduler.daily_times ?? scheduler.dailyTimes;
   const rawCanary = source.canary_ops ?? source.canaryOps;
-  const hasCanary = isObject(rawCanary);
   const canary = toObjectRecord(rawCanary);
+  const hasCanary = isObject(rawCanary) && Object.keys(canary).length > 0;
   const canaryProviderIds = canary.provider_ids ?? canary.providerIds ?? canary.providerIDs;
   const canaryLevel2DailyTimes = canary.level2_daily_times ?? canary.level2DailyTimes;
   const canaryLevel3DailyTimes = canary.level3_daily_times ?? canary.level3DailyTimes ?? schedulerDailyTimes;
@@ -96,7 +96,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
     level3_interval_minutes: nonNegativeInteger(hasCanary ? (canary.level3_interval_minutes ?? canary.level3IntervalMinutes) : (scheduler.interval_minutes ?? scheduler.intervalMinutes), 0),
     min_keep_ips: positiveInteger(canary.min_keep_ips ?? canary.minKeepIps ?? canary.minKeepIPs, 1),
     post_run_source_profile_action: toStringValue(hasCanary ? (canary.post_run_source_profile_action ?? canary.postRunSourceProfileAction) : (scheduler.post_run_source_profile_action ?? scheduler.postRunSourceProfileAction)) || "update_recent_run_source_profile",
-    provider_ids: Array.isArray(canaryProviderIds) ? toStringArray(canaryProviderIds, { trim: true }).filter(Boolean) : [],
+    provider_ids: Array.isArray(canaryProviderIds) ? [...new Set(toStringArray(canaryProviderIds, { trim: true }).filter(Boolean))] : [],
     skip_if_active: toBoolean(hasCanary ? (canary.skip_if_active ?? canary.skipIfActive) : (scheduler.skip_if_active ?? scheduler.skipIfActive), true),
   };
   const ui = toObjectRecord(source.ui);
@@ -229,7 +229,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
         return {
           enabled: toBoolean(email.enabled, false),
           host: toStringValue(email.host),
-          port: positiveInteger(email.port, 587),
+          port: positiveInteger(email.port, 587, 65535),
           username: toStringValue(email.username),
           password: toStringValue(email.password),
           from: toStringValue(email.from),

@@ -31,7 +31,9 @@ type TaskStore struct {
 	root        string
 	clock       contracts.Clock
 	cache       map[string]TaskSnapshot
+	cacheGen    uint64
 	resultsPath string
+	resultsGen  uint64
 	resultsSize int64
 	resultsMod  time.Time
 	results     []contracts.ProbeResultRow
@@ -48,7 +50,11 @@ func (store *TaskStore) SetRoot(root string) {
 	store.mu.Lock()
 	store.root = root
 	store.cache = map[string]TaskSnapshot{}
+	store.cacheGen++
 	store.resultsPath = ""
+	store.resultsGen++
+	store.resultsSize = 0
+	store.resultsMod = time.Time{}
 	store.results = nil
 	store.mu.Unlock()
 }
@@ -159,6 +165,7 @@ func (store *TaskStore) LoadSnapshot(taskID string, attachment TaskAttachment) (
 	}
 	store.mu.Lock()
 	snapshot, ok := store.cache[taskID]
+	gen := store.cacheGen
 	store.mu.Unlock()
 	if !ok {
 		raw, err := os.ReadFile(store.SnapshotPath(taskID))
@@ -174,8 +181,20 @@ func (store *TaskStore) LoadSnapshot(taskID string, attachment TaskAttachment) (
 	}
 
 	changed := normalizeLoadedTaskSnapshot(&snapshot, attachment)
-	store.cacheSnapshot(snapshot)
-	if changed {
+	store.mu.Lock()
+	stale := !ok && store.cacheGen != gen
+	if !stale {
+		if ShouldCacheTaskSnapshot(snapshot.Status) {
+			store.cache[snapshot.TaskID] = snapshot
+		} else {
+			delete(store.cache, snapshot.TaskID)
+		}
+	} else if fresh, exists := store.cache[snapshot.TaskID]; exists {
+		snapshot = fresh
+		changed = false
+	}
+	store.mu.Unlock()
+	if changed && !stale {
 		if err := store.WriteSnapshot(snapshot, attachment); err != nil {
 			return TaskSnapshot{}, false, err
 		}
@@ -234,6 +253,7 @@ func (store *TaskStore) cachedTaskResultRows(path string, info os.FileInfo) ([]c
 		store.mu.Unlock()
 		return rows, nil
 	}
+	gen := store.resultsGen
 	store.mu.Unlock()
 
 	rows, err := readTaskResultRows(path, contracts.MaxTaskResultsBytes)
@@ -241,10 +261,12 @@ func (store *TaskStore) cachedTaskResultRows(path string, info os.FileInfo) ([]c
 		return rows, err
 	}
 	store.mu.Lock()
-	store.resultsPath = path
-	store.resultsSize = info.Size()
-	store.resultsMod = info.ModTime()
-	store.results = rows
+	if store.resultsGen == gen {
+		store.resultsPath = path
+		store.resultsSize = info.Size()
+		store.resultsMod = info.ModTime()
+		store.results = rows
+	}
 	store.mu.Unlock()
 	return rows, nil
 }
@@ -252,6 +274,7 @@ func (store *TaskStore) cachedTaskResultRows(path string, info os.FileInfo) ([]c
 // invalidateResultsCache drops the decoded rows cached for path.
 func (store *TaskStore) invalidateResultsCache(path string) {
 	store.mu.Lock()
+	store.resultsGen++
 	if store.resultsPath == path {
 		store.resultsPath = ""
 		store.resultsSize = 0
@@ -338,6 +361,7 @@ func (store *TaskStore) ListSnapshots(limit int) ([]TaskSnapshot, error) {
 func (store *TaskStore) cacheSnapshot(snapshot TaskSnapshot) {
 	store.mu.Lock()
 	defer store.mu.Unlock()
+	store.cacheGen++
 	if ShouldCacheTaskSnapshot(snapshot.Status) {
 		store.cache[snapshot.TaskID] = snapshot
 	} else {

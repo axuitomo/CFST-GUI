@@ -12,11 +12,12 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 
 class AndroidKeepAliveForegroundService : Service() {
     private val uploadNotificationListener = CfstRuntime.ProbeEventListener { eventJSON ->
-        if (AndroidUploadNotificationState.recordFromEvent(this, eventJSON)) {
-            updateNotification()
+        if (AndroidUploadNotificationState.recordFromEvent(applicationContext, eventJSON)) {
+            refreshIfRunning(applicationContext)
         }
     }
 
@@ -28,7 +29,7 @@ class AndroidKeepAliveForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        running = false
+        synchronized(notificationLock) { running = false }
         CfstRuntime.unregisterAuxiliaryListener(uploadNotificationListener)
         super.onDestroy()
     }
@@ -38,23 +39,37 @@ class AndroidKeepAliveForegroundService : Service() {
             TAG,
             "Android stopped the keep-alive service after its foreground-service time limit.",
         )
-        running = false
+        synchronized(notificationLock) { running = false }
+        CfstRuntime.unregisterAuxiliaryListener(uploadNotificationListener)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action != ACTION_START) {
+        val shouldStart =
+            if (intent == null) {
+                AndroidKeepAliveState.enabled(this) && AndroidNotificationPermissions.granted(this)
+            } else {
+                intent.action == ACTION_START
+            }
+        if (!shouldStart) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
         return try {
-            startForegroundCompat()
-            running = true
+            synchronized(notificationLock) {
+                startForegroundCompat()
+                running = true
+            }
             START_STICKY
         } catch (error: SecurityException) {
             Log.e(TAG, "Failed to start Android keep-alive foreground service.", error)
-            running = false
+            synchronized(notificationLock) { running = false }
+            stopSelf(startId)
+            START_NOT_STICKY
+        } catch (error: IllegalStateException) {
+            Log.e(TAG, "Failed to start Android keep-alive foreground service.", error)
+            synchronized(notificationLock) { running = false }
             stopSelf(startId)
             START_NOT_STICKY
         }
@@ -84,66 +99,18 @@ class AndroidKeepAliveForegroundService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(content: String): Notification {
-        val openAppIntent = openAppIntent()
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(
-                AndroidLocalization.text(
-                    "CFST 后台保活已开启",
-                    "CFST background keep-alive is on",
-                ),
-            )
-            .setContentText(content)
-            .setContentIntent(openAppIntent)
-            .addAction(
-                android.R.drawable.ic_menu_view,
-                AndroidLocalization.text("打开", "Open"),
-                openAppIntent,
-            )
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .build()
-    }
-
-    private fun openAppIntent(): PendingIntent {
-        // 显式 setClass 指定目标组件，避免隐式 Intent 被其他应用劫持
-        // （CodeQL java/android/implicit-pendingintents 只识别 setClass 这类显式写法）。
-        val intent = Intent()
-        intent.setClass(this, MainActivity::class.java)
-        intent.apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-        return PendingIntent.getActivity(
+    private fun startForegroundCompat() {
+        val foregroundServiceType =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            } else {
+                0
+            }
+        ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
-
-    private fun startForegroundCompat() {
-        val notification = buildNotification(AndroidUploadNotificationState.notificationText(this))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-            )
-            return
-        }
-        startForeground(NOTIFICATION_ID, notification)
-    }
-
-    private fun updateNotification() {
-        val manager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        manager.notify(
-            NOTIFICATION_ID,
-            buildNotification(AndroidUploadNotificationState.notificationText(this)),
+            buildNotification(applicationContext),
+            foregroundServiceType,
         )
     }
 
@@ -152,6 +119,7 @@ class AndroidKeepAliveForegroundService : Service() {
         private const val CHANNEL_ID = "cfst_keep_alive"
         private const val NOTIFICATION_ID = 7030
         private const val TAG = "AndroidKeepAlive"
+        private val notificationLock = Any()
 
         @Volatile private var running = false
 
@@ -162,5 +130,61 @@ class AndroidKeepAliveForegroundService : Service() {
             Intent(context, AndroidKeepAliveForegroundService::class.java).apply {
                 action = ACTION_START
             }
+
+        @JvmStatic
+        fun refreshIfRunning(context: Context) {
+            val appContext = context.applicationContext
+            synchronized(notificationLock) {
+                if (!running) {
+                    return
+                }
+                updateNotification(appContext)
+            }
+        }
+
+        private fun updateNotification(context: Context) {
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                    ?: return
+            manager.notify(NOTIFICATION_ID, buildNotification(context))
+        }
+
+        private fun buildNotification(context: Context): Notification {
+            val content = AndroidKeepAliveState.notificationContent(context)
+            val openAppIntent = openAppIntent(context)
+            return NotificationCompat.Builder(context, CHANNEL_ID)
+                .setContentTitle(AndroidKeepAliveState.notificationTitle(context))
+                .setContentText(content)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(content))
+                .setContentIntent(openAppIntent)
+                .addAction(
+                    android.R.drawable.ic_menu_view,
+                    AndroidLocalization.text("打开", "Open"),
+                    openAppIntent,
+                )
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .build()
+        }
+
+        private fun openAppIntent(context: Context): PendingIntent {
+            // 显式 setClass 指定目标组件，避免隐式 Intent 被其他应用劫持
+            // （CodeQL java/android/implicit-pendingintents 只识别 setClass 这类显式写法）。
+            val intent = Intent()
+            intent.setClass(context, MainActivity::class.java)
+            intent.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            return PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
     }
 }

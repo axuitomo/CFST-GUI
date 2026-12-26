@@ -321,8 +321,22 @@ func (logger *DebugLogger) Rotate() (string, error) {
 		return "", nil
 	}
 	logger.mu.Lock()
-	defer logger.mu.Unlock()
-	return logger.rotateLocked()
+	archive, err := logger.rotateLocked()
+	rotator := logger.rotator
+	logPath := logger.path
+	logger.mu.Unlock()
+	if err != nil || archive == "" {
+		return archive, err
+	}
+	return finalizeRotatedLog(archive, logPath, rotator), nil
+}
+
+func finalizeRotatedLog(archive, logPath string, rotator *LogRotator) string {
+	archive = CompressRotatedLog(archive)
+	if rotator != nil && logPath != "" {
+		_ = rotator.CleanupExpired(filepath.Dir(logPath), strings.TrimSuffix(filepath.Base(logPath), filepath.Ext(logPath)))
+	}
+	return archive
 }
 
 func (logger *DebugLogger) rotateLocked() (string, error) {
@@ -359,8 +373,6 @@ func (logger *DebugLogger) rotateLocked() (string, error) {
 	logger.fileSize = 0
 	logger.buffer = bufio.NewWriterSize(file, logger.rotation.BufferSize)
 	logger.output = io.MultiWriter(logger.buffer, logger.console)
-	archive = CompressRotatedLog(archive)
-	_ = logger.rotator.CleanupExpired(filepath.Dir(oldPath), strings.TrimSuffix(filepath.Base(oldPath), filepath.Ext(oldPath)))
 	return archive, nil
 }
 
@@ -381,7 +393,12 @@ func (logger *DebugLogger) Event(event string, fields map[string]any) {
 		return
 	}
 	logger.mu.Lock()
-	defer logger.mu.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			logger.mu.Unlock()
+		}
+	}()
 	if !logger.enabled || logger.output == nil || !shouldWriteDebugEvent(event, logger.verbosity) {
 		return
 	}
@@ -410,11 +427,23 @@ func (logger *DebugLogger) Event(event string, fields map[string]any) {
 	payload := append(line, '\n')
 	_, _ = logger.output.Write(payload)
 	logger.fileSize += int64(len(payload))
+	var rotateArchive, rotateLogPath string
+	var rotateRotator *LogRotator
 	if logger.fileSize >= logger.rotation.MaxFileSize {
-		// Rotate synchronously under the logger lock: spawning a goroutine per
-		// event races on fileSize and can rotate the freshly opened file again.
-		if _, err := logger.rotateLocked(); err != nil {
+		// Rename synchronously under the logger lock so events cannot race on fileSize;
+		// run gzip compression and retention cleanup after releasing the lock.
+		archive, err := logger.rotateLocked()
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "debug log rotation failed: %v\n", err)
+		} else {
+			rotateArchive, rotateLogPath, rotateRotator = archive, logger.path, logger.rotator
 		}
+	}
+	if rotateArchive != "" {
+		locked = false
+		logger.mu.Unlock()
+		finalizeRotatedLog(rotateArchive, rotateLogPath, rotateRotator)
+		logger.mu.Lock()
+		locked = true
 	}
 }

@@ -99,7 +99,7 @@ func (s *Service) pushCloudflareDNSRecordsContext(ctx context.Context, payload m
 		warnings = append(warnings, pushResult.Warnings...)
 		return NewCommandResult(dns.CloudflareDNSErrorCode(err), map[string]any{
 			"ignored_entries": pushResult.IgnoredEntries,
-			"records_before":  pushResult.RecordsAfter,
+			"records_after":   pushResult.RecordsAfter,
 			"summary":         dns.CloudflareSummaryMap(pushResult.Summary),
 		}, err.Error(), false, nil, notify.DedupeStrings(warnings))
 	}
@@ -125,7 +125,7 @@ func (s *Service) pushCloudflareDNSRecordsContext(ctx context.Context, payload m
 }
 
 func (s *Service) pushCloudflareDNSCombinedSelections(parent context.Context, snapshot map[string]any, probeCfg probecore.ProbeConfig, baseCfg dns.CloudflareDNSConfig, selection notify.UploadSelectionResult, routes []notify.UploadCloudflareRouteSelection, warnings []string, includePrimary bool) CommandResult {
-	ctx, cancel := context.WithTimeout(parent, time.Minute)
+	ctx, cancel := context.WithTimeout(parent, 2*time.Minute)
 	defer cancel()
 	client := s.newCloudflareClient(baseCfg.APIToken)
 	selectionCfg := notify.UploadSelectionConfigFromSnapshot(snapshot)

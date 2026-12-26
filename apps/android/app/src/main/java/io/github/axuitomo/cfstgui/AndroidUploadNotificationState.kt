@@ -50,6 +50,13 @@ object AndroidUploadNotificationState {
         )
 
     @JvmStatic
+    fun hasRecordedUpload(context: Context): Boolean =
+        !context
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_PAYLOAD, "")
+            .isNullOrBlank()
+
+    @JvmStatic
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit { clear() }
     }

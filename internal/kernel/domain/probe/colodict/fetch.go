@@ -18,14 +18,19 @@ import (
 
 func defaultUpdateHTTPClient() *http.Client {
 	return httpclient.NewClient(httpclient.Options{
-		DisableProxy: true,
-		Profile:      httpcfg.Resolve("", "", "", "", false),
-		Protocol:     httpclient.ProtocolTCP,
+		BlockLinkLocal:        true,
+		DisableProxy:          true,
+		Profile:               httpcfg.Resolve("", "", "", "", false),
+		Protocol:              httpclient.ProtocolTCP,
+		ResponseHeaderTimeout: 30 * time.Second,
 	})
 }
 
-// updateAltSourceTimeout bounds the optional alternate naming source download.
-const updateAltSourceTimeout = 20 * time.Second
+const (
+	// updateAltSourceTimeout bounds the optional alternate naming source download.
+	updateAltSourceTimeout = 20 * time.Second
+	maxUpdateBodyBytes     = 64 << 20
+)
 
 type updateSourceDownload struct {
 	key     string
@@ -40,6 +45,8 @@ func fetchUpdateSources(ctx context.Context, client *http.Client, urlCandidates 
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	fetchCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
 
 	sources := []updateSourceDownload{
 		{key: "geofeed", label: "GEOFEED", url: sourceURL},
@@ -58,11 +65,11 @@ func fetchUpdateSources(ctx context.Context, client *http.Client, urlCandidates 
 	results := make(chan updateSourceDownload, len(sources))
 	for _, source := range sources {
 		go func() {
-			requestCtx := ctx
+			requestCtx := fetchCtx
 			if source.timeout > 0 {
-				var cancel context.CancelFunc
-				requestCtx, cancel = context.WithTimeout(ctx, source.timeout)
-				defer cancel()
+				var cancelSource context.CancelFunc
+				requestCtx, cancelSource = context.WithTimeout(fetchCtx, source.timeout)
+				defer cancelSource()
 			}
 			raw, err := fetchURL(requestCtx, client, urlCandidates, source.url, source.label)
 			if err != nil {
@@ -251,9 +258,12 @@ func fetchURLCandidate(ctx context.Context, client *http.Client, candidate, labe
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return nil, errors.New(i18n.Textf("%s 更新返回状态 %s (%s)", "%s update returned status %s (%s)", label, response.Status, candidate))
 	}
-	raw, err := io.ReadAll(response.Body)
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maxUpdateBodyBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if int64(len(raw)) > maxUpdateBodyBytes {
+		return nil, fmt.Errorf("%s", i18n.Textf("%s 更新文件超过大小上限 (%d bytes)", "%s update exceeds size limit (%d bytes)", label, maxUpdateBodyBytes))
 	}
 	return raw, nil
 }

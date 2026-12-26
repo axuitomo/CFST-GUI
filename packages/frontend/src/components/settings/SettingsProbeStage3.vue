@@ -41,9 +41,9 @@ const fallbackSpeedHint = computed(() => {
     return L("「达到成功 IP 数后停止」为 0（无限制）时不起效。", "Inactive while Stop After Successes is 0 (unlimited).");
   }
   if (fallback >= primary) {
-    return L("须小于主门槛（{primary} MB/s）才会生效。", "Must be lower than the primary threshold ({primary} MB/s) to apply.", { primary });
+    return L("须小于主门槛（{primary} MB/s）才会在常规测速生效；若 2 级巡检门槛更高，仍按 2 级实际门槛生效。", "Must be lower than the primary threshold ({primary} MB/s) for normal probes; still applies to Level 2 when its effective floor is higher.", { primary });
   }
-  return L("不足 {limit} 个时从 [{fallback}, {primary}) MB/s 按速率补足；同样应用于 2/3 级自动运维。", "Backfills from [{fallback}, {primary}) MB/s when fewer than {limit} meet the primary floor; also applies to Level 2/3 automation.", {
+  return L("不足 {limit} 个时从 [{fallback}, {primary}) MB/s 按速率补足；同样应用于 2/3 级自动运维（2 级上限取其实际生效门槛）。", "Backfills from [{fallback}, {primary}) MB/s when fewer than {limit} meet the primary floor; also applies to Level 2/3 automation (Level 2 uses its effective floor).", {
     fallback,
     limit,
     primary,

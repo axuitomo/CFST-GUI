@@ -466,9 +466,17 @@ func copyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer output.Close()
-	_, err = io.Copy(output, input)
-	return err
+	_, copyErr := io.Copy(output, input)
+	closeErr := output.Close()
+	if copyErr != nil {
+		_ = os.Remove(dst)
+		return copyErr
+	}
+	if closeErr != nil {
+		_ = os.Remove(dst)
+		return closeErr
+	}
+	return nil
 }
 
 func samePath(left, right string) bool {

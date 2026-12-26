@@ -162,7 +162,7 @@ func TestPushDNSProvidersRespectsProviderSelection(t *testing.T) {
 		t.Fatalf("providers = %#v, want only the selected platform", providers)
 	}
 
-	// provider_id 指向已停用平台时，不应让所有已启用平台都被跳过。
+	// provider_id 指向已停用平台时，必须严格拒绝/跳过，不得误推其他已启用平台。
 	snapshot["dns_providers"] = []any{
 		map[string]any{"enabled": true, "id": "cf", "provider": "cloudflare", "api_token": "token-1", "zone_id": "zone-1", "record_name": "edge.example.com", "record_type": "A", "ttl": 300, "top_n": 1},
 		map[string]any{"enabled": false, "id": "he-off", "provider": "dnshe", "api_key": "key-1", "api_secret": "secret-1", "record_name": "api.example.com", "record_type": "A", "ttl": 600},
@@ -172,12 +172,11 @@ func TestPushDNSProvidersRespectsProviderSelection(t *testing.T) {
 		"provider_id": "he-off",
 		"results":     []probecore.ProbeRow{{IP: "1.1.1.1"}},
 	})
-	if !fallbackResult.OK || fallbackResult.Code != "DNS_PUSH_COMPLETED" {
-		t.Fatalf("fallbackResult = %+v, want completed push", fallbackResult)
+	if fallbackResult.OK || fallbackResult.Code != "DNS_INPUT_EMPTY" {
+		t.Fatalf("fallbackResult = %+v, want rejected DNS_INPUT_EMPTY", fallbackResult)
 	}
-	fallbackProviders := configItemMaps(mapValue(fallbackResult.Data)["providers"])
-	if len(fallbackProviders) != 1 || fallbackProviders[0]["id"] != "cf" {
-		t.Fatalf("fallbackProviders = %#v, want enabled platform cf", fallbackProviders)
+	if fallbackProviders := configItemMaps(mapValue(fallbackResult.Data)["providers"]); len(fallbackProviders) != 0 {
+		t.Fatalf("fallbackProviders = %#v, want no provider pushed", fallbackProviders)
 	}
 }
 

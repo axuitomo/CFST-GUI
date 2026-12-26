@@ -2,9 +2,9 @@
 import { computed, ref, watch } from "vue";
 import { PhArrowsClockwise, PhCaretDown, PhDatabase, PhFileArrowUp, PhGlobeHemisphereWest, PhQuestion, PhShieldCheck } from "@phosphor-icons/vue";
 import type { AppInfo, DNSSubdomainSnapshot } from "../../lib/bridge";
-import type { SettingsForm } from "../../lib/config/settingsForm";
+import { isGitHubConfigured, type SettingsForm } from "../../lib/config/settingsForm";
 import { L } from "../../lib/i18n";
-import { dohPresets, dohPresetShortLabel, formatSettingsTimestamp, isMaskedSecretValue, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
+import { dohPresets, dohPresetShortLabel, formatSettingsTimestamp, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
 import SettingsDnsProvidersSection from "./SettingsDnsProvidersSection.vue";
 import SettingsProbeSection from "./SettingsProbeSection.vue";
 
@@ -48,10 +48,7 @@ function selectDohPreset(event: Event) {
 }
 
 const dohPresetLabel = computed(() => dohPresetShortLabel(dohPresetId.value));
-const githubConfigComplete = computed(() => {
-  const token = props.settings.githubToken.trim();
-  return Boolean(props.settings.githubOwner.trim() && props.settings.githubRepo.trim() && props.settings.githubBranch.trim() && props.settings.githubPathTemplate.trim() && token && !isMaskedSecretValue(token));
-});
+const githubConfigComplete = computed(() => isGitHubConfigured(props.settings));
 const githubConfigLabel = computed(() => (githubConfigComplete.value ? L("配置完整", "Configured") : L("配置未完整", "Incomplete")));
 </script>
 

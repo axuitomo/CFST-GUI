@@ -3,9 +3,14 @@ import type { CommandResult, PathSelectionPayload, ProbeEventEnvelope } from "..
 export type BridgeMode = "native" | "wails" | "webui";
 export type PlatformMethodName = "GetAppInfo" | "CheckForUpdates" | "DownloadAndInstallUpdate";
 
+export interface ProbeEventTransportDriftInfo {
+  closed?: boolean;
+}
+
 export interface ProbeEventSubscriptionOptions {
   onEvent: (event: ProbeEventEnvelope) => void;
-  onTransportDrift?: () => void;
+  onTransportDrift?: (info?: ProbeEventTransportDriftInfo) => void;
+  onTransportOpen?: () => void;
 }
 
 export interface WindowControls {
@@ -48,6 +53,7 @@ export interface PlatformAdapter {
   openReleasePage(): Promise<CommandResult<unknown>>;
   consumeDroppedSources(): Promise<CommandResult<{ paths: string[] }>>;
   getEventSubscriptionKey?(): Promise<string>;
+  resetEventCursor?(): void;
   downloadExportedFile?(fileName: string, content: string, encoding: "utf8" | "base64", mimeType: string): void;
   setSessionRefreshHandler?(handler: (() => Promise<void>) | null): void;
   getSystemDarkMode?(): Promise<boolean | null>;

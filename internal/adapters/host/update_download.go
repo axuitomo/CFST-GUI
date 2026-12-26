@@ -98,13 +98,12 @@ func downloadAndInstallUpdateWithProgress(ctx context.Context, info UpdateInfo, 
 		return result, err
 	}
 	result.DownloadedPath = targetPath
-	if err := verifySHA256(targetPath, normalizedSHA); err != nil {
-		_ = os.Remove(targetPath)
-		return result, err
-	}
+	// downloadCandidateFile already verified SHA-256 on the temp file immediately before atomic rename.
 	nextAction, err := startInstallStrategy(info.InstallMode, targetPath)
 	if err != nil {
-		_ = os.Remove(targetPath)
+		if nextAction != "manual" {
+			_ = os.Remove(targetPath)
+		}
 		return result, err
 	}
 	result.InstallStarted = nextAction != "manual"
@@ -134,44 +133,51 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 	raceCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := make(chan updateDownloadResult, len(candidates))
+	var claimMu sync.Mutex
+	won := false
 	for index, candidate := range candidates {
 		tempPath := fmt.Sprintf("%s.%d.part", targetPath, index)
 		go func(candidate, tempPath string) {
 			err := downloadCandidateFile(raceCtx, candidate, tempPath, expectedSHA256, tracker)
-			results <- updateDownloadResult{candidate: candidate, tempPath: tempPath, err: err}
+			if err != nil {
+				_ = os.Remove(tempPath)
+				results <- updateDownloadResult{candidate: candidate, err: err}
+				return
+			}
+			claimMu.Lock()
+			if won || raceCtx.Err() != nil {
+				cancelErr := raceCtx.Err()
+				if cancelErr == nil {
+					cancelErr = context.Canceled
+				}
+				claimMu.Unlock()
+				_ = os.Remove(tempPath)
+				results <- updateDownloadResult{candidate: candidate, err: cancelErr}
+				return
+			}
+			won = true
+			cancel()
+			claimMu.Unlock()
+			results <- updateDownloadResult{candidate: candidate, tempPath: tempPath}
 		}(candidate, tempPath)
 	}
 
 	var errs []error
-	received := 0
-	drainLosers := func() {
-		cancel()
-		for ; received < len(candidates); received++ {
-			loser := <-results
-			_ = os.Remove(loser.tempPath)
-		}
-	}
 	for range candidates {
 		result := <-results
-		received++
 		if result.err != nil {
 			errs = append(errs, result.err)
-			_ = os.Remove(result.tempPath)
 			continue
 		}
-		cancel()
 		if err := os.Remove(targetPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			_ = os.Remove(result.tempPath)
-			drainLosers()
 			return err
 		}
 		if err := os.Rename(result.tempPath, targetPath); err != nil {
 			_ = os.Remove(result.tempPath)
-			drainLosers()
 			return err
 		}
 		tracker.complete()
-		drainLosers()
 		return nil
 	}
 	return errors.Join(errs...)
@@ -179,6 +185,7 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 
 type updateProgressTracker struct {
 	mu         sync.Mutex
+	completed  bool
 	maxBytes   int64
 	totalBytes int64
 	lastEmitAt time.Time
@@ -191,6 +198,10 @@ func (t *updateProgressTracker) emit(bytesRead, totalBytes int64, force bool) {
 		return
 	}
 	t.mu.Lock()
+	if t.completed {
+		t.mu.Unlock()
+		return
+	}
 	if totalBytes > t.totalBytes {
 		t.totalBytes = totalBytes
 	}
@@ -221,6 +232,11 @@ func (t *updateProgressTracker) complete() {
 		return
 	}
 	t.mu.Lock()
+	if t.completed {
+		t.mu.Unlock()
+		return
+	}
+	t.completed = true
 	bytesRead := t.maxBytes
 	totalBytes := t.totalBytes
 	if totalBytes > bytesRead {

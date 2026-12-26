@@ -7,7 +7,7 @@ import { loadConfig, normalizeConfigSnapshot, setAndroidBackIntercept, setNative
 import { requestChoice, requestConfirm, requestPrompt } from "./composables/useAppDialog";
 import { asRecord, asString } from "./lib/app/valueCoerce";
 
-import { createDefaultSettingsForm } from "./lib/config/settingsForm";
+import { createDefaultSettingsForm, isGitHubConfigured } from "./lib/config/settingsForm";
 import { type ViewName } from "./lib/app/types";
 import { useAppTrace } from "./composables/useAppTrace";
 import { useProbeTask } from "./composables/useProbeTask";
@@ -624,7 +624,7 @@ function edgeRejectedItems(event: ProbeEventEnvelope): Array<Record<string, unkn
 const handleCancelledWithPartialResults = createPartialCancelPushHandler({
   reconcileTaskData,
   hasEnabledDNSProviders: () => enabledDNSProviders().length > 0,
-  hasGitHubUploadConfigured: () => Boolean(settings.githubOwner.trim() && settings.githubRepo.trim() && settings.githubToken.trim()),
+  hasGitHubUploadConfigured: () => isGitHubConfigured(settings),
   requestChoice,
   requestConfirm,
   pushDNS: () => pushCurrentResultsToCloudflare({ useSettingsConfig: true }),

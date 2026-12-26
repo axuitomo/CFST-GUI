@@ -18,11 +18,16 @@ export function useScheduler(deps: UseSchedulerDeps) {
   const { settings, appendLog, showToast, pushActivity, flushDraftSave, persistCurrentConfig } = deps;
   const schedulerStatus = ref<SchedulerStatus | null>(null);
   const runningCanaryLevel = ref<string | null>(null);
+  let schedulerStatusRequestSeq = 0;
 
   async function refreshSchedulerStatus() {
+    const requestSeq = ++schedulerStatusRequestSeq;
     try {
       const result = await loadSchedulerStatus();
       appendLog("bridge.load_scheduler_status", result);
+      if (requestSeq !== schedulerStatusRequestSeq) {
+        return;
+      }
       if (!result.ok) {
         schedulerStatus.value = null;
         if (result.code !== "SCHEDULER_UNSUPPORTED") {
@@ -32,6 +37,9 @@ export function useScheduler(deps: UseSchedulerDeps) {
       }
       schedulerStatus.value = result.data || null;
     } catch (error) {
+      if (requestSeq !== schedulerStatusRequestSeq) {
+        return;
+      }
       schedulerStatus.value = null;
       appendLog("bridge.load_scheduler_status.failed", error instanceof Error ? error.message : String(error));
     }

@@ -25,6 +25,15 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
     deps.onConfigUpdated?.();
     return;
   }
+  if (event.event === "upload.notification") {
+    deps.notifyUploadResult(event);
+    const incomingTaskId = asString(event.task_id).trim();
+    const currentTaskId = deps.task.taskId.trim();
+    if (currentTaskId && incomingTaskId === currentTaskId && event.seq > deps.task.lastSeq) {
+      deps.task.lastSeq = event.seq;
+    }
+    return;
+  }
   const { task, mcisProgress, shouldRefreshProgressUI, notifyUploadResult, eventDebugLogDisplayPath, eventDebugLogOpenTarget, eventTraceFailureSummary, reconcileTaskData, appendLog, setStatus, pushActivity } = deps;
   const incomingTaskId = asString(event.task_id).trim();
   const currentTaskId = task.taskId.trim();

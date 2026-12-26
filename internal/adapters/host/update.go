@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"runtime"
 	"strings"
@@ -24,6 +25,7 @@ const (
 	updateManifestName     = updatecore.UpdateManifestName
 	updateMetadataTimeout  = 8 * time.Second
 	updateDownloadTimeout  = 10 * time.Minute
+	maxUpdateMetadataBytes = 4 << 20
 )
 
 var httpClientForUpdates = httpclient.NewClient(httpclient.Options{
@@ -95,7 +97,7 @@ func resolveGitHubReleaseUpdateWithInstallMode(ctx context.Context, installMode 
 	if err != nil {
 		return UpdateInfo{}, err
 	}
-	if !info.UpdateAvailable {
+	if !info.UpdateAvailable || !info.PlatformSupported {
 		return info, nil
 	}
 	asset, err := selectReleaseAssetWithInstallMode(ctx, release, installMode)
@@ -178,7 +180,7 @@ func fetchLatestGitHubRelease(ctx context.Context) (githubRelease, error) {
 		return githubRelease{}, errors.New(i18n.Textf("GitHub Releases 返回状态 %s", "GitHub Releases returned status %s", res.Status))
 	}
 	var release githubRelease
-	if err := json.NewDecoder(res.Body).Decode(&release); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxUpdateMetadataBytes)).Decode(&release); err != nil {
 		return githubRelease{}, err
 	}
 	if strings.TrimSpace(release.TagName) == "" {
@@ -282,7 +284,7 @@ func fetchUpdateManifest(ctx context.Context, manifestURL string) (updateManifes
 		return updateManifest{}, errors.New(i18n.Textf("更新 manifest 返回状态 %s (%s)", "Update manifest returned status %s (%s)", res.Status, manifestURL))
 	}
 	var manifest updateManifest
-	if err := json.NewDecoder(res.Body).Decode(&manifest); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxUpdateMetadataBytes)).Decode(&manifest); err != nil {
 		return updateManifest{}, err
 	}
 	return manifest, nil

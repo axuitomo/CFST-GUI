@@ -42,12 +42,6 @@ type webUIFileEntry struct {
 }
 
 func runWebUI() error {
-	app := NewApp()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	app.startup(ctx)
-	defer app.shutdown()
-
 	addr := strings.TrimSpace(os.Getenv("CFST_WEBUI_ADDR"))
 	if addr == "" {
 		addr = defaultWebUIAddr
@@ -71,6 +65,10 @@ func runWebUI() error {
 		return fmt.Errorf("frontend assets not found: %w", err)
 	}
 
+	app := NewApp()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", app.handleWebUIHealth)
 	mux.Handle("/api/platform/", app.webUIAuth(http.HandlerFunc(app.handleWebUIPlatformCommand)))
@@ -88,6 +86,7 @@ func runWebUI() error {
 		Addr:              addr,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Handler:           webUIRequestLog(mux),
+		IdleTimeout:       60 * time.Second,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -95,6 +94,8 @@ func runWebUI() error {
 	if err != nil {
 		return err
 	}
+	app.startup(ctx)
+	defer app.shutdown()
 	log.Printf("CFST WebUI listening on http://%s", addr)
 	return serveHTTPWithContext(ctx, server, listener)
 }
@@ -162,6 +163,52 @@ func (w *webUIStatusRecorder) Flush() {
 	}
 }
 
+// Unwrap lets http.NewResponseController reach the underlying ResponseWriter for read/write deadlines.
+func (w *webUIStatusRecorder) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+const (
+	webUICommandReadTimeout = 60 * time.Second
+	webUIArchiveReadTimeout = 120 * time.Second
+	webUIUploadReadTimeout  = 120 * time.Second
+	webUISSEWriteTimeout    = 10 * time.Second
+)
+
+func setWebUIReadDeadline(w http.ResponseWriter, timeout time.Duration) {
+	if timeout <= 0 {
+		return
+	}
+	rc := http.NewResponseController(w)
+	if err := rc.SetReadDeadline(time.Now().Add(timeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		_ = err
+	}
+}
+
+func clearWebUIReadDeadline(w http.ResponseWriter) {
+	rc := http.NewResponseController(w)
+	if err := rc.SetReadDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		_ = err
+	}
+}
+
+func setWebUIWriteDeadline(w http.ResponseWriter, timeout time.Duration) {
+	if timeout <= 0 {
+		return
+	}
+	rc := http.NewResponseController(w)
+	if err := rc.SetWriteDeadline(time.Now().Add(timeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		_ = err
+	}
+}
+
+func clearWebUIWriteDeadline(w http.ResponseWriter) {
+	rc := http.NewResponseController(w)
+	if err := rc.SetWriteDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		_ = err
+	}
+}
+
 var webUIOrigins http.CrossOriginProtection
 
 func webUIWriteRequestAllowed(w http.ResponseWriter, r *http.Request) bool {
@@ -201,15 +248,19 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 	bodyLimit := int64(34 << 20)
+	readTimeout := webUICommandReadTimeout
 	if command == "archive.import" {
 		// 32 MiB raw zip encodes to ~42.7 MiB base64 plus JSON envelope and snapshot.
 		bodyLimit = 52 << 20
+		readTimeout = webUIArchiveReadTimeout
 	}
+	setWebUIReadDeadline(w, readTimeout)
 	raw, err := io.ReadAll(io.LimitReader(r.Body, bodyLimit+1))
 	if err != nil {
 		writeWebUIError(w, http.StatusBadRequest, err)
 		return
 	}
+	clearWebUIReadDeadline(w)
 	if int64(len(raw)) > bodyLimit {
 		writeWebUIError(w, http.StatusRequestEntityTooLarge, fmt.Errorf("request body exceeds %d bytes", bodyLimit))
 		return
@@ -245,6 +296,7 @@ func webUISPAHandler(staticFS fs.FS) http.Handler {
 			cleanPath = "index.html"
 		}
 		if _, err := fs.Stat(staticFS, cleanPath); err != nil {
+			w.Header().Set("Cache-Control", "no-cache")
 			r = r.Clone(r.Context())
 			r.URL.Path = "/"
 		}
@@ -427,10 +479,12 @@ func (a *App) handleWebUIProbeEvents(w http.ResponseWriter, r *http.Request) {
 		} else {
 			frame = fmt.Sprintf("data: %s\n\n", raw)
 		}
+		setWebUIWriteDeadline(w, webUISSEWriteTimeout)
 		if _, err := io.WriteString(w, frame); err != nil {
 			return false
 		}
 		flusher.Flush()
+		clearWebUIWriteDeadline(w)
 		return true
 	}
 	for _, event := range replay {

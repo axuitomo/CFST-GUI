@@ -1,6 +1,7 @@
 // 设置域共享契约：SettingsForm / DnsProviderForm / CloudflareRoutingRuleForm
 // 与设置默认值的唯一来源。App.vue 与 SettingsView.vue 原本各持一份，现统一从这里导入。
 // 字段类型与 bridge/types 逐字一致；DNSProviderKind 只 re-export，不新造副本。
+import { isMaskedTokenValue } from "../bridge/config";
 import type { AppLanguage, ColoFilterMode, CSVEncoding, DebugLogMode, DebugLogVerbosity, DNSProviderKind, DownloadSpeedMetric, ExportPortPolicy, ProbeStrategy, SourceColoFilterPhase, TelegramRecipientMode, TraceColoMode } from "../bridge";
 
 export type { DNSProviderKind } from "../bridge";
@@ -83,7 +84,6 @@ export interface SettingsForm {
   githubCSVHeaderTemplate: string;
   githubCSVRowTemplate: string;
   githubCommitMessageTemplate: string;
-  githubExportEnabled: boolean;
   githubFormat: "csv" | "txt";
   githubLastExportAt: string;
   githubOwner: string;
@@ -243,6 +243,11 @@ export function reorderFileTestURLs(urls: readonly string[], fromIndex: number, 
   return next;
 }
 
+export function isGitHubConfigured(settings: Pick<SettingsForm, "githubOwner" | "githubRepo" | "githubBranch" | "githubPathTemplate" | "githubToken">) {
+  const token = settings.githubToken.trim();
+  return Boolean(settings.githubOwner.trim() && settings.githubRepo.trim() && settings.githubBranch.trim() && settings.githubPathTemplate.trim() && token && !isMaskedTokenValue(token));
+}
+
 // 设置表单默认值：每次调用返回全新对象，供 reactive() 初始化使用。
 export function createDefaultSettingsForm(): SettingsForm {
   return {
@@ -285,7 +290,6 @@ export function createDefaultSettingsForm(): SettingsForm {
     githubCSVHeaderTemplate: "",
     githubCSVRowTemplate: "",
     githubCommitMessageTemplate: "CFST results {date} {time}",
-    githubExportEnabled: false,
     githubFormat: "csv",
     githubLastExportAt: "",
     githubOwner: "",

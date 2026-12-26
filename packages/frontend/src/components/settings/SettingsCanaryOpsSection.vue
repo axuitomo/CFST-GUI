@@ -2,13 +2,13 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { PhCaretDown, PhGauge, PhLightning } from "@phosphor-icons/vue";
 import type { AppInfo, SchedulerStatus } from "../../lib/bridge";
-import type { CanaryLevel1TriggerMode, CanaryLevel2TriggerMode, SchedulerTriggerMode, SettingsForm } from "../../lib/config/settingsForm";
+import { isGitHubConfigured, type CanaryLevel1TriggerMode, type CanaryLevel2TriggerMode, type SchedulerTriggerMode, type SettingsForm } from "../../lib/config/settingsForm";
 import { applyCanaryOpsPreset, CANARY_PEAK_HOURS_LABEL, canaryOpsPolicySummary, canaryOpsPresetLabel, canaryOpsPresetOptions, detectCanaryOpsPreset, formatCanaryInterval, isCanaryPeakHours, type CanaryOpsBuiltinPresetId } from "../../lib/config/canaryOpsPresets";
 import { currentLocalMinutes, formatLocalTimeZoneLabel } from "../../lib/app/time";
 import { schedulerDailyTimesFromText } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import CanaryTimeListInput from "./CanaryTimeListInput.vue";
-import { canaryProviderDisplayTitle, canaryProviderTags, isMaskedSecretValue, schedulerMessageText, statusText, workflowLabel, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
+import { canaryProviderDisplayTitle, canaryProviderTags, schedulerMessageText, statusText, workflowLabel, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
 
 const props = defineProps<{
   appInfo: AppInfo;
@@ -137,7 +137,7 @@ const statusPill = computed(() => {
 
 const schedulerPlatformHint = computed(() => {
   if (isAndroidApp.value) {
-    return L("Android 使用系统 WorkManager 调度；触发时间可能受省电策略影响，建议放行电池优化。", "Uses Android WorkManager; disable battery optimization for reliable timing.");
+    return L("Android 使用系统 WorkManager 调度，开启「通知栏保活」后自动运维可常驻通知栏；触发时间仍可能受省电策略影响，建议放行电池优化。", "Uses Android WorkManager; enable Persistent Keep-Alive to keep automation in the notification bar. Disable battery optimization for reliable timing.");
   }
   if (isWebUIDesktopShell.value) {
     return L("WebUI 服务进程常驻时生效；关闭浏览器后仍由 Docker 服务调度。", "Runs in the Docker WebUI service even after closing the browser.");
@@ -175,11 +175,7 @@ const levelTimeline = computed(() => {
   ];
 });
 
-const githubConfigured = computed(() => {
-  const s = props.settings;
-  const token = s.githubToken.trim();
-  return Boolean(s.githubOwner.trim() && s.githubRepo.trim() && s.githubBranch.trim() && s.githubPathTemplate.trim() && token && !isMaskedSecretValue(token));
-});
+const githubConfigured = computed(() => isGitHubConfigured(props.settings));
 
 const level2GlobalMinSpeed = computed(() => (props.settings.probeStrategy === "full" ? props.settings.minDownloadMBs || 0 : 0));
 const level2GlobalFallbackSpeed = computed(() => (props.settings.probeStrategy === "full" ? props.settings.fallbackMinDownloadMBs || 0 : 0));
@@ -607,7 +603,7 @@ function isRunningLevel(level: string) {
             </label>
             <label class="min-w-0">
               <span class="ui-label">{{ L("补货后冷静期（分钟）", "Cooldown After Replenish (min)") }}</span>
-              <input v-model.number="settings.canaryCooldownMinutes" min="0" type="number" class="ui-field" @blur="settings.canaryCooldownMinutes = clampMinInt(settings.canaryCooldownMinutes, 0, 0)" />
+              <input v-model.number="settings.canaryCooldownMinutes" min="0" type="number" class="ui-field" @blur="settings.canaryCooldownMinutes = clampMinInt(settings.canaryCooldownMinutes, 0, 30)" />
               <p class="mt-1 text-xs text-slate-500">{{ L("补货完成或全量不合格后进入冷却期，防止反复唤醒死循环。", "Cooldown after replenish or zero-pass run to prevent rapid retry loops.") }}</p>
             </label>
             <label class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3 md:col-span-2">

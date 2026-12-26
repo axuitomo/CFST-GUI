@@ -164,7 +164,7 @@ const notificationPermissionNeedsSettings = computed(() => props.androidNotifica
               }}
             </p>
             <p v-if="platform === 'mobile'" class="mt-1">{{ L("移动端长任务建议同时关闭厂商省电限制、自启动拦截和后台冻结，否则前台服务也可能被系统延迟回收。", "Disable vendor battery restrictions, autostart blocks, and background freezing for reliable long mobile runs.") }}</p>
-            <p class="mt-1">{{ L("保存后 Wails 桌面端会把这些参数映射到当前 Go CFST 后端。", "Saved settings are mapped directly to the Go CFST backend.") }}</p>
+            <p class="mt-1">{{ L("保存后这些参数会同步到当前 Go CFST 核心。", "Saved settings are mapped directly to the Go CFST backend.") }}</p>
             <p class="mt-1">{{ L("若没有重新输入完整 Token，保存动作会被阻止，避免占位值覆盖本地配置。", "Saving is blocked if a masked token is left unreplaced, preventing placeholder overwrite.") }}</p>
           </div>
         </div>

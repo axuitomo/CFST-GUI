@@ -72,7 +72,6 @@ describe("createDefaultSettingsForm", () => {
         "githubCSVHeaderTemplate": "",
         "githubCSVRowTemplate": "",
         "githubCommitMessageTemplate": "CFST results {date} {time}",
-        "githubExportEnabled": false,
         "githubFormat": "csv",
         "githubLastExportAt": "",
         "githubOwner": "",

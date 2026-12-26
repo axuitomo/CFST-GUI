@@ -195,24 +195,27 @@ func (h *Host) CheckForUpdates(payload map[string]any) appcore.CommandResult {
 	message := i18n.Text("当前已是最新版本。", "You are already on the latest version.")
 	if info.UpdateAvailable {
 		if !info.PlatformSupported {
-			if info.InstallMode == "docker_compose" && strings.TrimSpace(info.DockerImage) != "" {
-				message = i18n.Textf(
-					"发现新版本 %s，但当前发行包未提供 %s 压缩包；请拉取 Docker 镜像（%s）或前往发行页查看。",
-					"New version %s is available, but no %s archive is provided; pull the Docker image (%s) or check the release page.",
-					info.LatestVersion, info.Platform, info.DockerImage,
-				)
-			} else {
-				message = i18n.Textf(
-					"发现新版本 %s，但当前发行包暂无 %s 可安装资产；请前往发行页查看部署说明。",
-					"New version %s is available, but no installable asset is provided for %s; check the release page for deployment instructions.",
-					info.LatestVersion, info.Platform,
-				)
-			}
+			message = unsupportedUpdateMessage(info)
 		} else {
 			message = i18n.Textf("发现新版本 %s。", "New version %s is available.", info.LatestVersion)
 		}
 	}
 	return appcore.NewCommandResult("UPDATE_CHECK_OK", info, message, true, nil, nil)
+}
+
+func unsupportedUpdateMessage(info UpdateInfo) string {
+	if info.InstallMode == "docker_compose" && strings.TrimSpace(info.DockerImage) != "" {
+		return i18n.Textf(
+			"发现新版本 %s，但当前发行包未提供 %s 压缩包；请拉取 Docker 镜像（%s）或前往发行页查看。",
+			"New version %s is available, but no %s archive is provided; pull the Docker image (%s) or check the release page.",
+			info.LatestVersion, info.Platform, info.DockerImage,
+		)
+	}
+	return i18n.Textf(
+		"发现新版本 %s，但当前发行包暂无 %s 可安装资产；请前往发行页查看部署说明。",
+		"New version %s is available, but no installable asset is provided for %s; check the release page for deployment instructions.",
+		info.LatestVersion, info.Platform,
+	)
 }
 
 func (h *Host) DownloadAndInstallUpdate(payload map[string]any) appcore.CommandResult {
@@ -222,6 +225,9 @@ func (h *Host) DownloadAndInstallUpdate(payload map[string]any) appcore.CommandR
 	}
 	if !info.UpdateAvailable {
 		return appcore.NewCommandResult("UPDATE_NOT_AVAILABLE", info, i18n.Text("当前已是最新版本。", "You are already on the latest version."), true, nil, nil)
+	}
+	if !info.PlatformSupported {
+		return appcore.NewCommandResult("UPDATE_PLATFORM_UNSUPPORTED", info, unsupportedUpdateMessage(info), false, nil, nil)
 	}
 	result, err := downloadAndInstallUpdateWithProgress(
 		context.Background(),

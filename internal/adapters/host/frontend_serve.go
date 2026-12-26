@@ -31,6 +31,8 @@ func frontendCachePolicy(urlPath string) string {
 		return "no-cache"
 	case strings.HasPrefix(urlPath, "/assets/"):
 		return "public, max-age=31536000, immutable"
+	case urlPath != "/api" && !strings.HasPrefix(urlPath, "/api/") && urlPath != "/wails" && !strings.HasPrefix(urlPath, "/wails/") && path.Ext(urlPath) == "":
+		return "no-cache"
 	default:
 		return ""
 	}
@@ -207,6 +209,11 @@ func (w *gzipResponseWriter) Flush() {
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}
+}
+
+// Unwrap lets http.NewResponseController reach the underlying ResponseWriter for read/write deadlines.
+func (w *gzipResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 // withFrontendCompression 给文本类前端资源加 gzip。

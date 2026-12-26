@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/github/githubdownload"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
@@ -172,6 +173,9 @@ func Update(ctx context.Context, options UpdateOptions) (UpdateResult, error) {
 	sourceURL := strings.TrimSpace(options.SourceURL)
 	if sourceURL == "" {
 		sourceURL = DefaultGeofeedURL
+	}
+	if _, err := httpclient.ValidateEndpointURL(sourceURL, true); err != nil {
+		return UpdateResult{}, err
 	}
 	locationsURL := strings.TrimSpace(options.LocationsURL)
 	if locationsURL == "" {

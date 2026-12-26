@@ -150,20 +150,31 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 	result.Warnings = probecore.DedupeStrings(append(result.Warnings, processed.Warnings...))
 	result.UploadNotification = processed.Notification
 	if processed.Notification == nil && s.probeCancelled(ctx, taskID) {
-		// 推送跑到一半被终止：任务 ctx 已取消，发送必须用不会被它掐断的 context，
-		// 否则这条「熔断/终止」通知永远发不出去。
+		// 推送跑到一半被终止：任务 ctx 已取消，发送必须用不会被它掐断且有界超时的 context，
+		// 否则这条「熔断/终止」通知发不出去，或无限拖住关停。
 		if aborted := s.buildPostProbeAbortedNotification(payload.Config, result); aborted != nil {
-			result.Warnings = append(result.Warnings, s.sendUploadNotification(context.WithoutCancel(ctx), payload.Config, *aborted)...)
+			notifyCtx, cancelNotify := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+			result.Warnings = append(result.Warnings, s.sendUploadNotification(notifyCtx, payload.Config, *aborted)...)
+			cancelNotify()
 			result.UploadNotification = aborted
 		}
 	}
 	if s.probeCancelled(ctx, taskID) {
+		if result.UploadNotification != nil {
+			s.appendProbeError("probe.post_push_cancelled", map[string]any{
+				"debug_log_path": result.DebugLogPath,
+				"task_id":        taskID,
+				"warnings":       result.Warnings,
+			})
+		}
 		s.publishProbeCancelled(taskID, "persist_results", result.DebugLogPath)
-		return contracts.ProbeRunResult{}, probecore.ErrProbeCanceled
+		return contracts.ProbeRunResult{UploadNotification: result.UploadNotification, Warnings: result.Warnings}, probecore.ErrProbeCanceled
 	}
 
 	s.waitProbePaused(taskID, "persist_results", "")
+	persistFailed := false
 	if err := s.PersistCompletedProbe(taskID, result); err != nil {
+		persistFailed = true
 		result.Warnings = append(result.Warnings, i18n.Textf("保存任务结果失败：%v", "Failed to persist probe results: %v", err))
 		s.appendProbeError("task_results.persist_failed", map[string]any{"debug_log_path": result.DebugLogPath, "message": err.Error(), "task_id": taskID})
 	}
@@ -196,6 +207,7 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 		},
 		"failure_stage":     result.FailureStage,
 		"passed":            result.Summary.Passed,
+		"persist_failed":    persistFailed,
 		"processed":         result.Summary.Processed,
 		"result_count":      len(result.Results),
 		"skipped":           result.Summary.Skipped,

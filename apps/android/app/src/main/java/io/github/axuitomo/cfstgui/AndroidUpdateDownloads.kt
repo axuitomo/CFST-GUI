@@ -22,7 +22,6 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorCompletionService
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -404,7 +403,6 @@ object AndroidUpdateDownloads {
             }
         } finally {
             executor.shutdownNow()
-            awaitDownloadTasks(executor)
         }
         if (interruptedError != null) {
             throw IllegalStateException(
@@ -605,6 +603,7 @@ object AndroidUpdateDownloads {
                 )
             }
             val totalBytes = connection.contentLengthLong
+            throwIfInterrupted()
             connection.inputStream.use { input ->
                 FileOutputStream(partFile).use { output ->
                     copyWithDeadline(input, output, deadlineNanos, totalBytes, progressTracker)
@@ -629,14 +628,6 @@ object AndroidUpdateDownloads {
                 activeConnections.remove(connection)
                 connection.disconnect()
             }
-        }
-    }
-
-    private fun awaitDownloadTasks(executor: ExecutorService) {
-        try {
-            executor.awaitTermination(5, TimeUnit.SECONDS)
-        } catch (error: InterruptedException) {
-            Thread.currentThread().interrupt()
         }
     }
 

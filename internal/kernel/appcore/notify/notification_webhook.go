@@ -17,6 +17,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
 type WebhookNotificationConfig struct {
@@ -116,6 +117,9 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 	if cfg.DingTalkURL != "" {
 		endpoint := cfg.DingTalkURL
 		if cfg.DingTalkSecret != "" {
+			if utils.IsMaskedSecret(cfg.DingTalkSecret) {
+				return errors.New(i18n.Text("钉钉 Webhook 密钥为脱敏占位符，请重新输入完整密钥", "DingTalk Webhook secret is a masked placeholder; please re-enter the full secret."))
+			}
 			parsed, err := url.Parse(endpoint)
 			if err != nil {
 				return errors.New(i18n.Text("钉钉 Webhook 地址无效", "Invalid DingTalk Webhook URL."))
@@ -175,7 +179,13 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 }
 
 func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, text string, client *http.Client) error {
-	tokenReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid="+url.QueryEscape(cfg.WeComCorpID)+"&corpsecret="+url.QueryEscape(cfg.WeComSecret), nil)
+	if utils.IsMaskedSecret(cfg.WeComSecret) {
+		return errors.New(i18n.Text("企业微信 Secret 为脱敏占位符，请重新输入完整凭据", "WeCom secret is a masked placeholder; please re-enter the full credential."))
+	}
+	tokenReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid="+url.QueryEscape(cfg.WeComCorpID)+"&corpsecret="+url.QueryEscape(cfg.WeComSecret), nil)
+	if err != nil {
+		return err
+	}
 	tokenRes, err := client.Do(tokenReq)
 	if err != nil {
 		return err
@@ -197,7 +207,10 @@ func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, 
 		if err != nil {
 			return err
 		}
-		lookup, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://qyapi.weixin.qq.com/cgi-bin/user/getuserid?access_token="+url.QueryEscape(token.AccessToken), bytes.NewReader(mobileBody))
+		lookup, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://qyapi.weixin.qq.com/cgi-bin/user/getuserid?access_token="+url.QueryEscape(token.AccessToken), bytes.NewReader(mobileBody))
+		if err != nil {
+			return err
+		}
 		lookup.Header.Set("Content-Type", "application/json")
 		lookupRes, err := client.Do(lookup)
 		if err != nil {
@@ -207,13 +220,22 @@ func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, 
 			UserID  string `json:"userid"`
 			ErrCode int    `json:"errcode"`
 		}
-		_ = json.NewDecoder(io.LimitReader(lookupRes.Body, 4096)).Decode(&user)
+		decodeErr := json.NewDecoder(io.LimitReader(lookupRes.Body, 4096)).Decode(&user)
 		lookupRes.Body.Close()
-		if err != nil || user.ErrCode != 0 || user.UserID == "" {
+		if decodeErr != nil {
+			return decodeErr
+		}
+		if user.ErrCode != 0 || user.UserID == "" {
 			return errors.New(i18n.Textf("企业微信手机号无对应成员：%s", "No WeCom member found for mobile: %s", mobile))
 		}
-		body, _ := json.Marshal(map[string]any{"touser": user.UserID, "msgtype": "text", "agentid": cfg.WeComAgentID, "text": map[string]string{"content": text}})
-		send, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token="+url.QueryEscape(token.AccessToken), bytes.NewReader(body))
+		body, err := json.Marshal(map[string]any{"touser": user.UserID, "msgtype": "text", "agentid": cfg.WeComAgentID, "text": map[string]string{"content": text}})
+		if err != nil {
+			return err
+		}
+		send, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token="+url.QueryEscape(token.AccessToken), bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
 		send.Header.Set("Content-Type", "application/json")
 		sendRes, err := client.Do(send)
 		if err != nil {

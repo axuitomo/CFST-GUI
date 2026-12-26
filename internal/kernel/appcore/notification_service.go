@@ -3,6 +3,7 @@ package appcore
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/contracts"
@@ -48,27 +49,51 @@ func (s *Service) sendUploadNotification(ctx context.Context, snapshot map[strin
 	s.mu.RLock()
 	client, baseURL := s.options.HTTPClient, s.options.TelegramAPIBaseURL
 	s.mu.RUnlock()
-	warnings := make([]string, 0, 2)
-	if err := notify.SendTelegramUploadNotification(ctx, snapshot, notification, client, baseURL); err != nil {
-		warnings = append(warnings, "Telegram notification failed: "+err.Error())
+	warnings := make([]string, 0, 6)
+	runWave := func(tasks []func() (string, error)) {
+		results := make([]string, len(tasks))
+		var wg sync.WaitGroup
+		wg.Add(len(tasks))
+		for i, fn := range tasks {
+			go func() {
+				defer wg.Done()
+				label, err := fn()
+				if err != nil {
+					results[i] = label + ": " + err.Error()
+				}
+			}()
+		}
+		wg.Wait()
+		for _, msg := range results {
+			if msg != "" {
+				warnings = append(warnings, msg)
+			}
+		}
 	}
-	if err := notify.SendWebhookUploadNotification(ctx, snapshot, notification, client); err != nil {
-		warnings = append(warnings, "Webhook notification failed: "+err.Error())
-	}
-	if err := notify.SendEmailUploadNotification(ctx, snapshot, notification); err != nil {
-		warnings = append(warnings, "Email notification failed: "+err.Error())
-	}
+	runWave([]func() (string, error){
+		func() (string, error) {
+			return "Telegram notification failed", notify.SendTelegramUploadNotification(ctx, snapshot, notification, client, baseURL)
+		},
+		func() (string, error) {
+			return "Webhook notification failed", notify.SendWebhookUploadNotification(ctx, snapshot, notification, client)
+		},
+		func() (string, error) {
+			return "Email notification failed", notify.SendEmailUploadNotification(ctx, snapshot, notification)
+		},
+	})
 	if ctx.Err() == nil && notify.UploadNotificationHasFailure(notification) {
 		input := notify.TaskFailureNotificationInputFromUploadNotification(notification)
-		if err := notify.SendTelegramTaskFailureNotification(ctx, snapshot, input, client, baseURL); err != nil {
-			warnings = append(warnings, "Telegram task failure notification failed: "+err.Error())
-		}
-		if err := notify.SendWebhookTaskFailureNotification(ctx, snapshot, input, client); err != nil {
-			warnings = append(warnings, "Webhook task failure notification failed: "+err.Error())
-		}
-		if err := notify.SendEmailTaskFailureNotification(ctx, snapshot, input); err != nil {
-			warnings = append(warnings, "Email task failure notification failed: "+err.Error())
-		}
+		runWave([]func() (string, error){
+			func() (string, error) {
+				return "Telegram task failure notification failed", notify.SendTelegramTaskFailureNotification(ctx, snapshot, input, client, baseURL)
+			},
+			func() (string, error) {
+				return "Webhook task failure notification failed", notify.SendWebhookTaskFailureNotification(ctx, snapshot, input, client)
+			},
+			func() (string, error) {
+				return "Email task failure notification failed", notify.SendEmailTaskFailureNotification(ctx, snapshot, input)
+			},
+		})
 	}
 	return notify.DedupeStrings(warnings)
 }

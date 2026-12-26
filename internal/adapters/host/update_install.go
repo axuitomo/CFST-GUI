@@ -100,7 +100,7 @@ func startLinuxReplacement(downloadedPath string) (string, error) {
 		cleanup()
 	}
 	scriptPath := filepath.Join(filepath.Dir(downloadedPath), "cfst-gui-update-"+stamp+".sh")
-	script := buildUnixReplaceScript(currentExe, replacementPath, downloadedPath)
+	script := buildUnixReplaceScript(currentExe, replacementPath, downloadedPath, os.Getpid())
 	if err := os.WriteFile(scriptPath, []byte(script), 0o700); err != nil {
 		_ = os.Remove(replacementPath)
 		return "", err
@@ -113,15 +113,35 @@ func startLinuxReplacement(downloadedPath string) (string, error) {
 	return "restart_pending", nil
 }
 
-func buildUnixReplaceScript(currentExe, replacementPath, downloadedPath string) string {
-	return fmt.Sprintf("#!/usr/bin/env sh\nset -e\nsleep 1\nchmod +x %s\nmv -f %s %s\nchmod +x %s\n%s >/dev/null 2>&1 &\nrm -f %s\nrm -- \"$0\"\n",
-		shellQuote(replacementPath),
-		shellQuote(replacementPath),
-		shellQuote(currentExe),
-		shellQuote(currentExe),
-		shellQuote(currentExe),
-		shellQuote(downloadedPath),
-	)
+func buildUnixReplaceScript(currentExe, replacementPath, downloadedPath string, ownerPID int) string {
+	return fmt.Sprintf(`#!/usr/bin/env sh
+set -e
+owner_pid=%d
+i=0
+while [ "$owner_pid" -gt 0 ] && kill -0 "$owner_pid" 2>/dev/null && [ "$i" -lt 15 ]; do
+  sleep 1
+  i=$((i + 1))
+done
+current_exe=%s
+replacement=%s
+backup="${current_exe}.cfst-update-backup-$$"
+chmod +x "$replacement"
+if [ -e "$current_exe" ]; then
+  cp -p "$current_exe" "$backup" 2>/dev/null || rm -f "$backup"
+fi
+if mv -f "$replacement" "$current_exe"; then
+  chmod +x "$current_exe"
+  "$current_exe" >/dev/null 2>&1 &
+  rm -f "$backup" || true
+else
+  if [ -e "$backup" ]; then
+    mv -f "$backup" "$current_exe" || true
+  fi
+  exit 1
+fi
+rm -f %s
+rm -- "$0"
+`, ownerPID, shellQuote(currentExe), shellQuote(replacementPath), shellQuote(downloadedPath))
 }
 
 func startDarwinReplacement(downloadedPath string) (string, error) {
@@ -150,7 +170,7 @@ func startDarwinReplacement(downloadedPath string) (string, error) {
 		return "", err
 	}
 	scriptPath := filepath.Join(filepath.Dir(downloadedPath), "cfst-gui-update-"+strconv.FormatInt(time.Now().UnixNano(), 10)+".sh")
-	script := buildDarwinReplaceScript(appRoot, replacementApp, extractDir, downloadedPath)
+	script := buildDarwinReplaceScript(appRoot, replacementApp, extractDir, downloadedPath, os.Getpid())
 	if err := os.WriteFile(scriptPath, []byte(script), 0o700); err != nil {
 		_ = os.RemoveAll(extractDir)
 		return "", err
@@ -163,10 +183,15 @@ func startDarwinReplacement(downloadedPath string) (string, error) {
 	return "restart_pending", nil
 }
 
-func buildDarwinReplaceScript(appRoot, replacementApp, extractDir, downloadedPath string) string {
+func buildDarwinReplaceScript(appRoot, replacementApp, extractDir, downloadedPath string, ownerPID int) string {
 	return fmt.Sprintf(`#!/usr/bin/env sh
 set -e
-sleep 1
+owner_pid=%d
+i=0
+while [ "$owner_pid" -gt 0 ] && kill -0 "$owner_pid" 2>/dev/null && [ "$i" -lt 15 ]; do
+  sleep 1
+  i=$((i + 1))
+done
 app_root=%s
 staging="${app_root}.cfst-update-new-$$"
 backup="${app_root}.cfst-update-backup-$$"
@@ -186,7 +211,7 @@ fi
 rm -rf %s
 rm -f %s
 rm -- "$0"
-`, shellQuote(appRoot), shellQuote(replacementApp), shellQuote(extractDir), shellQuote(downloadedPath))
+`, ownerPID, shellQuote(appRoot), shellQuote(replacementApp), shellQuote(extractDir), shellQuote(downloadedPath))
 }
 
 func shellQuote(value string) string {

@@ -2,6 +2,7 @@
 // 从 App.vue 原样迁出；跨域回调与共享 ref 经 deps 注入。
 import { computed, ref, type Ref } from "vue";
 import { discardDraft, normalizeConfigSnapshot, saveConfig, saveDraft, type ConfigSnapshot, type TaskTone } from "../lib/bridge";
+import { dnsProviderSpec } from "../lib/dns/providerRegistry";
 import { createSettingsAutoSaver } from "../lib/config/settingsAutoSave";
 import { applyConfigSnapshotFrom } from "../lib/config/snapshotApply";
 import { buildConfigSnapshot as buildConfigSnapshotFrom, snapshotSignature } from "../lib/config/snapshotBuild";
@@ -89,7 +90,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
 
   const saveBlockedByMaskedToken = computed(() =>
     settings.dnsProviders.some((entry) => {
-      if (entry.provider === "dnshe") {
+      if (!dnsProviderSpec(entry.provider).tokenOnly) {
         return Boolean(entry.maskedKey || entry.maskedSecret) && (!entry.apiKey.trim() || !entry.apiSecret.trim());
       }
       return Boolean(entry.maskedToken) && !entry.apiToken.trim();

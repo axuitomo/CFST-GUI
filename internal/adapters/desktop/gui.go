@@ -134,7 +134,7 @@ func legacyWebviewUserDataPaths() []string {
 	return paths
 }
 
-func runGUI() {
+func runGUI() error {
 	resources := host.RuntimeResources()
 	// 先标明本次进程用的是 Vite 实时源码还是内嵌快照，避免把「内嵌回退」误判成热更新失效。
 	host.LogFrontendSource()
@@ -142,7 +142,7 @@ func runGUI() {
 	// 才校验入口是否存在，缺失时给出可操作的构建指引，而不是渲染空白或陈旧页面。
 	if !host.FrontendUsesDevServer() {
 		if err := host.VerifyEmbeddedFrontend(resources.FrontendAssets); err != nil {
-			fmt.Println(i18n.Text("前端资源校验失败:", "Frontend asset verification failed:"), err)
+			return fmt.Errorf("%s %w", i18n.Text("前端资源校验失败:", "Frontend asset verification failed:"), err)
 		}
 	}
 
@@ -201,4 +201,5 @@ func runGUI() {
 	if err := wailsApp.Run(); err != nil {
 		fmt.Println(i18n.Text("Wails 启动失败:", "Wails failed to start:"), err)
 	}
+	return nil
 }

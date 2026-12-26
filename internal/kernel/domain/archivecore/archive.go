@@ -21,6 +21,7 @@ import (
 	configvalue "github.com/axuitomo/CFST-GUI/internal/kernel/domain/config"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
 const (
@@ -228,6 +229,9 @@ func WebDAVRequest(ctx context.Context, cfg WebDAVConfig, method, targetURL stri
 		req.Header.Set("Content-Type", "application/zip")
 	}
 	if cfg.Username != "" || cfg.Password != "" {
+		if cfg.Password != "" && utils.IsMaskedSecret(cfg.Password) {
+			return 0, nil, errors.New(i18n.Text("WebDAV 密码为脱敏占位符，请重新输入完整凭据", "WebDAV password is a masked placeholder; please re-enter the full credential."))
+		}
 		req.SetBasicAuth(cfg.Username, cfg.Password)
 	}
 	resp, err := client.Do(req)
@@ -270,7 +274,10 @@ func SetWebDAVTimestamp(snapshot map[string]any, key string, value string) map[s
 }
 
 func SensitiveArchiveWarnings() []string {
-	return []string{i18n.Text("配置压缩包包含完整 Cloudflare Token 和 WebDAV 凭据，请只保存到可信位置。", "The configuration archive contains full Cloudflare tokens and WebDAV credentials; save it only to a trusted location.")}
+	return []string{i18n.Text(
+		"配置压缩包包含完整 DNS 平台（Cloudflare/Aliyun/DNSPod/DNSHE）、GitHub、通知（Telegram/Webhook/Email）与 WebDAV 凭据，请只保存到可信位置。",
+		"The configuration archive contains full DNS provider (Cloudflare/Aliyun/DNSPod/DNSHE), GitHub, notification (Telegram/Webhook/Email), and WebDAV credentials; save it only to a trusted location.",
+	)}
 }
 
 func validateWebDAVRemotePath(remotePath string) error {

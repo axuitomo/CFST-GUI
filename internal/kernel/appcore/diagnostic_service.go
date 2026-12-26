@@ -17,6 +17,7 @@ import (
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/taskstate"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
@@ -209,16 +210,18 @@ func diagnosticExportFileName(payload map[string]any, prefix, extension string, 
 }
 
 func writeDiagnosticExport(targetPath string, raw []byte) error {
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(targetPath, raw, 0o644)
+	return fileio.WriteFileAtomic(targetPath, raw, 0o600)
 }
 
 func redactDiagnosticConfigSnapshot(snapshot map[string]any) map[string]any {
-	raw, _ := json.Marshal(snapshot)
+	raw, err := json.Marshal(snapshot)
+	if err != nil {
+		return map[string]any{"redaction_error": err.Error()}
+	}
 	redacted := map[string]any{}
-	_ = json.Unmarshal(raw, &redacted)
+	if err := json.Unmarshal(raw, &redacted); err != nil {
+		return map[string]any{"redaction_error": err.Error()}
+	}
 	if cloudflare := mapValue(redacted["cloudflare"]); len(cloudflare) > 0 {
 		for _, key := range []string{"api_token", "apiToken"} {
 			if _, ok := cloudflare[key]; ok {
@@ -249,12 +252,17 @@ func redactDiagnosticConfigSnapshot(snapshot map[string]any) map[string]any {
 			webdav["username"] = ""
 		}
 	}
-	if notifications := mapValue(redacted["notifications"]); len(notifications) > 0 {
-		if telegram := mapValue(notifications["telegram"]); len(telegram) > 0 {
-			for _, key := range []string{"bot_token", "botToken", "token", "chat_id", "chatId", "personal_chat_id", "personalChatId"} {
-				if _, ok := telegram[key]; ok {
-					telegram[key] = ""
-				}
+	redactTelegramSection := func(section map[string]any) {
+		for _, key := range []string{"bot_token", "botToken", "token", "chat_id", "chatId", "personal_chat_id", "personalChatId"} {
+			if _, ok := section[key]; ok {
+				section[key] = ""
+			}
+		}
+	}
+	redactNotificationSection := func(notifications map[string]any) {
+		for _, tgKey := range []string{"telegram", "tg"} {
+			if telegram := mapValue(notifications[tgKey]); len(telegram) > 0 {
+				redactTelegramSection(telegram)
 			}
 		}
 		if email := mapValue(notifications["email"]); len(email) > 0 {
@@ -271,6 +279,16 @@ func redactDiagnosticConfigSnapshot(snapshot map[string]any) map[string]any {
 			webhook["wecom_urls"] = []string{}
 			webhook["wecomUrls"] = []string{}
 			webhook["headers"] = map[string]any{}
+		}
+	}
+	for _, nKey := range []string{"notifications", "notification"} {
+		if notifications := mapValue(redacted[nKey]); len(notifications) > 0 {
+			redactNotificationSection(notifications)
+		}
+	}
+	for _, tgKey := range []string{"telegram", "tg"} {
+		if telegram := mapValue(redacted[tgKey]); len(telegram) > 0 {
+			redactTelegramSection(telegram)
 		}
 	}
 	return redacted

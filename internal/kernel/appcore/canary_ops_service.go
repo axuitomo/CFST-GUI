@@ -14,7 +14,6 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/probe"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore/scheduler"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnspush"
-	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/colodict"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
@@ -273,7 +272,7 @@ func (s *Service) runCanaryInspection(
 	cooldownUntil := parseSchedulerTimestamp(status.CooldownUntil)
 	inCooldown := !cooldownUntil.IsZero() && cooldownUntil.After(checkNow)
 	inPeakHours := cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(checkNow)
-	l3Blocked := inCooldown || inPeakHours
+	l3Blocked := inCooldown || inPeakHours || s.hasActiveProbeRuntime()
 	var dnsWriteCtx context.Context
 	var dnsWriteCancel context.CancelFunc
 	if len(pruneIPs) > 0 {
@@ -500,7 +499,7 @@ func (s *Service) newCanaryProbeEngine(ctx context.Context, cfg probecore.ProbeC
 
 	engine, err := probe.NewProbeEngine(cfg, probe.ProbeEngineOptions{
 		CaptureAddress: effectiveServiceCaptureAddress(cfg),
-		ColoPaths:      colodict.DefaultPaths(s.StorageLayout().Root),
+		ColoPaths:      s.ColoPaths(),
 		Hooks: task.Hooks{
 			DebugEvent:   s.DebugLogger().Event,
 			DebugEnabled: s.DebugLogger().Enabled,

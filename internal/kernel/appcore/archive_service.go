@@ -36,10 +36,7 @@ func (s *Service) invokeArchiveExport(payloadJSON string) CommandResult {
 	fileName := archiveExportFileName(payload, targetURI)
 	data := map[string]any{"file_name": fileName}
 	if targetPath != "" {
-		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
-			return NewCommandResult("CONFIG_ARCHIVE_WRITE_FAILED", nil, err.Error(), false, nil, nil)
-		}
-		if err := os.WriteFile(targetPath, raw, 0o600); err != nil {
+		if err := fileio.WriteFileAtomic(targetPath, raw, 0o600); err != nil {
 			return NewCommandResult("CONFIG_ARCHIVE_WRITE_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		data["file_name"] = filepath.Base(targetPath)
@@ -89,6 +86,9 @@ func (s *Service) importConfigArchiveBytes(raw []byte, sourceName string, payloa
 		snapshot = body
 	}
 	snapshot = export.PreserveLocalExportTarget(s.sanitizeConfig(snapshot), current)
+	if field := maskedConfigSecretField(snapshot); field != "" {
+		return maskedConfigSecretResult(field)
+	}
 	profiles := export.SourceProfilesForArchiveImport(
 		body,
 		snapshot,

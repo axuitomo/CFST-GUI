@@ -28,23 +28,19 @@ import org.robolectric.annotation.Config
 class ProbeForegroundServiceTest {
     @Test
     fun stageSummaryShowsFunnelWithStageTitle() {
-        val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
-        try {
+        withRunningForegroundService("task-1") {
             val firstStagePayload =
                 stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
             emit("task-1", "probe.stage_summary", firstStagePayload)
 
             assertEquals("TCP测延迟汇总", lastTitle())
             assertEquals("输入 10 → 通过 4 / 淘汰 6（TCP 无响应 6），耗时 12 秒。", lastText())
-        } finally {
-            controller.destroy()
         }
     }
 
     @Test
     fun stageSummarySticksAsSecondLineUntilTheNextSummary() {
-        val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
-        try {
+        withRunningForegroundService("task-1") {
             val firstStagePayload =
                 stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
             emit("task-1", "probe.stage_summary", firstStagePayload)
@@ -74,15 +70,12 @@ class ProbeForegroundServiceTest {
             // 终态通知只报结果,不再拖第二行。
             emit("task-1", "probe.completed", JSONObject().put("result_count", 7))
             assertEquals("任务完成，可用结果 7 条。", lastText())
-        } finally {
-            controller.destroy()
         }
     }
 
     @Test
     fun newTaskDropsThePreviousStageSummary() {
-        val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
-        try {
+        withRunningForegroundService("task-1") {
             val firstStagePayload =
                 stageSummaryPayload("stage1_tcp", 4, 6, reasonEntry("TCP 无响应", 6), 12_000L)
             emit("task-1", "probe.stage_summary", firstStagePayload)
@@ -100,8 +93,6 @@ class ProbeForegroundServiceTest {
                 "1.1.1.1 当前 12.35 MB/s，均速 8.90 MB/s。\n上一阶段：输入 8 → 通过 1 / 淘汰 7（TCP 无响应 7），耗时 9 秒。",
                 lastText(),
             )
-        } finally {
-            controller.destroy()
         }
     }
 
@@ -286,6 +277,12 @@ class ProbeForegroundServiceTest {
             assertFalse(ProbeForegroundService.isForegroundRunning())
             assertTrue(shadowOf(service).isStoppedBySelf)
             assertTrue(shadowOf(service).isForegroundStopped)
+            val manager =
+                RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
+                    ?: error("Robolectric 没有提供 NotificationManager")
+            val notificationsAfterTimeout = shadowOf(manager).allNotifications.size
+            emit("task-timeout", "probe.progress", progressPayload("stage1_tcp"))
+            assertEquals(notificationsAfterTimeout, shadowOf(manager).allNotifications.size)
             assertTrue(
                 syntheticEvents.any { it.first == "task-timeout" && it.second == "probe.failed" },
             )
@@ -381,6 +378,63 @@ class ProbeForegroundServiceTest {
     private companion object {
         private const val TEST_TIMEOUT_SECONDS = 5L
         private const val SCHEDULED_OVERLAP_START_ID = 3
+    }
+
+    private fun withRunningForegroundService(taskId: String, block: () -> Unit) {
+        val context = RuntimeEnvironment.getApplication()
+        val started = CountDownLatch(1)
+        val allowFinish = CountDownLatch(1)
+        val executor = Executors.newSingleThreadExecutor()
+        ProbeForegroundService.serviceRuntime =
+            object : ProbeForegroundService.ServiceRuntime {
+                override fun hasRunningOrPausedTask(): Boolean = false
+
+                override fun executor(): Executor = executor
+
+                override fun invoke(command: String, payloadJSON: String): String {
+                    if (command == "probe.run") {
+                        started.countDown()
+                        allowFinish.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    }
+                    return """{"ok":true}"""
+                }
+
+                override fun copyProbeExportToURI(
+                    context: Context,
+                    responseJSON: String,
+                    exportURI: String,
+                ): String = responseJSON
+
+                override fun emitSyntheticProbeEvent(
+                    taskId: String?,
+                    event: String,
+                    payload: JSONObject?,
+                ) = Unit
+
+                override fun scheduleFromStatus(
+                    context: Context,
+                    statusResponse: String,
+                    minDelayMs: Long,
+                ) = Unit
+            }
+        val controller = Robolectric.buildService(ProbeForegroundService::class.java).create()
+        try {
+            assertTrue(ProbeForegroundService.markStartQueuedIfIdle())
+            controller
+                .get()
+                .onStartCommand(
+                    ProbeForegroundService.startIntent(context, """{"task_id":"$taskId"}""", ""),
+                    0,
+                    1,
+                )
+            assertTrue(started.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            block()
+        } finally {
+            allowFinish.countDown()
+            executor.shutdownNow()
+            controller.destroy()
+            ProbeForegroundService.serviceRuntime = ProbeForegroundService.defaultRuntime
+        }
     }
 
     private fun emit(taskId: String, event: String, payload: JSONObject) {

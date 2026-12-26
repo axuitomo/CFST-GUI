@@ -2,12 +2,65 @@ import { getPlatformAdapter, onPlatformSessionRefresh } from "../adapters/regist
 import type { BridgeMode } from "../adapters/types";
 import type { ProbeEventEnvelope } from "../bridge/types";
 
+const WEBUI_RECONNECT_BASE_MS = 2000;
+const WEBUI_RECONNECT_MAX_MS = 30000;
+const WEBUI_RECONNECT_MAX_ATTEMPTS = 8;
+
 const probeListeners = new Set<(event: ProbeEventEnvelope) => void>();
+const probeTransportRecoveryListeners = new Set<() => void>();
 let disposeRuntimeProbeListener: (() => void) | null = null;
 let runtimeProbeMode: BridgeMode | null = null;
 let runtimeProbeSubscriptionKey = "";
 let runtimeProbeBindPromise: Promise<void> | null = null;
 let runtimeProbeBindGeneration = 0;
+let webUIReconnectTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+let webUIReconnectAttempt = 0;
+let webUINeedsReconcileOnOpen = false;
+
+export interface ListenToProbeEventsOptions {
+  onTransportRecovery?: () => void;
+}
+
+function clearWebUIReconnectTimer() {
+  if (webUIReconnectTimer === null) {
+    return;
+  }
+  globalThis.clearTimeout(webUIReconnectTimer);
+  webUIReconnectTimer = null;
+}
+
+function resetWebUIReconnectState() {
+  clearWebUIReconnectTimer();
+  webUIReconnectAttempt = 0;
+  webUINeedsReconcileOnOpen = false;
+}
+
+function emitTransportRecovery() {
+  probeTransportRecoveryListeners.forEach((listener) => listener());
+}
+
+function scheduleWebUIReconnect() {
+  if (webUIReconnectTimer !== null || webUIReconnectAttempt >= WEBUI_RECONNECT_MAX_ATTEMPTS) {
+    return;
+  }
+  const delay = Math.min(WEBUI_RECONNECT_BASE_MS * 2 ** webUIReconnectAttempt, WEBUI_RECONNECT_MAX_MS);
+  webUIReconnectAttempt += 1;
+  webUIReconnectTimer = globalThis.setTimeout(() => {
+    webUIReconnectTimer = null;
+    if (probeListeners.size === 0 || getPlatformAdapter().mode !== "webui") {
+      return;
+    }
+    void bindRuntimeProbeListener(true)
+      .then(() => {
+        emitTransportRecovery();
+      })
+      .catch(() => {
+        if (probeListeners.size > 0 && getPlatformAdapter().mode === "webui") {
+          scheduleWebUIReconnect();
+        }
+      });
+  }, delay);
+}
 
 function buildIdempotentDisposer(dispose: () => void) {
   let disposed = false;
@@ -24,6 +77,7 @@ function clearProbeRuntimeListener() {
   runtimeProbeBindGeneration += 1;
   runtimeProbeMode = null;
   runtimeProbeSubscriptionKey = "";
+  clearWebUIReconnectTimer();
   if (!disposeRuntimeProbeListener) {
     return;
   }
@@ -38,9 +92,9 @@ function emitProbeEvent(event: ProbeEventEnvelope) {
 
 // 绑定（或校正）底层适配器事件通道。通道选择依赖宿主身份（如桌面运行时延迟注入），
 // 仅当通道或适配器订阅键（如 WebUI 访问令牌）发生变化时重绑，业务侧监听器集合保持不变。
-function bindRuntimeProbeListener(): Promise<void> {
+function bindRuntimeProbeListener(force = false): Promise<void> {
   if (runtimeProbeBindPromise) {
-    return runtimeProbeBindPromise.then(() => bindRuntimeProbeListener());
+    return runtimeProbeBindPromise.then(() => bindRuntimeProbeListener(force));
   }
   runtimeProbeBindPromise = (async () => {
     const adapter = getPlatformAdapter();
@@ -48,19 +102,48 @@ function bindRuntimeProbeListener(): Promise<void> {
     const subscriptionKey = adapter.getEventSubscriptionKey ? await adapter.getEventSubscriptionKey() : "";
     if (probeListeners.size === 0) {
       clearProbeRuntimeListener();
+      resetWebUIReconnectState();
       return;
     }
-    if (disposeRuntimeProbeListener && runtimeProbeMode === mode && runtimeProbeSubscriptionKey === subscriptionKey) {
+    if (!force && disposeRuntimeProbeListener && runtimeProbeMode === mode && runtimeProbeSubscriptionKey === subscriptionKey) {
       return;
+    }
+    if (runtimeProbeMode !== null && (runtimeProbeMode !== mode || runtimeProbeSubscriptionKey !== subscriptionKey)) {
+      adapter.resetEventCursor?.();
     }
     clearProbeRuntimeListener();
     const bindGeneration = runtimeProbeBindGeneration;
 
     const unsubscribe = await adapter.subscribeProbeEvents({
-      onEvent: emitProbeEvent,
-      onTransportDrift: () => {
+      onEvent: (event) => {
+        if (mode === "webui") {
+          clearWebUIReconnectTimer();
+          webUIReconnectAttempt = 0;
+        }
+        emitProbeEvent(event);
+      },
+      onTransportOpen: () => {
+        if (mode !== "webui") {
+          return;
+        }
+        const shouldReconcile = webUINeedsReconcileOnOpen;
+        resetWebUIReconnectState();
+        if (shouldReconcile) {
+          emitTransportRecovery();
+        }
+      },
+      onTransportDrift: (info) => {
         if (getPlatformAdapter().mode !== mode) {
           void bindRuntimeProbeListener();
+          return;
+        }
+        if (mode === "webui" && info?.closed) {
+          const firstDrift = !webUINeedsReconcileOnOpen;
+          webUINeedsReconcileOnOpen = true;
+          scheduleWebUIReconnect();
+          if (firstDrift) {
+            emitTransportRecovery();
+          }
         }
       },
     });
@@ -89,23 +172,35 @@ function bindRuntimeProbeListener(): Promise<void> {
 
 onPlatformSessionRefresh(async () => {
   if (probeListeners.size > 0) {
+    resetWebUIReconnectState();
     await bindRuntimeProbeListener();
   }
 });
 
-export async function listenToProbeEvents(handler: (event: ProbeEventEnvelope) => void) {
+export async function listenToProbeEvents(handler: (event: ProbeEventEnvelope) => void, options?: ListenToProbeEventsOptions) {
   probeListeners.add(handler);
+  const recoveryHandler = options?.onTransportRecovery;
+  if (recoveryHandler) {
+    probeTransportRecoveryListeners.add(recoveryHandler);
+  }
   try {
     await bindRuntimeProbeListener();
   } catch (error) {
     probeListeners.delete(handler);
+    if (recoveryHandler) {
+      probeTransportRecoveryListeners.delete(recoveryHandler);
+    }
     throw error;
   }
 
   return () => {
     probeListeners.delete(handler);
+    if (recoveryHandler) {
+      probeTransportRecoveryListeners.delete(recoveryHandler);
+    }
     if (probeListeners.size === 0) {
       clearProbeRuntimeListener();
+      resetWebUIReconnectState();
     }
   };
 }

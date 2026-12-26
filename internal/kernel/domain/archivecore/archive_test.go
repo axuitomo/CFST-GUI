@@ -209,7 +209,7 @@ func TestSetWebDAVTimestampAndSensitiveWarnings(t *testing.T) {
 	if !ok || webdav["last_backup_at"] != "2026-05-09T12:00:00Z" {
 		t.Fatalf("webdav = %#v", webdav)
 	}
-	if got := SensitiveArchiveWarnings(); len(got) != 1 || !strings.Contains(got[0], "Cloudflare Token") {
+	if got := SensitiveArchiveWarnings(); len(got) != 1 || !strings.Contains(got[0], "Cloudflare") || !strings.Contains(got[0], "WebDAV") || !strings.Contains(got[0], "Email") {
 		t.Fatalf("warnings = %#v", got)
 	}
 }

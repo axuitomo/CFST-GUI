@@ -20,7 +20,6 @@ import com.getcapacitor.annotation.PermissionCallback
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import mobileapi.Service
 import org.json.JSONObject
 
 @CapacitorPlugin(
@@ -35,9 +34,9 @@ class CfstPlugin : Plugin() {
     private val controlExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val coloExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val sourceExecutor: ExecutorService = Executors.newFixedThreadPool(2)
+    private val updateExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var selectPathLauncher: ActivityResultLauncher<Intent>? = null
     private var pendingSelectPathCall: PluginCall? = null
-    private lateinit var service: Service
 
     // SDK and gomobile initialization errors must not escape the plugin executor.
     @Suppress("TooGenericExceptionCaught")
@@ -97,7 +96,6 @@ class CfstPlugin : Plugin() {
                         AndroidStorageState.readStorageBootstrap(context),
                     )
                 CfstRuntime.setPluginListener(sink)
-                service = CfstRuntime.service()
                 CfstRuntime.ensureInitialized(context, runtimeDir)
             } catch (error: Exception) {
                 logPluginError(
@@ -106,7 +104,6 @@ class CfstPlugin : Plugin() {
                 )
                 CfstRuntime.setPluginListener(sink)
                 try {
-                    service = CfstRuntime.service()
                     CfstRuntime.ensureInitialized(context, defaultRuntimeDir().absolutePath)
                 } catch (fallbackError: Exception) {
                     logPluginError("Failed to initialize fallback runtime.", fallbackError)
@@ -167,7 +164,7 @@ class CfstPlugin : Plugin() {
             "bridge.trace" -> {
                 executor.execute {
                     try {
-                        call.resolve(JSObject(service.invoke(command, payload)))
+                        call.resolve(JSObject(CfstRuntime.service().invoke(command, payload)))
                     } catch (error: Exception) {
                         rejectWithLog(call, "Invoke(bridge.trace)", error)
                     }
@@ -184,26 +181,26 @@ class CfstPlugin : Plugin() {
                             when (command) {
                                 "config.export" ->
                                     AndroidExportFlow.exportConfig(context, payload) { request ->
-                                        service.invoke(command, request)
+                                        CfstRuntime.service().invoke(command, request)
                                     }
                                 "archive.export" ->
                                     AndroidExportFlow.exportConfigArchive(context, payload) {
                                         request ->
-                                        service.invoke(command, request)
+                                        CfstRuntime.service().invoke(command, request)
                                     }
                                 "results.export_csv" ->
                                     AndroidExportFlow.exportResultsCSV(context, payload) { request
                                         ->
-                                        service.invoke(command, request)
+                                        CfstRuntime.service().invoke(command, request)
                                     }
                                 "debug.export" ->
                                     AndroidExportFlow.exportDebugLog(context, payload) { request ->
-                                        service.invoke(command, request)
+                                        CfstRuntime.service().invoke(command, request)
                                     }
                                 else ->
                                     AndroidExportFlow.exportDiagnosticPackage(context, payload) {
                                         request ->
-                                        service.invoke(command, request)
+                                        CfstRuntime.service().invoke(command, request)
                                     }
                             }
                         call.resolve(JSObject(response))
@@ -218,7 +215,7 @@ class CfstPlugin : Plugin() {
                         call.resolve(
                             AndroidStorageDirectory.commandForDeprecatedChange(context) { runtimeDir
                                 ->
-                                service.initialize(runtimeDir)
+                                CfstRuntime.service().initialize(runtimeDir)
                             },
                         )
                     } catch (error: Exception) {
@@ -236,7 +233,7 @@ class CfstPlugin : Plugin() {
             "scheduler.refresh" -> runAsync(call) { SchedulerWorker.refresh(context) }
             else -> {
                 runAsync(call, "Invoke($command)") {
-                    val response = service.invoke(command, payload)
+                    val response = CfstRuntime.service().invoke(command, payload)
                     when (command) {
                         "config.save",
                         "archive.import",
@@ -268,7 +265,7 @@ class CfstPlugin : Plugin() {
         executor.execute {
             coloExecutor.execute {
                 try {
-                    val response = service.invoke(command, payload)
+                    val response = CfstRuntime.service().invoke(command, payload)
                     call.resolve(
                         JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)),
                     )
@@ -285,7 +282,7 @@ class CfstPlugin : Plugin() {
         executor.execute {
             sourceExecutor.execute {
                 try {
-                    val response = service.invoke(command, payload)
+                    val response = CfstRuntime.service().invoke(command, payload)
                     call.resolve(
                         JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)),
                     )
@@ -386,11 +383,25 @@ class CfstPlugin : Plugin() {
         val title = call.getString("title", "CFST") ?: "CFST"
         val body = call.getString("body", "").orEmpty()
         val manager = context.getSystemService(NotificationManager::class.java)
-        val channelId = "cfst_results"
+        if (manager == null) {
+            call.resolve(
+                AndroidPluginCommands.command(
+                    "ANDROID_NOTIFICATION_UNAVAILABLE",
+                    JSObject(),
+                    AndroidLocalization.text(
+                        "系统通知服务不可用。",
+                        "System notification service is unavailable.",
+                    ),
+                    false,
+                ),
+            )
+            return
+        }
+        val channelId = AndroidNotificationChannels.RESULTS_CHANNEL_ID
         val channel =
             NotificationChannel(
                 channelId,
-                AndroidLocalization.text("CFST 通知", "CFST notifications"),
+                AndroidNotificationChannels.resultsName(),
                 NotificationManager.IMPORTANCE_HIGH,
             )
         val attributes =
@@ -631,6 +642,7 @@ class CfstPlugin : Plugin() {
                 call.getString("locale") ?: call.getString("language") ?: call.getString("mode")
             AndroidLocalization.setLocale(context, locale)
             AndroidNotificationChannels.refreshAll(context)
+            AndroidKeepAliveForegroundService.refreshIfRunning(context)
             val data = JSObject()
             data.put("locale", AndroidLocalization.currentLocale())
             data.put("english", AndroidLocalization.isEnglish())
@@ -715,19 +727,27 @@ class CfstPlugin : Plugin() {
 
     @PluginMethod
     fun CheckForUpdates(call: PluginCall) {
-        runAsync(call) {
-            AndroidPluginCommands.commandJSON(
-                "UPDATE_CHECK_OK",
-                AndroidUpdateRelease.checkForUpdatesPayload(appVersion()),
-                AndroidLocalization.text("更新检查完成。", "Update check completed."),
-                true,
-            )
+        sourceExecutor.execute {
+            try {
+                val response =
+                    AndroidPluginCommands.commandJSON(
+                        "UPDATE_CHECK_OK",
+                        AndroidUpdateRelease.checkForUpdatesPayload(appVersion()),
+                        AndroidLocalization.text("更新检查完成。", "Update check completed."),
+                        true,
+                    )
+                call.resolve(
+                    JSObject(AndroidPluginCommands.finalizeServiceResponse(context, response)),
+                )
+            } catch (error: Exception) {
+                rejectWithLog(call, "CheckForUpdates", error)
+            }
         }
     }
 
     @PluginMethod
     fun DownloadAndInstallUpdate(call: PluginCall) {
-        executor.execute {
+        updateExecutor.execute {
             try {
                 val listener =
                     AndroidUpdateDownloads.DownloadProgressListener { bytesRead, totalBytes, percent
@@ -942,12 +962,12 @@ class CfstPlugin : Plugin() {
     private fun initializeServiceFromStorage(): String {
         val bootstrap = AndroidStorageState.readStorageBootstrap(context)
         val runtimeDir = AndroidStorageState.resolveRuntimeDirectory(context, bootstrap)
-        return service.initialize(runtimeDir)
+        return CfstRuntime.service().initialize(runtimeDir)
     }
 
     private fun androidRuntimeStatusPayload(): JSObject {
         return AndroidRuntimeStatus.payload(
-            service,
+            CfstRuntime.service(),
             isProbeForegroundServiceRunning(),
             batteryOptimizationPayload(),
             keepAlivePayload(),
@@ -1021,7 +1041,7 @@ class CfstPlugin : Plugin() {
     }
 
     private fun bridgeTrace(event: String, fields: Map<String, String>) {
-        if (!BRIDGE_TRACE_ENABLED || !::service.isInitialized) {
+        if (!BRIDGE_TRACE_ENABLED || !CfstRuntime.hasService) {
             return
         }
         try {
@@ -1031,7 +1051,7 @@ class CfstPlugin : Plugin() {
             for ((key, value) in fields) {
                 entry.put(key, value)
             }
-            service.invoke("bridge.trace", entry.toString())
+            CfstRuntime.service().invoke("bridge.trace", entry.toString())
         } catch (_: Exception) {
             // 桥接追踪必须弱失败：绝不阻断主命令链路。
         }

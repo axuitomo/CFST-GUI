@@ -71,6 +71,107 @@ require_android_absent_pattern() {
   printf 'ok      %s\n' "$label"
 }
 
+require_manifest_service_attr() {
+  local path="$1"
+  local service_name="$2"
+  local attr="$3"
+  local label="$4"
+  if awk -v svc="$service_name" -v attr="$attr" '
+    function check_block() {
+      if (index(block, "android:name=\"" svc "\"") > 0 && index(block, attr) > 0) {
+        found = 1
+      }
+    }
+    /<service([[:space:]]|$)/ {
+      in_svc = 1
+      has_body = 0
+      block = $0
+      if ($0 ~ /\/>/) {
+        check_block()
+        in_svc = 0
+      } else if ($0 ~ />/) {
+        has_body = 1
+      }
+      next
+    }
+    in_svc {
+      block = block "\n" $0
+      if (!has_body && $0 ~ /\/>/) {
+        check_block()
+        in_svc = 0
+      } else if (!has_body && $0 ~ />/) {
+        has_body = 1
+      } else if (has_body && $0 ~ /<\/service>/) {
+        check_block()
+        in_svc = 0
+      }
+    }
+    END {
+      exit found ? 0 : 1
+    }
+  ' "$path"; then
+    printf 'ok      %s\n' "$label"
+  else
+    printf 'missing %s in %s: %s -> %s\n' "$label" "$path" "$service_name" "$attr" >&2
+    exit 1
+  fi
+}
+
+require_manifest_service_property_non_empty() {
+  local path="$1"
+  local service_name="$2"
+  local property_name="$3"
+  local label="$4"
+  if awk -v svc="$service_name" -v prop="$property_name" '
+    function check_block(    n, i, part, prop_name_pat, rest) {
+      if (index(block, "android:name=\"" svc "\"") == 0) {
+        return
+      }
+      prop_name_pat = "android:name=\"" prop "\""
+      n = split(block, parts, /<property([[:space:]]|$)/)
+      for (i = 2; i <= n; i++) {
+        part = parts[i]
+        sub(/\/>.*/, "", part)
+        if (index(part, prop_name_pat) > 0 && match(part, /android:value="[^"]*[^[:space:]"][^"]*"/)) {
+          found = 1
+        }
+      }
+    }
+    /<service([[:space:]]|$)/ {
+      in_svc = 1
+      has_body = 0
+      block = $0
+      if ($0 ~ /\/>/) {
+        check_block()
+        in_svc = 0
+      } else if ($0 ~ />/) {
+        has_body = 1
+      }
+      next
+    }
+    in_svc {
+      block = block "\n" $0
+      if (!has_body && $0 ~ /\/>/) {
+        check_block()
+        in_svc = 0
+      } else if (!has_body && $0 ~ />/) {
+        has_body = 1
+      } else if (has_body && $0 ~ /<\/service>/) {
+        check_block()
+        in_svc = 0
+      }
+    }
+    END {
+      exit found ? 0 : 1
+    }
+  ' "$path"; then
+    printf 'ok      %s\n' "$label"
+  else
+    printf 'missing %s in %s: %s -> %s\n' "$label" "$path" "$service_name" "$property_name" >&2
+    exit 1
+  fi
+}
+
 cfst_log "Checking Android toolchain baseline"
 require_android_pattern "$ANDROID_DIR/build.gradle" 'com.android.tools.build:gradle:9.5.3' "Android Gradle plugin 9.5.3 baseline"
 require_android_pattern "$ANDROID_DIR/build.gradle" 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0' "Kotlin Gradle plugin 2.5.0 baseline"
@@ -158,6 +259,7 @@ require_android_absent_pattern "$ROOT_DIR/packages/frontend/src/styles.css" '--c
 
 require_android_pattern "$manifest_path" 'android.permission.FOREGROUND_SERVICE"' "foreground service permission"
 require_android_pattern "$manifest_path" 'android.permission.FOREGROUND_SERVICE_DATA_SYNC"' "data sync foreground service permission"
+require_android_pattern "$manifest_path" 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE"' "specialUse foreground service permission"
 require_android_pattern "$manifest_path" 'android.permission.POST_NOTIFICATIONS"' "Android 13 notification permission"
 require_android_pattern "$manifest_path" 'android.permission.REQUEST_INSTALL_PACKAGES"' "APK install permission"
 require_android_pattern "$manifest_path" 'android.permission.WAKE_LOCK"' "WorkManager wake lock permission"
@@ -176,8 +278,11 @@ require_android_pattern "$manifest_path" 'android:resource="@xml/file_paths"' "F
 require_android_pattern "$manifest_path" 'android:name=".UpdatePackageCleanupReceiver"' "update cleanup receiver"
 require_android_pattern "$manifest_path" 'android.intent.action.MY_PACKAGE_REPLACED' "package replacement cleanup action"
 require_android_pattern "$manifest_path" 'android:name=".ProbeForegroundService"' "probe foreground service"
+require_manifest_service_attr "$manifest_path" '.ProbeForegroundService' 'android:foregroundServiceType="dataSync"' "ProbeForegroundService Android 14 dataSync foreground service type"
 require_android_pattern "$manifest_path" 'android:name=".AndroidKeepAliveForegroundService"' "Android keep-alive foreground service"
-require_android_pattern "$manifest_path" 'android:foregroundServiceType="dataSync"' "Android 14 dataSync foreground service type"
+require_manifest_service_attr "$manifest_path" '.AndroidKeepAliveForegroundService' 'android:foregroundServiceType="specialUse"' "AndroidKeepAliveForegroundService Android 14+ specialUse foreground service type"
+require_manifest_service_property_non_empty "$manifest_path" '.AndroidKeepAliveForegroundService' 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE' "AndroidKeepAliveForegroundService specialUse subtype declaration"
+require_manifest_service_attr "$manifest_path" 'androidx.work.impl.foreground.SystemForegroundService' 'android:foregroundServiceType="dataSync"' "WorkManager SystemForegroundService dataSync foreground service type"
 require_android_pattern "$file_paths_path" '<files-path name="update_downloads" path="update_downloads/" />' "FileProvider private update downloads path"
 unexpected_files_paths="$(grep -F '<files-path ' "$file_paths_path" | grep -Fv '<files-path name="update_downloads" path="update_downloads/" />' || true)"
 if grep -Eq '<(root|cache|external)-path ' "$file_paths_path"; then
@@ -190,11 +295,13 @@ else
   printf 'ok      FileProvider exposes only private update_downloads path\n'
 fi
 require_android_pattern "$probe_service_path" 'ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC' "runtime dataSync foreground service start"
-require_android_pattern "$keep_alive_service_path" 'ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC' "keep-alive dataSync foreground service start"
+require_android_pattern "$keep_alive_service_path" 'ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE' "keep-alive specialUse foreground service start"
 require_android_pattern "$keep_alive_service_path" 'START_STICKY' "keep-alive foreground service is sticky"
+require_android_pattern "$keep_alive_service_path" 'if (intent == null)' "keep-alive foreground service handles null START_STICKY restart intent"
+require_android_pattern "$keep_alive_service_path" 'AndroidKeepAliveState.enabled(this) && AndroidNotificationPermissions.granted(this)' "keep-alive null restart checks enabled state and notification permission"
 require_android_pattern "$keep_alive_service_path" 'setOngoing(true)' "keep-alive notification is ongoing"
 require_android_pattern "$keep_alive_service_path" 'override fun onTimeout(startId: Int, fgsType: Int)' "Android 15 foreground-service timeout cleanup"
-require_android_pattern "$keep_alive_state_path" 'Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM' "Android 15 disables persistent dataSync keep-alive"
+require_android_absent_pattern "$keep_alive_state_path" 'VANILLA_ICE_CREAM' "Android 15+ allows specialUse persistent keep-alive"
 require_android_absent_pattern "$schedule_worker_path" 'setForegroundAsync(createForegroundInfo())' "WorkManager worker does not start its own foreground service"
 require_android_pattern "$schedule_worker_path" 'context.startForegroundService(serviceIntent)' "WorkManager starts foreground probe service"
 require_android_pattern "$schedule_worker_path" 'enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)' "WorkManager unique replace scheduling"

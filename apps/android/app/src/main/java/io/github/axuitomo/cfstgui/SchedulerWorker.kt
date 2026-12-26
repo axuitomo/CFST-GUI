@@ -144,20 +144,23 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
                 null
             }
 
-        private fun incrementStartFailureRetries(context: Context): Int {
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val next = prefs.getInt(KEY_RETRY_COUNT, 0) + 1
-            prefs.edit().putInt(KEY_RETRY_COUNT, next).commit()
-            return next
-        }
+        private fun incrementStartFailureRetries(context: Context): Int =
+            synchronized(this) {
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val next = prefs.getInt(KEY_RETRY_COUNT, 0) + 1
+                prefs.edit().putInt(KEY_RETRY_COUNT, next).commit()
+                next
+            }
 
         @JvmStatic
         fun clearStartFailureRetries(context: Context) {
-            context
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .remove(KEY_RETRY_COUNT)
-                .apply()
+            synchronized(this) {
+                context
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .remove(KEY_RETRY_COUNT)
+                    .commit()
+            }
         }
 
         internal fun failureRefreshPayload(
@@ -178,46 +181,13 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             requireOk: Boolean = false,
             minDelayMs: Long = 0L,
             overrideDelayMs: Long? = null,
-        ): SchedulePlan {
-            if (response.isNullOrBlank()) {
-                return SchedulePlan.Keep
-            }
-            val command = JSONObject(AndroidPluginCommands.normalizeJSON(response))
-            val data = command.optJSONObject("data")
-            val status =
-                when {
-                    data != null && data.has("scheduler_status") ->
-                        data.optJSONObject("scheduler_status")
-                    requireOk -> null
-                    else -> data
-                }
-            val nextRunAt = status?.optString("next_run_at", "")?.trim().orEmpty()
-            return when {
-                requireOk && (!command.optBoolean("ok", false) || status == null) ->
-                    SchedulePlan.Keep
-                status == null -> SchedulePlan.Keep
-                !status.optBoolean("enabled", false) || nextRunAt.isEmpty() -> SchedulePlan.Cancel
-                overrideDelayMs != null -> SchedulePlan.Delay(overrideDelayMs)
-                else -> {
-                    val effectiveMinDelayMs =
-                        if (
-                            minDelayMs == 0L &&
-                                status.optString("workflow_stage", "") == START_FAILED_STAGE
-                        ) {
-                            FAILURE_RETRY_MIN_DELAY_MS
-                        } else {
-                            minDelayMs
-                        }
-                    SchedulePlan.Delay(
-                        maxOf(
-                            effectiveMinDelayMs,
-                            Duration.between(now, OffsetDateTime.parse(nextRunAt).toInstant())
-                                .toMillis(),
-                        ),
-                    )
-                }
-            }
-        }
+        ): SchedulePlan =
+            resolvePlanForStatus(
+                extractSchedulerStatus(response, requireOk),
+                now,
+                minDelayMs,
+                overrideDelayMs,
+            )
 
         private fun ensureRuntimeInitialized(context: Context) {
             CfstRuntime.ensureInitialized(
@@ -258,15 +228,28 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             overrideDelayMs: Long? = null,
         ) {
             try {
-                when (
-                    val plan =
-                        resolveSchedulePlan(
-                            response,
-                            requireOk = requireOk,
-                            minDelayMs = minDelayMs,
-                            overrideDelayMs = overrideDelayMs,
-                        )
-                ) {
+                val now = Instant.now()
+                val status = extractSchedulerStatus(response, requireOk)
+                if (status != null) {
+                    val enabled = status.optBoolean("enabled", false)
+                    AndroidKeepAliveState.recordSchedulerStatus(
+                        context,
+                        enabled,
+                        effectiveNextRunAtForStatus(status, now, overrideDelayMs),
+                        status.optString("next_run_level", ""),
+                    )
+                    if (requireOk && enabled) {
+                        AndroidKeepAliveState.startIfAllowed(context)
+                    }
+                }
+                val plan =
+                    resolvePlanForStatus(
+                        status,
+                        now,
+                        minDelayMs,
+                        overrideDelayMs,
+                    )
+                when (plan) {
                     SchedulePlan.Keep -> return
                     SchedulePlan.Cancel -> cancel(context)
                     is SchedulePlan.Delay -> enqueue(context, plan.millis)
@@ -285,6 +268,71 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             } catch (error: Exception) {
                 Log.e(TAG, "Failed to schedule Android worker; keeping existing schedule", error)
             }
+        }
+    }
+}
+
+internal fun extractSchedulerStatus(
+    response: String?,
+    requireOk: Boolean = false,
+): JSONObject? {
+    if (response.isNullOrBlank()) {
+        return null
+    }
+    val command = JSONObject(AndroidPluginCommands.normalizeJSON(response))
+    val data = command.optJSONObject("data")
+    val status =
+        when {
+            data != null && data.has("scheduler_status") -> data.optJSONObject("scheduler_status")
+            requireOk -> null
+            else -> data
+        }
+    return if (requireOk && !command.optBoolean("ok", false)) null else status
+}
+
+internal fun effectiveNextRunAtForStatus(
+    status: JSONObject,
+    now: Instant,
+    overrideDelayMs: Long?,
+): String {
+    val nextRunAt = status.optString("next_run_at", "")
+    return if (
+        status.optBoolean("enabled", false) && overrideDelayMs != null && nextRunAt.isNotBlank()
+    ) {
+        now.plusMillis(overrideDelayMs).toString()
+    } else {
+        nextRunAt
+    }
+}
+
+private fun resolvePlanForStatus(
+    status: JSONObject?,
+    now: Instant,
+    minDelayMs: Long,
+    overrideDelayMs: Long?,
+): SchedulerWorker.SchedulePlan {
+    val nextRunAt = status?.optString("next_run_at", "")?.trim().orEmpty()
+    return when {
+        status == null -> SchedulerWorker.SchedulePlan.Keep
+        !status.optBoolean("enabled", false) || nextRunAt.isEmpty() ->
+            SchedulerWorker.SchedulePlan.Cancel
+        overrideDelayMs != null -> SchedulerWorker.SchedulePlan.Delay(overrideDelayMs)
+        else -> {
+            val effectiveMinDelayMs =
+                if (
+                    minDelayMs == 0L &&
+                        status.optString("workflow_stage", "") == SchedulerWorker.START_FAILED_STAGE
+                ) {
+                    SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS
+                } else {
+                    minDelayMs
+                }
+            SchedulerWorker.SchedulePlan.Delay(
+                maxOf(
+                    effectiveMinDelayMs,
+                    Duration.between(now, OffsetDateTime.parse(nextRunAt).toInstant()).toMillis(),
+                ),
+            )
         }
     }
 }

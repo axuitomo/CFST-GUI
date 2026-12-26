@@ -34,6 +34,7 @@ type ProbeRuntime struct {
 	terminalCommitted   bool
 	ctx                 context.Context
 	cancel              context.CancelFunc
+	done                chan struct{}
 
 	interrupts   map[int64]func()
 	interruptSeq int64
@@ -70,6 +71,7 @@ func (r *ProbeRuntime) Start(taskID string) (context.Context, bool, string) {
 	r.loggedProgressBucket = 0
 	r.interrupts = nil
 	r.ctx, r.cancel = context.WithCancel(context.Background())
+	r.done = make(chan struct{})
 	if r.pendingCancelTaskID == taskID {
 		r.cancelRequested = true
 		r.pendingCancelTaskID = ""
@@ -97,8 +99,10 @@ func (r *ProbeRuntime) Clear(taskID string) {
 	taskID = strings.TrimSpace(taskID)
 	r.mu.Lock()
 	var cancel context.CancelFunc
+	var done chan struct{}
 	if r.currentTaskID == taskID {
 		cancel = r.cancel
+		done = r.done
 		r.currentTaskID = ""
 		r.pausedTaskID = ""
 		r.pauseRequested = false
@@ -107,9 +111,13 @@ func (r *ProbeRuntime) Clear(taskID string) {
 		r.interrupts = nil
 		r.ctx = nil
 		r.cancel = nil
+		r.done = nil
 		r.cond.Broadcast()
 	}
 	r.mu.Unlock()
+	if done != nil {
+		close(done)
+	}
 	if cancel != nil {
 		cancel()
 	}
@@ -288,15 +296,28 @@ func (r *ProbeRuntime) WaitWhilePaused(taskID string, onPaused func()) {
 }
 
 func (r *ProbeRuntime) WaitStopped(taskID string, timeout time.Duration) bool {
-	deadline := time.Now().Add(timeout)
-	for {
-		if r.State().CurrentTaskID != strings.TrimSpace(taskID) {
-			return true
-		}
-		if timeout > 0 && !time.Now().Before(deadline) {
-			return false
-		}
-		time.Sleep(25 * time.Millisecond)
+	target := strings.TrimSpace(taskID)
+	r.mu.Lock()
+	if r.currentTaskID != target {
+		r.mu.Unlock()
+		return true
+	}
+	done := r.done
+	r.mu.Unlock()
+	if done == nil {
+		return true
+	}
+	if timeout <= 0 {
+		<-done
+		return true
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return true
+	case <-timer.C:
+		return r.State().CurrentTaskID != target
 	}
 }
 

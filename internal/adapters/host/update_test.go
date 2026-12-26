@@ -674,14 +674,14 @@ func TestBuildInstallScripts(t *testing.T) {
 	if !strings.Contains(windowsCommand, "Start-Process") || !strings.Contains(windowsCommand, "Remove-Item") || !strings.Contains(windowsCommand, "Wait-Process -Id 1234") {
 		t.Fatalf("unexpected windows cleanup command: %s", windowsCommand)
 	}
-	unixScript := buildUnixReplaceScript("/opt/cfst-gui/cfst-gui", "/tmp/cfst-gui", "/tmp/cfst-gui-linux-amd64.tar.gz")
-	if !strings.Contains(unixScript, "chmod +x") || !strings.Contains(unixScript, "mv -f") || !strings.Contains(unixScript, "rm -f '/tmp/cfst-gui-linux-amd64.tar.gz'") {
+	unixScript := buildUnixReplaceScript("/opt/cfst-gui/cfst-gui", "/tmp/cfst-gui", "/tmp/cfst-gui-linux-amd64.tar.gz", 1234)
+	if !strings.Contains(unixScript, "chmod +x") || !strings.Contains(unixScript, "mv -f") || !strings.Contains(unixScript, "rm -f '/tmp/cfst-gui-linux-amd64.tar.gz'") || !strings.Contains(unixScript, "owner_pid=1234") || !strings.Contains(unixScript, `kill -0 "$owner_pid"`) || !strings.Contains(unixScript, `mv -f "$backup" "$current_exe"`) {
 		t.Fatalf("unexpected unix script: %s", unixScript)
 	}
 }
 
 func TestBuildDarwinReplaceScriptUsesDittoAndRollback(t *testing.T) {
-	script := buildDarwinReplaceScript("/Applications/CFST-GUI.app", "/tmp/new/CFST-GUI.app", "/tmp/extract", "/tmp/update.zip")
+	script := buildDarwinReplaceScript("/Applications/CFST-GUI.app", "/tmp/new/CFST-GUI.app", "/tmp/extract", "/tmp/update.zip", 1234)
 	for _, want := range []string{
 		`ditto '/tmp/new/CFST-GUI.app' "$staging"`,
 		`mv "$app_root" "$backup"`,
@@ -730,7 +730,7 @@ func TestBuildUnixReplaceScriptKeepsReplacementUntilCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	scriptPath := filepath.Join(dir, "update.sh")
-	if err := os.WriteFile(scriptPath, []byte(buildUnixReplaceScript(currentExe, replacement, downloadedPackage)), 0o700); err != nil {
+	if err := os.WriteFile(scriptPath, []byte(buildUnixReplaceScript(currentExe, replacement, downloadedPackage, 0)), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := exec.Command("sh", scriptPath).Run(); err != nil {

@@ -83,11 +83,11 @@ func (s *Service) invokeConfig(command, payloadJSON string) CommandResult {
 			return NewCommandResult("CONFIG_WRITE_FAILED", nil, err.Error(), false, nil, nil)
 		}
 		i18n.ApplySnapshotLanguage(snapshot)
+		warnings := s.configSnapshotWarnings(snapshot)
 		if err := s.DiscardDraft(); err != nil {
-			return NewCommandResult("CONFIG_WRITE_FAILED", nil, i18n.Textf("配置已保存，但清理草稿失败：%v", "Configuration saved, but failed to discard draft: %v", err), false, nil, nil)
+			warnings = append(warnings, i18n.Textf("配置已保存，但清理草稿失败：%v", "Configuration saved, but failed to discard draft: %v", err))
 		}
 		profiles := s.readSourceProfilesWithConfig(snapshot)
-		warnings := s.configSnapshotWarnings(snapshot)
 		if !profiles.OK {
 			warnings = append(warnings, profiles.Message)
 		}

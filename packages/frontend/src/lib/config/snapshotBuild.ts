@@ -2,7 +2,8 @@
 // snapshotSignature / schedulerIntervalMinutesForSnapshot 从 App.vue 原样迁出。
 // 纯函数化：settings、DNS 提供商快照、源 IP 模式与源载荷由调用方注入；
 // App 保留同名薄包装，25 处调用点零改动。
-import { isMaskedTokenValue, type DNSProviderSnapshot, type ProbeStrategy } from "../bridge";
+import { type DNSProviderSnapshot, type ProbeStrategy } from "../bridge";
+import { MAX_TELEGRAM_NOTIFICATION_TOP_N } from "../bridge/config";
 import {
   DEFAULT_CLOUDFLARE_TTL,
   DEFAULT_DEBUG_LOG_FORMAT,
@@ -12,6 +13,7 @@ import {
   DEFAULT_PROBE_USER_AGENT,
   DEFAULT_PROBE_TRACE_THREADS,
   DEFAULT_SOURCE_POOL_LIMIT,
+  isGitHubConfigured,
   MAX_LOSS_RATE,
   MAX_PROBE_TRACE_THREADS,
   MAX_SOURCE_POOL_LIMIT,
@@ -54,7 +56,7 @@ export function canaryLevel2IntervalMinutesForSnapshot(settings: SettingsForm) {
 export function buildConfigSnapshot<S extends { status_text: string }>(input: ConfigSnapshotInput<S>) {
   const normalizedStrategy: ProbeStrategy = input.settings.probeStrategy === "fast" ? "fast" : "full";
   const normalizedGitHubToken = input.settings.githubToken.trim();
-  const githubProviderEnabled = Boolean(input.settings.githubOwner.trim() && input.settings.githubRepo.trim() && input.settings.githubBranch.trim() && input.settings.githubPathTemplate.trim() && normalizedGitHubToken && !isMaskedTokenValue(normalizedGitHubToken));
+  const githubProviderEnabled = isGitHubConfigured(input.settings);
   const primaryCloudflareSnapshot = input.primaryCloudflareSnapshot;
   const normalizedProbeURL = input.settings.probeURL.trim();
   const listURLs = input.settings.probeDownloadURLs.map((entry) => entry.trim()).filter(Boolean);
@@ -125,8 +127,8 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
     },
     export: {
       csv_encoding: input.settings.exportCSVEncoding === "utf-8-bom" ? "utf-8-bom" : "utf-8",
-      ...(input.settings.exportFileName.trim() ? { file_name: input.settings.exportFileName.trim() } : {}),
-      ...(input.settings.exportFileNameTemplate.trim() ? { file_name_template: input.settings.exportFileNameTemplate.trim() } : {}),
+      file_name: input.settings.exportFileName.trim(),
+      file_name_template: input.settings.exportFileNameTemplate.trim(),
       format: "csv",
       github: githubConfig,
       ...(input.settings.exportOverwrite.trim() ? { overwrite: input.settings.exportOverwrite.trim() } : {}),
@@ -241,7 +243,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
         include_top_n: input.settings.telegramIncludeTopN,
         personal_chat_id: input.settings.telegramPersonalChatId.trim(),
         recipient_mode: input.settings.telegramUploadRecipientMode,
-        top_n: positiveCount(input.settings.telegramTopN, 5, 50),
+        top_n: positiveCount(input.settings.telegramTopN, 5, MAX_TELEGRAM_NOTIFICATION_TOP_N),
         top_n_recipient_mode: input.settings.telegramTopNRecipientMode,
         upload_recipient_mode: input.settings.telegramUploadRecipientMode,
       },

@@ -6,6 +6,7 @@ import { downloadBase64File, downloadBlobFile, openWebUIPath, selectWebUIPath } 
 import { ensureWebUIToken, setWebUIAuthRefreshedHandler, webUIApp, webUIFetch, webUIJSON } from "./transport";
 
 let lastWebUIEventId = "";
+let lastWebUIEventToken = "";
 
 export const webUIAdapter: PlatformAdapter = {
   mode: "webui",
@@ -26,6 +27,10 @@ export const webUIAdapter: PlatformAdapter = {
     return ensureWebUIToken();
   },
 
+  resetEventCursor() {
+    lastWebUIEventId = "";
+  },
+
   downloadExportedFile(fileName: string, content: string, encoding: "utf8" | "base64", mimeType: string) {
     if (encoding === "base64") {
       downloadBase64File(fileName, content, mimeType);
@@ -38,8 +43,12 @@ export const webUIAdapter: PlatformAdapter = {
     setWebUIAuthRefreshedHandler(handler);
   },
 
-  async subscribeProbeEvents({ onEvent, onTransportDrift }: ProbeEventSubscriptionOptions) {
+  async subscribeProbeEvents({ onEvent, onTransportDrift, onTransportOpen }: ProbeEventSubscriptionOptions) {
     const token = await ensureWebUIToken();
+    if (token !== lastWebUIEventToken) {
+      lastWebUIEventId = "";
+      lastWebUIEventToken = token;
+    }
     const params = new URLSearchParams();
     if (token) {
       params.set("token", token);
@@ -49,6 +58,9 @@ export const webUIAdapter: PlatformAdapter = {
     }
     const query = params.toString();
     const source = new EventSource(`/api/events/probe${query ? `?${query}` : ""}`);
+    source.onopen = () => {
+      onTransportOpen?.();
+    };
     source.onmessage = (message) => {
       if (message.lastEventId) {
         lastWebUIEventId = message.lastEventId;
@@ -63,7 +75,8 @@ export const webUIAdapter: PlatformAdapter = {
       }
     };
     source.onerror = () => {
-      onTransportDrift?.();
+      const closed = typeof EventSource !== "undefined" && typeof EventSource.CLOSED === "number" && source.readyState === EventSource.CLOSED;
+      onTransportDrift?.({ closed });
     };
     return () => source.close();
   },

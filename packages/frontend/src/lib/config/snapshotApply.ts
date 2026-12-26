@@ -64,7 +64,6 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.githubCSVHeaderTemplate = normalized.github.csv_header_template || "";
   settings.githubCSVRowTemplate = normalized.github.csv_row_template || "";
   settings.githubCommitMessageTemplate = normalized.github.commit_message_template || "CFST results {date} {time}";
-  settings.githubExportEnabled = Boolean(normalized.github.enabled);
   settings.githubFormat = normalized.github.format === "txt" ? "txt" : "csv";
   settings.githubLastExportAt = normalized.github.last_export_at || "";
   settings.githubOwner = normalized.github.owner || "";

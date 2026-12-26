@@ -76,10 +76,12 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
     private var cfstPlugin: CfstPlugin?
     private var lastSystemDark: Bool?
     private var lastNativeSafeArea: NativeSafeAreaInsets?
+    private var safeAreaEvalGeneration: UInt64 = 0
     private var webViewLoadingObservation: NSKeyValueObservation?
     private var keyboardObservers: [NSObjectProtocol] = []
     private var nativeKeyboardHeight = 0
     private var lastInjectedNativeKeyboardHeight: Int?
+    private var keyboardEvalGeneration: UInt64 = 0
     override public var preferredStatusBarStyle: UIStatusBarStyle {
         let dark = CfstSurfaceThemeStore.shared.effectiveDark(traitStyle: traitCollection.userInterfaceStyle)
         return dark ? .lightContent : .darkContent
@@ -187,7 +189,9 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
                 guard let self else { return }
                 // 新文档提交完成后清空缓存并重新注入，避免初始空文档上的写入结果吞掉真实页面的变量注入。
                 self.lastNativeSafeArea = nil
+                self.safeAreaEvalGeneration &+= 1
                 self.lastInjectedNativeKeyboardHeight = nil
+                self.keyboardEvalGeneration &+= 1
                 self.syncNativeSafeAreaVarsIfNeeded()
                 self.syncNativeKeyboardHeightIfNeeded()
             }
@@ -205,6 +209,8 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
             right: max(0, Int(insets.right.rounded()))
         )
         guard lastNativeSafeArea != next else { return }
+        safeAreaEvalGeneration &+= 1
+        let evalGeneration = safeAreaEvalGeneration
         let script = """
         (function(){var r=document.documentElement;if(!r)return false;var s=r.style;\
         s.setProperty('--cfst-native-safe-top','\(next.top)px');\
@@ -213,8 +219,8 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         s.setProperty('--cfst-native-safe-right','\(next.right)px');return true;})()
         """
         webView.evaluateJavaScript(script) { [weak self] result, error in
-            guard error == nil, (result as? Bool) == true else { return }
-            self?.lastNativeSafeArea = next
+            guard let self, self.safeAreaEvalGeneration == evalGeneration, error == nil, (result as? Bool) == true else { return }
+            self.lastNativeSafeArea = next
         }
     }
 
@@ -262,13 +268,15 @@ public final class CfstBridgeViewController: CAPBridgeViewController {
         guard !webView.isLoading, let currentURL = webView.url, currentURL.scheme != "about" else { return }
         let next = nativeKeyboardHeight
         guard lastInjectedNativeKeyboardHeight != next else { return }
+        keyboardEvalGeneration &+= 1
+        let evalGeneration = keyboardEvalGeneration
         let script = """
         (function(){var r=document.documentElement;if(!r)return false;r.style.setProperty('--cfst-native-keyboard-height','\(next)px');\
         window.dispatchEvent(new Event('cfst-native-keyboard'));return true;})()
         """
         webView.evaluateJavaScript(script) { [weak self] result, error in
-            guard error == nil, (result as? Bool) == true else { return }
-            self?.lastInjectedNativeKeyboardHeight = next
+            guard let self, self.keyboardEvalGeneration == evalGeneration, error == nil, (result as? Bool) == true else { return }
+            self.lastInjectedNativeKeyboardHeight = next
         }
     }
 

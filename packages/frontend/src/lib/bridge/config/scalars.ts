@@ -247,7 +247,8 @@ export function normalizeSourceIPMode(value: unknown): SourceIPMode {
 }
 
 export function isMaskedTokenValue(value: string) {
-  return value.includes("...") || value.includes("***") || /^\*+$/.test(value);
+  const trimmed = value.trim();
+  return trimmed.includes("...") || trimmed.includes("***") || /^\*+$/.test(trimmed);
 }
 
 export function normalizeUploadStatus(value: unknown): "all" | "passed" {

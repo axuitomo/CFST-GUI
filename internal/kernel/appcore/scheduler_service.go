@@ -166,13 +166,9 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	if taskID == "" {
 		taskID = "scheduled-" + now.Format("20060102-150405")
 	}
-	if strings.TrimSpace(request.Level) != "" {
-		if !s.schedulerRunMu.TryLock() {
-			status, _ := s.CurrentSchedulerStatus()
-			return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, i18n.Text("已有定时任务或巡检正在执行，本次试跑已跳过。", "A scheduled task or inspection is already running; skipped this manual run."), true, &taskID, nil)
-		}
-	} else {
-		s.schedulerRunMu.Lock()
+	if !s.schedulerRunMu.TryLock() {
+		status, _ := s.CurrentSchedulerStatus()
+		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, i18n.Text("已有定时任务或巡检正在执行，本次运行已跳过。", "A scheduled task or inspection is already running; skipped this run."), true, &taskID, nil)
 	}
 	defer s.schedulerRunMu.Unlock()
 	selection, err := s.selectSchedulerRunConfig(request)
@@ -315,7 +311,6 @@ func (s *Service) runCanaryLevel3(
 		status.LastProbeStatus = "skipped"
 		status.WorkflowStage = "skipped"
 		status.LastMessage = i18n.Text("当前处于高峰期（19:30 至次日 01:00），已按配置跳过 3 级全量测速。", "Currently in peak hours (19:30 to 01:00 next day); skipped Level 3 full probe as configured.")
-		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
 		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
 	}
@@ -337,7 +332,6 @@ func (s *Service) runCanaryLevel3(
 		status.LastProbeStatus = "skipped"
 		status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次定时任务已跳过。", "A probe task is already running or paused; skipped this scheduled run.")
 		status.WorkflowStage = "skipped"
-		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
 		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
 	}
@@ -352,9 +346,6 @@ func (s *Service) runCanaryLevel3(
 		selectedProviderIDs = append(selectedProviderIDs, provider.ID)
 	}
 	pushDNS := (cfg.AutoDNSPush || wokenUp) && len(selectedProviderIDs) > 0
-	if wokenUp || (manual && pushDNS) {
-		status.Level3WakeupPending = false
-	}
 	if (cfg.AutoDNSPush || wokenUp) && len(selectedProviderIDs) == 0 {
 		if len(canarySelectedProviderIDs(cfg.ProviderIDs)) == 0 {
 			priorWarnings = append(priorWarnings, i18n.Text("未勾选任何维护平台，3 级 DNS 回写已跳过。", "No managed DNS provider is selected; Level 3 DNS write skipped."))
@@ -413,7 +404,6 @@ func (s *Service) runCanaryLevel3(
 			status.LastProbeStatus = "skipped"
 			status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次定时任务已跳过。", "A probe task is already running or paused; skipped this scheduled run.")
 			status.WorkflowStage = "skipped"
-			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
 			status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 			warnings := notify.DedupeStrings(append(append([]string(nil), priorWarnings...), probeResult.Warnings...))
 			return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, warnings)
@@ -446,6 +436,9 @@ func (s *Service) runCanaryLevel3(
 	status.LastMessage = i18n.Textf("定时测速完成，结果 %d 条。", "Scheduled probe completed with %d result(s).", len(probeResult.Results))
 	status.WorkflowStage = "post_run_source_profiles"
 	status.LastSourceProfileAction = s.applySchedulerSourceProfileAction(snapshot, cfg.PostRunSourceProfileAction)
+	if status.LastSourceProfileAction == "failed" {
+		priorWarnings = append(priorWarnings, i18n.Text("探测后输入源配置更新失败，请查看运行日志。", "Post-run source profile action failed; check runtime logs."))
+	}
 	selectionResult, selectionErr := notify.BuildUploadSelectionWithColoPaths(snapshot, probeResult.Results, probeResult.Config.DownloadSpeedMetric, s.ColoPaths())
 	if selectionErr != nil {
 		status.LastProbeStatus = "failed"
@@ -524,7 +517,8 @@ func (s *Service) runCanaryLevel3(
 	finishNow = s.now()
 	forcedCooldown := effectiveForcedCooldownMinutes(cfg.CooldownMinutes)
 	githubEnabled := notify.GitHubProviderEnabledFromSnapshot(snapshot)
-	if alertReason := canaryLevel3NoUsableIPsReason(len(probeResult.Results), selectionResult, status, pushDNS, cfg.AutoGitHubExport, githubEnabled, forcedCooldown); alertReason != "" {
+	alertReason := canaryLevel3NoUsableIPsReason(len(probeResult.Results), selectionResult, status, pushDNS, cfg.AutoGitHubExport, githubEnabled, forcedCooldown)
+	if alertReason != "" {
 		// 全量测速无合格 IP、过滤后无可用 IP 或 DNS 推送失败：强制进入冷却期并发送失败告警，防止“剔光->补货失败->再唤醒”死循环。
 		status.CooldownUntil = finishNow.Add(time.Duration(forcedCooldown) * time.Minute).Format(time.RFC3339)
 		status.LastAlertAt = finishNow.Format(time.RFC3339)
@@ -535,6 +529,9 @@ func (s *Service) runCanaryLevel3(
 		alertWarnings = s.sendCanaryFailureAlert(context.WithoutCancel(ctx), snapshot, taskID, status.LastAlertMessage)
 		markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
 	} else {
+		if pushDNS && (wokenUp || manual) {
+			status.Level3WakeupPending = false
+		}
 		if cfg.CooldownMinutes > 0 {
 			status.CooldownUntil = finishNow.Add(time.Duration(cfg.CooldownMinutes) * time.Minute).Format(time.RFC3339)
 		} else {
@@ -543,8 +540,15 @@ func (s *Service) runCanaryLevel3(
 		markCanaryLevelLastRun(&status, scheduler.CanaryLevel3, cfg, finishNow)
 	}
 
-	allWarnings := append(append([]string(nil), probeResult.Warnings...), alertWarnings...)
-	return finalize(NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, allWarnings))
+	allWarnings := append(append([]string(nil), priorWarnings...), probeResult.Warnings...)
+	allWarnings = notify.DedupeStrings(append(allWarnings, alertWarnings...))
+	code := "SCHEDULER_RUN_COMPLETED"
+	ok := true
+	if status.LastDNSStatus == "failed" || status.LastGitHubStatus == "failed" {
+		code = "SCHEDULER_RUN_FAILED"
+		ok = false
+	}
+	return finalize(NewCommandResult(code, status, status.LastMessage, ok, &taskID, allWarnings))
 }
 
 func canaryLevel3NoUsableIPsReason(probeCount int, selection notify.UploadSelectionResult, status SchedulerStatus, pushDNS, autoGitHub, githubEnabled bool, forcedCooldown int) string {

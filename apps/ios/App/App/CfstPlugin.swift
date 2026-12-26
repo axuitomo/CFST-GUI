@@ -101,13 +101,16 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     }
 
     private let executor = DispatchQueue(label: "io.github.axuitomo.cfstgui.executor")
+    private let controlExecutor = DispatchQueue(label: "io.github.axuitomo.cfstgui.control")
     private let coloExecutor = DispatchQueue(label: "io.github.axuitomo.cfstgui.colo")
     private let sourceExecutor = DispatchQueue(label: "io.github.axuitomo.cfstgui.source", attributes: .concurrent)
     private let stateLock = NSLock()
+    private let initLock = NSLock()
 
     private var service: MobileapiService?
     private var eventSink: CfstEventSink?
     private var initialized = false
+    private var updateInFlight = false
     private var pendingSelectCall: CAPPluginCall?
     private var pendingSelectMode: String = "source_file"
     private var pendingExportBookmarks: [String: Data] = [:]
@@ -140,6 +143,13 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         let command = (call.getString("command") ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let rawPayload = call.getString("payload_json") ?? "{}"
         let payload = Self.normalizeJSON(rawPayload.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "{}" : rawPayload)
+
+        if command == "probe.pause" || command == "probe.cancel" {
+            controlExecutor.async { [weak self] in
+                self?.executeInvoke(call, command: command, payload: payload)
+            }
+            return
+        }
 
         if command == "colo.update" || command == "colo.process" {
             executor.async { [weak self] in
@@ -211,8 +221,29 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
     }
 
     @objc func DownloadAndInstallUpdate(_ call: CAPPluginCall) {
+        stateLock.lock()
+        if updateInFlight {
+            stateLock.unlock()
+            call.resolve(
+                Self.commandResponse(
+                    code: "UPDATE_IN_PROGRESS",
+                    data: ["install_started": false, "next_action": "none"],
+                    message: Self.localizedText("更新下载正在进行中。", "An update download is already in progress."),
+                    ok: false
+                )
+            )
+            return
+        }
+        updateInFlight = true
+        stateLock.unlock()
+
         sourceExecutor.async { [weak self] in
             guard let self else { return }
+            defer {
+                self.stateLock.lock()
+                self.updateInFlight = false
+                self.stateLock.unlock()
+            }
             do {
                 let release = try self.fetchLatestRelease()
                 var info = try self.checkForUpdatesPayload(release: release)
@@ -620,6 +651,9 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
 
     @discardableResult
     private func ensureServiceInitialized(forceInit: Bool = false) throws -> String {
+        initLock.lock()
+        defer { initLock.unlock() }
+
         let runtimeDir = defaultRuntimeDirectory()
         try FileManager.default.createDirectory(at: runtimeDir, withIntermediateDirectories: true)
 
@@ -746,10 +780,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             let importsDir = defaultRuntimeDirectory().appendingPathComponent("imports", isDirectory: true)
             try FileManager.default.createDirectory(at: importsDir, withIntermediateDirectories: true)
             let safeName = displayName.isEmpty ? "source.txt" : displayName
-            let targetFile = importsDir.appendingPathComponent("\(Int(Date().timeIntervalSince1970))-\(safeName)")
-            if FileManager.default.fileExists(atPath: targetFile.path) {
-                try FileManager.default.removeItem(at: targetFile)
-            }
+            let targetFile = importsDir.appendingPathComponent("\(UUID().uuidString)-\(safeName)")
             try FileManager.default.copyItem(at: url, to: targetFile)
             data["path"] = targetFile.path
             return Self.commandResponse(code: "PATH_SELECTED", data: data, message: Self.localizedText("已选择输入源文件。", "Source file selected."), ok: true)
@@ -772,7 +803,7 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         var requestPayload = payload
         var tempFileURL: URL?
         if command == "debug.export" || command == "diagnostics.export" {
-            let tempFile = exportDir.appendingPathComponent("\(Int(Date().timeIntervalSince1970))-\(fallbackName)")
+            let tempFile = exportDir.appendingPathComponent("\(UUID().uuidString)-\(fallbackName)")
             tempFileURL = tempFile
             if var obj = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] {
                 obj["temp_file_path"] = tempFile.path
@@ -833,9 +864,10 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             if FileManager.default.fileExists(atPath: tempURL.path) {
                 do {
                     if FileManager.default.fileExists(atPath: dest.path) {
-                        try FileManager.default.removeItem(at: dest)
+                        _ = try FileManager.default.replaceItemAt(dest, withItemAt: tempURL)
+                    } else {
+                        try FileManager.default.moveItem(at: tempURL, to: dest)
                     }
-                    try FileManager.default.moveItem(at: tempURL, to: dest)
                     writtenURL = dest
                     data.removeValue(forKey: "temp_file_path")
                 } catch {
@@ -927,13 +959,17 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             UserDefaults.standard.set(refreshed, forKey: Self.exportBookmarkKey)
         }
         let targetURL = folderURL.appendingPathComponent(fileName)
+        let stagedURL = folderURL.appendingPathComponent(".\(UUID().uuidString)-\(fileName).tmp")
         do {
+            try FileManager.default.copyItem(at: sourceURL, to: stagedURL)
             if FileManager.default.fileExists(atPath: targetURL.path) {
-                try FileManager.default.removeItem(at: targetURL)
+                _ = try FileManager.default.replaceItemAt(targetURL, withItemAt: stagedURL)
+            } else {
+                try FileManager.default.moveItem(at: stagedURL, to: targetURL)
             }
-            try FileManager.default.copyItem(at: sourceURL, to: targetURL)
             return (targetURL, nil)
         } catch {
+            try? FileManager.default.removeItem(at: stagedURL)
             return (nil, error.localizedDescription)
         }
     }
@@ -954,20 +990,27 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("CFST-GUI/\(appVersion()) (iOS)", forHTTPHeaderField: "User-Agent")
 
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForResource = 30
         let delegate = CfstUpdateRedirectDelegate()
-        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let semaphore = DispatchSemaphore(value: 0)
         var resultData: Data?
         var resultResponse: URLResponse?
         var resultError: Error?
-        session.dataTask(with: request) { data, response, error in
+        let task = session.dataTask(with: request) { data, response, error in
             resultData = data
             resultResponse = response
             resultError = error
             semaphore.signal()
-        }.resume()
-        semaphore.wait()
+        }
+        task.resume()
+        if semaphore.wait(timeout: .now() + 35) == .timedOut {
+            task.cancel()
+            throw URLError(.timedOut)
+        }
 
         if let resultError { throw resultError }
         if let http = resultResponse as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
@@ -1028,33 +1071,44 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
         var request = URLRequest(url: url, timeoutInterval: 120)
         request.setValue("CFST-GUI/\(appVersion()) (iOS)", forHTTPHeaderField: "User-Agent")
 
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 120
+        config.timeoutIntervalForResource = 600
         let delegate = CfstUpdateRedirectDelegate()
-        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let semaphore = DispatchSemaphore(value: 0)
         var resultResponse: URLResponse?
         var resultError: Error?
         var moveError: Error?
         var moved = false
+        let tempDest = destination.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).part")
         let task = session.downloadTask(with: request) { location, response, error in
             resultResponse = response
             resultError = error
             let statusOK = (response as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? true
             if error == nil, statusOK, let location {
                 do {
+                    try FileManager.default.moveItem(at: location, to: tempDest)
                     if FileManager.default.fileExists(atPath: destination.path) {
-                        try FileManager.default.removeItem(at: destination)
+                        _ = try FileManager.default.replaceItemAt(destination, withItemAt: tempDest)
+                    } else {
+                        try FileManager.default.moveItem(at: tempDest, to: destination)
                     }
-                    try FileManager.default.moveItem(at: location, to: destination)
                     moved = true
                 } catch {
+                    try? FileManager.default.removeItem(at: tempDest)
                     moveError = error
                 }
             }
             semaphore.signal()
         }
         task.resume()
-        semaphore.wait()
+        if semaphore.wait(timeout: .now() + 610) == .timedOut {
+            task.cancel()
+            try? FileManager.default.removeItem(at: tempDest)
+            throw URLError(.timedOut)
+        }
 
         if let resultError { throw resultError }
         if let http = resultResponse as? HTTPURLResponse, !(200...299).contains(http.statusCode) {

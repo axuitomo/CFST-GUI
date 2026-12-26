@@ -29,9 +29,37 @@ export interface FileExportDeps {
   showToast: (message: string, tone?: ToastTone) => void;
   setStatus: (next: { title: string; detail: string; tone: TaskTone }) => void;
 }
+const ANDROID_LOG_EXPORT_URI_KEY = "cfst-android-log-export-target-uri";
+
+function readStoredAndroidLogExportTargetUri() {
+  if (typeof localStorage === "undefined") {
+    return "";
+  }
+  try {
+    return (localStorage.getItem(ANDROID_LOG_EXPORT_URI_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function writeStoredAndroidLogExportTargetUri(uri: string) {
+  if (typeof localStorage === "undefined") {
+    return;
+  }
+  try {
+    if (uri) {
+      localStorage.setItem(ANDROID_LOG_EXPORT_URI_KEY, uri);
+    } else {
+      localStorage.removeItem(ANDROID_LOG_EXPORT_URI_KEY);
+    }
+  } catch {
+    // Ignore storage errors (private mode / quota).
+  }
+}
+
 export function useFileExport(deps: FileExportDeps) {
   const { settings, sources, configPath, storageStatus, isAndroidApp, buildConfigSnapshot, applyConfigSnapshot, applySourceProfileStore, markSourceSaveBaselines, applyStorageStatus, refreshSchedulerStatus, markPersistedFromBackend, onExportTargetSelected, applyNavigation, appendLog, showToast, setStatus } = deps;
-  const androidLogExportTargetUri = ref("");
+  const androidLogExportTargetUri = ref(readStoredAndroidLogExportTargetUri());
 
   function selectedPathValue(data: PathSelectionPayload) {
     return asString(data.path || data.directory || data.uri || data.target_uri).trim();
@@ -74,6 +102,7 @@ export function useFileExport(deps: FileExportDeps) {
         return null;
       }
       androidLogExportTargetUri.value = targetUri;
+      writeStoredAndroidLogExportTargetUri(targetUri);
       return targetUri;
     } catch (error) {
       showToast(error instanceof Error ? error.message : L("选择日志导出目录失败", "Failed to choose log export directory"), "error");

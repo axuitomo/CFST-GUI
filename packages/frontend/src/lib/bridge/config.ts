@@ -14,6 +14,7 @@ export {
   DEFAULT_DNSPOD_TTL,
   MAX_LOSS_RATE,
   MAX_SOURCE_POOL_LIMIT,
+  MAX_TELEGRAM_NOTIFICATION_TOP_N,
   MIN_PROBE_PING_TIMES,
 } from "./config/defaults";
 export { isMaskedTokenValue, normalizeColoFilterMode, normalizeFileTestURL, normalizeFileTestURLList, normalizeLanguageMode, normalizeSchedulerDailyTime, normalizeSchedulerDailyTimes, normalizeSourceColoFilterPhase, normalizeTraceColoMode } from "./config/scalars";

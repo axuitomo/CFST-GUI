@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const defaultWebUIHealthcheckAddr = "0.0.0.0:34115"
+const defaultWebUIHealthcheckAddr = defaultWebUIAddr
 
 var webUIHealthcheckClient = &http.Client{Timeout: 5 * time.Second}
 

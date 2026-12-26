@@ -58,8 +58,6 @@
     <ID>MayBeConstant:AndroidDirectoryOpenIntents.kt:AndroidDirectoryOpenIntents.Companion$@JvmField val CHOOSER_TITLE: String = "打开储存目录"</ID>
     <ID>ReturnCount:AndroidExportResponses.kt:AndroidExportResponses$private fun writeBase64Export: String</ID>
     <ID>ReturnCount:AndroidExportResponses.kt:AndroidExportResponses$private fun writeTextExport: String</ID>
-    <ID>ReturnCount:AndroidKeepAliveState.kt:AndroidKeepAliveState$@JvmStatic fun startIfAllowed: Boolean</ID>
-    <ID>ReturnCount:AndroidKeepAliveState.kt:AndroidKeepAliveState$private fun statusMessage: String</ID>
     <ID>ReturnCount:AndroidPayloads.kt:AndroidPayloads$@JvmStatic fun formatProbeSpeedContent: String</ID>
     <ID>ReturnCount:AndroidStorageBridge.kt:AndroidStorageBridge$@JvmStatic fun copyProbeExportToURI: String</ID>
     <ID>ReturnCount:AndroidStorageBridge.kt:AndroidStorageBridge$@JvmStatic fun persistentExportTargetError: String</ID>

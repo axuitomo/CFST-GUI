@@ -2,12 +2,15 @@ package host
 
 import (
 	"context"
+	"log"
 	"strings"
 	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/appcore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
+
+var schedulerStopTimeout = 15 * time.Second
 
 // The host adapter only wakes the shared scheduler. Workflow state and execution
 // remain owned by appcore.Service.
@@ -102,7 +105,13 @@ func (h *Host) StopScheduler() {
 		runCancel()
 	}
 	if doneCh != nil {
-		<-doneCh
+		timer := time.NewTimer(schedulerStopTimeout)
+		defer drainTimer(timer)
+		select {
+		case <-doneCh:
+		case <-timer.C:
+			log.Printf("scheduler: timed out waiting %s for scheduler loop to stop", schedulerStopTimeout)
+		}
 	}
 }
 
@@ -191,6 +200,7 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 
 		status, err := h.Core.CurrentSchedulerStatus()
 		if err != nil {
+			log.Printf("scheduler: failed to read scheduler status, stopping loop: %v", err)
 			h.exitSchedulerLoop(stopCh)
 			return
 		}
@@ -202,35 +212,13 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				unchanged := h.schedulerGen == gen
 				h.schedulerMu.Unlock()
 				if unchanged {
-					st.Enabled = false
-					st.NextRunAt = ""
-					st.NextRunLevel = ""
-					st.Level1NextRunAt = ""
-					st.Level2NextRunAt = ""
-					st.Level3NextRunAt = ""
-					if !appcore.SchedulerStageActive(st.WorkflowStage) {
-						st.LastMessage = i18n.Text("金丝雀运维没有下一次运行时间。", "Canary ops has no next scheduled run time.")
-					}
+					clearSchedulerNextRunFields(st)
 				}
 				return nil
 			})
-			h.schedulerMu.Lock()
-			unchanged := h.schedulerGen == gen
-			if unchanged {
-				if h.schedulerStopCh == stopCh {
-					h.schedulerStopCh = nil
-				}
-				runCancel := h.schedulerRunCancel
-				h.schedulerRunCancel = nil
-				h.schedulerRunning = false
-				h.schedulerDoneCh = nil
-				h.schedulerMu.Unlock()
-				if runCancel != nil {
-					runCancel()
-				}
+			if h.stopLoopIfGenUnchanged(stopCh, gen) {
 				return
 			}
-			h.schedulerMu.Unlock()
 			continue
 		}
 		nextStr := next.Format(time.RFC3339)
@@ -248,7 +236,9 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 		}
 		if status.Enabled != cfg.Enabled || status.NextRunAt != nextStr || status.NextRunLevel != plan.NextRunLevel ||
 			status.Level1NextRunAt != l1NextStr || status.Level2NextRunAt != l2NextStr || status.Level3NextRunAt != l3NextStr {
+			noNext := false
 			_, _ = h.Core.UpdateSchedulerStatus(func(st *appcore.SchedulerStatus) error {
+				noNext = false
 				h.schedulerMu.Lock()
 				unchanged := h.schedulerGen == gen
 				h.schedulerMu.Unlock()
@@ -257,6 +247,8 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				}
 				fresh := h.Core.NextCanaryRunFromStatus(time.Now(), *st, cfg)
 				if fresh.NextRunAt.IsZero() {
+					noNext = true
+					clearSchedulerNextRunFields(st)
 					return nil
 				}
 				st.Enabled = cfg.Enabled
@@ -268,6 +260,12 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				next = fresh.NextRunAt
 				return nil
 			})
+			if noNext {
+				if h.stopLoopIfGenUnchanged(stopCh, gen) {
+					return
+				}
+				continue
+			}
 		}
 		timer := time.NewTimer(time.Until(next))
 		select {
@@ -319,6 +317,38 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 			}
 		}
 	}
+}
+
+func clearSchedulerNextRunFields(st *appcore.SchedulerStatus) {
+	st.Enabled = false
+	st.NextRunAt = ""
+	st.NextRunLevel = ""
+	st.Level1NextRunAt = ""
+	st.Level2NextRunAt = ""
+	st.Level3NextRunAt = ""
+	if !appcore.SchedulerStageActive(st.WorkflowStage) {
+		st.LastMessage = i18n.Text("金丝雀运维没有下一次运行时间。", "Canary ops has no next scheduled run time.")
+	}
+}
+
+func (h *Host) stopLoopIfGenUnchanged(stopCh chan struct{}, gen uint64) bool {
+	h.schedulerMu.Lock()
+	if h.schedulerGen != gen {
+		h.schedulerMu.Unlock()
+		return false
+	}
+	if h.schedulerStopCh == stopCh {
+		h.schedulerStopCh = nil
+	}
+	runCancel := h.schedulerRunCancel
+	h.schedulerRunCancel = nil
+	h.schedulerRunning = false
+	h.schedulerDoneCh = nil
+	h.schedulerMu.Unlock()
+	if runCancel != nil {
+		runCancel()
+	}
+	return true
 }
 
 func formatHostOptionalRFC3339(ts time.Time) string {

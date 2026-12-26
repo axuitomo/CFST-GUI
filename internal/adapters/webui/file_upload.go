@@ -92,11 +92,13 @@ func (a *App) handleWebUIFileUpload(w http.ResponseWriter, r *http.Request) {
 
 	const maxBytes = int64(contracts.MaxSourceContentBytes)
 	hasher := sha256.New()
+	setWebUIReadDeadline(w, webUIUploadReadTimeout)
 	written, copyErr := io.Copy(io.MultiWriter(tmpFile, hasher), io.LimitReader(r.Body, maxBytes+1))
 	if copyErr != nil {
 		writeWebUIUploadError(w, http.StatusBadRequest, "UPLOAD_READ_FAILED", copyErr.Error())
 		return
 	}
+	clearWebUIReadDeadline(w)
 	if written > maxBytes {
 		limitMiB := maxBytes / (1024 * 1024)
 		writeWebUIUploadError(
@@ -171,7 +173,7 @@ func (a *App) handleWebUIFileUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !deduplicated {
-		if existingName, ok := findExistingImportByHash(root, importsDir, actualHash, written); ok {
+		if existingName, ok := findExistingImportByHash(root, actualHash, written); ok {
 			targetName = existingName
 			targetPath = filepath.Join(importsDir, targetName)
 			deduplicated = true
@@ -278,13 +280,18 @@ func buildHashedImportFileName(displayName, sha256Hex string) string {
 	return fmt.Sprintf("%s-%s%s", stem, prefix, ext)
 }
 
-func findExistingImportByHash(root *os.Root, importsDir, fullHash string, size int64) (string, bool) {
+func findExistingImportByHash(root *os.Root, fullHash string, size int64) (string, bool) {
 	prefix := fullHash
 	if len(prefix) > webUIUploadHashPrefix {
 		prefix = prefix[:webUIUploadHashPrefix]
 	}
 	suffix := "-" + prefix
-	entries, err := os.ReadDir(importsDir)
+	dir, err := root.Open(".")
+	if err != nil {
+		return "", false
+	}
+	entries, err := dir.ReadDir(-1)
+	_ = dir.Close()
 	if err != nil {
 		return "", false
 	}

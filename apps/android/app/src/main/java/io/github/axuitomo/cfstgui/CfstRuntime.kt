@@ -39,6 +39,10 @@ object CfstRuntime {
         }
 
     @JvmStatic
+    val hasService: Boolean
+        get() = synchronized(lock) { serviceInstance != null }
+
+    @JvmStatic
     fun ensureInitialized(context: Context, runtimeDir: String) {
         synchronized(lock) {
             val current = service()

@@ -50,6 +50,7 @@ type Cleaner struct {
 	opts Options
 
 	mu               sync.Mutex
+	runCtx           context.Context
 	cancel           context.CancelFunc
 	runID            uint64
 	delayedScheduled bool
@@ -86,6 +87,7 @@ func (c *Cleaner) Start(ctx context.Context) bool {
 		return false
 	}
 	runCtx, cancel := context.WithCancel(ctx)
+	c.runCtx = runCtx
 	c.cancel = cancel
 	c.runID++
 	runID := c.runID
@@ -100,6 +102,7 @@ func (c *Cleaner) Stop() {
 	}
 	c.mu.Lock()
 	cancel := c.cancel
+	c.runCtx = nil
 	c.cancel = nil
 	c.runID++
 	c.delayedScheduled = false
@@ -120,14 +123,31 @@ func (c *Cleaner) TriggerDelayed() {
 	}
 	c.delayedScheduled = true
 	delay := c.opts.Delay
+	runCtx := c.runCtx
+	runID := c.runID
 	c.mu.Unlock()
 	go func() {
 		timer := time.NewTimer(delay)
 		defer timer.Stop()
-		<-timer.C
+		if runCtx != nil {
+			select {
+			case <-timer.C:
+			case <-runCtx.Done():
+				c.mu.Lock()
+				if c.runID == runID {
+					c.delayedScheduled = false
+				}
+				c.mu.Unlock()
+				return
+			}
+		} else {
+			<-timer.C
+		}
 		c.mu.Lock()
-		if c.cancel == nil {
-			c.delayedScheduled = false
+		if c.runID != runID || c.cancel == nil {
+			if c.runID == runID {
+				c.delayedScheduled = false
+			}
 			c.mu.Unlock()
 			return
 		}
@@ -171,10 +191,18 @@ func (c *Cleaner) Status() Status {
 	if c == nil {
 		return Status{DiagnosticsEnabled: DiagnosticsEnabled()}
 	}
+	sample := c.sampleRuntimeStatus()
 	c.mu.Lock()
 	status := c.status
 	c.mu.Unlock()
-	return c.populateRuntimeStatus(status)
+	status.DiagnosticsEnabled = sample.DiagnosticsEnabled
+	status.TaskSnapshots = sample.TaskSnapshots
+	status.Goroutines = sample.Goroutines
+	status.HeapAllocBytes = sample.HeapAllocBytes
+	status.HeapInuseBytes = sample.HeapInuseBytes
+	status.HeapSysBytes = sample.HeapSysBytes
+	status.MemorySysBytes = sample.MemorySysBytes
+	return status
 }
 
 func DiagnosticsEnabled() bool {
@@ -223,12 +251,13 @@ func (c *Cleaner) runLightCleanup() {
 }
 
 func (c *Cleaner) recordLightCleanup(now time.Time, reason string) Status {
+	snapshot := c.sampleRuntimeStatus()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.status.CleanupCount++
 	c.status.LastCleanupAt = now.Format(time.RFC3339)
 	c.status.LastCleanupReason = strings.TrimSpace(reason)
-	c.status = c.populateRuntimeStatus(c.status)
+	c.applyRuntimeSampleLocked(snapshot)
 	return c.status
 }
 
@@ -239,25 +268,28 @@ func (c *Cleaner) shouldRunHeavy(now time.Time) bool {
 }
 
 func (c *Cleaner) recordHeavyCleanup(now time.Time) Status {
+	snapshot := c.sampleRuntimeStatus()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lastHeavy = now
 	c.status.HeavyCleanupCount++
 	c.status.LastHeavyCleanupAt = now.Format(time.RFC3339)
-	c.status = c.populateRuntimeStatus(c.status)
+	c.applyRuntimeSampleLocked(snapshot)
 	return c.status
 }
 
 func (c *Cleaner) recordHeavySkipped(now time.Time, reason string) Status {
+	snapshot := c.sampleRuntimeStatus()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.status.LastSkippedHeavyAt = now.Format(time.RFC3339)
 	c.status.LastSkippedHeavyReason = reason
-	c.status = c.populateRuntimeStatus(c.status)
+	c.applyRuntimeSampleLocked(snapshot)
 	return c.status
 }
 
-func (c *Cleaner) populateRuntimeStatus(status Status) Status {
+func (c *Cleaner) sampleRuntimeStatus() Status {
+	var status Status
 	status.DiagnosticsEnabled = DiagnosticsEnabled()
 	if c != nil && c.opts.Counts != nil {
 		counts := c.opts.Counts()
@@ -271,4 +303,14 @@ func (c *Cleaner) populateRuntimeStatus(status Status) Status {
 	status.HeapSysBytes = stats.HeapSys
 	status.MemorySysBytes = stats.Sys
 	return status
+}
+
+func (c *Cleaner) applyRuntimeSampleLocked(sample Status) {
+	c.status.DiagnosticsEnabled = sample.DiagnosticsEnabled
+	c.status.TaskSnapshots = sample.TaskSnapshots
+	c.status.Goroutines = sample.Goroutines
+	c.status.HeapAllocBytes = sample.HeapAllocBytes
+	c.status.HeapInuseBytes = sample.HeapInuseBytes
+	c.status.HeapSysBytes = sample.HeapSysBytes
+	c.status.MemorySysBytes = sample.MemorySysBytes
 }

@@ -17,16 +17,21 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
   const androidNotificationStatus = ref<AndroidNotificationPermissionStatus | null>(null);
   let androidNotificationSettingsRefreshPending = false;
   let androidNotificationSettingsRefreshInFlight = false;
+  let batteryRequestSeq = 0;
+  let notificationRequestSeq = 0;
+  let keepAliveRequestSeq = 0;
 
   async function refreshAndroidBatteryStatus() {
     if (!deps.isAndroidApp()) {
+      batteryRequestSeq += 1;
       androidBatteryStatus.value = null;
       return;
     }
+    const seq = ++batteryRequestSeq;
     try {
       const result = await checkBatteryOptimization();
       deps.appendLog("bridge.check_battery_optimization", result);
-      if (result.ok && result.data) {
+      if (seq === batteryRequestSeq && result.ok && result.data) {
         androidBatteryStatus.value = result.data;
       }
     } catch (error) {
@@ -36,13 +41,15 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
 
   async function refreshAndroidNotificationStatus() {
     if (!deps.isAndroidApp()) {
+      notificationRequestSeq += 1;
       androidNotificationStatus.value = null;
       return;
     }
+    const seq = ++notificationRequestSeq;
     try {
       const result = await checkNotificationPermission();
       deps.appendLog("bridge.check_notification_permission", result);
-      if (result.ok && result.data) {
+      if (seq === notificationRequestSeq && result.ok && result.data) {
         androidNotificationStatus.value = result.data;
       }
     } catch (error) {
@@ -52,13 +59,15 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
 
   async function refreshAndroidKeepAliveStatus() {
     if (!deps.isAndroidApp()) {
+      keepAliveRequestSeq += 1;
       androidKeepAliveStatus.value = null;
       return;
     }
+    const seq = ++keepAliveRequestSeq;
     try {
       const result = await checkKeepAliveStatus();
       deps.appendLog("bridge.check_keep_alive_status", result);
-      if (result.ok && result.data) {
+      if (seq === keepAliveRequestSeq && result.ok && result.data) {
         androidKeepAliveStatus.value = result.data;
       }
     } catch (error) {
@@ -109,25 +118,29 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
   }
 
   async function requestAndroidNotificationPermission() {
+    const seq = ++notificationRequestSeq;
     try {
       const result = await requestNotificationPermission();
       deps.appendLog("bridge.request_notification_permission", result);
-      if (result.data) {
+      if (seq === notificationRequestSeq && result.data) {
         androidNotificationStatus.value = result.data;
       }
       deps.showToast(result.message || (result.ok ? L("通知权限已允许", "Notification permission granted") : L("通知权限未允许", "Notification permission denied")), result.ok ? "success" : "error");
-      await refreshAndroidNotificationStatus();
-      await refreshAndroidKeepAliveStatus();
+      if (seq === notificationRequestSeq) {
+        await refreshAndroidNotificationStatus();
+        await refreshAndroidKeepAliveStatus();
+      }
     } catch (error) {
       deps.showToast(error instanceof Error ? error.message : L("申请通知权限失败", "Failed to request notification permission"), "error");
     }
   }
 
   async function openAndroidNotificationSettings() {
+    const seq = ++notificationRequestSeq;
     try {
       const result = await openNotificationSettings();
       deps.appendLog("bridge.open_notification_settings", result);
-      if (result.data) {
+      if (seq === notificationRequestSeq && result.data) {
         androidNotificationStatus.value = result.data;
       }
       if (!result.ok) {
@@ -142,10 +155,11 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
   }
 
   async function toggleAndroidKeepAlive(enabled: boolean) {
+    const seq = ++keepAliveRequestSeq;
     try {
       const result = await setKeepAliveEnabled(enabled);
       deps.appendLog("bridge.set_keep_alive_enabled", result);
-      if (result.data) {
+      if (seq === keepAliveRequestSeq && result.data) {
         androidKeepAliveStatus.value = result.data;
       }
       if (!result.ok) {
@@ -153,7 +167,9 @@ export function useAndroidRuntime(deps: AndroidRuntimeDeps) {
         return;
       }
       deps.showToast(result.message || (enabled ? L("通知栏保活已开启", "Keep-alive notification enabled") : L("通知栏保活已关闭", "Keep-alive notification disabled")), "success");
-      await refreshAndroidKeepAliveStatus();
+      if (seq === keepAliveRequestSeq) {
+        await refreshAndroidKeepAliveStatus();
+      }
     } catch (error) {
       deps.showToast(error instanceof Error ? error.message : L("更新通知栏保活失败", "Failed to update keep-alive service"), "error");
     }

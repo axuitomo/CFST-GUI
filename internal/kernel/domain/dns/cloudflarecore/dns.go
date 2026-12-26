@@ -18,6 +18,7 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpcfg"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
 
 var APIBaseURL = "https://api.cloudflare.com/client/v4"
@@ -436,8 +437,7 @@ func NormalizePushIPs(raw string) (PushIPGroups, []string) {
 	return dnspush.NormalizeIPs(raw)
 }
 func IsMaskedSecret(value string) bool {
-	value = strings.TrimSpace(value)
-	return strings.Contains(value, "...") || strings.Contains(value, "***") || strings.Trim(value, "*") == ""
+	return utils.IsMaskedSecret(value)
 }
 
 func OperationFromError(err error) string {

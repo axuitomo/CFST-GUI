@@ -40,6 +40,7 @@ export function useResults(deps: ResultsDeps) {
 
   function clearCurrentTaskResultWorkspace(options: { preserveSnapshot?: boolean } = {}) {
     resultsEpoch += 1;
+    resultsLoading.value = false;
     resultRows.value = [];
     taskResultCSVPath.value = "";
     resultsTotalCount.value = 0;
@@ -51,6 +52,7 @@ export function useResults(deps: ResultsDeps) {
 
   function applyCurrentTaskResultWorkspace(taskId: string, rows: ProbeResult[], totalCount: number) {
     resultsEpoch += 1;
+    resultsLoading.value = false;
     const normalizedTaskId = taskId.trim();
     resultWorkspaceTaskId.value = normalizedTaskId;
     resultRows.value = rows;
@@ -79,6 +81,7 @@ export function useResults(deps: ResultsDeps) {
 
   function resetCurrentResultPage() {
     resultsEpoch += 1;
+    resultsLoading.value = false;
     resultRows.value = [];
     resultsTotalCount.value = 0;
   }
@@ -150,7 +153,9 @@ export function useResults(deps: ResultsDeps) {
       recordHistory(normalizedTaskId, nextRows);
       resultsTotalCount.value = asCount(result.data.total_count, resultRows.value.length);
     } finally {
-      resultsLoading.value = false;
+      if (epoch === resultsEpoch) {
+        resultsLoading.value = false;
+      }
     }
   }
 

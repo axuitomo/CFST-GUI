@@ -98,7 +98,8 @@ class SchedulerWorkerTest {
         assertEquals(
             SchedulerWorker.SchedulePlan.Delay(SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS),
             SchedulerWorker.resolveSchedulePlan(
-                """{"ok":true,"data":{"enabled":true,"workflow_stage":"start_failed","next_run_at":"2026-12-25T09:59:00Z"}}""",
+                """{"ok":true,"data":{"enabled":true,"workflow_stage":"start_failed",""" +
+                    """"next_run_at":"2026-12-25T09:59:00Z"}}""",
                 now,
                 minDelayMs = 0L,
             ),
@@ -145,5 +146,34 @@ class SchedulerWorkerTest {
             SchedulerWorker.SchedulePlan.Delay(60_000L),
             SchedulerWorker.resolveSchedulePlan(nextDay, now, overrideDelayMs = 60_000L),
         )
+        val status = JSONObject(nextDay).getJSONObject("data")
+        assertEquals(
+            now.plusMillis(60_000L).toString(),
+            effectiveNextRunAtForStatus(status, now, overrideDelayMs = 60_000L),
+        )
+        assertEquals(
+            "2026-12-26T06:00:00Z",
+            effectiveNextRunAtForStatus(status, now, overrideDelayMs = null),
+        )
+        val blankStatus = JSONObject("""{"enabled":true,"next_run_at":""}""")
+        assertEquals(
+            "",
+            effectiveNextRunAtForStatus(blankStatus, now, overrideDelayMs = 60_000L),
+        )
+    }
+
+    @Test
+    fun extractsSchedulerStatusRespectingRequireOk() {
+        val nested =
+            """{"ok":true,"data":{"scheduler_status":{"enabled":true,""" +
+                """"next_run_at":"2026-12-26T06:05:00Z","next_run_level":"level1"}}}"""
+        val failed =
+            """{"ok":false,"data":{"scheduler_status":{"enabled":true,"next_run_at":"2026-12-26T06:05:00Z"}}}"""
+
+        val extracted = extractSchedulerStatus(nested, requireOk = true)
+        assertTrue(extracted?.optBoolean("enabled", false) == true)
+        assertEquals("level1", extracted?.optString("next_run_level", ""))
+        assertEquals(null, extractSchedulerStatus(failed, requireOk = true))
+        assertEquals(null, extractSchedulerStatus("", requireOk = false))
     }
 }

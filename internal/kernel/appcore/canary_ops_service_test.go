@@ -1304,8 +1304,10 @@ func TestCanaryManualLevel3KeepsPendingWhenAutoDNSPushDisabled(t *testing.T) {
 			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
 				return schedulerPing("198.51.100.10", 20*1024*1024), nil
 			},
-			RunTrace:    func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
-			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet { return utils.DownloadSpeedSet(input) },
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
 		},
 	})
 	snapshot := canaryTestSnapshot("cf-1", false)
@@ -1351,8 +1353,10 @@ func TestCanaryLevel1ReevaluatesPeakHoursAtFinish(t *testing.T) {
 				level3Calls++
 				return schedulerPing("198.51.100.10", 20*1024*1024), nil
 			},
-			RunTrace:    func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
-			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet { return utils.DownloadSpeedSet(input) },
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
 		},
 	})
 	snapshot := canaryTestSnapshot("cf-1", false)

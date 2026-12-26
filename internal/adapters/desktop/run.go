@@ -1,6 +1,9 @@
 package desktop
 
 import (
+	"fmt"
+	"os"
+
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
@@ -15,5 +18,9 @@ func Run(args []string, resources host.Resources) {
 	if dropped := host.HandleRemovedCLI(args); len(dropped) > 0 {
 		host.SetStartupDroppedSources(dropped)
 	}
-	runGUI()
+	if err := runGUI(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		stopProfile()
+		os.Exit(1)
+	}
 }

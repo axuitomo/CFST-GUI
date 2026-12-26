@@ -359,8 +359,8 @@ func applyConfigUploadCompat(snapshot map[string]any, snapshotSource map[string]
 func applyConfigCanaryOpsCompat(snapshot map[string]any, snapshotSource map[string]any, options ConfigSnapshotOptions) {
 	canary := configSnapshotMap(snapshot["canary_ops"])
 	scheduler := configSnapshotMap(snapshot["scheduler"])
-	_, hasCanarySource := lookupConfigSnapshotValue(snapshotSource, "canary_ops", "canaryOps")
-	if !hasCanarySource {
+	rawCanary, hasCanarySource := lookupConfigSnapshotValue(snapshotSource, "canary_ops", "canaryOps")
+	if !hasCanarySource || len(configSnapshotMap(rawCanary)) == 0 {
 		// 旧配置只有 scheduler 段时平滑迁移进 canary_ops 的 3 级调度。
 		canary["enabled"] = configSnapshotBoolValue(scheduler["enabled"], false)
 		canary["level3_interval_minutes"] = max(0, configSnapshotIntValue(scheduler["interval_minutes"], 0))

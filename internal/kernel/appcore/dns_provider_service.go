@@ -84,27 +84,26 @@ func (s *Service) pushDNSProvidersContext(ctx context.Context, payload map[strin
 		snapshot = cloneAnyMap(snapshot)
 		snapshot["__canary_min_keep_ips"] = canaryMinKeepIPs
 	}
-	// provider_id 只用于结果页单平台推送；本地残留的旧 ID 或已停用平台 ID 不要变成"什么都不推"。
-	matched := false
-	for _, provider := range providers {
-		if provider.Enabled && provider.ID == onlyID {
-			matched = true
-			break
-		}
-	}
+	// provider_id 用于结果页单平台推送：显式指定时必须严格匹配该 ID，
+	// 避免旧 ID 或已停用平台误触发其他全部已启用平台的线上 DNS 改写。
 	selectedProviders := make([]DNSProviderConfig, 0, len(providers))
 	for _, provider := range providers {
 		if len(providerIDSet) > 0 {
 			if _, ok := providerIDSet[provider.ID]; !ok {
 				continue
 			}
-		} else if matched && provider.ID != onlyID {
+		} else if onlyID != "" && provider.ID != onlyID {
 			continue
 		}
 		if !provider.Enabled {
 			continue
 		}
 		selectedProviders = append(selectedProviders, provider)
+	}
+	if len(providerIDSet) == 0 && onlyID != "" && len(selectedProviders) == 0 {
+		return NewCommandResult("DNS_INPUT_EMPTY", map[string]any{
+			"failed": 0, "skipped": 1, "succeeded": 0, "targets": targets, "upload_count": 0,
+		}, i18n.Textf("指定的 DNS 平台（%s）不存在或已停用，已跳过推送。", "Specified DNS provider (%s) does not exist or is disabled; DNS push skipped.", onlyID), false, nil, notify.DedupeStrings(warnings))
 	}
 	providerTargets := make([]map[string]any, len(selectedProviders))
 	runBoundedParallel(len(selectedProviders), maxDNSPushConcurrency, func(index int) {

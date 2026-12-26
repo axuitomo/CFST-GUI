@@ -33,6 +33,7 @@ type HotStore interface {
 type FileHotStore struct {
 	mu    sync.RWMutex
 	root  string
+	gen   uint64
 	cache map[string]TaskSnapshot
 }
 
@@ -59,12 +60,14 @@ func (store *FileHotStore) UpsertTaskSnapshot(snapshot TaskSnapshot) error {
 	if err := fileio.WriteFileAtomic(store.snapshotPath(snapshot.TaskID), raw, 0o600); err != nil {
 		return err
 	}
+	store.gen++
 	store.cache[snapshot.TaskID] = snapshot
 	return nil
 }
 func (store *FileHotStore) GetTaskSnapshot(id string) (*TaskSnapshot, error) {
 	store.mu.RLock()
 	snapshot, ok := store.cache[id]
+	gen := store.gen
 	store.mu.RUnlock()
 	if ok {
 		return &snapshot, nil
@@ -81,7 +84,9 @@ func (store *FileHotStore) GetTaskSnapshot(id string) (*TaskSnapshot, error) {
 		return nil, err
 	}
 	store.mu.Lock()
-	store.cache[id] = snapshot
+	if store.gen == gen {
+		store.cache[id] = snapshot
+	}
 	store.mu.Unlock()
 	return &snapshot, nil
 }
@@ -172,6 +177,7 @@ func (store *FileHotStore) GetCachedSnapshot(id string) (*TaskSnapshot, bool) {
 }
 func (store *FileHotStore) InvalidateCache(id string) {
 	store.mu.Lock()
+	store.gen++
 	delete(store.cache, id)
 	store.mu.Unlock()
 }
