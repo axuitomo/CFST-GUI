@@ -883,6 +883,24 @@ func TestMinDownloadMBsCompatibilityAndDefaults(t *testing.T) {
 	if directCfg.MinSpeedMB != 0 {
 		t.Fatalf("direct ConfigSnapshotToProbeConfig MinSpeedMB = %v, want 0", directCfg.MinSpeedMB)
 	}
+	fallbackSnap := SanitizeConfigSnapshot(map[string]any{
+		"probe": map[string]any{
+			"strategy": "full",
+			"thresholds": map[string]any{
+				"min_download_mb_s":      15.0,
+				"fallbackMinDownloadMBs": 5.5,
+			},
+		},
+	}, SharedConfigSnapshotOptions())
+	fallbackCfg, _ := ConfigSnapshotToProbeConfig(fallbackSnap, SharedConfigSnapshotOptions())
+	if fallbackCfg.FallbackMinSpeedMB != 5.5 {
+		t.Fatalf("FallbackMinSpeedMB = %v, want 5.5", fallbackCfg.FallbackMinSpeedMB)
+	}
+	testConfigMap(t, fallbackSnap["probe"])["strategy"] = "fast"
+	fastCfg, _ := ConfigSnapshotToProbeConfig(fallbackSnap, SharedConfigSnapshotOptions())
+	if fastCfg.FallbackMinSpeedMB != 0 || fastCfg.MinSpeedMB != 0 {
+		t.Fatalf("fast strategy must zero both thresholds, got min=%v fallback=%v", fastCfg.MinSpeedMB, fastCfg.FallbackMinSpeedMB)
+	}
 }
 
 func TestSanitizeConfigSnapshotMigratesLegacySchedulerToCanaryOps(t *testing.T) {

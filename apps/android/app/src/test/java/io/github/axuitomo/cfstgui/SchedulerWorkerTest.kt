@@ -95,6 +95,14 @@ class SchedulerWorkerTest {
                 minDelayMs = 60_000L,
             ),
         )
+        assertEquals(
+            SchedulerWorker.SchedulePlan.Delay(SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS),
+            SchedulerWorker.resolveSchedulePlan(
+                """{"ok":true,"data":{"enabled":true,"workflow_stage":"start_failed","next_run_at":"2026-12-25T09:59:00Z"}}""",
+                now,
+                minDelayMs = 0L,
+            ),
+        )
     }
 
     @Test

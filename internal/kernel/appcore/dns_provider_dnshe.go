@@ -222,12 +222,10 @@ func dnsheNormalizeTTL(ttl int) int {
 }
 
 func dnsheTTLPair(ttl int) (int, int) {
-	base := dnsheNormalizeTTL(ttl)
-	// DNSHE rejects TTLs below 600, so a low configured value would fail the
-	// upload before it could test anything.
-	if base < 600 {
-		base = 600
-	}
+	base := max(
+		// DNSHE rejects TTLs below 600, so a low configured value would fail the
+		// upload before it could test anything.
+		dnsheNormalizeTTL(ttl), 600)
 	if base <= 600 {
 		return base, 1200
 	}

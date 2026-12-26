@@ -66,6 +66,7 @@ describe("createDefaultSettingsForm", () => {
         "exportPortPolicy": "separate_column",
         "exportTargetDir": "",
         "exportTargetUri": "",
+        "fallbackMinDownloadMBs": 0,
         "githubAPIBaseURL": "",
         "githubBranch": "main",
         "githubCSVHeaderTemplate": "",

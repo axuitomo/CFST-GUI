@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"sync"
@@ -154,9 +155,7 @@ func persistMigrationState(layout contracts.StorageLayout, state MigrationState)
 	if err := json.Unmarshal(raw, &updates); err != nil {
 		return err
 	}
-	for key, value := range updates {
-		fields[key] = value
-	}
+	maps.Copy(fields, updates)
 	merged, err := json.Marshal(fields)
 	if err != nil {
 		return err

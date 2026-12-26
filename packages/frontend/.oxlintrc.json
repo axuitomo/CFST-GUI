@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["vue"],
+  "plugins": ["typescript", "unicorn", "oxc", "vue"],
   "ignorePatterns": ["dist/**", "node_modules/**", "wailsjs/**"],
   "rules": {
     "no-unused-vars": [

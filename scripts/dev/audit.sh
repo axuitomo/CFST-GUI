@@ -27,8 +27,10 @@ cfst_log "Running pnpm audit"
 # 需要换端点时设置 CFST_NPM_AUDIT_REGISTRY。
 audit_registry="${CFST_NPM_AUDIT_REGISTRY:-https://registry.npmjs.org}"
 (cd "$FRONTEND_DIR" && pnpm audit --audit-level="${CFST_PNPM_AUDIT_LEVEL:-moderate}" --registry="$audit_registry")
+cfst_log "Verifying pnpm package registry signatures"
+(cd "$FRONTEND_DIR" && pnpm audit signatures --registry="$audit_registry")
 
-cfst_log "Listing available pnpm package updates"
-(cd "$FRONTEND_DIR" && pnpm outdated) || true
+cfst_log "Listing available pnpm package and workflow updates"
+(cd "$ROOT_DIR" && pnpm outdated -r --include-github-actions) || true
 
 cfst_log "Dependency audit completed"

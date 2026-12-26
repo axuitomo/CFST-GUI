@@ -264,6 +264,7 @@ export interface SchedulerStatus {
   level2_next_run_at?: string;
   level3_last_run_at?: string;
   level3_next_run_at?: string;
+  level3_wakeup_pending?: boolean;
   next_run_at: string;
   next_run_level?: string;
   github_upload_count?: number;

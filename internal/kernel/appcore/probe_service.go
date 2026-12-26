@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -290,8 +291,6 @@ func cloneServiceMap(input map[string]any) map[string]any {
 		return map[string]any{}
 	}
 	result := make(map[string]any, len(input))
-	for key, value := range input {
-		result[key] = value
-	}
+	maps.Copy(result, input)
 	return result
 }

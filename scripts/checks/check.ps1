@@ -71,6 +71,16 @@ Push-Location $script:CfstRoot
 try {
     pnpm run test:worker
     Assert-CfstLastExit "pnpm test:worker"
+    Write-CfstStep "Running script unit tests"
+    if ($TestsOnly -or $SkipBuild) {
+        # legal-assets.test.mjs verifies packages/frontend/dist/{LICENSE,THIRD-PARTY-NOTICES.md}.
+        node --test scripts/run-script.test.mjs scripts/checks/cross-platform-contracts.test.mjs scripts/checks/verify-android-release.test.mjs scripts/build/generate-ios-source.test.mjs scripts/build/inline-license-notices.test.mjs scripts/build/patch-android-gradle-warnings.test.mjs
+        Assert-CfstLastExit "script unit tests"
+    }
+    else {
+        pnpm run test:scripts
+        Assert-CfstLastExit "pnpm test:scripts"
+    }
 }
 finally {
     Pop-Location

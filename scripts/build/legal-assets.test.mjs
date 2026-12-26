@@ -35,11 +35,13 @@ test("frontend build embeds the canonical legal files", () => {
 });
 
 test("notices include every resolved production npm package version", () => {
-  const command = process.platform === "win32" ? "pwsh" : "pnpm";
-  const args = process.platform === "win32"
-    ? ["-NoProfile", "-Command", "pnpm licenses list --prod --json"]
-    : ["licenses", "list", "--prod", "--json"];
-  const result = spawnSync(command, args, { cwd: path.join(root, "packages/frontend"), encoding: "utf8" });
+  const execPath = process.env.npm_execpath;
+  const isJs = execPath && /\.[cm]?js$/i.test(execPath);
+  const result = execPath
+    ? spawnSync(isJs ? process.execPath : execPath, isJs ? [execPath, "licenses", "list", "--prod", "--json"] : ["licenses", "list", "--prod", "--json"], { cwd: path.join(root, "packages/frontend"), encoding: "utf8" })
+    : process.platform === "win32"
+      ? spawnSync("pnpm licenses list --prod --json", { cwd: path.join(root, "packages/frontend"), encoding: "utf8", shell: true })
+      : spawnSync("pnpm", ["licenses", "list", "--prod", "--json"], { cwd: path.join(root, "packages/frontend"), encoding: "utf8" });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   const notices = readFileSync(path.join(root, "THIRD-PARTY-NOTICES.md"), "utf8");

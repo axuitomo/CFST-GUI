@@ -509,18 +509,31 @@ func TestCanaryPeakHoursDisableLevel3ReplenishmentAndScheduledMode(t *testing.T)
 		t.Fatalf("expected level1 wakeup skipped in peak hours, calls=%d status=%#v", level3Calls, l1Status)
 	}
 
-	// 高峰期内：3 级定时模式也应跳过。
-	l3Res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	// 高峰期内：3 级定时模式（Level="" 且已到期）应跳过，手动点击（Level="level3"）应立即执行。
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.Level3NextRunAt = now.Format(time.RFC3339)
+		st.NextRunAt = now.Format(time.RFC3339)
+		st.NextRunLevel = scheduler.CanaryLevel3
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	l3Res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{})
 	if l3Res.Code != "SCHEDULER_RUN_SKIPPED" || level3Calls != 0 {
-		t.Fatalf("expected level3 skipped in peak hours, calls=%d res=%#v", level3Calls, l3Res)
+		t.Fatalf("expected scheduled level3 skipped in peak hours, calls=%d res=%#v", level3Calls, l3Res)
+	}
+	l3Manual := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	manualStatus := l3Manual.Data.(SchedulerStatus)
+	if !l3Manual.OK || l3Manual.Code != "SCHEDULER_RUN_COMPLETED" || level3Calls != 1 || manualStatus.LastDNSStatus != "half_success" {
+		t.Fatalf("expected manual level3 to bypass peak hours, calls=%d res=%#v", level3Calls, l3Manual)
 	}
 
-	// 过了次日 01:00 后恢复执行，且 1 条 IP < min_keep_ips(2) 仍正常推送并标记 half_success。
+	// 过了次日 01:00 后定时 3 级恢复执行，且 1 条 IP < min_keep_ips(2) 仍正常推送并标记 half_success。
 	now = wantPeakEnd
-	l3After := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	l3After := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{})
 	afterStatus := l3After.Data.(SchedulerStatus)
-	if level3Calls != 1 || afterStatus.LastDNSStatus != "half_success" {
-		t.Fatalf("expected level3 to execute at 01:00 with half_success, calls=%d status=%#v", level3Calls, afterStatus)
+	if level3Calls != 2 || afterStatus.LastDNSStatus != "half_success" {
+		t.Fatalf("expected scheduled level3 to execute at 01:00 with half_success, calls=%d status=%#v", level3Calls, afterStatus)
 	}
 }
 
@@ -1068,5 +1081,301 @@ func TestCanaryLevel3WarnsWhenSelectedProvidersInvalid(t *testing.T) {
 	joined := strings.Join(res.Warnings, " ")
 	if !strings.Contains(joined, "停用") && !strings.Contains(joined, "disabled") {
 		t.Fatalf("expected warning for deleted/disabled provider IDs, got warnings=%v", res.Warnings)
+	}
+}
+
+func TestCanaryLevel2QueuesDeferredReplenishDuringCooldownAndRunsAtExpiry(t *testing.T) {
+	fakeCF := newFakeCloudflareZoneServer(t, []cloudflarecore.Record{
+		{ID: "r1", Name: "edge.example.com", Type: "A", Content: "1.1.1.1", TTL: 300},
+		{ID: "r2", Name: "edge.example.com", Type: "A", Content: "1.1.1.2", TTL: 300},
+	})
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	cooldownEnd := now.Add(20 * time.Minute)
+	level3Calls := 0
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel2Probe: func(context.Context, map[string]any, []string, float64) (map[string]bool, map[string]bool, error) {
+				return map[string]bool{"1.1.1.1": true}, map[string]bool{}, nil
+			},
+		},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				level3Calls++
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	mapValue(snapshot["canary_ops"])["auto_dns_push"] = false // deferred wakeup must still push DNS
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.CooldownUntil = cooldownEnd.Format(time.RFC3339)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel2})
+	st := res.Data.(SchedulerStatus)
+	if !st.Level3WakeupPending || st.Level3NextRunAt != cooldownEnd.Format(time.RFC3339) {
+		t.Fatalf("expected queued level3 at cooldown end %s, got %#v", cooldownEnd.Format(time.RFC3339), st)
+	}
+	if level3Calls != 0 {
+		t.Fatalf("level3 must wait until cooldown ends, calls=%d", level3Calls)
+	}
+
+	// 冷却结束时刻到达后自动触发 3 级补货，强制写 DNS 并清除待补货标记。
+	now = cooldownEnd
+	resRun := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{})
+	stAfter := resRun.Data.(SchedulerStatus)
+	if level3Calls != 1 || stAfter.Level3WakeupPending || !stAfter.LastWakeupTriggered {
+		t.Fatalf("expected deferred wakeup executed cleanly, calls=%d status=%#v", level3Calls, stAfter)
+	}
+	if len(fakeCF.created) == 0 {
+		t.Fatalf("expected deferred wakeup to push DNS even when auto_dns_push=false")
+	}
+}
+
+func TestCanaryLevel2AppliesFallbackWithoutEarlyStopAndKeepsAllPrimary(t *testing.T) {
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		Clock:   func() time.Time { return now },
+		Storage: StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(e *task.Engine) (utils.PingDelaySet, error) {
+				if e.Config().DownloadSuccessLimit != 0 {
+					t.Fatalf("level2 must not early-stop live IPs, got DownloadSuccessLimit=%d", e.Config().DownloadSuccessLimit)
+				}
+				return append(
+					append(schedulerPing("1.1.1.1", 20*1024*1024), schedulerPing("1.1.1.2", 10*1024*1024)...),
+					append(schedulerPing("1.1.1.3", 6*1024*1024), schedulerPing("1.1.1.4", 2*1024*1024)...)...,
+				), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	probe := mapValue(snapshot["probe"])
+	probe["strategy"] = "full"
+	probe["download_success_limit"] = 2
+	thresholds := mapValue(probe["thresholds"])
+	thresholds["min_download_mb_s"] = 15.0
+	thresholds["fallback_min_download_mb_s"] = 5.0
+	mapValue(snapshot["canary_ops"])["level2_min_download_mb_s"] = 0.0
+
+	passed, _, _, err := service.executeCanaryLevel2Probe(context.Background(), "l2-fallback", snapshot, []string{"1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !passed["1.1.1.1"] || !passed["1.1.1.2"] || passed["1.1.1.3"] || passed["1.1.1.4"] {
+		t.Fatalf("expected 1.1.1.1 (primary) + 1.1.1.2 (top fallback), got %#v", passed)
+	}
+
+	// All live IPs meeting primary threshold must be kept even when exceeding download_success_limit.
+	serviceAllPrimary := NewService(ServiceOptions{
+		Clock:   func() time.Time { return now },
+		Storage: StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return append(schedulerPing("1.1.1.1", 20*1024*1024), append(schedulerPing("1.1.1.2", 18*1024*1024), schedulerPing("1.1.1.3", 16*1024*1024)...)...), nil
+			},
+			RunTrace: func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	passedAll, _, _, err := serviceAllPrimary.executeCanaryLevel2Probe(context.Background(), "l2-all-primary", snapshot, []string{"1.1.1.1", "1.1.1.2", "1.1.1.3"}, 0)
+	if err != nil || len(passedAll) != 3 {
+		t.Fatalf("expected all 3 primary live IPs preserved, got %#v err=%v", passedAll, err)
+	}
+}
+
+func TestCanaryLevel2ClearsTraceIgnoredAfterSuccessfulTrace(t *testing.T) {
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	service := NewService(ServiceOptions{
+		Clock:   func() time.Time { return now },
+		Storage: StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return schedulerPing("1.1.1.1", 1*1024*1024), nil
+			},
+			RunTrace: func(e *task.Engine, input utils.PingDelaySet) utils.PingDelaySet {
+				// Simulate transient 429 during trace followed by retry success for 1.1.1.1,
+				// while 1.1.1.2 stays rate-limited and never enters traceData.
+				e.EmitTraceDiagnostic(task.TraceDiagnostic{IP: "1.1.1.1", StatusCode: http.StatusTooManyRequests, Reason: "rate_limited"})
+				e.EmitTraceDiagnostic(task.TraceDiagnostic{IP: "1.1.1.2", StatusCode: http.StatusTooManyRequests, Reason: "rate_limited"})
+				return input
+			},
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet {
+				return utils.DownloadSpeedSet(input)
+			},
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["probe"])["strategy"] = "full"
+	mapValue(mapValue(snapshot["probe"])["thresholds"])["min_download_mb_s"] = 10.0
+
+	passed, _, ignored, err := service.executeCanaryLevel2Probe(context.Background(), "l2-trace-ignored", snapshot, []string{"1.1.1.1", "1.1.1.2"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if passed["1.1.1.1"] || ignored["1.1.1.1"] {
+		t.Fatalf("expected 1.1.1.1 cleared from traceIgnored after successful trace so slow speed is pruned, passed=%#v ignored=%#v", passed, ignored)
+	}
+	if !ignored["1.1.1.2"] {
+		t.Fatalf("expected 1.1.1.2 kept in traceIgnored, ignored=%#v", ignored)
+	}
+}
+
+func TestCanaryDeferredWakeupRaceSkipsNotificationAndKeepsPending(t *testing.T) {
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	var events []ProbeEvent
+	service := NewService(ServiceOptions{
+		Clock:   func() time.Time { return now },
+		Storage: StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				t.Fatal("probe should not execute on active race")
+				return nil, nil
+			},
+		},
+	})
+	service.SetEventSink(EventSinkFunc(func(_ context.Context, event ProbeEvent) { events = append(events, event) }))
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["canary_ops"])["auto_dns_push"] = false
+	mapValue(snapshot["canary_ops"])["auto_github_export"] = false
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SaveSchedulerStatus(SchedulerStatus{
+		Enabled:             true,
+		Level3WakeupPending: true,
+		Level3NextRunAt:     now.Format(time.RFC3339),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := service.runtime.Start("manual-race"); !ok {
+		t.Fatal("failed to start competing task")
+	}
+	defer service.runtime.Clear("manual-race")
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{})
+	if !res.OK || res.Code != "SCHEDULER_RUN_SKIPPED" {
+		t.Fatalf("res = %#v, want SCHEDULER_RUN_SKIPPED", res)
+	}
+	st := res.Data.(SchedulerStatus)
+	wantRetry := now.Add(time.Minute).Format(time.RFC3339)
+	if !st.Level3WakeupPending || st.LastWakeupTriggered || st.LastProbeStatus != "skipped" || st.Level3NextRunAt != wantRetry {
+		t.Fatalf("expected pending preserved with 1m retry %s without wakeup trigger, got %#v", wantRetry, st)
+	}
+	for _, ev := range events {
+		if ev.Event == UploadNotificationEvent {
+			t.Fatalf("unexpected upload notification on skipped race: %#v", ev)
+		}
+	}
+}
+
+func TestCanaryManualLevel3KeepsPendingWhenAutoDNSPushDisabled(t *testing.T) {
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	fakeCF := newFakeCloudflareZoneServer(t, nil)
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock:                func() time.Time { return now },
+		Storage:              StorageLayout{Root: t.TempDir()},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace:    func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet { return utils.DownloadSpeedSet(input) },
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	mapValue(snapshot["canary_ops"])["auto_dns_push"] = false
+	mapValue(snapshot["canary_ops"])["cooldown_minutes"] = 10
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.SaveSchedulerStatus(SchedulerStatus{
+		Enabled:             true,
+		Level3WakeupPending: true,
+		Level3NextRunAt:     now.Format(time.RFC3339),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel3})
+	st := res.Data.(SchedulerStatus)
+	if !res.OK || !st.Level3WakeupPending || len(fakeCF.created) != 0 {
+		t.Fatalf("expected manual run with auto_dns_push=false to keep pending and skip DNS push, created=%d status=%#v", len(fakeCF.created), st)
+	}
+}
+
+func TestCanaryLevel1ReevaluatesPeakHoursAtFinish(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	now := time.Date(2026, 12, 6, 19, 29, 50, 0, loc)
+	fakeCF := newFakeCloudflareZoneServer(t, nil)
+	level3Calls := 0
+	service := NewService(ServiceOptions{
+		CloudflareAPIBaseURL: fakeCF.server.URL,
+		Clock: func() time.Time {
+			current := now
+			return current
+		},
+		Storage: StorageLayout{Root: t.TempDir()},
+		CanaryHooks: CanaryOpsHooks{
+			RunLevel1Trace: func(context.Context, map[string]any, []string) (map[string]bool, error) {
+				return map[string]bool{}, nil
+			},
+		},
+		ProbeHooks: ProbeExecutionHooks{
+			RunTCP: func(*task.Engine) (utils.PingDelaySet, error) {
+				level3Calls++
+				return schedulerPing("198.51.100.10", 20*1024*1024), nil
+			},
+			RunTrace:    func(_ *task.Engine, input utils.PingDelaySet) utils.PingDelaySet { return input },
+			RunDownload: func(_ *task.Engine, input utils.PingDelaySet) utils.DownloadSpeedSet { return utils.DownloadSpeedSet(input) },
+		},
+	})
+	snapshot := canaryTestSnapshot("cf-1", false)
+	snapshot["dns_providers"].([]map[string]any)[0]["routing_enabled"] = false
+	mapValue(snapshot["canary_ops"])["disable_level3_during_peak_hours"] = true
+	if _, err := service.SaveConfig(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	// Advance clock across 19:30 right after saving config, before finishNow runs.
+	service.mu.Lock()
+	calls := 0
+	service.options.Clock = func() time.Time {
+		calls++
+		if calls >= 3 {
+			return time.Date(2026, 12, 6, 19, 30, 10, 0, loc)
+		}
+		return now
+	}
+	service.mu.Unlock()
+
+	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: scheduler.CanaryLevel1})
+	st := res.Data.(SchedulerStatus)
+	if level3Calls != 0 || !st.Level3WakeupPending {
+		t.Fatalf("expected wakeup queued when finish time crosses into peak hours, calls=%d status=%#v", level3Calls, st)
 	}
 }

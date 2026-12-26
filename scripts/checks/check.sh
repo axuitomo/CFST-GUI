@@ -63,4 +63,12 @@ fi
 cfst_log "Running Cloudflare probe worker tests"
 (cd "$ROOT_DIR" && pnpm run test:worker)
 
+cfst_log "Running script unit tests"
+if ((tests_only || skip_build)); then
+  # legal-assets.test.mjs verifies packages/frontend/dist/{LICENSE,THIRD-PARTY-NOTICES.md}.
+  (cd "$ROOT_DIR" && node --test scripts/run-script.test.mjs scripts/checks/cross-platform-contracts.test.mjs scripts/checks/verify-android-release.test.mjs scripts/build/generate-ios-source.test.mjs scripts/build/inline-license-notices.test.mjs scripts/build/patch-android-gradle-warnings.test.mjs)
+else
+  (cd "$ROOT_DIR" && pnpm run test:scripts)
+fi
+
 cfst_log "Project checks completed"

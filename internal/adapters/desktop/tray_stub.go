@@ -2,10 +2,10 @@
 
 package desktop
 
-func (a *App) startTray() {
+import "github.com/wailsapp/wails/v3/pkg/application"
+
+func (a *App) initTray(_ *application.App) {
 	a.setTrayAvailable(false)
 }
-
-func (a *App) stopTray() {}
 
 func (a *App) refreshTrayLanguage() {}

@@ -120,9 +120,10 @@ func DefaultConfigSnapshot(options ConfigSnapshotOptions) map[string]any {
 		"tcp_port": 443,
 		"test_all": false,
 		"thresholds": map[string]any{
-			"max_tcp_latency_ms": nil,
-			"max_tcp_jitter_ms":  20,
-			"min_download_mb_s":  0,
+			"fallback_min_download_mb_s": 0,
+			"max_tcp_latency_ms":         nil,
+			"max_tcp_jitter_ms":          20,
+			"min_download_mb_s":          0,
 		},
 		"timeouts": map[string]any{
 			"stage1_ms": 1000,

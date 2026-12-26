@@ -17,6 +17,7 @@ export interface ProbeTimeouts {
 }
 
 export interface ProbeThresholds {
+  fallback_min_download_mb_s: number;
   max_tcp_latency_ms: number | null;
   max_tcp_jitter_ms: number;
   min_download_mb_s: number;

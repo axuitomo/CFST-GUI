@@ -117,7 +117,7 @@ class ProbeForegroundService : Service() {
             action == ACTION_START_SCHEDULED && intent?.getBooleanExtra(EXTRA_MANUAL, false) == true
         val reservation = reserveExecutionLocked(action, startId, manual)
         if (!reservation.accepted) {
-            return handleRejectedStart(action, startId, reservation)
+            return handleRejectedStart(action, startId, reservation, manual)
         }
         val taskIdForRun =
             if (action == ACTION_START) {
@@ -168,6 +168,7 @@ class ProbeForegroundService : Service() {
         action: String,
         startId: Int,
         reservation: StartReservation,
+        manual: Boolean,
     ): Int {
         val logMessage =
             if (action == ACTION_START_SCHEDULED) {
@@ -176,13 +177,14 @@ class ProbeForegroundService : Service() {
                 "Ignored duplicated background task start request because another task is already queued or active."
             }
         Log.w(TAG, logMessage)
-        if (action == ACTION_START_SCHEDULED) {
+        if (action == ACTION_START_SCHEDULED && !manual) {
             rearmSchedulerSafely(
                 AndroidLocalization.text(
                     "已有探测任务运行或暂停，本次定时任务已跳过。",
                     "A probe task is already running or paused; skipped this scheduled run.",
                 ),
                 SchedulerWorker.SKIPPED_STAGE,
+                minDelayMs = SchedulerWorker.FAILURE_RETRY_MIN_DELAY_MS,
             )
         }
         if (!reservation.keepExistingForeground) {

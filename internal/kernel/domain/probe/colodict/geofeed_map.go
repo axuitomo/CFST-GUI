@@ -139,10 +139,8 @@ func newColoLookup(locations []LocationEntry, countries map[string]string) *colo
 }
 
 func appendUniqueColo(target map[string][]string, key, colo string) {
-	for _, existing := range target[key] {
-		if existing == colo {
-			return
-		}
+	if slices.Contains(target[key], colo) {
+		return
 	}
 	target[key] = append(target[key], colo)
 }

@@ -28,7 +28,7 @@ func TestBridgeTraceOnlyRecordsMetadata(t *testing.T) {
 			t.Fatalf("sensitive content reached trace: %s", raw)
 		}
 		var entries []map[string]any
-		for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		for line := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
 			var entry map[string]any
 			if err := json.Unmarshal([]byte(line), &entry); err != nil {
 				t.Fatal(err)

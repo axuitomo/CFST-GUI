@@ -252,14 +252,20 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				h.schedulerMu.Lock()
 				unchanged := h.schedulerGen == gen
 				h.schedulerMu.Unlock()
-				if unchanged {
-					st.Enabled = cfg.Enabled
-					st.NextRunAt = nextStr
-					st.NextRunLevel = plan.NextRunLevel
-					st.Level1NextRunAt = l1NextStr
-					st.Level2NextRunAt = l2NextStr
-					st.Level3NextRunAt = l3NextStr
+				if !unchanged {
+					return nil
 				}
+				fresh := h.Core.NextCanaryRunFromStatus(time.Now(), *st, cfg)
+				if fresh.NextRunAt.IsZero() {
+					return nil
+				}
+				st.Enabled = cfg.Enabled
+				st.NextRunAt = fresh.NextRunAt.Format(time.RFC3339)
+				st.NextRunLevel = fresh.NextRunLevel
+				st.Level1NextRunAt = formatHostOptionalRFC3339(fresh.Level1NextRunAt)
+				st.Level2NextRunAt = formatHostOptionalRFC3339(fresh.Level2NextRunAt)
+				st.Level3NextRunAt = formatHostOptionalRFC3339(fresh.Level3NextRunAt)
+				next = fresh.NextRunAt
 				return nil
 			})
 		}
@@ -313,6 +319,13 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 			}
 		}
 	}
+}
+
+func formatHostOptionalRFC3339(ts time.Time) string {
+	if ts.IsZero() {
+		return ""
+	}
+	return ts.Format(time.RFC3339)
 }
 
 func drainTimer(timer *time.Timer) {

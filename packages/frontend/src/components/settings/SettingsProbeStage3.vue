@@ -30,6 +30,25 @@ onBeforeUnmount(() => {
   unregisterBackSubLayer = null;
 });
 const probeMinSpeedMbps = computed(() => Math.round(props.settings.minDownloadMBs * 8));
+const fallbackSpeedHint = computed(() => {
+  const fallback = props.settings.fallbackMinDownloadMBs;
+  const primary = props.settings.minDownloadMBs;
+  const limit = props.settings.probeDownloadSuccessLimit;
+  if (!(fallback > 0)) {
+    return L("0 为关闭；仅保留不低于主门槛的 IP。", "0 disables backfill; only IPs meeting the primary threshold pass.");
+  }
+  if (!(limit > 0)) {
+    return L("「达到成功 IP 数后停止」为 0（无限制）时不起效。", "Inactive while Stop After Successes is 0 (unlimited).");
+  }
+  if (fallback >= primary) {
+    return L("须小于主门槛（{primary} MB/s）才会生效。", "Must be lower than the primary threshold ({primary} MB/s) to apply.", { primary });
+  }
+  return L("不足 {limit} 个时从 [{fallback}, {primary}) MB/s 按速率补足；同样应用于 2/3 级自动运维。", "Backfills from [{fallback}, {primary}) MB/s when fewer than {limit} meet the primary floor; also applies to Level 2/3 automation.", {
+    fallback,
+    limit,
+    primary,
+  });
+});
 
 const isAndroidApp = computed(() => props.appInfo.platform === "android");
 const isIOSApp = computed(() => props.appInfo.platform === "ios");
@@ -86,6 +105,14 @@ const downloadProtocolHint = computed(() => {
               </button>
             </div>
             <p class="mt-1 text-xs text-slate-400">{{ L("低于该值的 IP 会提前结束测速，不再跑满整个测量窗口。", "IPs below this threshold stop early without waiting for the full window.") }}</p>
+          </div>
+          <div>
+            <span class="ui-label">{{ L("第二速度阈值（补足下限）", "Second Speed Threshold (Backfill Floor)") }}</span>
+            <span class="ui-input-unit w-32">
+              <input v-model.number="settings.fallbackMinDownloadMBs" min="0" step="0.1" type="number" class="ui-field" :aria-label="L('第二速度阈值（MB/s）', 'Second speed threshold (MB/s)')" />
+              <span class="ui-input-unit-label">MB/s</span>
+            </span>
+            <p class="mt-1 text-xs text-slate-400">{{ fallbackSpeedHint }}</p>
           </div>
           <div>
             <span class="ui-label">{{ L("达到成功 IP 数后停止", "Stop After Successes") }}</span>

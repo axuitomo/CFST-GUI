@@ -3,6 +3,7 @@ package sourceparse
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"regexp"
@@ -119,9 +120,7 @@ func Parse(raw string, opts Options) Result {
 			if result.Ports == nil {
 				result.Ports = make(map[string]int)
 			}
-			for token, port := range linePorts {
-				result.Ports[token] = port
-			}
+			maps.Copy(result.Ports, linePorts)
 		}
 		if len(lineDomains) > 0 {
 			if result.SourceDomains == nil {
@@ -641,10 +640,7 @@ func resolveDomainLookupBudget(opts Options) int {
 	if opts.MaxDomainLookups > 0 {
 		return opts.MaxDomainLookups
 	}
-	budget := opts.Limit * 4
-	if budget < minDomainLookupBudget {
-		budget = minDomainLookupBudget
-	}
+	budget := max(opts.Limit*4, minDomainLookupBudget)
 	if budget > maxDomainLookupBudget {
 		budget = maxDomainLookupBudget
 	}

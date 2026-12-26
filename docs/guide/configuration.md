@@ -299,6 +299,7 @@ GitHub 结果导出配置已经独立到顶层 `github`；`export.github` 作为
 | `thresholds.max_tcp_latency_ms` | `null` | TCP 延迟上限；空时使用内部默认 `9999` ms。 |
 | `thresholds.max_tcp_jitter_ms` | `20` | TCP 单次抖动阈值（毫秒）：按每个成功样本相对平均延迟的偏差判定，任一成功样本偏差超过该值即淘汰该 IP，不进入追踪阶段；仅用于单次样本判定，不参与整体汇总抖动统计。 |
 | `thresholds.min_download_mb_s` | `0` | 下载速度下限，单位 MB/s；按 `download_speed_metric` 选择平均速率或最高速率判定（兼容旧键 `min_download_mbps`）。 |
+| `thresholds.fallback_min_download_mb_s` | `0` | 第二速度阈值（补足下限），单位 MB/s（兼容 `fallbackMinDownloadMBs`）。仅当 `download_success_limit > 0` 且 `0 < fallback_min_download_mb_s < 主门槛` 时生效：单次测速不提前淘汰 `[第二阈值, 主门槛)` 候补，主门槛达标数不足时按速率补足至目标数；同样应用于 2/3 级自动运维（2 级仍测完所有线上 IP，不提前中断，且保留全部达主门槛的线上 IP）。`download_success_limit=0`（无限制）时不起效。 |
 | `min_delay_ms` | `0` | TCP 延迟下限。 |
 | `max_loss_rate` | `0.15` | 丢包率上限，最大 `1.00`。 |
 | `print_num` | `0` | 结果显示数量；`0` 表示不限制，正数按 30% 延迟 + 70% 下载速率的归一化加权评分筛选最终 Top N，速率依据同 `download_speed_metric`。 |
@@ -380,7 +381,7 @@ Android 端固定从 app 私有运行时目录读取配置、档案、任务快�
 | `level3_daily_times` | `[]` | 3 级每日固定触发时间列表。 |
 | `disable_level3_during_peak_hours` | `false` | 高峰期（运行所在本地时间当天 19:30 至次日 01:00；Docker 默认 UTC，请通过 `TZ` 指定时区）关闭 3 级补货及 3 级定时模式，仅保留 1·2 级巡检与剔除，且不会把有效记录删到低于 `min_keep_ips`。 |
 | `min_keep_ips` | `1` | 单域名最低保留有效 `A/AAAA` 记录数（最小值 `1`），低于阈值时自动唤醒 3 级补货。 |
-| `cooldown_minutes` | `30` | 3 级冷却期分钟数，冷却期内禁止 1·2 级自动唤醒及定时 3 级重跑（手动「立即补货」仍可执行）。 |
+| `cooldown_minutes` | `30` | 3 级冷却期分钟数，冷却期内禁止 1·2 级自动唤醒及定时 3 级重跑（手动「立即补货」仍可执行）；若期间低于 `min_keep_ips` 或落入晚高峰，会记录待补货状态并在冷却结束（若命中晚高峰则顺延至 01:00）自动排入 `level3_next_run_at` 执行补货。 |
 | `skip_if_active` | `true` | 兼容保留字段（旧配置可读取，UI 已移除）；全平台单任务锁下遇到运行中或暂停任务均强制跳过。 |
 | `auto_dns_push` | `true` | 3 级任务完成后是否自动执行 DNS 推送。 |
 | `auto_github_export` | `true` | 3 级任务完成后是否自动执行 GitHub 结果导出。 |

@@ -96,6 +96,7 @@ export interface SettingsForm {
   exportPortPolicy: ExportPortPolicy;
   exportTargetDir: string;
   exportTargetUri: string;
+  fallbackMinDownloadMBs: number;
   maxTcpLatencyMs: number | null;
   maxLossRate: number;
   minDownloadMBs: number;
@@ -297,6 +298,7 @@ export function createDefaultSettingsForm(): SettingsForm {
     exportPortPolicy: "separate_column",
     exportTargetDir: "",
     exportTargetUri: "",
+    fallbackMinDownloadMBs: 0,
     maxTcpLatencyMs: null,
     maxLossRate: DEFAULT_MAX_LOSS_RATE,
     minDownloadMBs: 0,

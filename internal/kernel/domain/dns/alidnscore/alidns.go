@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
@@ -428,9 +429,7 @@ func (c *Client) do(ctx context.Context, action string, params map[string]string
 	// 不按 len(params) 预分配：params 来自外部配置，长度加法在极端输入下会溢出，
 	// 得到负的分配尺寸；这个 map 只有十来个键，容量提示没有意义。
 	query := make(map[string]string)
-	for key, value := range params {
-		query[key] = value
-	}
+	maps.Copy(query, params)
 	query["AccessKeyId"] = c.accessKeyID
 	query["Action"] = action
 	query["Format"] = "JSON"
@@ -489,8 +488,7 @@ func parseFailure(raw []byte) error {
 
 // ErrorCode reports the Alidns error code carried by err, if any.
 func ErrorCode(err error) string {
-	var failure *apiError
-	if errors.As(err, &failure) {
+	if failure, ok := errors.AsType[*apiError](err); ok {
 		return strings.TrimSpace(failure.Code)
 	}
 	return ""

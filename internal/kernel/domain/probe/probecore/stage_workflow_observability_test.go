@@ -179,7 +179,7 @@ func TestStageObservationsReachDebugLogFile(t *testing.T) {
 		t.Fatalf("read debug log: %v", err)
 	}
 	reasons := make(map[string]bool)
-	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
 		if line == "" {
 			continue
 		}

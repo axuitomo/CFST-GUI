@@ -1,6 +1,7 @@
 package probecore
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -209,9 +210,7 @@ func CloneStringIntMap(values map[string]int) map[string]int {
 		return nil
 	}
 	cloned := make(map[string]int, len(values))
-	for key, value := range values {
-		cloned[key] = value
-	}
+	maps.Copy(cloned, values)
 	return cloned
 }
 
@@ -220,9 +219,7 @@ func CloneStringMap(values map[string]string) map[string]string {
 		return nil
 	}
 	cloned := make(map[string]string, len(values))
-	for key, value := range values {
-		cloned[key] = value
-	}
+	maps.Copy(cloned, values)
 	return cloned
 }
 

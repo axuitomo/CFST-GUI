@@ -61,6 +61,7 @@ func NewProbeEngine(cfg probecore.ProbeConfig, options ProbeEngineOptions) (*tas
 		TraceCFColoMode:          cfg.TraceCFColoMode,
 		TraceCFColos:             resolvedTraceColos,
 		MinSpeed:                 cfg.MinSpeedMB,
+		FallbackMinSpeed:         cfg.FallbackMinSpeedMB,
 		DownloadSuccessLimit:     cfg.DownloadSuccessLimit,
 		MinSpeedMetric:           cfg.DownloadSpeedMetric,
 		Disable:                  cfg.DisableDownload,

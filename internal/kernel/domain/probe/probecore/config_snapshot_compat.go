@@ -89,6 +89,7 @@ var configSnapshotFieldAliases = map[string][]string{
 	"max_tcp_latency_ms":                {"maxTcpLatencyMs"},
 	"max_tcp_jitter_ms":                 {"maxTcpJitterMs", "tcp_jitter_ms", "tcpJitterMs"},
 	"min_delay_ms":                      {"minDelayMs"},
+	"fallback_min_download_mb_s":        {"fallbackMinDownloadMBs", "fallbackMinDownloadMbs"},
 	"min_download_mb_s":                 {"minDownloadMBs", "minDownloadMbs", "min_download_mbps", "minDownloadMbps"},
 	"name":                              {"label"},
 	"ip_version":                        {"ipVersion"},

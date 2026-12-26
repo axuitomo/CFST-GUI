@@ -159,12 +159,19 @@ const observedAbnormalIPs = computed(() => {
     .sort((a, b) => b[1] - a[1]);
 });
 
+const level3PendingLabel = computed(() => {
+  if (!props.schedulerStatus?.level3_wakeup_pending) return "";
+  if (cooldownRemainingMinutes.value > 0) return L("冷却后自动补货", "Queued after cooldown");
+  if (peakHoursActive.value) return L("高峰后自动补货", "Queued after peak hours");
+  return L("待自动补货", "Replenish queued");
+});
+
 const levelTimeline = computed(() => {
   const status = props.schedulerStatus;
   return [
-    { key: "level1", label: L("快速巡检", "Fast Check"), lastAt: status?.level1_last_run_at || "", nextAt: status?.level1_next_run_at || "" },
-    { key: "level2", label: L("线上测速", "Live Speed Test"), lastAt: status?.level2_last_run_at || "", nextAt: status?.level2_next_run_at || "" },
-    { key: "level3", label: L("全量补货", "Full Replenish"), lastAt: status?.level3_last_run_at || "", nextAt: status?.level3_next_run_at || "" },
+    { key: "level1", label: L("快速巡检", "Fast Check"), lastAt: status?.level1_last_run_at || "", nextAt: status?.level1_next_run_at || "", pendingLabel: "" },
+    { key: "level2", label: L("线上测速", "Live Speed Test"), lastAt: status?.level2_last_run_at || "", nextAt: status?.level2_next_run_at || "", pendingLabel: "" },
+    { key: "level3", label: L("全量补货", "Full Replenish"), lastAt: status?.level3_last_run_at || "", nextAt: status?.level3_next_run_at || "", pendingLabel: level3PendingLabel.value },
   ];
 });
 
@@ -174,7 +181,10 @@ const githubConfigured = computed(() => {
   return Boolean(s.githubOwner.trim() && s.githubRepo.trim() && s.githubBranch.trim() && s.githubPathTemplate.trim() && token && !isMaskedSecretValue(token));
 });
 
-const level2EffectiveMinSpeed = computed(() => Math.max(props.settings.canaryLevel2MinDownloadMBs || 0, props.settings.minDownloadMBs || 0));
+const level2GlobalMinSpeed = computed(() => (props.settings.probeStrategy === "full" ? props.settings.minDownloadMBs || 0 : 0));
+const level2GlobalFallbackSpeed = computed(() => (props.settings.probeStrategy === "full" ? props.settings.fallbackMinDownloadMBs || 0 : 0));
+const level2EffectiveMinSpeed = computed(() => Math.max(props.settings.canaryLevel2MinDownloadMBs || 0, level2GlobalMinSpeed.value));
+const level2FallbackActive = computed(() => props.settings.probeDownloadSuccessLimit > 0 && level2GlobalFallbackSpeed.value > 0 && level2GlobalFallbackSpeed.value < level2EffectiveMinSpeed.value);
 
 const intervalDrafts = reactive({ level1: 5, level2: 60, level3: 60 });
 
@@ -537,6 +547,7 @@ function isRunningLevel(level: string) {
               <p class="text-xs font-semibold text-slate-600">{{ level.label }}</p>
               <p class="mt-1 tabular-nums text-xs text-slate-500">{{ L("上次：", "Last: ") }}{{ level.lastAt ? formatTimestamp(level.lastAt) : L("未运行", "Never") }}</p>
               <p class="tabular-nums text-xs text-slate-500">{{ L("下次：", "Next: ") }}{{ level.nextAt ? formatTimestamp(level.nextAt) : L("未计划", "Not scheduled") }}</p>
+              <p v-if="level.pendingLabel" class="mt-1 text-xs font-medium text-amber-700">{{ level.pendingLabel }}</p>
             </div>
           </div>
           <div v-if="cooldownRemainingMinutes > 0 || peakHoursActive || observedAbnormalIPs.length > 0" class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
@@ -576,7 +587,18 @@ function isRunningLevel(level: string) {
             <label class="min-w-0">
               <span class="ui-label">{{ L("2 级最低下载速度（MB/s）", "Level 2 Min Download Speed (MB/s)") }}</span>
               <input v-model.number="settings.canaryLevel2MinDownloadMBs" min="0" step="0.5" type="number" class="ui-field" @blur="settings.canaryLevel2MinDownloadMBs = clampMinNumber(settings.canaryLevel2MinDownloadMBs, 0)" />
-              <p class="mt-1 text-xs text-slate-500">{{ L("实际生效门槛 = max(此值, 全局测速门槛 {global} MB/s) = {effective} MB/s。", "Effective floor = max(this, global probe floor {global} MB/s) = {effective} MB/s.", { global: settings.minDownloadMBs, effective: level2EffectiveMinSpeed }) }}</p>
+              <p class="mt-1 text-xs text-slate-500">
+                {{ L("实际生效门槛 = max(此值, 全局测速门槛 {global} MB/s) = {effective} MB/s。", "Effective floor = max(this, global probe floor {global} MB/s) = {effective} MB/s.", { global: level2GlobalMinSpeed, effective: level2EffectiveMinSpeed }) }}
+                <template v-if="level2FallbackActive">
+                  {{
+                    L(" 不足 {limit} 个时按速率从 [{fallback}, {effective}) MB/s 补足（不提前中断线上 IP 巡检）。", " Backfills from [{fallback}, {effective}) MB/s when fewer than {limit} meet the primary floor (all live IPs are still tested).", {
+                      effective: level2EffectiveMinSpeed,
+                      fallback: settings.fallbackMinDownloadMBs,
+                      limit: settings.probeDownloadSuccessLimit,
+                    })
+                  }}
+                </template>
+              </p>
             </label>
             <label class="min-w-0">
               <span class="ui-label">{{ L("最低保留有效 IP 数", "Minimum Healthy IPs") }}</span>

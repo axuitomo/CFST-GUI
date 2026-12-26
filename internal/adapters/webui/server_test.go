@@ -569,8 +569,7 @@ func TestServeHTTPWithContextShutsDownGracefully(t *testing.T) {
 
 func TestWebUIProbeEventsOmitsIDForEmptyTaskID(t *testing.T) {
 	app := NewApp()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	srv := httptest.NewServer(http.HandlerFunc(app.handleWebUIProbeEvents))
 	defer srv.Close()

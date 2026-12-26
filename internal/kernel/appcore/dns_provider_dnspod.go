@@ -98,11 +98,9 @@ func dnspodNormalizeTTL(ttl int) int {
 }
 
 func dnspodTTLPair(ttl int) (int, int) {
-	base := dnspodNormalizeTTL(ttl)
-	// 冷启动时配置里可能是 0/1，自检必须先抬到平台下限才能写成功。
-	if base < 600 {
-		base = 600
-	}
+	base := max(
+		// 冷启动时配置里可能是 0/1，自检必须先抬到平台下限才能写成功。
+		dnspodNormalizeTTL(ttl), 600)
 	if base <= 600 {
 		return base, 1200
 	}

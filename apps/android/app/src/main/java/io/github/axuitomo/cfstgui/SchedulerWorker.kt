@@ -172,14 +172,6 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             return obj.toString()
         }
 
-        private fun extractStatusObject(data: JSONObject?, requireOk: Boolean): JSONObject? =
-            when {
-                data != null && data.has("scheduler_status") ->
-                    data.optJSONObject("scheduler_status")
-                requireOk -> null
-                else -> data
-            }
-
         internal fun resolveSchedulePlan(
             response: String?,
             now: Instant = Instant.now(),
@@ -192,7 +184,13 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
             }
             val command = JSONObject(AndroidPluginCommands.normalizeJSON(response))
             val data = command.optJSONObject("data")
-            val status = extractStatusObject(data, requireOk)
+            val status =
+                when {
+                    data != null && data.has("scheduler_status") ->
+                        data.optJSONObject("scheduler_status")
+                    requireOk -> null
+                    else -> data
+                }
             val nextRunAt = status?.optString("next_run_at", "")?.trim().orEmpty()
             return when {
                 requireOk && (!command.optBoolean("ok", false) || status == null) ->
@@ -200,14 +198,24 @@ class SchedulerWorker(context: Context, workerParams: WorkerParameters) :
                 status == null -> SchedulePlan.Keep
                 !status.optBoolean("enabled", false) || nextRunAt.isEmpty() -> SchedulePlan.Cancel
                 overrideDelayMs != null -> SchedulePlan.Delay(overrideDelayMs)
-                else ->
+                else -> {
+                    val effectiveMinDelayMs =
+                        if (
+                            minDelayMs == 0L &&
+                                status.optString("workflow_stage", "") == START_FAILED_STAGE
+                        ) {
+                            FAILURE_RETRY_MIN_DELAY_MS
+                        } else {
+                            minDelayMs
+                        }
                     SchedulePlan.Delay(
                         maxOf(
-                            minDelayMs,
+                            effectiveMinDelayMs,
                             Duration.between(now, OffsetDateTime.parse(nextRunAt).toInstant())
                                 .toMillis(),
                         ),
                     )
+                }
             }
         }
 

@@ -194,10 +194,7 @@ func PaginateProbeResultRows(rows []contracts.ProbeResultRow, limit, offset int)
 	if offset >= len(rows) {
 		return []contracts.ProbeResultRow{}
 	}
-	end := offset + limit
-	if end > len(rows) {
-		end = len(rows)
-	}
+	end := min(offset+limit, len(rows))
 	return append([]contracts.ProbeResultRow(nil), rows[offset:end]...)
 }
 

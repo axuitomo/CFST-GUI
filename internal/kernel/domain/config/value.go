@@ -3,6 +3,7 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 )
@@ -182,8 +183,6 @@ func CloneMap(input map[string]any) map[string]any {
 		return map[string]any{}
 	}
 	clone := make(map[string]any, len(input))
-	for key, value := range input {
-		clone[key] = value
-	}
+	maps.Copy(clone, input)
 	return clone
 }

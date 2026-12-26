@@ -109,7 +109,7 @@ func proxyOverrideMatch(override, host string) bool {
 	if host == "" {
 		return false
 	}
-	for _, entry := range strings.Split(override, ";") {
+	for entry := range strings.SplitSeq(override, ";") {
 		entry = strings.ToLower(strings.TrimSpace(entry))
 		switch {
 		case entry == "":

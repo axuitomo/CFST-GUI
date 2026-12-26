@@ -342,10 +342,7 @@ func UploadNotificationFunnelForProbe(source probecore.SourceSummary, summary pr
 	if candidates <= 0 {
 		candidates = summary.Total
 	}
-	scanned := source.RawLineCount
-	if scanned < candidates {
-		scanned = candidates
-	}
+	scanned := max(source.RawLineCount, candidates)
 	return &UploadNotificationFunnel{
 		Candidates: max(0, candidates),
 		Passed:     max(0, summary.Passed),

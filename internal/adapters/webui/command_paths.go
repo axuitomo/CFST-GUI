@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
@@ -357,8 +358,8 @@ func resolvePathThroughExistingAncestor(target string) (string, error) {
 			if evalErr != nil {
 				return "", evalErr
 			}
-			for i := len(suffix) - 1; i >= 0; i-- {
-				resolved = filepath.Join(resolved, suffix[i])
+			for _, s := range slices.Backward(suffix) {
+				resolved = filepath.Join(resolved, s)
 			}
 			return resolved, nil
 		}

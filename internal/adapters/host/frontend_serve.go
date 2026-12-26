@@ -60,7 +60,7 @@ func frontendCompressible(urlPath string) bool {
 // acceptsGzip 只关心 gzip 这个编码本身：浏览器都发 gzip，
 // `gzip;q=0` 是明确的拒绝，其余参数（含 `*`）不影响判断。
 func acceptsGzip(header string) bool {
-	for _, part := range strings.Split(header, ",") {
+	for part := range strings.SplitSeq(header, ",") {
 		fields := strings.Split(strings.TrimSpace(part), ";")
 		if !strings.EqualFold(strings.TrimSpace(fields[0]), "gzip") {
 			continue

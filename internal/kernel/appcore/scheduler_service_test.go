@@ -323,8 +323,30 @@ func TestServiceSchedulerRefreshUsesSavedOnlyAndPreservesStatusMessages(t *testi
 	// Skip stage from foreground service overlap records skipped status rather than failed.
 	skipRefresh := service.Invoke("scheduler.refresh", `{"failure_stage":"skipped","failure_message":"Task already running"}`)
 	skipStatus := skipRefresh.Data.(SchedulerStatus)
-	if skipStatus.WorkflowStage != "skipped" || skipStatus.LastProbeStatus != "skipped" || skipStatus.LastMessage != "Task already running" {
+	if skipStatus.WorkflowStage != "skipped" || skipStatus.LastProbeStatus != "skipped" || skipStatus.LastMessage != "Task already running" || skipStatus.LastRunAt == "" {
 		t.Fatalf("skip refresh status = %#v", skipStatus)
+	}
+
+	// Clearing all schedule rules while enabled clears stale Level3WakeupPending.
+	noRules := schedulerSnapshotForTest(true)
+	noRulesCanary := mapValue(noRules["canary_ops"])
+	noRulesCanary["level1_interval_minutes"] = 0
+	noRulesCanary["level2_interval_minutes"] = 0
+	noRulesCanary["level2_daily_times"] = []string{}
+	noRulesCanary["level3_interval_minutes"] = 0
+	noRulesCanary["level3_daily_times"] = []string{}
+	if _, err := service.UpdateSchedulerStatus(func(st *SchedulerStatus) error {
+		st.Level3WakeupPending = true
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	clearedNoRules, err := service.RefreshSchedulerStatus(noRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clearedNoRules.Enabled || clearedNoRules.Level3WakeupPending {
+		t.Fatalf("clearing all rules must disable and clear pending wakeup: %#v", clearedNoRules)
 	}
 
 	// Disabling automation clears workflow stage and failure message.
@@ -542,6 +564,17 @@ func TestServiceScheduledLevel3RespectsCooldown(t *testing.T) {
 	res := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{TaskID: "scheduled-cooldown"})
 	if !res.OK || res.Code != "SCHEDULER_RUN_SKIPPED" || ran {
 		t.Fatalf("expected scheduled level3 skipped during cooldown, res=%#v ran=%v", res, ran)
+	}
+	if st := res.Data.(SchedulerStatus); st.Level3LastRunAt != "" {
+		t.Fatalf("cooldown skip must not advance Level3LastRunAt, got %#v", st)
+	}
+
+	// Manual trigger returns skipped immediately instead of blocking when schedulerRunMu is held.
+	service.schedulerRunMu.Lock()
+	manualBusy := service.RunScheduledProbe(context.Background(), SchedulerRunRequest{Level: "level1", TaskID: "manual-busy"})
+	service.schedulerRunMu.Unlock()
+	if !manualBusy.OK || manualBusy.Code != "SCHEDULER_RUN_SKIPPED" {
+		t.Fatalf("expected immediate SCHEDULER_RUN_SKIPPED for busy manual call, got %#v", manualBusy)
 	}
 }
 

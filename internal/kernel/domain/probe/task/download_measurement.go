@@ -4,6 +4,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 )
@@ -259,9 +260,9 @@ func (m *downloadMeasurement) windowSpeedLocked(elapsed time.Duration) (bool, fl
 	if len(m.rateHistory) > 0 {
 		// 优先取恰好一个窗口之前的快照；样本还不够时退回到最早的一条。
 		ref = m.rateHistory[0]
-		for i := len(m.rateHistory) - 1; i >= 0; i-- {
-			if elapsed-m.rateHistory[i].at >= window {
-				ref = m.rateHistory[i]
+		for _, v := range slices.Backward(m.rateHistory) {
+			if elapsed-v.at >= window {
+				ref = v
 				break
 			}
 		}
@@ -342,10 +343,7 @@ func (m *downloadMeasurement) emitSample(elapsed time.Duration, force bool) {
 		m.mu.Unlock()
 		return
 	}
-	sampleElapsed := elapsed - m.lastSampleAt
-	if sampleElapsed < 0 {
-		sampleElapsed = 0
-	}
+	sampleElapsed := max(elapsed-m.lastSampleAt, 0)
 	currentReady, currentSpeed := m.windowSpeedLocked(elapsed)
 	averageBytes, averageElapsed := m.measuredBytesLocked(elapsed)
 	averageSpeed := averageDownloadSpeed(averageBytes, averageElapsed)
@@ -399,11 +397,11 @@ func (m *downloadMeasurement) emitSample(elapsed time.Duration, force bool) {
 }
 
 // lowSpeedGiveUp 判定这颗 IP 是否已注定拿不到结果：预热结束后再留两个采样窗口避开
-// TCP 慢启动爬坡，累计峰值速率仍低于 MinSpeed 下限就直接收工。下限为 0（默认）时不触发。
+// TCP 慢启动爬坡，累计峰值速率仍低于有效下限（启用补足区间时取第二阈值）就直接收工。下限为 0（默认）时不触发。
 // 只比较峰值：峰值低于下限时平均值必然也低于下限，两种速率口径下这颗 IP 都会被淘汰。
 func (m *downloadMeasurement) lowSpeedGiveUp(elapsed time.Duration, complete bool, peakSpeed float64) bool {
 	config := m.probeEngine().config
-	threshold := config.MinSpeed * 1024 * 1024
+	threshold := effectiveDownloadGiveUpMinSpeed(config) * 1024 * 1024
 	if threshold <= 0 || complete {
 		return false
 	}

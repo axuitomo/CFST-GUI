@@ -195,10 +195,7 @@ func uniqueMCISCandidateCapacity(cidrs []string, stopAt int) int {
 	if len(cidrs) == 0 || stopAt <= 0 {
 		return 0
 	}
-	initialCapacity := stopAt
-	if initialCapacity > 4096 {
-		initialCapacity = 4096
-	}
+	initialCapacity := min(stopAt, 4096)
 	seen := make(map[netip.Prefix]struct{}, initialCapacity)
 	for _, token := range cidrs {
 		prefix, err := netip.ParsePrefix(strings.TrimSpace(token))

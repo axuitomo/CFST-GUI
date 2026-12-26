@@ -202,10 +202,7 @@ func (t *updateProgressTracker) emit(bytesRead, totalBytes int64, force bool) {
 	effectiveTotal := t.totalBytes
 	percent := -1
 	if effectiveTotal > 0 {
-		percent = int((bytesRead * 100) / effectiveTotal)
-		if percent > 100 {
-			percent = 100
-		}
+		percent = min(int((bytesRead*100)/effectiveTotal), 100)
 	}
 	now := time.Now()
 	if !force && percent == t.lastPct && now.Sub(t.lastEmitAt) < updateProgressThrottle {

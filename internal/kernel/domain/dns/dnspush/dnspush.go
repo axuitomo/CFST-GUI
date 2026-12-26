@@ -184,8 +184,7 @@ func (e *OperationError) Unwrap() error {
 }
 
 func OperationFromError(err error) string {
-	var opErr *OperationError
-	if errors.As(err, &opErr) {
+	if opErr, ok := errors.AsType[*OperationError](err); ok {
 		return opErr.Operation
 	}
 	return ""

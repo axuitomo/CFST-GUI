@@ -44,6 +44,7 @@ type Config struct {
 	Timeout                  time.Duration
 	Disable                  bool
 	MinSpeed                 float64
+	FallbackMinSpeed         float64
 	DownloadSuccessLimit     int
 	MinSpeedMetric           string
 	DownloadRoutines         int

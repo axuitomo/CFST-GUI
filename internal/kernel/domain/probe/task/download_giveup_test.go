@@ -46,6 +46,27 @@ func TestDownloadLowSpeedGiveUpIgnoresDisabledThreshold(t *testing.T) {
 	}
 }
 
+func TestDownloadLowSpeedGiveUpUsesFallbackOnlyWhenTargetPositive(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MinSpeed = 15
+	cfg.FallbackMinSpeed = 5
+	cfg.DownloadSuccessLimit = 3
+	cfg.DownloadWarmupDuration = time.Second
+	cfg.DownloadSampleInterval = time.Second
+	m := NewEngine(cfg, Hooks{}).newDownloadMeasurement(&net.IPAddr{IP: net.ParseIP("1.1.1.1")}, 1)
+	if m.lowSpeedGiveUp(3*time.Second, false, 8*1024*1024) {
+		t.Fatalf("启用补足区间时，高于第二阈值的 IP 不应早退")
+	}
+	if !m.lowSpeedGiveUp(3*time.Second, false, 4*1024*1024) {
+		t.Fatalf("低于第二阈值的 IP 应当早退")
+	}
+	cfg.DownloadSuccessLimit = 0
+	mUnlimited := NewEngine(cfg, Hooks{}).newDownloadMeasurement(&net.IPAddr{IP: net.ParseIP("1.1.1.1")}, 1)
+	if !mUnlimited.lowSpeedGiveUp(3*time.Second, false, 8*1024*1024) {
+		t.Fatalf("目标 IP 数为 0（无限制）时第二阈值不起效，低于主门槛应当早退")
+	}
+}
+
 // emitSample 是唯一注入点：确认它在下限判定成立时真的调用 giveUp（取消本次测量的 ctx）。
 func TestDownloadEmitSampleTriggersGiveUp(t *testing.T) {
 	measurement := newGiveUpTestMeasurement(t, 15)

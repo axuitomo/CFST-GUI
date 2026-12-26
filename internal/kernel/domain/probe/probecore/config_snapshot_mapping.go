@@ -81,6 +81,7 @@ func ConfigSnapshotToProbeConfig(config map[string]any, options ConfigSnapshotOp
 	cfg.MinDelayMS = configSnapshotIntValue(firstConfigSnapshotNonNil(probe["min_delay_ms"], probe["minDelayMs"]), cfg.MinDelayMS)
 	cfg.MaxLossRate = configSnapshotFloatValue(firstConfigSnapshotNonNil(probe["max_loss_rate"], probe["maxLossRate"]), cfg.MaxLossRate)
 	cfg.MinSpeedMB = configSnapshotFloatValue(firstConfigSnapshotNonNil(thresholds["min_download_mb_s"], thresholds["minDownloadMBs"], thresholds["minDownloadMbs"], thresholds["min_download_mbps"], thresholds["minDownloadMbps"]), cfg.MinSpeedMB)
+	cfg.FallbackMinSpeedMB = configSnapshotFloatValue(firstConfigSnapshotNonNil(thresholds["fallback_min_download_mb_s"], thresholds["fallbackMinDownloadMBs"], thresholds["fallbackMinDownloadMbs"]), cfg.FallbackMinSpeedMB)
 	cfg.PrintNum = configSnapshotIntValue(firstConfigSnapshotNonNil(probe["print_num"], probe["printNum"]), cfg.PrintNum)
 	cfg.DisableDownload = strategy == "fast"
 	cfg.TestAll = configSnapshotBoolValue(firstConfigSnapshotNonNil(probe["test_all"], probe["testAll"]), false)
@@ -97,6 +98,7 @@ func ConfigSnapshotToProbeConfig(config map[string]any, options ConfigSnapshotOp
 
 	if strategy == "fast" {
 		cfg.MinSpeedMB = 0
+		cfg.FallbackMinSpeedMB = 0
 	} else {
 		cfg.DisableDownload = false
 	}

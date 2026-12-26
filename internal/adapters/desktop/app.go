@@ -21,8 +21,6 @@ import (
 type App struct {
 	host          *host.Host
 	ctx           atomic.Pointer[context.Context]
-	trayStartOnce sync.Once
-	trayStopOnce  sync.Once
 	trayMu        sync.Mutex
 	trayAvailable bool
 	trayMenus     any

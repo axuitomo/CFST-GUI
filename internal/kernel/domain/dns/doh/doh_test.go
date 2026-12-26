@@ -68,7 +68,7 @@ func TestNewRejectsNonHTTPS(t *testing.T) {
 func TestLookupIPAddrAnswersAAndAAAA(t *testing.T) {
 	server := answerServer(t, func(query dnsmessage.Message) dnsmessage.Message {
 		question := query.Questions[0]
-		answer := dnsmessage.Message{Header: dnsmessage.Header{ID: query.ID, Response: true}, Questions: query.Questions}
+		answer := dnsmessage.Message{ID: query.ID, Response: true, Questions: query.Questions}
 		switch question.Type {
 		case dnsmessage.TypeA:
 			answer.Answers = []dnsmessage.Resource{{
@@ -103,7 +103,7 @@ func TestLookupIPAddrAnswersAAndAAAA(t *testing.T) {
 func TestLookupIPAddrDoesNotFallBackOnNXDOMAIN(t *testing.T) {
 	server := answerServer(t, func(query dnsmessage.Message) dnsmessage.Message {
 		return dnsmessage.Message{
-			Header:    dnsmessage.Header{ID: query.ID, Response: true, RCode: dnsmessage.RCodeNameError},
+			ID: query.ID, Response: true, RCode: dnsmessage.RCodeNameError,
 			Questions: query.Questions,
 		}
 	})
@@ -177,18 +177,17 @@ func TestECHConfigReadsHTTPSRecord(t *testing.T) {
 	ech := []byte{0xfe, 0x0d, 0x00, 0x04, 0x01, 0x02, 0x03, 0x04}
 	server := answerServer(t, func(query dnsmessage.Message) dnsmessage.Message {
 		question := query.Questions[0]
-		answer := dnsmessage.Message{Header: dnsmessage.Header{ID: query.ID, Response: true}, Questions: query.Questions}
+		answer := dnsmessage.Message{ID: query.ID, Response: true, Questions: query.Questions}
 		if question.Type == dnsmessage.TypeHTTPS {
 			answer.Answers = []dnsmessage.Resource{{
 				Header: dnsmessage.ResourceHeader{Name: question.Name, Type: dnsmessage.TypeHTTPS, Class: dnsmessage.ClassINET, TTL: 60},
-				Body: &dnsmessage.HTTPSResource{SVCBResource: dnsmessage.SVCBResource{
+				Body: &dnsmessage.HTTPSResource{
 					Priority: 1,
 					Target:   question.Name,
 					Params: []dnsmessage.SVCParam{
 						{Key: dnsmessage.SVCParamALPN, Value: []byte{2, 'h', '2'}},
 						{Key: dnsmessage.SVCParamECH, Value: ech},
-					},
-				}},
+					}},
 			}}
 		}
 		return answer
@@ -207,15 +206,14 @@ func TestECHConfigReadsHTTPSRecord(t *testing.T) {
 func TestECHConfigSkipsHostsWithoutECH(t *testing.T) {
 	server := answerServer(t, func(query dnsmessage.Message) dnsmessage.Message {
 		question := query.Questions[0]
-		answer := dnsmessage.Message{Header: dnsmessage.Header{ID: query.ID, Response: true}, Questions: query.Questions}
+		answer := dnsmessage.Message{ID: query.ID, Response: true, Questions: query.Questions}
 		if question.Type == dnsmessage.TypeHTTPS {
 			answer.Answers = []dnsmessage.Resource{{
 				Header: dnsmessage.ResourceHeader{Name: question.Name, Type: dnsmessage.TypeHTTPS, Class: dnsmessage.ClassINET, TTL: 60},
-				Body: &dnsmessage.HTTPSResource{SVCBResource: dnsmessage.SVCBResource{
+				Body: &dnsmessage.HTTPSResource{
 					Priority: 1,
 					Target:   question.Name,
-					Params:   []dnsmessage.SVCParam{{Key: dnsmessage.SVCParamALPN, Value: []byte{2, 'h', '2'}}},
-				}},
+					Params:   []dnsmessage.SVCParam{{Key: dnsmessage.SVCParamALPN, Value: []byte{2, 'h', '2'}}}},
 			}}
 		}
 		return answer

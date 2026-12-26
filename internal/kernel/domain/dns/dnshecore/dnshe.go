@@ -327,10 +327,7 @@ func (c *Client) retryDelay(res *http.Response, attempt int) time.Duration {
 	if base <= 0 {
 		base = time.Second
 	}
-	delay := base << attempt
-	if delay > 30*time.Second {
-		delay = 30 * time.Second
-	}
+	delay := min(base<<attempt, 30*time.Second)
 	return delay
 }
 
@@ -365,8 +362,7 @@ func apiFailureMessage(raw []byte) string {
 
 // ErrorCode reports the DNSHE error code carried by err, if any.
 func ErrorCode(err error) string {
-	var failure *apiError
-	if errors.As(err, &failure) {
+	if failure, ok := errors.AsType[*apiError](err); ok {
 		return strings.TrimSpace(failure.ErrorCode)
 	}
 	return ""

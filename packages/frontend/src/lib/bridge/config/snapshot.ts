@@ -331,6 +331,7 @@ export function normalizeConfigSnapshot(input: unknown): ConfigSnapshot {
       tcp_port: clampInteger(probe.tcp_port ?? probe.tcpPort, 443, 1, 65535),
       test_all: testAll,
       thresholds: {
+        fallback_min_download_mb_s: nonNegativeNumber(thresholds.fallback_min_download_mb_s ?? thresholds.fallbackMinDownloadMBs ?? thresholds.fallbackMinDownloadMbs, 0),
         max_tcp_latency_ms: toOptionalPositiveInteger(thresholds.max_tcp_latency_ms ?? thresholds.maxTcpLatencyMs),
         max_tcp_jitter_ms: positiveInteger(thresholds.max_tcp_jitter_ms ?? thresholds.maxTcpJitterMs ?? thresholds.tcp_jitter_ms ?? thresholds.tcpJitterMs ?? probe.max_tcp_jitter_ms ?? probe.maxTcpJitterMs ?? probe.tcpJitterThresholdMs ?? probe.tcpJitterThresholdMS, DEFAULT_TCP_JITTER_MS),
         min_download_mb_s: nonNegativeNumber(thresholds.min_download_mb_s ?? thresholds.minDownloadMBs ?? thresholds.minDownloadMbs ?? thresholds.min_download_mbps ?? thresholds.minDownloadMbps, 0),

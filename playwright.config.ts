@@ -28,10 +28,12 @@ export default defineConfig({
     },
     {
       name: "firefox",
+      default: false,
       use: { ...devices["Desktop Firefox"] },
     },
     {
       name: "webkit",
+      default: false,
       use: { ...devices["Desktop Safari"] },
     },
   ],

@@ -196,6 +196,7 @@ export function buildConfigSnapshot<S extends { status_text: string }>(input: Co
       tcp_port: positiveCount(input.settings.probeTcpPort, 443, 65535),
       test_all: false,
       thresholds: {
+        fallback_min_download_mb_s: nonNegativeNumber(input.settings.fallbackMinDownloadMBs, 0),
         max_tcp_latency_ms: optionalNumberForPayload(input.settings.maxTcpLatencyMs),
         min_download_mb_s: nonNegativeNumber(input.settings.minDownloadMBs, 0),
         max_tcp_jitter_ms: positiveCount(input.settings.probeTcpJitterThresholdMs, 20),

@@ -211,10 +211,7 @@ func DefaultInstallMode(goos string) string {
 func CompareVersions(left, right string) int {
 	leftParts := parseVersionParts(left)
 	rightParts := parseVersionParts(right)
-	maxLen := len(leftParts)
-	if len(rightParts) > maxLen {
-		maxLen = len(rightParts)
-	}
+	maxLen := max(len(rightParts), len(leftParts))
 	for len(leftParts) < maxLen {
 		leftParts = append(leftParts, 0)
 	}

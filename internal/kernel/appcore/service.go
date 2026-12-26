@@ -2,6 +2,7 @@ package appcore
 
 import (
 	"context"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
@@ -352,9 +353,7 @@ func (s *Service) flushEdgeRejectionsLocked(ctx context.Context, force bool) {
 func edgeRejectedBatchEvent(taskID string, items []map[string]any) ProbeEvent {
 	payload := make(map[string]any, len(items)+3)
 	latest := items[len(items)-1]
-	for key, value := range latest {
-		payload[key] = value
-	}
+	maps.Copy(payload, latest)
 	payload["items"] = items
 	payload["count"] = len(items)
 	payload["batched"] = len(items) > 1

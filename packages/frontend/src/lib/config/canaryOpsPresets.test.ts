@@ -18,6 +18,13 @@ describe("canary ops presets", () => {
     expect(detectCanaryOpsPreset(settings)).toBe("custom");
   });
 
+  it("ignores daily time order when detecting presets", () => {
+    const settings = createDefaultSettingsForm();
+    applyCanaryOpsPreset(settings, "balanced");
+    settings.canaryLevel2DailyTimes = "18:00\n06:00";
+    expect(detectCanaryOpsPreset(settings)).toBe("balanced");
+  });
+
   it("summarizes the active rules in one sentence", () => {
     const settings = createDefaultSettingsForm();
     settings.schedulerEnabled = true;

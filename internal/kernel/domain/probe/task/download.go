@@ -8,8 +8,10 @@ import (
 	"errors"
 	"math"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -132,16 +134,25 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 		return
 	}
 	testNum := len(ipSet)
-	utils.Cyan.Printf(i18n.Text("开始下载测速（下限：%.2f MB/s, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (min: %.2f MB/s, total: %d, threads: %d)\n"), config.MinSpeed, testNum, config.DownloadRoutines)
+	fallbackActive := downloadFallbackActive(config.MinSpeed, config.FallbackMinSpeed, config.DownloadSuccessLimit)
+	if fallbackActive {
+		utils.Cyan.Printf(i18n.Text("开始下载测速（主下限：%.2f MB/s, 补足下限：%.2f MB/s, 目标：%d, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (primary min: %.2f MB/s, fallback min: %.2f MB/s, target: %d, total: %d, threads: %d)\n"), config.MinSpeed, config.FallbackMinSpeed, config.DownloadSuccessLimit, testNum, config.DownloadRoutines)
+	} else {
+		utils.Cyan.Printf(i18n.Text("开始下载测速（下限：%.2f MB/s, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (min: %.2f MB/s, total: %d, threads: %d)\n"), config.MinSpeed, testNum, config.DownloadRoutines)
+	}
 	// 控制 下载测速进度条 与 延迟测速进度条 长度一致（强迫症）
 	bar_a := len(strconv.Itoa(len(ipSet)))
-	bar_b := "     "
+	var bar_b strings.Builder
+	bar_b.WriteString("     ")
 	for i := 0; i < bar_a; i++ {
-		bar_b += " "
+		bar_b.WriteString(" ")
 	}
-	bar := utils.NewBar(testNum, bar_b, "")
+	bar := utils.NewBar(testNum, bar_b.String(), "")
 	results := make([]utils.CloudflareIPData, testNum)
 	qualified := make([]bool, testNum)
+	fallbackEligible := make([]bool, testNum)
+	primaryBytes := config.MinSpeed * 1024 * 1024
+	fallbackBytes := config.FallbackMinSpeed * 1024 * 1024
 	control := makeBoundedChan[struct{}](config.DownloadRoutines, defaultDownloadRoutines, MaxDownloadRoutines)
 	var wg sync.WaitGroup
 	var processedCount atomic.Int32
@@ -194,8 +205,9 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 				item.Colo = result.colo
 			}
 			thresholdSpeed := utils.DownloadSpeedForMetric(item, config.MinSpeedMetric)
-			isQualified := result.validMeasurement && thresholdSpeed >= config.MinSpeed*1024*1024
-			if !isQualified {
+			isQualified := result.validMeasurement && thresholdSpeed >= primaryBytes
+			isFallback := !isQualified && fallbackActive && result.validMeasurement && thresholdSpeed >= fallbackBytes
+			if !isQualified && !isFallback {
 				// 阶段汇总的淘汰原因按候选项计一次：重试链的中间原因不算，这颗 IP 若走
 				// 403/1034 分支会由 noteEdgeRejected 记账，这里跳过避免重复计数。
 				if !result.ignored && !result.rejectCounted {
@@ -206,6 +218,9 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 				results[index] = item
 				qualified[index] = true
 				qualifiedCount.Add(1)
+			} else if isFallback {
+				results[index] = item
+				fallbackEligible[index] = true
 			}
 			// 被屏蔽的 403/1034 是明确跳过，不计入连续失败冷却；不屏蔽的按普通失败计账。
 			if !result.ignored {
@@ -223,7 +238,9 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 						"get_concurrency":      config.DownloadGetConcurrency,
 						"measured_bytes":       result.measuredBytes,
 						"measured_elapsed_ms":  result.measuredElapsed.Milliseconds(),
-						"min_speed_mb_s":       config.MinSpeed,
+						"fallback_min_speed_mb_s": config.FallbackMinSpeed,
+						"fallback_eligible":       isFallback,
+						"min_speed_mb_s":          config.MinSpeed,
 						"min_speed_metric":     utils.NormalizeDownloadSpeedMetric(config.MinSpeedMetric),
 						"max_speed_mb_s":       result.maxSpeed / 1024 / 1024,
 						"protocol":             config.DownloadHTTPProtocol,
@@ -237,7 +254,7 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 					},
 					"ip":      item.IP.String(),
 					"message": i18n.Text("文件测速完成。", "File speed test complete."),
-					"reason":  downloadResultReason(result, isQualified),
+					"reason":  downloadResultReasonWithFallback(result, isQualified, isFallback),
 					"stage":   "stage3_get",
 				})
 			}
@@ -251,18 +268,21 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 	}
 	wg.Wait()
 	bar.Done()
+	var candidates utils.DownloadSpeedSet
 	for index, item := range results {
-		if qualified[index] {
-			speedSet = append(speedSet, item)
+		if qualified[index] || fallbackEligible[index] {
+			candidates = append(candidates, item)
 		}
+	}
+	var unselected utils.DownloadSpeedSet
+	speedSet, unselected = SelectDownloadSpeedResults(candidates, config.MinSpeed, config.FallbackMinSpeed, config.DownloadSuccessLimit, config.MinSpeedMetric)
+	for range unselected {
+		e.noteStageReject("stage3_get", "download_speed_below_min")
 	}
 	// 按速度排序
 	sort.Sort(speedSet)
 	passed := len(speedSet)
-	processed := int(processedCount.Load())
-	if processed < passed {
-		processed = passed
-	}
+	processed := max(int(processedCount.Load()), passed)
 	failed := max(0, processed-passed)
 	skipped := max(0, testNum-processed)
 	e.setDownloadStageSummary(DownloadStageSummary{
@@ -331,6 +351,71 @@ func (e *Engine) runDownloadHandlerWithRetry(ip *net.IPAddr) downloadResult {
 		}
 	}
 	return result
+}
+
+func downloadResultReasonWithFallback(result downloadResult, qualified, fallback bool) string {
+	if fallback {
+		return "download_fallback_candidate"
+	}
+	return downloadResultReason(result, qualified)
+}
+
+func downloadFallbackActive(primaryMin, fallbackMin float64, targetLimit int) bool {
+	return targetLimit > 0 && fallbackMin > 0 && fallbackMin < primaryMin
+}
+
+func effectiveDownloadGiveUpMinSpeed(config Config) float64 {
+	if downloadFallbackActive(config.MinSpeed, config.FallbackMinSpeed, config.DownloadSuccessLimit) {
+		return config.FallbackMinSpeed
+	}
+	return config.MinSpeed
+}
+
+// SelectDownloadSpeedResults keeps all candidates meeting primaryMin (MB/s).
+// Only when targetLimit > 0 and 0 < fallbackMin < primaryMin and primary count < targetLimit,
+// it backfills the deficit from [fallbackMin, primaryMin) ordered by metric descending.
+func SelectDownloadSpeedResults(candidates utils.DownloadSpeedSet, primaryMin, fallbackMin float64, targetLimit int, metric string) (selected, unselected utils.DownloadSpeedSet) {
+	primaryBytes := primaryMin * 1024 * 1024
+	fallbackActive := downloadFallbackActive(primaryMin, fallbackMin, targetLimit)
+	fallbackBytes := fallbackMin * 1024 * 1024
+	var fallback utils.DownloadSpeedSet
+	for _, item := range candidates {
+		speed := utils.DownloadSpeedForMetric(item, metric)
+		if speed >= primaryBytes {
+			selected = append(selected, item)
+			continue
+		}
+		if fallbackActive && speed >= fallbackBytes {
+			fallback = append(fallback, item)
+			continue
+		}
+		unselected = append(unselected, item)
+	}
+	if fallbackActive && len(selected) < targetLimit && len(fallback) > 0 {
+		slices.SortStableFunc(fallback, func(left, right utils.CloudflareIPData) int {
+			leftSpeed := utils.DownloadSpeedForMetric(left, metric)
+			rightSpeed := utils.DownloadSpeedForMetric(right, metric)
+			if leftSpeed != rightSpeed {
+				if leftSpeed > rightSpeed {
+					return -1
+				}
+				return 1
+			}
+			if left.Delay != right.Delay {
+				if left.Delay < right.Delay {
+					return -1
+				}
+				return 1
+			}
+			return strings.Compare(left.IP.String(), right.IP.String())
+		})
+		need := min(targetLimit-len(selected), len(fallback))
+		selected = append(selected, fallback[:need]...)
+		unselected = append(unselected, fallback[need:]...)
+	} else if len(fallback) > 0 {
+		unselected = append(unselected, fallback...)
+	}
+	return selected, unselected
 }
 
 func downloadResultReason(result downloadResult, qualified bool) string {

@@ -102,6 +102,8 @@ describe("normalizeConfigSnapshot defaults and min_download_mb_s compat", () => 
     expect(defaults.probe.download_get_concurrency).toBe(1);
     expect(defaults.probe.timeouts.stage2_ms).toBe(1200);
     expect(defaults.probe.thresholds.min_download_mb_s).toBe(0);
+    expect(defaults.probe.thresholds.fallback_min_download_mb_s).toBe(0);
+    expect(normalizeConfigSnapshot({ probe: { thresholds: { fallbackMinDownloadMBs: 6.5 } } }).probe.thresholds.fallback_min_download_mb_s).toBe(6.5);
     expect(defaults.probe.thresholds.max_tcp_jitter_ms).toBe(20);
     expect(normalizeConfigSnapshot({ probe: { thresholds: { max_tcp_jitter_ms: 0 } } }).probe.thresholds.max_tcp_jitter_ms).toBe(20);
     expect(normalizeConfigSnapshot({ probe: { thresholds: { tcp_jitter_ms: 35 } } }).probe.thresholds.max_tcp_jitter_ms).toBe(35);

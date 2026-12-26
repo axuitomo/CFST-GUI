@@ -52,7 +52,7 @@ type CanaryOpsConfig struct {
 	CooldownMinutes              int      `json:"cooldown_minutes"`
 	AutoDNSPush                  bool     `json:"auto_dns_push"`
 	AutoGitHubExport             bool     `json:"auto_github_export"`
-	SkipIfActive                 bool     `json:"skip_if_active"`
+	SkipIfActive                 bool     `json:"skip_if_active"` // Retained for config compatibility; runtime always skips when a probe is active or paused.
 	ConfigSource                 string   `json:"config_source"`
 	PostRunSourceProfileAction   string   `json:"post_run_source_profile_action"`
 }
@@ -102,6 +102,7 @@ type SchedulerStatus struct {
 	Level1NextRunAt         string                           `json:"level1_next_run_at,omitempty"`
 	Level2NextRunAt         string                           `json:"level2_next_run_at,omitempty"`
 	Level3NextRunAt         string                           `json:"level3_next_run_at,omitempty"`
+	Level3WakeupPending     bool                             `json:"level3_wakeup_pending,omitempty"`
 	CooldownUntil           string                           `json:"cooldown_until,omitempty"`
 	Level1FailCounts        map[string]int                   `json:"level1_fail_counts,omitempty"`
 	LastInspectedCount      int                              `json:"last_inspected_count,omitempty"`
@@ -223,7 +224,7 @@ type CanarySchedulePlan struct {
 }
 
 func ComputeCanarySchedule(now time.Time, status SchedulerStatus, cfg CanaryOpsConfig) CanarySchedulePlan {
-	if !cfg.Enabled {
+	if !cfg.Enabled || !cfg.HasAnySchedule() {
 		return CanarySchedulePlan{}
 	}
 	l1Last := parseTimeRFC3339(status.Level1LastRunAt)
@@ -248,6 +249,24 @@ func ComputeCanarySchedule(now time.Time, status SchedulerStatus, cfg CanaryOpsC
 			IntervalMinutes: cfg.Level3IntervalMinutes,
 			DailyTimes:      cfg.Level3DailyTimes,
 		})),
+	}
+	cooldownUntil := parseTimeRFC3339(status.CooldownUntil)
+	if !plan.Level3NextRunAt.IsZero() && !cooldownUntil.IsZero() && cooldownUntil.After(now) && plan.Level3NextRunAt.Before(cooldownUntil) {
+		plan.Level3NextRunAt = cooldownUntil
+	}
+	if status.Level3WakeupPending {
+		pendingAt := now
+		if !cooldownUntil.IsZero() && cooldownUntil.After(pendingAt) {
+			pendingAt = cooldownUntil
+		}
+		if status.LastProbeStatus == "skipped" {
+			if skippedAt := parseTimeRFC3339(status.LastRunAt); !skippedAt.IsZero() {
+				if retryAt := skippedAt.Add(time.Minute); retryAt.After(pendingAt) {
+					pendingAt = retryAt
+				}
+			}
+		}
+		plan.Level3NextRunAt = earlierSchedulerTime(plan.Level3NextRunAt, pendingAt)
 	}
 	if cfg.DisableLevel3DuringPeakHours && !plan.Level3NextRunAt.IsZero() && IsCanaryPeakHours(plan.Level3NextRunAt) {
 		plan.Level3NextRunAt = NextCanaryPeakEnd(plan.Level3NextRunAt)

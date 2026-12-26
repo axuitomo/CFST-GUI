@@ -103,14 +103,7 @@ object AndroidUpdateIntegrity {
         }
     }
 
-    @JvmStatic
-    fun bytesToHex(bytes: ByteArray): String {
-        val builder = StringBuilder(bytes.size * 2)
-        for (byte in bytes) {
-            builder.append(String.format(Locale.ROOT, "%02x", byte.toInt() and 0xff))
-        }
-        return builder.toString()
-    }
+    @JvmStatic fun bytesToHex(bytes: ByteArray): String = bytes.toHexString()
 
     private fun versionParts(value: String?): LongArray {
         val normalized = normalizeVersion(value).split("[-+]".toRegex())[0]

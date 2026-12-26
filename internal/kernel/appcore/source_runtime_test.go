@@ -506,7 +506,7 @@ func TestECHConfigProviderFallsBackToECHDomain(t *testing.T) {
 		}
 		question := questions[0]
 		queries[question.Name.String()]++
-		answer := dnsmessage.Message{Header: dnsmessage.Header{Response: true}, Questions: questions}
+		answer := dnsmessage.Message{Response: true, Questions: questions}
 		list, ok := map[string][]byte{
 			"edge.example.":       perHost,
 			"cloudflare-ech.com.": shared,
@@ -514,11 +514,10 @@ func TestECHConfigProviderFallsBackToECHDomain(t *testing.T) {
 		if ok && question.Type == dnsmessage.TypeHTTPS {
 			answer.Answers = []dnsmessage.Resource{{
 				Header: dnsmessage.ResourceHeader{Name: question.Name, Type: dnsmessage.TypeHTTPS, Class: dnsmessage.ClassINET, TTL: 60},
-				Body: &dnsmessage.HTTPSResource{SVCBResource: dnsmessage.SVCBResource{
+				Body: &dnsmessage.HTTPSResource{
 					Priority: 1,
 					Target:   question.Name,
-					Params:   []dnsmessage.SVCParam{{Key: dnsmessage.SVCParamECH, Value: list}},
-				}},
+					Params:   []dnsmessage.SVCParam{{Key: dnsmessage.SVCParamECH, Value: list}}},
 			}}
 		}
 		packed, packErr := answer.Pack()

@@ -218,7 +218,7 @@ func (s *Service) runCanaryInspection(
 			}
 		case scheduler.CanaryLevel2:
 			probeCtx, probeCancel := context.WithTimeout(ctx, s.canaryLevel2Timeout(snapshot, len(uniqueIPs)))
-			passed, edgeRejected, probeErr := s.executeCanaryLevel2Probe(probeCtx, taskID, snapshot, uniqueIPs, cfg.Level2MinDownloadMBs)
+			passed, edgeRejected, traceIgnored, probeErr := s.executeCanaryLevel2Probe(probeCtx, taskID, snapshot, uniqueIPs, cfg.Level2MinDownloadMBs)
 			probeCancel()
 			if probeErr != nil {
 				finishNow := s.now()
@@ -237,7 +237,7 @@ func (s *Service) runCanaryInspection(
 				status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 				return NewCommandResult("SCHEDULER_RUN_FAILED", status, status.LastMessage, false, &taskID, notify.DedupeStrings(warnings))
 			}
-			if len(uniqueIPs) >= 2 && len(passed) == 0 && len(edgeRejected) == 0 {
+			if len(uniqueIPs) >= 2 && len(passed) == 0 && len(edgeRejected) == 0 && len(traceIgnored) == 0 {
 				finishNow := s.now()
 				status.LastProbeStatus = "skipped"
 				status.WorkflowStage = "skipped"
@@ -247,7 +247,7 @@ func (s *Service) runCanaryInspection(
 				return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 			}
 			for _, ip := range uniqueIPs {
-				if passed[ip] && !edgeRejected[ip] {
+				if (passed[ip] || traceIgnored[ip]) && !edgeRejected[ip] {
 					delete(failCounts, ip)
 				} else {
 					pruneIPs[ip] = true
@@ -347,30 +347,37 @@ func (s *Service) runCanaryInspection(
 			status.LastProbeStatus = "completed"
 			status.WorkflowStage = "completed"
 			status.LastWakeupTriggered = false
+			status.Level3WakeupPending = true
 			status.LastMessage = i18n.Textf(
-				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，处于冷却期至 %s，已跳过自动唤醒。%s",
-				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), in cooldown until %s, auto-wakeup skipped.%s",
+				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，处于冷却期至 %s，已计划在冷却结束后自动补货。%s",
+				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), in cooldown until %s, replenishment queued after cooldown.%s",
 				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs, cooldownUntil.Format(time.RFC3339), warningSuffix,
 			)
 			status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 			return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 		}
-		if inPeakHours {
+		finishInPeakHours := cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(finishNow)
+		if finishInPeakHours {
 			status.LastProbeStatus = "completed"
 			status.WorkflowStage = "completed"
 			status.LastWakeupTriggered = false
+			status.Level3WakeupPending = true
 			status.LastMessage = i18n.Textf(
-				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，当前处于高峰期（19:30 至次日 01:00），已跳过 3 级补货。%s",
-				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), currently in peak hours (19:30 to 01:00), Level 3 replenishment skipped.%s",
+				"金丝雀 %s 巡检完成（检查 %d 个 IP，剔除 %d 条记录）；剩余有效 IP 低于保留阈值(%d)，当前处于高峰期（19:30 至次日 01:00），已计划在高峰期结束后自动补货。%s",
+				"Canary %s inspection completed (checked %d IPs, pruned %d records); remaining valid IPs are below the threshold (%d), currently in peak hours (19:30 to 01:00), replenishment queued after peak hours.%s",
 				canaryLevelLabel(level), len(uniqueIPs), prunedTotal, cfg.MinKeepIPs, warningSuffix,
 			)
 			status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
 			return NewCommandResult("SCHEDULER_RUN_COMPLETED", status, status.LastMessage, true, &taskID, notify.DedupeStrings(warnings))
 		}
+		status.Level3WakeupPending = false
 		status.LastWakeupTriggered = true
 		return s.runCanaryLevel3(ctx, snapshot, configSource, cfg, status, taskID, finishNow, true, false, warnings)
 	}
 
+	if readFailures == 0 && deleteFailures == 0 {
+		status.Level3WakeupPending = false
+	}
 	status.LastProbeStatus = "completed"
 	status.WorkflowStage = "completed"
 	status.LastMessage = i18n.Textf("金丝雀 %s 巡检完成：检查 %d 个线上 IP，剔除 %d 条异常记录。%s", "Canary %s inspection completed: checked %d live IPs, pruned %d unhealthy records.%s", canaryLevelLabel(level), len(uniqueIPs), prunedTotal, warningSuffix)
@@ -626,10 +633,10 @@ func (s *Service) executeCanaryLevel1Trace(ctx context.Context, taskID string, s
 	return failed, nil
 }
 
-func (s *Service) executeCanaryLevel2Probe(ctx context.Context, taskID string, snapshot map[string]any, ips []string, minSpeedMBs float64) (map[string]bool, map[string]bool, error) {
+func (s *Service) executeCanaryLevel2Probe(ctx context.Context, taskID string, snapshot map[string]any, ips []string, minSpeedMBs float64) (map[string]bool, map[string]bool, map[string]bool, error) {
 	unlock, lockErr := s.acquireCanaryProbeLock(ctx, taskID)
 	if lockErr != nil {
-		return nil, nil, lockErr
+		return nil, nil, nil, lockErr
 	}
 	defer unlock()
 
@@ -637,55 +644,71 @@ func (s *Service) executeCanaryLevel2Probe(ctx context.Context, taskID string, s
 	hook := s.options.CanaryHooks.RunLevel2Probe
 	s.mu.RUnlock()
 	if hook != nil {
-		return hook(ctx, snapshot, ips, minSpeedMBs)
+		passed, edgeRejected, err := hook(ctx, snapshot, ips, minSpeedMBs)
+		return passed, edgeRejected, nil, err
 	}
 
 	probeCfg, _ := s.probeConfigFromSnapshot(snapshot)
 	cfg, _ := probecore.NormalizeProbeConfig(probeCfg, s.probeNormalizeOptions())
+	primaryMin := cfg.MinSpeedMB
+	if minSpeedMBs > primaryMin {
+		primaryMin = minSpeedMBs
+	}
+	fallbackMin := cfg.FallbackMinSpeedMB
+	targetLimit := cfg.DownloadSuccessLimit
+	useFallback := targetLimit > 0 && fallbackMin > 0 && fallbackMin < primaryMin
+
 	cfg.DisableDownload = false
 	cfg.HeadTestCount = 0
 	cfg.Stage3Limit = 0
 	cfg.PrintNum = 0
 	cfg.DownloadSuccessLimit = 0
-	if minSpeedMBs > cfg.MinSpeedMB {
-		cfg.MinSpeedMB = minSpeedMBs
+	cfg.FallbackMinSpeedMB = 0
+	if useFallback {
+		cfg.MinSpeedMB = fallbackMin
+	} else {
+		cfg.MinSpeedMB = primaryMin
 	}
 
-	engine, edgeRejected, _, err := s.newCanaryProbeEngine(ctx, cfg, ips)
+	engine, edgeRejected, traceIgnored, err := s.newCanaryProbeEngine(ctx, cfg, ips)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	tcpData, tcpErr := s.runTCP(engine)
 	if tcpErr != nil {
-		return nil, nil, tcpErr
+		return nil, nil, nil, tcpErr
 	}
 	if ctx.Err() != nil {
-		return nil, nil, ctx.Err()
+		return nil, nil, nil, ctx.Err()
 	}
 	traceData := s.runTrace(engine, tcpData)
 	if ctx.Err() != nil {
-		return nil, nil, ctx.Err()
+		return nil, nil, nil, ctx.Err()
+	}
+	for _, item := range traceData {
+		if item.IP != nil {
+			if ip := canonicalIPString(item.IP.String()); ip != "" {
+				delete(traceIgnored, ip)
+			}
+		}
 	}
 	downloadData := s.runDownload(engine, traceData)
 	if ctx.Err() != nil {
-		return nil, nil, ctx.Err()
+		return nil, nil, nil, ctx.Err()
 	}
 
-	passed := make(map[string]bool, len(downloadData))
-	for _, item := range downloadData {
+	selected, _ := task.SelectDownloadSpeedResults(downloadData, primaryMin, fallbackMin, targetLimit, cfg.DownloadSpeedMetric)
+	passed := make(map[string]bool, len(selected))
+	for _, item := range selected {
 		if item.IP == nil {
-			continue
-		}
-		speedMB := utils.DownloadSpeedMBPerSecond(utils.DownloadSpeedForMetric(item, cfg.DownloadSpeedMetric))
-		if speedMB < cfg.MinSpeedMB {
 			continue
 		}
 		if ip := canonicalIPString(item.IP.String()); ip != "" {
 			passed[ip] = true
 		}
 	}
-	return passed, edgeRejected, nil
+	return passed, edgeRejected, traceIgnored, nil
 }
 
 func canaryPingSetFromIPs(ips []string) utils.PingDelaySet {
@@ -808,6 +831,7 @@ func (s *Service) commitCanarySchedulerStatus(runStatus SchedulerStatus, configS
 			disk.Level3LastRunAt = runStatus.Level3LastRunAt
 		}
 		disk.CooldownUntil = runStatus.CooldownUntil
+		disk.Level3WakeupPending = runStatus.Level3WakeupPending
 		disk.Level1FailCounts = runStatus.Level1FailCounts
 		disk.LastInspectedCount = runStatus.LastInspectedCount
 		disk.LastPrunedCount = runStatus.LastPrunedCount
@@ -823,10 +847,12 @@ func (s *Service) commitCanarySchedulerStatus(runStatus SchedulerStatus, configS
 				disk.Level1NextRunAt = ""
 				disk.Level2NextRunAt = ""
 				disk.Level3NextRunAt = ""
+				disk.Level3WakeupPending = false
 			} else {
 				rearmCanarySchedulerStatus(disk, effectiveCfg, now)
 				if disk.NextRunAt == "" {
 					disk.Enabled = false
+					disk.Level3WakeupPending = false
 				}
 			}
 		} else {

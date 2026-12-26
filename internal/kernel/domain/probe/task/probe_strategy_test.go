@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1616,9 +1618,7 @@ func TestDownloadHandlerUsesRangeConcurrencyAndNoCacheHeaders(t *testing.T) {
 	}
 	seenMu.Lock()
 	seenRangesSnapshot := make(map[string]bool, len(seenRanges))
-	for value, seen := range seenRanges {
-		seenRangesSnapshot[value] = seen
-	}
+	maps.Copy(seenRangesSnapshot, seenRanges)
 	seenMu.Unlock()
 	for _, want := range []string{"bytes=0-1023", "bytes=1024-2047", "bytes=2048-3071", "bytes=3072-4095"} {
 		if !seenRangesSnapshot[want] {
@@ -2817,12 +2817,7 @@ func downloadTestConfig(downloadURL string, port int) Config {
 }
 
 func slicesContainString(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(values, target)
 }
 
 func probeServerEndpoint(t *testing.T, serverURL, path string) (*net.IPAddr, int, string) {

@@ -81,10 +81,7 @@ func (cf *CloudflareIPData) getLossRate() float32 {
 	if cf.Sended <= 0 {
 		return 1
 	}
-	pingLost := cf.Sended - cf.Received
-	if pingLost < 0 {
-		pingLost = 0
-	}
+	pingLost := max(cf.Sended-cf.Received, 0)
 	cf.lossRate = float32(pingLost) / float32(cf.Sended)
 	return cf.lossRate
 }

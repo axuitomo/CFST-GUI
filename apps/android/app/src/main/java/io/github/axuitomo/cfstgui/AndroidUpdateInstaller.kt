@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
@@ -37,10 +36,8 @@ object AndroidUpdateInstaller {
     @JvmStatic fun isAppForeground(): Boolean = appInForeground
 
     @JvmStatic
-    fun canRequestPackageInstalls(context: Context): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            context.packageManager.canRequestPackageInstalls()
-    }
+    fun canRequestPackageInstalls(context: Context): Boolean =
+        context.packageManager.canRequestPackageInstalls()
 
     @JvmStatic
     fun manageUnknownAppSourcesIntent(context: Context): Intent {

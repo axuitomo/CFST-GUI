@@ -522,8 +522,7 @@ func parseFailure(raw []byte) error {
 
 // ErrorCode reports the DNSPod error code carried by err, if any.
 func ErrorCode(err error) string {
-	var failure *apiError
-	if errors.As(err, &failure) {
+	if failure, ok := errors.AsType[*apiError](err); ok {
 		return strings.TrimSpace(failure.Code)
 	}
 	return ""

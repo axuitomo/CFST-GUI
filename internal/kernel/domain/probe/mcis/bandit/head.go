@@ -313,10 +313,7 @@ func prefixDistance(a, b netip.Prefix) int {
 	// Find the common prefix length
 	aBits := a.Bits()
 	bBits := b.Bits()
-	minBits := aBits
-	if bBits < minBits {
-		minBits = bBits
-	}
+	minBits := min(bBits, aBits)
 
 	// Compare the network portions
 	if a.Addr().Is4() {

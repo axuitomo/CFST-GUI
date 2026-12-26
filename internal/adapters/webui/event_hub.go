@@ -2,6 +2,7 @@ package webui
 
 import (
 	"encoding/base64"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,10 +54,8 @@ func (h *webUIEventHub) appendHistoryLocked(event appcore.ProbeEvent) {
 		entries = append([]appcore.ProbeEvent(nil), entries[len(entries)-webUIEventHistoryLimit:]...)
 	}
 	h.history[taskID] = entries
-	for _, existing := range h.historyTasks {
-		if existing == taskID {
-			return
-		}
+	if slices.Contains(h.historyTasks, taskID) {
+		return
 	}
 	h.historyTasks = append(h.historyTasks, taskID)
 	if len(h.historyTasks) > webUIEventHistoryTaskLimit {

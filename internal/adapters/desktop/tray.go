@@ -23,14 +23,18 @@ func (a *App) hideOnClose() bool {
 func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	a.setContext(ctx)
 	a.host.PrepareRuntime(ctx)
-	a.startTray()
+	// Refresh tray labels after PrepareRuntime loads the saved language.
+	a.refreshTrayLanguage()
 	a.host.ReloadSchedulerFromDisk()
 	return nil
 }
 
 func (a *App) ServiceShutdown() error {
 	a.host.Shutdown()
-	a.stopTray()
+	a.trayMu.Lock()
+	a.trayAvailable = false
+	a.trayMenus = nil
+	a.trayMu.Unlock()
 	return nil
 }
 
@@ -44,10 +48,4 @@ func (a *App) setTrayAvailable(available bool) {
 	a.trayMu.Lock()
 	a.trayAvailable = available
 	a.trayMu.Unlock()
-}
-
-func (a *App) trayIsAvailable() bool {
-	a.trayMu.Lock()
-	defer a.trayMu.Unlock()
-	return a.trayAvailable
 }

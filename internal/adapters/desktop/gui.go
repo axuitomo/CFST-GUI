@@ -191,6 +191,7 @@ func runGUI() {
 	})
 	desktopWindow = window
 	wailsruntime.SetApplication(wailsApp, window)
+	app.initTray(wailsApp)
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if app.hideOnClose() {
 			event.Cancel()

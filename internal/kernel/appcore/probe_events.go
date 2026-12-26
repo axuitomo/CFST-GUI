@@ -2,6 +2,7 @@ package appcore
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -145,9 +146,7 @@ func (s *Service) emitMCISProgress(taskID string, source contracts.Source, progr
 	if s.runtime.ShouldLogProgress("stage0_mcis", progress.Completed, progress.Total) {
 		// 复制一份再补日志字段：payload 已经交给事件流，改原 map 会和消费方抢同一份数据。
 		fields := make(map[string]any, len(payload)+3)
-		for key, value := range payload {
-			fields[key] = value
-		}
+		maps.Copy(fields, payload)
 		fields["message"], fields["reason"], fields["task_id"] = i18n.Text("MCIS 候选测速进度。", "MCIS candidate probe progress."), "stage_progress", taskID
 		s.DebugLogger().Event("stage.detail", fields)
 	}
@@ -321,9 +320,7 @@ func (s *Service) logProbeFailed(taskID, stage string, started time.Time, comple
 		message, errText = err.Error(), err.Error()
 	}
 	fields := map[string]any{"completed_stages": completed, "duration_ms": s.now().Sub(started).Milliseconds(), "error": errText, "message": message, "recoverable": recoverable, "stage": stage, "task_id": taskID}
-	for key, value := range extras {
-		fields[key] = value
-	}
+	maps.Copy(fields, extras)
 	s.DebugLogger().Event("probe.failed", fields)
 	s.appendProbeError("probe.failed", fields)
 }
@@ -386,7 +383,8 @@ func debugProbeConfigSummary(cfg probecore.ProbeConfig) map[string]any {
 		"download_speed_metric": cfg.DownloadSpeedMetric, "download_speed_sample_interval_ms": cfg.DownloadSpeedSampleIntervalMS,
 		"download_time_seconds_per_ip": cfg.DownloadTimeSeconds, "download_warmup_seconds": cfg.DownloadWarmupSeconds,
 		"event_throttle_ms": cfg.EventThrottleMS, "max_loss_rate": cfg.MaxLossRate,
-		"max_tcp_latency_ms": cfg.MaxDelayMS, "min_delay_ms": cfg.MinDelayMS, "min_download_mb_s": cfg.MinSpeedMB,
+		"fallback_min_download_mb_s": cfg.FallbackMinSpeedMB,
+		"max_tcp_latency_ms":         cfg.MaxDelayMS, "min_delay_ms": cfg.MinDelayMS, "min_download_mb_s": cfg.MinSpeedMB,
 		"max_tcp_jitter_ms": cfg.TCPJitterThresholdMS,
 		"ping_times":        cfg.PingTimes, "retry_backoff_ms": cfg.RetryBackoffMS, "retry_max_attempts": cfg.RetryMaxAttempts,
 		"routines": cfg.Routines, "skip_first_latency_sample": cfg.SkipFirstLatency, "stage3_limit": cfg.Stage3Limit,

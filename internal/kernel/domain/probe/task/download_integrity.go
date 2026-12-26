@@ -53,10 +53,7 @@ func (v *downloadIntegrity) write(data []byte) {
 	}
 	v.read += int64(len(data))
 	if v.contentFailure == "" && len(v.contentPrefix) < downloadContentSniffBytes {
-		remaining := downloadContentSniffBytes - len(v.contentPrefix)
-		if remaining > len(data) {
-			remaining = len(data)
-		}
+		remaining := min(downloadContentSniffBytes-len(v.contentPrefix), len(data))
 		v.contentPrefix = append(v.contentPrefix, data[:remaining]...)
 		v.contentFailure = unexpectedDownloadContentReason("", v.contentPrefix)
 	}
@@ -125,7 +122,7 @@ func downloadHashChecks(header http.Header) []downloadHashCheck {
 }
 
 func appendDigestHashChecks(checks []downloadHashCheck, value string) []downloadHashCheck {
-	for _, part := range strings.Split(value, ",") {
+	for part := range strings.SplitSeq(value, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue

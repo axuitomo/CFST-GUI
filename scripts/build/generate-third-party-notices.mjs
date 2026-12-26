@@ -39,8 +39,16 @@ function run(command, args, cwd, env = process.env) {
 }
 
 function runPnpmLicenseReport() {
+  const execPath = process.env.npm_execpath;
+  if (execPath) {
+    const isJs = /\.[cm]?js$/i.test(execPath);
+    return run(isJs ? process.execPath : execPath, isJs ? [execPath, "licenses", "list", "--prod", "--json"] : ["licenses", "list", "--prod", "--json"], frontend);
+  }
   if (process.platform === "win32") {
-    return run("pwsh", ["-NoProfile", "-Command", "pnpm licenses list --prod --json"], frontend);
+    const result = spawnSync("pnpm licenses list --prod --json", { cwd: frontend, encoding: "utf8", shell: true });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw new Error(`pnpm licenses list --prod --json failed:\n${result.stderr}\n${result.stdout}`);
+    return result.stdout;
   }
   return run("pnpm", ["licenses", "list", "--prod", "--json"], frontend);
 }

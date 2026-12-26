@@ -35,17 +35,14 @@ func TestDebugLoggersKeepFilesAndTaskContextsIsolated(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for index, logger := range loggers {
-		index, logger := index, logger
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for sequence := range 25 {
 				logger.Event("probe.progress", map[string]any{"sequence": sequence})
 			}
 			if err := logger.Close(); err != nil {
 				t.Errorf("close logger %d: %v", index, err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

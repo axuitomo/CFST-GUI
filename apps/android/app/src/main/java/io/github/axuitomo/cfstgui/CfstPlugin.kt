@@ -387,20 +387,18 @@ class CfstPlugin : Plugin() {
         val body = call.getString("body", "").orEmpty()
         val manager = context.getSystemService(NotificationManager::class.java)
         val channelId = "cfst_results"
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            val channel =
-                NotificationChannel(
-                    channelId,
-                    AndroidLocalization.text("CFST 通知", "CFST notifications"),
-                    NotificationManager.IMPORTANCE_HIGH,
-                )
-            val attributes =
-                android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
-                    .build()
-            channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, attributes)
-            manager.createNotificationChannel(channel)
-        }
+        val channel =
+            NotificationChannel(
+                channelId,
+                AndroidLocalization.text("CFST 通知", "CFST notifications"),
+                NotificationManager.IMPORTANCE_HIGH,
+            )
+        val attributes =
+            android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                .build()
+        channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, attributes)
+        manager.createNotificationChannel(channel)
         val isTiramisuOrNewer =
             android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
         // 短路求值：POST_NOTIFICATIONS 仅存在于 API 33+，低于该版本就不必查询。

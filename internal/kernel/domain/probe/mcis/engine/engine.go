@@ -145,10 +145,7 @@ func (e *Engine) schedule(ctx context.Context, timeoutMS float64) error {
 	failed := 0
 
 	// Initial fill - submit initial batch of tasks
-	initialBatch := e.cfg.Concurrency * 2
-	if initialBatch > e.cfg.Budget {
-		initialBatch = e.cfg.Budget
-	}
+	initialBatch := min(e.cfg.Concurrency*2, e.cfg.Budget)
 
 	for i := 0; i < initialBatch; i++ {
 		e.waitIfPaused()

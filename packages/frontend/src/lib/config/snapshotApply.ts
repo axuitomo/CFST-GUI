@@ -77,6 +77,7 @@ export function applyConfigSnapshotFrom(snapshot: ConfigSnapshot, deps: ConfigSn
   settings.exportPortPolicy = normalized.export.port_policy === "same_column" ? "same_column" : "separate_column";
   settings.exportTargetDir = normalized.export.target_dir || "";
   settings.exportTargetUri = normalized.export.target_uri || "";
+  settings.fallbackMinDownloadMBs = asNumber(normalized.probe.thresholds.fallback_min_download_mb_s, 0);
   settings.maxTcpLatencyMs = asNullableNumber(normalized.probe.thresholds.max_tcp_latency_ms);
   settings.maxLossRate = asNumber(normalized.probe.max_loss_rate, DEFAULT_MAX_LOSS_RATE);
   settings.minDownloadMBs = asNumber(normalized.probe.thresholds.min_download_mb_s, 0);

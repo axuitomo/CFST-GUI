@@ -179,6 +179,11 @@ class ProbeForegroundServiceTest {
                 2,
             )
             service.onStartCommand(
+                ProbeForegroundService.startScheduledIntent(context, manual = true),
+                0,
+                SCHEDULED_OVERLAP_START_ID + 1,
+            )
+            service.onStartCommand(
                 ProbeForegroundService.startScheduledIntent(context),
                 0,
                 SCHEDULED_OVERLAP_START_ID,

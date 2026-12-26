@@ -74,11 +74,9 @@ func TestTraceDiagnosticsConcurrentRecord(t *testing.T) {
 	diagnostics := NewTraceDiagnostics("standard", "https://trace.example.com/cdn-cgi/trace")
 	var wg sync.WaitGroup
 	for i := 0; i < 32; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			diagnostics.Record(task.TraceDiagnostic{IP: "1.1.1.1", Reason: "trace_error", StatusCode: 522})
-		}()
+		})
 	}
 	wg.Wait()
 

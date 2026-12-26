@@ -81,9 +81,7 @@ func (r *Resolver) LookupIPAddr(ctx context.Context, host string) ([]net.IPAddr,
 	)
 	for _, qtype := range []dnsmessage.Type{dnsmessage.TypeA, dnsmessage.TypeAAAA} {
 		queryType := qtype
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
+		wait.Go(func() {
 			ips, gotAnswer, err := r.query(ctx, host, queryType)
 			mu.Lock()
 			defer mu.Unlock()
@@ -94,7 +92,7 @@ func (r *Resolver) LookupIPAddr(ctx context.Context, host string) ([]net.IPAddr,
 			if err != nil && lastError == nil {
 				lastError = err
 			}
-		}()
+		})
 	}
 	wait.Wait()
 
@@ -208,7 +206,7 @@ func packQuery(host string, qtype dnsmessage.Type) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", i18n.Textf("域名 %q 无效", "Invalid domain %q", host), err)
 	}
 	message := dnsmessage.Message{
-		Header: dnsmessage.Header{RecursionDesired: true},
+		RecursionDesired: true,
 		Questions: []dnsmessage.Question{{
 			Name:  name,
 			Type:  qtype,

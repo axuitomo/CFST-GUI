@@ -74,7 +74,7 @@ export default defineConfig(() => ({
   },
   // features.vapor：强制所有 <script setup> SFC 以 Vapor 模式编译
   plugins: [
-    vue({ features: { vapor: true } }),
+    vue({ features: { vapor: true, optionsAPI: false } }),
     tailwindcss(),
     {
       name: "distribution-legal-files",
@@ -106,9 +106,6 @@ export default defineConfig(() => ({
       },
     },
     chunkSizeWarningLimit: 4096,
-  },
-  resolve: {
-    tsconfigPaths: true,
   },
   server: {
     // wails3 dev 会导出 WAILS_VITE_PORT 并把 FRONTEND_DEVSERVER_URL 指向同一个

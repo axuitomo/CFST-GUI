@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"net/url"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/task"
@@ -82,6 +83,7 @@ type ProbeConfig struct {
 	MinDelayMS                    int      `json:"minDelayMS"`
 	MaxLossRate                   float64  `json:"maxLossRate"`
 	MinSpeedMB                    float64  `json:"minSpeedMB"`
+	FallbackMinSpeedMB            float64  `json:"fallbackMinSpeedMB"`
 	DownloadSuccessLimit          int      `json:"downloadSuccessLimit"`
 	PrintNum                      int      `json:"printNum"`
 	IPFile                        string   `json:"ipFile"`
@@ -159,6 +161,7 @@ func DefaultProbeConfig() ProbeConfig {
 		MinDelayMS:                    0,
 		MaxLossRate:                   float64(utils.DefaultMaxLossRate),
 		MinSpeedMB:                    0,
+		FallbackMinSpeedMB:            0,
 		DownloadSuccessLimit:          0,
 		PrintNum:                      0,
 		IPFile:                        "ip.txt",
@@ -461,6 +464,10 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 		warn("最低下载速度不能为负数，已改为 %.2f MB/s。", "Minimum download speed cannot be negative; changed to %.2f MB/s.", def.MinSpeedMB)
 		cfg.MinSpeedMB = def.MinSpeedMB
 	}
+	if cfg.FallbackMinSpeedMB < 0 {
+		warn("第二最低下载速度不能为负数，已改为关闭。", "Fallback minimum download speed cannot be negative; disabled.")
+		cfg.FallbackMinSpeedMB = 0
+	}
 	if cfg.PrintNum < 0 {
 		cfg.PrintNum = 0
 	}
@@ -624,12 +631,7 @@ func DefaultFileTestURLs() []string {
 }
 
 func isDefaultFileTestURL(rawURL string) bool {
-	for _, entry := range DefaultFileTestURLs() {
-		if rawURL == entry {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(DefaultFileTestURLs(), rawURL)
 }
 
 func normalizeFileTestURLList(primaryURL string, rawURLs []string) ([]string, []string) {

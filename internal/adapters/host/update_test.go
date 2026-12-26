@@ -492,7 +492,7 @@ func TestDownloadAndInstallUpdateRejectsMissingSHAOrUnsafePath(t *testing.T) {
 		}),
 	}
 	validInfo := UpdateInfo{
-		AppInfo:     AppInfo{InstallMode: "manual"},
+		InstallMode: "manual",
 		AssetName:   "asset.bin",
 		DownloadURL: "https://github.com/axuitomo/CFST-GUI/releases/download/v1.7.1/asset.bin",
 		SHA256:      strings.Repeat("e", 64),

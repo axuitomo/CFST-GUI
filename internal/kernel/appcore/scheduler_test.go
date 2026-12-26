@@ -237,3 +237,51 @@ func TestCanaryOpsDisabledDoesNotReactivateFromStaleScheduler(t *testing.T) {
 		t.Fatalf("disabled canary_ops was reactivated from stale scheduler: %#v", cfg)
 	}
 }
+
+func TestComputeCanaryScheduleHandlesCooldownAndPendingWakeup(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, loc)
+	cooldownEnd := now.Add(25 * time.Minute)
+	// Wakeup-only Level 3 with pending wakeup during cooldown plans Level3NextRunAt at cooldown end.
+	cfg := CanaryOpsConfig{Enabled: true, Level1IntervalMinutes: 10}
+	plan := ComputeCanarySchedule(now, SchedulerStatus{
+		CooldownUntil:       cooldownEnd.Format(time.RFC3339),
+		Level3WakeupPending: true,
+	}, cfg)
+	if !plan.Level3NextRunAt.Equal(cooldownEnd) {
+		t.Fatalf("pending Level3NextRunAt = %v, want %v", plan.Level3NextRunAt, cooldownEnd)
+	}
+	// Scheduled Level 3 earlier than cooldownEnd is deferred until cooldownEnd.
+	cfgScheduled := CanaryOpsConfig{Enabled: true, Level3IntervalMinutes: 10}
+	planDeferred := ComputeCanarySchedule(now, SchedulerStatus{
+		CooldownUntil: cooldownEnd.Format(time.RFC3339),
+	}, cfgScheduled)
+	if !planDeferred.Level3NextRunAt.Equal(cooldownEnd) {
+		t.Fatalf("deferred Level3NextRunAt = %v, want %v", planDeferred.Level3NextRunAt, cooldownEnd)
+	}
+	// Pending wakeup whose cooldown ends inside peak hours defers to 01:00 next day.
+	peakNow := time.Date(2026, 12, 19, 19, 20, 0, 0, loc)
+	peakCooldownEnd := peakNow.Add(20 * time.Minute)
+	cfgPeak := CanaryOpsConfig{Enabled: true, Level1IntervalMinutes: 10, DisableLevel3DuringPeakHours: true}
+	planPeak := ComputeCanarySchedule(peakNow, SchedulerStatus{
+		CooldownUntil:       peakCooldownEnd.Format(time.RFC3339),
+		Level3WakeupPending: true,
+	}, cfgPeak)
+	wantPeakEnd := time.Date(2026, 12, 20, 1, 0, 0, 0, loc)
+	if !planPeak.Level3NextRunAt.Equal(wantPeakEnd) {
+		t.Fatalf("peak-deferred pending Level3NextRunAt = %v, want %v", planPeak.Level3NextRunAt, wantPeakEnd)
+	}
+	// Pending wakeup skipped due to active runtime backs off 1 minute (even if Level 1 subsequently skips).
+	skippedAt := now.Add(25 * time.Minute)
+	planSkipped := ComputeCanarySchedule(skippedAt.Add(time.Second), SchedulerStatus{
+		CooldownUntil:       cooldownEnd.Format(time.RFC3339),
+		LastProbeStatus:     "skipped",
+		LastRunAt:           skippedAt.Format(time.RFC3339),
+		LastRunLevel:        "level1",
+		Level3WakeupPending: true,
+	}, cfg)
+	wantRetry := skippedAt.Add(time.Minute)
+	if !planSkipped.Level3NextRunAt.Equal(wantRetry) {
+		t.Fatalf("skipped pending Level3NextRunAt = %v, want %v", planSkipped.Level3NextRunAt, wantRetry)
+	}
+}

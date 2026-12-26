@@ -1,6 +1,7 @@
 package diagnostics
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -253,9 +254,7 @@ func cloneStringIntMap(source map[string]int) map[string]int {
 		return map[string]int{}
 	}
 	cloned := make(map[string]int, len(source))
-	for key, value := range source {
-		cloned[key] = value
-	}
+	maps.Copy(cloned, source)
 	return cloned
 }
 

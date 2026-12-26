@@ -294,8 +294,8 @@ func calculateAverage(results []Result, ip netip.Addr) Result {
 
 func parseTrace(s string) map[string]string {
 	m := make(map[string]string)
-	lines := strings.Split(s, "\n")
-	for _, line := range lines {
+	lines := strings.SplitSeq(s, "\n")
+	for line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue

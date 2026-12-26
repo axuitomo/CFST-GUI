@@ -35,8 +35,18 @@ try {
     $auditRegistry = if ($env:CFST_NPM_AUDIT_REGISTRY) { $env:CFST_NPM_AUDIT_REGISTRY } else { "https://registry.npmjs.org" }
     pnpm audit "--audit-level=$auditLevel" "--registry=$auditRegistry"
     Assert-CfstLastExit "pnpm audit"
-    Write-CfstStep "Listing available pnpm package updates"
-    pnpm outdated
+    Write-CfstStep "Verifying pnpm package registry signatures"
+    pnpm audit signatures "--registry=$auditRegistry"
+    Assert-CfstLastExit "pnpm audit signatures"
+}
+finally {
+    Pop-Location
+}
+
+Push-Location $script:CfstRoot
+try {
+    Write-CfstStep "Listing available pnpm package and workflow updates"
+    pnpm outdated -r --include-github-actions
 }
 finally {
     Pop-Location

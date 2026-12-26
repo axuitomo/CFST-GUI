@@ -55,10 +55,7 @@ func TestEnginesUseIndependentInputsAndHooksConcurrently(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for index := range configs {
-		index := index
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			engine := NewEngine(configs[index], Hooks{ProbeContext: func() context.Context { return ctx }})
@@ -73,7 +70,7 @@ func TestEnginesUseIndependentInputsAndHooksConcurrently(t *testing.T) {
 			if ping.engine.config.TCPPort != configs[index].TCPPort {
 				t.Errorf("engine %d port = %d, want %d", index, ping.engine.config.TCPPort, configs[index].TCPPort)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }
@@ -114,17 +111,14 @@ func TestEnginesUseIndependentColoDictionaryCaches(t *testing.T) {
 	want := []string{"HKG", "NRT"}
 	var wg sync.WaitGroup
 	for index := range engines {
-		index := index
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range 20 {
 				if got := engines[index].lookupColoFromDictionary(&net.IPAddr{IP: net.ParseIP("198.51.100.10")}); got != want[index] {
 					t.Errorf("engine %d colo = %q, want %q", index, got, want[index])
 					return
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }
@@ -274,5 +268,78 @@ func TestDebugRejectLogOnlyDoesNotDoubleCountEdgeRejection(t *testing.T) {
 	counts := engine.TakeStageRejectCounts("stage3_get")
 	if counts[downloadReasonEdgeRestricted] != 1 || len(counts) != 1 {
 		t.Fatalf("counts = %#v, want edge_ip_restricted=1 without double count", counts)
+	}
+}
+
+func TestDownloadFallbackBackfillAndUnlimitedDisable(t *testing.T) {
+	speed := func(mb float64) downloadResult {
+		return validDownloadResult(mb*1024*1024, mb*1024*1024, "HKG", 1024, 1024, time.Second)
+	}
+	cfg := DefaultConfig()
+	cfg.Disable = false
+	cfg.DownloadRoutines = 1
+	cfg.MinSpeed = 15
+	cfg.FallbackMinSpeed = 5
+	cfg.DownloadSuccessLimit = 3
+	engine := newEngineWithDownloadProbes(cfg, Hooks{}, nil, func(ip *net.IPAddr) downloadResult {
+		switch ip.String() {
+		case "1.1.1.1":
+			return speed(20)
+		case "1.1.1.2":
+			return speed(6)
+		case "1.1.1.3":
+			return speed(12)
+		case "1.1.1.4":
+			return speed(8)
+		default:
+			return speed(2)
+		}
+	})
+	got := engine.TestDownloadSpeed(makeProbeSetWithIPs("1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4", "1.1.1.5"))
+	if len(got) != 3 || got[0].IP.String() != "1.1.1.1" || got[1].IP.String() != "1.1.1.3" || got[2].IP.String() != "1.1.1.4" {
+		t.Fatalf("backfilled results = %v, want 1.1.1.1, 1.1.1.3, 1.1.1.4", got)
+	}
+	stats, _ := engine.LastDownloadStageSummary()
+	if stats.Passed != 3 || stats.Failed != 2 || stats.Processed != 5 || stats.Skipped != 0 {
+		t.Fatalf("stats = %#v, want passed=3 failed=2 processed=5 skipped=0", stats)
+	}
+	reasons := engine.TakeStageRejectCounts("stage3_get")
+	if reasons["download_speed_below_min"] != 2 || len(reasons) != 1 {
+		t.Fatalf("reject reasons = %#v, want download_speed_below_min=2", reasons)
+	}
+
+	// 目标 IP 数为 0（无限制）时，第二速度阈值不起效。
+	cfg.DownloadSuccessLimit = 0
+	unlimitedEngine := newEngineWithDownloadProbes(cfg, Hooks{}, nil, func(ip *net.IPAddr) downloadResult {
+		if ip.String() == "1.1.1.1" {
+			return speed(20)
+		}
+		return speed(10)
+	})
+	gotUnlimited := unlimitedEngine.TestDownloadSpeed(makeProbeSetWithIPs("1.1.1.1", "1.1.1.2"))
+	if len(gotUnlimited) != 1 || gotUnlimited[0].IP.String() != "1.1.1.1" {
+		t.Fatalf("unlimited fallback should be disabled, got %v", gotUnlimited)
+	}
+
+	// 补足候选不触发提前停止，只有达到主门槛配额才提前停止。
+	cfg.DownloadSuccessLimit = 2
+	earlyStopEngine := newEngineWithDownloadProbes(cfg, Hooks{}, nil, func(ip *net.IPAddr) downloadResult {
+		switch ip.String() {
+		case "1.1.1.1":
+			return speed(10)
+		case "1.1.1.2", "1.1.1.3":
+			return speed(20)
+		default:
+			t.Fatalf("unexpected probe for skipped IP %s", ip.String())
+			return downloadResult{}
+		}
+	})
+	gotEarly := earlyStopEngine.TestDownloadSpeed(makeProbeSetWithIPs("1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4"))
+	if len(gotEarly) != 2 {
+		t.Fatalf("early stop results len = %d, want 2", len(gotEarly))
+	}
+	earlyReasons := earlyStopEngine.TakeStageRejectCounts("stage3_get")
+	if earlyReasons["download_speed_below_min"] != 1 {
+		t.Fatalf("early reject reasons = %#v, want download_speed_below_min=1", earlyReasons)
 	}
 }

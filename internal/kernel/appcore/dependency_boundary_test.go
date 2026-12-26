@@ -157,7 +157,7 @@ func protectedCorePackages(t *testing.T, repositoryRoot, goBin string) ([]string
 	var protected []string
 	set := make(map[string]bool)
 	kernelPrefix := repositoryModule + "/internal/kernel/"
-	for _, pkg := range strings.Fields(string(out)) {
+	for pkg := range strings.FieldsSeq(string(out)) {
 		if isPlatformShellPackage(pkg) {
 			continue
 		}

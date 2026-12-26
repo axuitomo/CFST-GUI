@@ -71,7 +71,9 @@ func (s *Service) invokeSchedulerRefresh(payloadJSON string) CommandResult {
 			st.LastProbeStatus = probeStatus
 			st.WorkflowStage = failureStage
 			st.LastMessage = failureMessage
-			if failureStage == "start_failed" && preserveDue {
+			if failureStage == "skipped" {
+				st.LastRunAt = now.Format(time.RFC3339)
+			} else if preserveDue {
 				preserveDueCanaryTimes(st, prevStatus, now, time.Hour, cfg)
 			}
 		}
@@ -122,6 +124,7 @@ func applyCanarySchedulerRefresh(status *SchedulerStatus, cfg CanaryOpsConfig, n
 		status.Level1NextRunAt = ""
 		status.Level2NextRunAt = ""
 		status.Level3NextRunAt = ""
+		status.Level3WakeupPending = false
 		if !activeRun {
 			status.WorkflowStage = ""
 			status.LastMessage = i18n.Text("金丝雀运维未启用。", "Canary ops is disabled.")
@@ -136,6 +139,7 @@ func applyCanarySchedulerRefresh(status *SchedulerStatus, cfg CanaryOpsConfig, n
 		status.Enabled = false
 		status.NextRunAt = ""
 		status.NextRunLevel = ""
+		status.Level3WakeupPending = false
 		if !activeRun {
 			status.LastMessage = i18n.Text("金丝雀运维已启用，但没有可用的间隔或每日时间规则。", "Canary ops is enabled, but no valid interval or daily time rule is configured.")
 		}
@@ -157,14 +161,20 @@ func (s *Service) RunScheduledProbe(ctx context.Context, request SchedulerRunReq
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	s.schedulerRunMu.Lock()
-	defer s.schedulerRunMu.Unlock()
-
 	now := s.now()
 	taskID := strings.TrimSpace(request.TaskID)
 	if taskID == "" {
 		taskID = "scheduled-" + now.Format("20060102-150405")
 	}
+	if strings.TrimSpace(request.Level) != "" {
+		if !s.schedulerRunMu.TryLock() {
+			status, _ := s.CurrentSchedulerStatus()
+			return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, i18n.Text("已有定时任务或巡检正在执行，本次试跑已跳过。", "A scheduled task or inspection is already running; skipped this manual run."), true, &taskID, nil)
+		}
+	} else {
+		s.schedulerRunMu.Lock()
+	}
+	defer s.schedulerRunMu.Unlock()
 	selection, err := s.selectSchedulerRunConfig(request)
 	if err != nil {
 		status, _ := s.CurrentSchedulerStatus()
@@ -301,7 +311,7 @@ func (s *Service) runCanaryLevel3(
 	clearSchedulerProgress(&status)
 	status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, false)
 
-	if !wokenUp && cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(now) {
+	if !wokenUp && !manual && cfg.DisableLevel3DuringPeakHours && scheduler.IsCanaryPeakHours(now) {
 		status.LastProbeStatus = "skipped"
 		status.WorkflowStage = "skipped"
 		status.LastMessage = i18n.Text("当前处于高峰期（19:30 至次日 01:00），已按配置跳过 3 级全量测速。", "Currently in peak hours (19:30 to 01:00 next day); skipped Level 3 full probe as configured.")
@@ -316,12 +326,13 @@ func (s *Service) runCanaryLevel3(
 			status.LastProbeStatus = "skipped"
 			status.WorkflowStage = "skipped"
 			status.LastMessage = i18n.Textf("当前处于冷却期至 %s，已跳过定时 3 级全量测速。", "In cooldown until %s; skipped scheduled Level 3 full probe.", cooldownUntil.Format(time.RFC3339))
-			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, now)
 			status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 			return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
 		}
 	}
 
+	prevPending := status.Level3WakeupPending
+	deferredWakeup := !wokenUp && !manual && prevPending
 	if s.hasActiveProbeRuntime() {
 		status.LastProbeStatus = "skipped"
 		status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次定时任务已跳过。", "A probe task is already running or paused; skipped this scheduled run.")
@@ -330,6 +341,10 @@ func (s *Service) runCanaryLevel3(
 		status = s.commitCanarySchedulerStatus(status, configSource, cfg, now, true)
 		return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, priorWarnings)
 	}
+	if deferredWakeup {
+		status.LastWakeupTriggered = true
+		wokenUp = true
+	}
 
 	selectedProviders := canarySelectedProviders(snapshot, cfg.ProviderIDs)
 	selectedProviderIDs := make([]string, 0, len(selectedProviders))
@@ -337,6 +352,9 @@ func (s *Service) runCanaryLevel3(
 		selectedProviderIDs = append(selectedProviderIDs, provider.ID)
 	}
 	pushDNS := (cfg.AutoDNSPush || wokenUp) && len(selectedProviderIDs) > 0
+	if wokenUp || (manual && pushDNS) {
+		status.Level3WakeupPending = false
+	}
 	if (cfg.AutoDNSPush || wokenUp) && len(selectedProviderIDs) == 0 {
 		if len(canarySelectedProviderIDs(cfg.ProviderIDs)) == 0 {
 			priorWarnings = append(priorWarnings, i18n.Text("未勾选任何维护平台，3 级 DNS 回写已跳过。", "No managed DNS provider is selected; Level 3 DNS write skipped."))
@@ -387,12 +405,18 @@ func (s *Service) runCanaryLevel3(
 	if runErr != nil {
 		var taskErr *ProbeTaskError
 		if errors.As(runErr, &taskErr) && taskErr.Code == "PROBE_ALREADY_RUNNING" {
-			// 与并发启动的探测撞车：按跳过处理，避免污染调度历史并把下游标成失败。
+			// 与并发启动的探测撞车：按跳过处理，避免污染调度历史、误发通知或丢掉待补货标记。
+			status.Level3WakeupPending = prevPending
+			if deferredWakeup {
+				status.LastWakeupTriggered = false
+			}
 			status.LastProbeStatus = "skipped"
 			status.LastMessage = i18n.Text("已有探测任务运行或暂停，本次定时任务已跳过。", "A probe task is already running or paused; skipped this scheduled run.")
 			status.WorkflowStage = "skipped"
 			markCanaryLevelOwnLastRun(&status, scheduler.CanaryLevel3, finishNow)
-			return finalize(NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, probeResult.Warnings))
+			status = s.commitCanarySchedulerStatus(status, configSource, cfg, finishNow, true)
+			warnings := notify.DedupeStrings(append(append([]string(nil), priorWarnings...), probeResult.Warnings...))
+			return NewCommandResult("SCHEDULER_RUN_SKIPPED", status, status.LastMessage, true, &taskID, warnings)
 		}
 		if errors.Is(runErr, probecore.ErrProbeCanceled) {
 			// 用户终止或冷却熔断：上传链路根本没跑。标成 aborted，既不是失败（不用去查网络）

@@ -54,7 +54,6 @@
     <ID>MagicNumber:AndroidUpdateDownloads.kt:AndroidUpdateDownloads$299</ID>
     <ID>MagicNumber:AndroidUpdateDownloads.kt:AndroidUpdateDownloads$5</ID>
     <ID>MagicNumber:AndroidUpdateDownloads.kt:AndroidUpdateDownloads$8192</ID>
-    <ID>MagicNumber:AndroidUpdateIntegrity.kt:AndroidUpdateIntegrity$0xff</ID>
     <ID>MagicNumber:AndroidUpdateIntegrity.kt:AndroidUpdateIntegrity$8192</ID>
     <ID>MayBeConstant:AndroidDirectoryOpenIntents.kt:AndroidDirectoryOpenIntents.Companion$@JvmField val CHOOSER_TITLE: String = "打开储存目录"</ID>
     <ID>ReturnCount:AndroidExportResponses.kt:AndroidExportResponses$private fun writeBase64Export: String</ID>

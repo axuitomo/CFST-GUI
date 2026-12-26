@@ -2,6 +2,7 @@ package appcore
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/dns/dnshecore"
@@ -76,10 +77,8 @@ func dnsProviderModuleOrDefault(kind string) dnsProviderModule {
 func dnsProviderModuleForAlias(raw string) (dnsProviderModule, bool) {
 	name := strings.ToLower(strings.TrimSpace(raw))
 	for _, module := range dnsProviderModules {
-		for _, alias := range module.aliases {
-			if name == alias {
-				return module, true
-			}
+		if slices.Contains(module.aliases, name) {
+			return module, true
 		}
 	}
 	return dnsProviderModule{}, false

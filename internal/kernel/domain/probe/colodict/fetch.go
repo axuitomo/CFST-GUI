@@ -57,7 +57,6 @@ func fetchUpdateSources(ctx context.Context, client *http.Client, urlCandidates 
 	}
 	results := make(chan updateSourceDownload, len(sources))
 	for _, source := range sources {
-		source := source
 		go func() {
 			requestCtx := ctx
 			if source.timeout > 0 {
@@ -212,7 +211,6 @@ func fetchURL(ctx context.Context, client *http.Client, urlCandidates func(strin
 	defer cancel()
 	attempts := make(chan updateSourceFetchAttempt, len(candidates))
 	for _, candidate := range candidates {
-		candidate := candidate
 		go func() {
 			raw, err := fetchURLCandidate(raceCtx, client, candidate, label)
 			attempts <- updateSourceFetchAttempt{raw: raw, err: err}

@@ -156,10 +156,7 @@ func downloadConnectBudget(config Config) time.Duration {
 	if config.Timeout > 0 && config.Timeout < time.Second {
 		return config.Timeout
 	}
-	budget := tlsHandshakeTimeout(config.TCPConnectTimeout)
-	if budget < 2*time.Second {
-		budget = 2 * time.Second
-	}
+	budget := max(tlsHandshakeTimeout(config.TCPConnectTimeout), 2*time.Second)
 	return budget
 }
 
