@@ -213,9 +213,7 @@ class AndroidKeepAliveStateTest {
             CfstRuntime.emitSyntheticProbeEvent(
                 "",
                 "upload.notification",
-                org.json.JSONObject()
-                    .put("source", "scheduled_probe")
-                    .put("status", "completed"),
+                org.json.JSONObject().put("source", "scheduled_probe").put("status", "completed"),
             )
             assertEquals(countAfterTimeout, Shadows.shadowOf(manager).allNotifications.size)
         } finally {

@@ -278,7 +278,8 @@ class ProbeForegroundServiceTest {
             assertTrue(shadowOf(service).isStoppedBySelf)
             assertTrue(shadowOf(service).isForegroundStopped)
             val manager =
-                RuntimeEnvironment.getApplication().getSystemService(NotificationManager::class.java)
+                RuntimeEnvironment.getApplication()
+                    .getSystemService(NotificationManager::class.java)
                     ?: error("Robolectric 没有提供 NotificationManager")
             val notificationsAfterTimeout = shadowOf(manager).allNotifications.size
             emit("task-timeout", "probe.progress", progressPayload("stage1_tcp"))

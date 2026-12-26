@@ -13,10 +13,10 @@ import {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 test("iOS source JSON keeps the real bundle identifier and IPA download URL", () => {
-  const config = JSON.parse(
-    readFileSync(path.join(root, "apps/ios/App/App/capacitor.config.json"), "utf8"),
-  );
-  assert.equal(config.appId, IOS_BUNDLE_ID);
+  const config = readFileSync(path.join(root, "packages/frontend/capacitor.config.ts"), "utf8");
+  const appIdMatch = config.match(/\bappId:\s*"([^"]+)"/);
+  assert.ok(appIdMatch, "packages/frontend/capacitor.config.ts should declare appId");
+  assert.equal(appIdMatch[1], IOS_BUNDLE_ID);
 
   const source = buildIosSource({
     version: "2.3.1",

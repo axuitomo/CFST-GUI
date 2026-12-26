@@ -84,8 +84,7 @@ object AndroidKeepAliveState {
                 val updated =
                     prefs.getBoolean(KEY_SCHEDULER_ENABLED, false) != schedulerEnabled ||
                         prefs.getString(KEY_NEXT_RUN_AT, "").orEmpty() != normalizedNextRunAt ||
-                        prefs.getString(KEY_NEXT_RUN_LEVEL, "").orEmpty() !=
-                            normalizedNextRunLevel
+                        prefs.getString(KEY_NEXT_RUN_LEVEL, "").orEmpty() != normalizedNextRunLevel
                 if (updated) {
                     prefs.edit {
                         putBoolean(KEY_SCHEDULER_ENABLED, schedulerEnabled)

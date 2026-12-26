@@ -163,21 +163,35 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 	}
 
 	var errs []error
+	received := 0
+	drainLosers := func() {
+		cancel()
+		for ; received < len(candidates); received++ {
+			loser := <-results
+			if loser.tempPath != "" {
+				_ = os.Remove(loser.tempPath)
+			}
+		}
+	}
 	for range candidates {
 		result := <-results
+		received++
 		if result.err != nil {
 			errs = append(errs, result.err)
 			continue
 		}
 		if err := os.Remove(targetPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			_ = os.Remove(result.tempPath)
+			drainLosers()
 			return err
 		}
 		if err := os.Rename(result.tempPath, targetPath); err != nil {
 			_ = os.Remove(result.tempPath)
+			drainLosers()
 			return err
 		}
 		tracker.complete()
+		drainLosers()
 		return nil
 	}
 	return errors.Join(errs...)
