@@ -29,7 +29,7 @@ export interface SettingsTimestampFormatOptions {
   includeSeconds?: boolean;
 }
 
-export type SettingsSectionKey = "about" | "updates" | "viewport" | "appearance" | "storage" | "colo" | "hideUi" | "backup" | "sources" | "cloudflare" | "probe" | "canaryOps" | "export" | "github" | "postPush" | "protection" | "debug" | "telegram" | "tls" | "dns" | "webhook";
+export type SettingsSectionKey = "about" | "updates" | "viewport" | "appearance" | "visualGuides" | "storage" | "colo" | "hideUi" | "backup" | "sources" | "cloudflare" | "probe" | "canaryOps" | "export" | "github" | "postPush" | "protection" | "debug" | "telegram" | "tls" | "dns" | "webhook";
 
 export interface SettingsSectionController {
   isOpen: (section: SettingsSectionKey) => boolean;
@@ -89,10 +89,10 @@ export function statusText(value: string) {
 export function workflowLabel(value: string) {
   const labels: Record<string, string> = {
     aborted: L("已终止", "Aborted"),
-    canary_level1: L("1 级边缘巡检", "Level 1 Edge Check"),
-    canary_level2: L("2 级线上测速", "Level 2 Live Speedtest"),
-    canary_level3: L("3 级全量补货", "Level 3 Full Replenish"),
-    canary_level3_replenish: L("3 级全量补货", "Level 3 Full Replenish"),
+    canary_level1: L("快速巡检", "Fast Check"),
+    canary_level2: L("线上测速", "Live Speed Test"),
+    canary_level3: L("全量补货", "Full Replenish"),
+    canary_level3_replenish: L("全量补货", "Full Replenish"),
     canceled: L("已终止", "Cancelled"),
     cancelled: L("已终止", "Cancelled"),
     completed: L("完成", "Completed"),
@@ -102,18 +102,18 @@ export function workflowLabel(value: string) {
     draft_preferred: L("草稿优先", "Draft Preferred"),
     formal: L("正式配置", "Saved Config"),
     github: L("导出 GitHub", "Export GitHub"),
-    level1: L("1 级（轻量边缘巡检）", "Level 1 (Light Edge Check)"),
-    level2: L("2 级（线上 IP 完整测速）", "Level 2 (Live IP Full Probe)"),
-    level3: L("3 级（全量补货）", "Level 3 (Full Replenish)"),
+    level1: L("快速巡检", "Fast Check"),
+    level2: L("线上测速", "Live Speed Test"),
+    level3: L("全量补货", "Full Replenish"),
     load_config_failed: L("读取配置失败", "Load Config Failed"),
     post_run_source_profiles: L("更新最近运行输入组", "Update Recent Run Profile"),
-    probe: L("3 级全量测速", "Level 3 Full Probe"),
+    probe: L("全量补货测速", "Full Replenish Probe"),
     probe_failed: L("测速失败", "Probe Failed"),
-    replenish: L("3 级全量补货", "Level 3 Full Replenish"),
+    replenish: L("全量补货", "Full Replenish"),
     saved: L("正式配置", "Saved Config"),
-    scheduled: L("3 级定时任务", "Level 3 Scheduled"),
+    scheduled: L("定时全量补货", "Scheduled Full Replenish"),
     skipped: L("跳过", "Skipped"),
-    speedtest: L("2 级线上测速", "Level 2 Speedtest"),
+    speedtest: L("线上测速", "Live Speed Test"),
     start_failed: L("后台启动被拦截", "Background start blocked"),
     update_recent_run_source_profile: L("更新最近运行输入组", "Update Recent Run Profile"),
     upload_selection_failed: L("上传筛选失败", "Upload Filter Failed"),
@@ -125,7 +125,7 @@ export function schedulerMessageText(value?: string) {
   const trimmed = (value || "").trim();
   if (!trimmed) return L("尚无运维记录", "No operations recorded yet");
   if (trimmed === "定时任务未启用。" || trimmed === "定时任务未启用" || trimmed === "Scheduler is disabled.") {
-    return L("金丝雀运维未启用。", "Canary Ops is disabled.");
+    return L("自动运维未启用。", "Automation is disabled.");
   }
   return trimmed;
 }
@@ -165,7 +165,7 @@ export function canaryProviderScopeSummary(entry: DnsProviderForm) {
   } else if (routeCount > 0) {
     scopeText = L("仅 {count} 条已启用分流规则", "{count} active routing rule(s) only", { count: routeCount });
   }
-  const cnameText = entry.allowCNAME ? L("已开启允许修改 CNAME，遇 CNAME 触发 3 级替换", "CNAME overwrite enabled; Level 3 replaces CNAME") : L("未开启允许修改 CNAME，遇 CNAME 跳过", "CNAME overwrite disabled; skips CNAME");
+  const cnameText = entry.allowCNAME ? L("已开启允许修改 CNAME，遇 CNAME 触发全量补货替换", "CNAME overwrite enabled; Full Replenish replaces CNAME") : L("未开启允许修改 CNAME，遇 CNAME 跳过", "CNAME overwrite disabled; skips CNAME");
   return `${scopeText} · ${cnameText}`;
 }
 export function telegramRecipientModeText(mode: TelegramRecipientMode) {

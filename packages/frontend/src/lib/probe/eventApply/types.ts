@@ -4,6 +4,7 @@ import type { deriveTaskStateFromProbeEvent, ProbeEventEnvelope, ProbeResult, Ta
 import type { DownloadSpeedRow } from "../../results/downloadSpeedRows";
 import type { TaskActionKind } from "../../app/labels";
 import type { HistoryEntry, ProcessTraceEntry, ToastTone } from "../../app/types";
+import type { StageFunnelState } from "../stageFunnel";
 
 export interface ProbeEventApplyDeps {
   task: { active: boolean; completedAt: string; exportPath: string; lastEvent: string; lastSeq: number; stage: string; taskId: string };
@@ -12,6 +13,7 @@ export interface ProbeEventApplyDeps {
   taskSnapshot: Ref<TaskSnapshot | null>;
   status: { detail: string; title: string; tone: TaskTone };
   summary: { accepted: number; downloadTarget: number; exported: number; failed: number; filtered: number; invalid: number; passed: number; processed: number; total: number };
+  stageFunnel?: StageFunnelState;
   mcisProgress: { active: boolean; candidateCount: number; completed: number; failed: number; lastColo: string; lastIP: string; sourceName: string; succeeded: number; total: number };
   finishTaskAction: (kind?: TaskActionKind) => void;
   downloadSpeedState: { active: boolean; averageSpeedMbS: number | null; bytesRead: number; colo: string; currentSpeedMbS: number | null; elapsedMs: number; ip: string; port?: number; url?: string };

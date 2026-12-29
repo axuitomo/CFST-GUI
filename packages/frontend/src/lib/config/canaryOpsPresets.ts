@@ -35,7 +35,7 @@ export function canaryOpsPresetOptions(): CanaryOpsPresetDefinition[] {
     {
       id: "scheduled",
       label: L("定时全量更新", "Scheduled Full"),
-      description: L("关闭 1·2 级，仅按固定间隔全量测速并更新 DNS", "Level 1/2 off; periodic full probe and DNS update only"),
+      description: L("关闭快速巡检与线上测速，仅按固定间隔全量补货并更新 DNS", "Fast Check and Live Speed Test off; periodic full replenish and DNS update only"),
     },
   ];
 }

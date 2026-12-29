@@ -1,0 +1,213 @@
+/* 测速控制台与四阶段漏斗的专属布局样式。
+   颜色、圆角、按钮、输入框、分段切换、标签与状态徽标全部复用 styles.css 全局 token 与 Ui* 原语。 */
+
+.console-card,
+.console-drawer {
+  overflow: hidden;
+  color: var(--text-primary);
+}
+
+.console-t-smooth {
+  transition-property: width, opacity, background-color, border-color, color, transform;
+  transition-duration: var(--motion-duration);
+  transition-timing-function: var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console-t-smooth {
+    transition: none;
+  }
+}
+
+.console-stage-cell:focus-visible,
+.console-rail-btn:focus-visible,
+.console-drawer-tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* 四阶段分段漏斗 */
+.console-pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.console-pipeline-grid > .console-stage-cell {
+  border-right: 1px solid var(--border-default);
+  border-bottom: none;
+}
+
+.console-pipeline-grid > .console-stage-cell:last-child {
+  border-right: none;
+}
+
+.console-stage-cell {
+  position: relative;
+  width: 100%;
+  padding: 16px 20px;
+  text-align: left;
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.console-stage-cell:hover {
+  background-color: color-mix(in srgb, var(--hover-bg) 45%, transparent);
+}
+
+.console-stage-cell.is-warning {
+  background-color: var(--warning-bg);
+}
+
+.console-stage-cell.is-warning:hover {
+  background-color: color-mix(in srgb, var(--warning-text) 16%, var(--app-panel-bg));
+}
+
+.console-stage-cell.is-failed {
+  background-color: var(--danger-bg);
+}
+
+.console-stage-cell.is-failed:hover {
+  background-color: color-mix(in srgb, var(--danger-text) 16%, var(--app-panel-bg));
+}
+
+.console-stage-cell.is-selected {
+  background-color: color-mix(in srgb, var(--selected-bg) 75%, transparent);
+}
+
+.console-stage-cell.is-pending {
+  opacity: 0.78;
+}
+
+.console-stage-cell.is-skipped {
+  opacity: 0.65;
+}
+
+/* 桌面端顶部已紧贴全局 2px 进度轨，避免再叠加 2px 顶边色条造成重叠加粗；移动端/窄屏在左侧竖边显示。 */
+.console-stage-edge {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+}
+
+.console-gear-hint {
+  opacity: 0;
+}
+
+.console-stage-cell:hover .console-gear-hint,
+.console-stage-cell:focus-visible .console-gear-hint,
+.console-stage-cell.is-selected .console-gear-hint {
+  opacity: 1;
+}
+
+.console-drawer-header:hover {
+  background-color: color-mix(in srgb, var(--hover-bg) 42%, transparent);
+}
+
+.console-drawer-tab {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.7rem 0.45rem;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .console-drawer-tab {
+    gap: 0.375rem;
+    padding: 0.7rem 0.65rem;
+    font-size: 13px;
+  }
+}
+
+.console-drawer-tab:hover:not(.is-active) {
+  color: var(--text-primary);
+}
+
+.console-drawer-tab.is-active {
+  color: var(--text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--primary);
+}
+
+.console-pipeline-grid.is-mobile {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.console-pipeline-grid.is-mobile > .console-stage-cell {
+  border-right: none;
+  border-bottom: 1px solid var(--border-default);
+  padding: 14px 16px;
+}
+
+.console-pipeline-grid.is-mobile > .console-stage-cell:last-child {
+  border-bottom: none;
+}
+
+.console-pipeline-grid.is-mobile .console-stage-edge {
+  display: block;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: auto;
+  width: 2px;
+  height: auto;
+}
+
+@media (max-width: 767px) {
+  .console-pipeline-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .console-pipeline-grid > .console-stage-cell {
+    border-right: none;
+    border-bottom: 1px solid var(--border-default);
+    padding: 14px 16px;
+  }
+
+  .console-pipeline-grid > .console-stage-cell:last-child {
+    border-bottom: none;
+  }
+
+  .console-pipeline-grid .console-stage-edge {
+    display: block;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+}
+
+/* 底轨比例切换 */
+.console-rail-btn {
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.console-rail-btn:hover:not(.is-active) {
+  color: var(--text-primary);
+}
+
+.console-rail-btn.is-active {
+  border-bottom-color: var(--primary);
+  color: var(--text-primary);
+  font-weight: 500;
+}

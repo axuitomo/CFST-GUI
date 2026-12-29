@@ -101,6 +101,7 @@ const {
   hasActiveTask,
   mcisProgress,
   progressPercent,
+  stageFunnel,
   status,
   summary,
   task,
@@ -262,7 +263,6 @@ const resultExportApi = useResultExport({
   syncSavedSnapshotSignature: () => setLastSavedSnapshotSignature(currentSnapshotSignature()),
 });
 const {
-  exportHistory,
   resultGitHubTopN,
   resultCloudflarePushSettings,
   csvExporting,
@@ -279,7 +279,6 @@ const {
   exportCurrentResultsToGitHub,
   pushCurrentResultsToCloudflare,
   exportCurrentResultsCSV,
-  openHistoryTarget,
   hydrateResultPushSettings,
   resultPushTargetProvider,
 } = resultExportApi;
@@ -639,6 +638,7 @@ const probeEventApplyDeps: ProbeEventApplyDeps = {
   taskSnapshot,
   status,
   summary,
+  stageFunnel,
   mcisProgress,
   finishTaskAction,
   downloadSpeedState,
@@ -731,6 +731,8 @@ async function reloadConfigFromBackendIfClean() {
 function applyProbeEvent(event: ProbeEventEnvelope) {
   applyProbeEventFrom(event, probeEventApplyDeps);
 }
+
+const activeDnsReadProviderForm = computed(() => settings.dnsProviders.find((entry) => entry.id === dnsReadProviderId.value) ?? null);
 
 // 设置页的点击/失焦会连发，逐次保存要重建整份配置快照并稳定化；合并到一次。
 
@@ -878,6 +880,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
   appInfo,
   status,
   summary,
+  stageFunnel,
   task,
   taskSnapshot,
   startupSyncing,
@@ -944,7 +947,6 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
   <DesktopShell v-if="desktopLayout" :current-version="appInfo.current_version" :route-title="routeTitles[selectedView]" :save-state="saveState" :selected-view="selectedView" :views="visibleViews" @change-view="changeSingleView">
     <DashboardView
       v-if="selectedView === 'dashboard'"
-      :activity-feed="activityFeed"
       :can-cancel-task="canCancelTask"
       :can-pause-task="canPauseTask"
       :can-resume-task="canResumeTask"
@@ -954,7 +956,6 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :download-speed-rows="downloadSpeedRows"
       :download-speed-state="downloadSpeedState"
       :active-download-url="activeDownloadURL"
-      :export-history="exportHistory"
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
       :startup-timed-out="startupTimedOut"
@@ -965,6 +966,9 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :process-trace="processTrace"
       :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort, url: settings.probeURL }"
       :progress-percent="progressPercent"
+      :settings="settings"
+      :source-profiles="sourceProfiles"
+      :stage-funnel="stageFunnel"
       :status-label="dashboardStatusLabel"
       :status-tone="status.tone"
       :summary="summary"
@@ -972,12 +976,13 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :task-snapshot="taskSnapshot"
       @clear-process="clearProcessTrace"
       @cancel="cancelProbe"
-      @open-history-target="openHistoryTarget"
       @pause="pauseProbe"
       @resume="continueProbe"
       @start="launchProbe"
       @go-sources="navigateTo('sources')"
       @retry-startup="retryStartupSync"
+      @settings-change="autoSaveSettings('interaction')"
+      @switch-source-profile="switchToSourceProfile"
     />
 
     <ResultsView
@@ -1033,6 +1038,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :accepted="summary.accepted"
       :invalid="summary.invalid"
       :format-timestamp="formatAppTimestamp"
+      :pool-limit="settings.probeSourcePoolLimit"
       platform="desktop"
       :prepared-count="preparedSources.length"
       :preview-states="sourcePreviewStates"
@@ -1080,6 +1086,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :android-notification-status="androidNotificationStatus"
       :format-timestamp="formatAppTimestamp"
       :masked-token-hint="maskedTokenHint"
+      :result-rows="resultDisplay.rows"
       :time-zone-label="timeZoneLabel()"
       platform="desktop"
       :settings="settings"
@@ -1140,6 +1147,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :read-zone-name="dnsReadZoneName"
       :read-providers="dnsReadProviders"
       :is-loading-dns="isLoadingDns"
+      :provider="activeDnsReadProviderForm"
+      :result-rows="resultDisplay.rows"
       platform="desktop"
       :self-test-providers="dnsSelfTestProviders"
       :self-test-result="dnsSelfTestResult"
@@ -1157,7 +1166,6 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
   <MobileShell v-else :route-title="routeTitles[selectedView]" :save-state="saveState" :selected-view="selectedView" :views="visibleViews" @change-view="changeSingleView">
     <DashboardView
       v-if="selectedView === 'dashboard'"
-      :activity-feed="activityFeed"
       :can-cancel-task="canCancelTask"
       :can-pause-task="canPauseTask"
       :can-resume-task="canResumeTask"
@@ -1167,7 +1175,6 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :download-speed-rows="downloadSpeedRows"
       :download-speed-state="downloadSpeedState"
       :active-download-url="activeDownloadURL"
-      :export-history="exportHistory"
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
       :startup-timed-out="startupTimedOut"
@@ -1178,6 +1185,9 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :process-trace="processTrace"
       :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort, url: settings.probeURL }"
       :progress-percent="progressPercent"
+      :settings="settings"
+      :source-profiles="sourceProfiles"
+      :stage-funnel="stageFunnel"
       :status-label="dashboardStatusLabel"
       :status-tone="status.tone"
       :summary="summary"
@@ -1185,12 +1195,13 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :task-snapshot="taskSnapshot"
       @clear-process="clearProcessTrace"
       @cancel="cancelProbe"
-      @open-history-target="openHistoryTarget"
       @pause="pauseProbe"
       @resume="continueProbe"
       @start="launchProbe"
       @go-sources="navigateTo('sources')"
       @retry-startup="retryStartupSync"
+      @settings-change="autoSaveSettings('interaction')"
+      @switch-source-profile="switchToSourceProfile"
     />
 
     <ResultsView
@@ -1246,6 +1257,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :accepted="summary.accepted"
       :invalid="summary.invalid"
       :format-timestamp="formatAppTimestamp"
+      :pool-limit="settings.probeSourcePoolLimit"
       platform="mobile"
       :prepared-count="preparedSources.length"
       :preview-states="sourcePreviewStates"
@@ -1293,6 +1305,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :android-notification-status="androidNotificationStatus"
       :format-timestamp="formatAppTimestamp"
       :masked-token-hint="maskedTokenHint"
+      :result-rows="resultDisplay.rows"
       :time-zone-label="timeZoneLabel()"
       platform="mobile"
       :settings="settings"
@@ -1353,6 +1366,8 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :read-zone-name="dnsReadZoneName"
       :read-providers="dnsReadProviders"
       :is-loading-dns="isLoadingDns"
+      :provider="activeDnsReadProviderForm"
+      :result-rows="resultDisplay.rows"
       platform="mobile"
       :self-test-providers="dnsSelfTestProviders"
       :self-test-result="dnsSelfTestResult"

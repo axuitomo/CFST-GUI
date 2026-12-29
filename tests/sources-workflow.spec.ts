@@ -104,14 +104,16 @@ test("applies COLO filtering from the input group to source previews", async ({ 
   await page.getByRole("button", { name: "展开输入组设置" }).click();
   await page.getByPlaceholder("JP,HKG,NRT,US,UK").first().fill("JP,HKG");
   await page.getByRole("button", { name: "黑名单", exact: true }).first().click();
-  await expect(page.getByRole("button", { name: "黑名单", exact: true }).first()).toHaveClass(
-    /bg-white/,
+  await expect(page.getByRole("button", { name: "黑名单", exact: true }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
   await page.getByRole("button", { name: "添加输入源" }).first().click();
   await page.getByRole("menuitem", { name: /手动输入/ }).click();
   await page.locator("textarea").first().fill("1.1.1.1");
-  await expect(page.getByRole("button", { name: "黑名单", exact: true }).first()).toHaveClass(
-    /bg-white/,
+  await expect(page.getByRole("button", { name: "黑名单", exact: true }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
   await page.getByRole("button", { name: "检查并预览", exact: true }).first().click();
   await expect.poll(() => backend.preview()?.colo_filter).toBe("JP,HKG");
@@ -154,7 +156,7 @@ test("retains empty-group edits when an older config save completes", async ({ p
     await page.getByRole("button", { name: "添加输入源" }).first().click();
     await page.getByRole("menuitem", { name: /手动输入/ }).click();
     await page.locator("textarea").fill("1.1.1.1");
-    await expect(page.getByRole("button", { name: "黑名单", exact: true })).toHaveClass(/bg-white/);
+    await expect(page.getByRole("button", { name: "黑名单", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "检查并预览", exact: true }).click();
     await expect.poll(() => backend.preview()?.colo_filter_mode).toBe("deny");
     expect(backend.preview()?.colo_filter).toBe("JP,HKG");

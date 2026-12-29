@@ -8,17 +8,17 @@ const { state } = defineProps<{
 }>();
 
 const shown = computed(() => {
-  if (state === "pending") return { dot: "bg-slate-400", text: L("待保存…", "Pending…") };
-  if (state === "saving") return { dot: "bg-amber-400", text: L("保存中…", "Saving…") };
-  if (state === "error") return { dot: "bg-rose-500", text: L("保存失败", "Save failed") };
-  if (state === "saved") return { dot: "bg-emerald-500", text: L("已保存", "Saved") };
+  if (state === "pending") return { dot: "text-ink-faint", text: L("待保存…", "Pending…") };
+  if (state === "saving") return { dot: "text-warning", text: L("保存中…", "Saving…") };
+  if (state === "error") return { dot: "text-danger", text: L("保存失败", "Save failed") };
+  if (state === "saved") return { dot: "text-success", text: L("已保存", "Saved") };
   return null;
 });
 </script>
 
 <template>
-  <span v-if="shown" class="desktop-no-drag inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-500" role="status">
-    <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="shown.dot"></span>
+  <span v-if="shown" class="desktop-no-drag inline-flex shrink-0 items-center gap-1.5 text-xs text-ink-muted" role="status">
+    <span class="ui-dot" :class="shown.dot"></span>
     {{ shown.text }}
   </span>
 </template>

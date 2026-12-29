@@ -1,11 +1,16 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhArrowSquareOut, PhArrowsClockwise, PhCaretDown, PhDownload, PhEyeSlash, PhGauge, PhGlobeHemisphereWest, PhMoon, PhQuestion } from "@phosphor-icons/vue";
+import { PhArrowSquareOut, PhArrowsClockwise, PhCaretDown, PhDownload, PhEyeSlash, PhGauge, PhGlobeHemisphereWest, PhMoon, PhQuestion, PhSlidersHorizontal } from "@phosphor-icons/vue";
 import type { AppInfo, ColoDictionaryStatus } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import type { ViewportPreset, ViewportSize } from "../../lib/app/types";
 import { applyLanguagePreference, L } from "../../lib/i18n";
+import { setVisualGuidesEnabled, visualGuidesEnabled } from "../../composables/useVisualGuides";
 import type { SettingsSectionController, SettingsTimestampFormatOptions, SettingsUpdateState } from "./types";
+import VisualGuidesSample from "./VisualGuidesSample.vue";
+import UiSwitch from "../ui/UiSwitch.vue";
+import UiBadge from "../ui/UiBadge.vue";
+import UiButton from "../ui/UiButton.vue";
 
 const props = defineProps<{
   appInfo: AppInfo;
@@ -136,128 +141,126 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         <p class="settings-domain-copy">{{ L("检查在线更新，调整窗口尺寸、语言与显示主题，管理 COLO 词典与时间显示。", "Check for updates, adjust window size, language and theme, and manage COLO dictionary and time display.") }}</p>
       </div>
     </div>
-    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <details :open="sections.isOpen('updates')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('updates', $event)">
-        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+    <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
+      <details :open="sections.isOpen('updates')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('updates', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <div class="min-w-0">
-            <h3 class="flex items-center text-sm font-semibold text-slate-800 sm:text-lg">
+            <h3 class="flex items-center text-sm font-semibold text-ink sm:text-lg">
               <PhArrowsClockwise class="mr-2 shrink-0 text-primary" size="20" weight="bold" />
               {{ L("在线更新", "Updates") }}
             </h3>
-            <p class="mt-1 hidden truncate text-xs text-slate-500 sm:block">{{ L("当前版本 {version}", "Current version {version}", { version: appInfo.current_version || "1.0" }) }} · {{ appInfo.platform || "desktop" }}</p>
+            <p class="mt-1 hidden truncate text-xs text-ink-muted sm:block">{{ L("当前版本 {version}", "Current version {version}", { version: appInfo.current_version || "1.0" }) }} · {{ appInfo.platform || "desktop" }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-3">
-            <span class="ui-pill ui-pill-subtle">{{ updateStatusLabel }}</span>
-            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('updates') ? 'rotate-180' : ''" size="18" />
+            <UiBadge tone="info">{{ updateStatusLabel }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('updates') ? 'rotate-180' : ''" size="18" />
           </div>
         </summary>
-        <div v-if="sections.isMounted('updates')" class="grid gap-4 border-t border-slate-100 p-3 sm:p-4 lg:grid-cols-[1fr_auto] lg:items-center lg:p-4">
+        <div v-if="sections.isMounted('updates')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 lg:grid-cols-[1fr_auto] lg:items-center lg:p-4">
           <div class="min-w-0">
-            <p class="text-sm font-medium text-slate-700">{{ updateState.message }}</p>
-            <p v-if="updateState.latestVersion" class="mt-2 text-xs text-slate-500">{{ L("最新版本 {version}", "Latest version {version}", { version: updateState.latestVersion }) }}{{ updateState.assetName ? ` · ${updateState.assetName}` : "" }}</p>
-            <p v-if="updateRequiresWebUIDeployGuide && updateState.dockerImage" class="mt-2 break-all font-mono text-xs text-slate-500">{{ updateState.dockerImage }}</p>
-            <p v-if="updateState.downloadPath" class="mt-2 break-all font-mono text-xs text-slate-500">{{ updateState.downloadPath }}</p>
-            <p v-if="updatePlatformUnsupported" class="mt-2 text-xs text-amber-600">
+            <p class="text-sm font-medium text-ink-secondary">{{ updateState.message }}</p>
+            <p v-if="updateState.latestVersion" class="mt-2 text-xs text-ink-muted">{{ L("最新版本 {version}", "Latest version {version}", { version: updateState.latestVersion }) }}{{ updateState.assetName ? ` · ${updateState.assetName}` : "" }}</p>
+            <p v-if="updateRequiresWebUIDeployGuide && updateState.dockerImage" class="mt-2 break-all font-mono text-xs text-ink-muted">{{ updateState.dockerImage }}</p>
+            <p v-if="updateState.downloadPath" class="mt-2 break-all font-mono text-xs text-ink-muted">{{ updateState.downloadPath }}</p>
+            <p v-if="updatePlatformUnsupported" class="mt-2 text-xs text-warning">
               {{
                 updateState.dockerImage
                   ? L("当前平台未提供可直接下载的安装包，请前往 GitHub 发行页查看或拉取上方 Docker 镜像更新。", "No direct installer is available for this platform. Check GitHub Releases or pull the Docker image above.")
                   : L("当前平台未提供可直接下载的安装包，请前往 GitHub 发行页查看。", "No direct installer is available for this platform. Check GitHub Releases.")
               }}
             </p>
-            <p v-else-if="updateRequiresWebUIDeployGuide" class="mt-2 text-xs text-slate-500">{{ L("Linux WebUI 发行包仅提供下载；请解压后按 Docker Compose 或 `run-local.sh` 的方式手动部署。", "Linux WebUI packages are download-only; extract and deploy manually via Docker Compose or `run-local.sh`.") }}</p>
-            <p v-else-if="updateRequiresManualInstall" class="mt-2 text-xs text-slate-500">{{ L("当前平台未触发自动覆盖安装；请在下载完成后按系统提示手动安装或替换现有文件。", "Automatic overwrite is not supported on this platform; install or replace the binary manually after download.") }}</p>
+            <p v-else-if="updateRequiresWebUIDeployGuide" class="mt-2 text-xs text-ink-muted">{{ L("Linux WebUI 发行包仅提供下载；请解压后按 Docker Compose 或 `run-local.sh` 的方式手动部署。", "Linux WebUI packages are download-only; extract and deploy manually via Docker Compose or `run-local.sh`.") }}</p>
+            <p v-else-if="updateRequiresManualInstall" class="mt-2 text-xs text-ink-muted">{{ L("当前平台未触发自动覆盖安装；请在下载完成后按系统提示手动安装或替换现有文件。", "Automatic overwrite is not supported on this platform; install or replace the binary manually after download.") }}</p>
             <div v-if="updateProgressVisible" class="mt-3 space-y-1.5">
-              <div class="dashboard-progress-track h-2.5 overflow-hidden rounded-full bg-slate-200">
+              <div class="h-2.5 overflow-hidden rounded-full bg-surface-muted">
                 <div
                   class="h-full rounded-full bg-primary transition-transform duration-200"
                   :class="updateProgressIndeterminate ? 'w-1/2 animate-pulse' : 'w-full origin-left'"
                   :style="updateProgressIndeterminate ? undefined : { transform: `scaleX(${Math.max(0, Math.min(100, updateState.progressPercent)) / 100})` }"
                 ></div>
               </div>
-              <div class="flex items-center justify-between gap-2 text-xs text-slate-500">
+              <div class="flex items-center justify-between gap-2 text-xs text-ink-muted">
                 <span>{{ updateProgressBytesLabel }}</span>
                 <span class="font-mono font-medium">{{ updateProgressPercentLabel }}</span>
               </div>
             </div>
           </div>
           <div class="grid gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
-            <button type="button" class="ui-button ui-button-ghost" :disabled="loading || updateState.status === 'checking'" @click="$emit('check-update')">
+            <UiButton variant="ghost" :disabled="loading || updateState.status === 'checking'" @click="$emit('check-update')">
               <PhArrowsClockwise size="18" />
               {{ L("检查更新", "Check Updates") }}
-            </button>
-            <button type="button" class="ui-button ui-button-primary" :disabled="loading || !updateState.updateAvailable || !updateState.platformSupported || updateState.installing" @click="$emit('install-update')">
+            </UiButton>
+            <UiButton variant="primary" :disabled="loading || !updateState.updateAvailable || !updateState.platformSupported || updateState.installing" @click="$emit('install-update')">
               <PhDownload size="18" />
               {{ updatePlatformUnsupported ? L("当前平台暂不支持直装", "Unsupported Platform") : updateRequiresManualInstall ? L("下载更新包", "Download Package") : L("下载并安装", "Download & Install") }}
-            </button>
-            <button type="button" class="ui-button ui-button-ghost" :disabled="loading" @click="$emit('open-release-page')">
+            </UiButton>
+            <UiButton variant="ghost" :disabled="loading" @click="$emit('open-release-page')">
               <PhArrowSquareOut size="18" />
               {{ L("发行页", "Releases") }}
-            </button>
+            </UiButton>
           </div>
-          <div class="lg:col-span-2 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <button type="button" class="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-left" @click="settings.autoCheckUpdates = !settings.autoCheckUpdates">
+          <div class="lg:col-span-2 grid gap-3 border-t border-line-subtle pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div class="flex w-full cursor-pointer items-center justify-between gap-4 py-1 text-left" @click="settings.autoCheckUpdates = !settings.autoCheckUpdates">
               <span class="min-w-0">
-                <span class="block text-sm font-medium text-slate-700">{{ L("启动时自动检查更新（仅稳定版本）", "Check for updates on startup (stable only)") }}</span>
-                <span class="text-xs text-slate-400">{{ L("发现新的正式发行版时弹窗提醒；自动忽略草稿与预发布版本。", "Prompts when a new stable release is found; ignores drafts and prereleases.") }}</span>
+                <span class="block text-sm font-medium text-ink-secondary">{{ L("启动时自动检查更新（仅稳定版本）", "Check for updates on startup (stable only)") }}</span>
+                <span class="text-xs text-ink-faint">{{ L("发现新的正式发行版时弹窗提醒；自动忽略草稿与预发布版本。", "Prompts when a new stable release is found; ignores drafts and prereleases.") }}</span>
               </span>
-              <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="settings.autoCheckUpdates ? 'bg-primary' : 'bg-slate-300'">
-                <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="settings.autoCheckUpdates ? 'translate-x-5' : 'translate-x-0'"></span>
-              </span>
-            </button>
-            <div v-if="settings.skippedUpdateVersion.trim()" class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              <span>{{ L("已跳过版本：", "Skipped version: ") }}<strong class="font-mono text-slate-800">{{ settings.skippedUpdateVersion }}</strong></span>
-              <button type="button" class="ui-button ui-button-ghost px-2 py-1 text-xs" @click="settings.skippedUpdateVersion = ''">{{ L("清除", "Clear") }}</button>
+              <UiSwitch :model-value="settings.autoCheckUpdates" :aria-label="L('启动时自动检查更新', 'Check for updates on startup')" @click.stop @update:model-value="settings.autoCheckUpdates = $event" />
+            </div>
+            <div v-if="settings.skippedUpdateVersion.trim()" class="flex items-center justify-between gap-2 border-t border-line-subtle pt-2 text-xs text-ink-secondary sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
+              <span>{{ L("已跳过版本：", "Skipped version: ") }}<strong class="font-mono text-ink">{{ settings.skippedUpdateVersion }}</strong></span>
+              <UiButton variant="ghost" size="sm" @click="settings.skippedUpdateVersion = ''">{{ L("清除", "Clear") }}</UiButton>
             </div>
           </div>
         </div>
       </details>
 
-      <details v-if="!isMobileNativeApp" :open="sections.isOpen('viewport')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
-        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+      <details v-if="!isMobileNativeApp" :open="sections.isOpen('viewport')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <div class="min-w-0">
-            <h3 class="flex items-center text-sm font-semibold text-slate-800 sm:text-lg">
+            <h3 class="flex items-center text-sm font-semibold text-ink sm:text-lg">
               <PhGauge class="mr-2 shrink-0 text-primary" size="20" weight="fill" />
               {{ L("UI尺寸设置", "UI Viewport") }}
             </h3>
           </div>
           <div class="flex shrink-0 items-center gap-3">
-            <span class="ui-pill ui-pill-subtle">{{ viewportSummaryLabel }}</span>
-            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('viewport') ? 'rotate-180' : ''" size="18" />
+            <UiBadge tone="info">{{ viewportSummaryLabel }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('viewport') ? 'rotate-180' : ''" size="18" />
           </div>
         </summary>
-        <div v-if="sections.isMounted('viewport')" class="space-y-4 border-t border-slate-100 p-3 sm:p-4 lg:p-4">
+        <div v-if="sections.isMounted('viewport')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
           <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             <button
               v-for="preset in viewportPresets"
               :key="preset.id"
               type="button"
-              class="rounded-xl border px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60 lg:px-3 lg:py-2.5"
-              :class="isViewportPresetActive(preset) ? 'border-primary bg-indigo-50 text-slate-800 shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'"
+              class="rounded-card border px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60 lg:px-3 lg:py-2.5"
+              :class="isViewportPresetActive(preset) ? 'border-primary bg-info-surface text-ink shadow-sm' : 'border-line bg-surface text-ink-secondary hover:border-line-strong'"
               :disabled="isViewportPresetDisabled(preset)"
               @click="$emit('apply-viewport-preset', preset.id)"
             >
               <span class="flex items-center justify-between gap-3">
                 <span class="font-mono text-sm font-semibold">{{ preset.label }}</span>
-                <span class="ui-pill ui-pill-subtle">{{ viewportPresetShellLabel(preset) }}</span>
+                <UiBadge tone="info">{{ viewportPresetShellLabel(preset) }}</UiBadge>
               </span>
-              <span class="mt-2 block text-xs text-slate-500">{{ viewportPresetDescription(preset) }}</span>
+              <span class="mt-2 block text-xs text-ink-muted">{{ viewportPresetDescription(preset) }}</span>
             </button>
           </div>
         </div>
       </details>
 
-      <details :open="sections.isOpen('appearance')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('appearance', $event)">
-        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
-          <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
-            <PhMoon class="mr-2 shrink-0 text-slate-600" size="20" weight="fill" />
+      <details :open="sections.isOpen('appearance')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('appearance', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+          <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
+            <PhMoon class="mr-2 shrink-0 text-ink-secondary" size="20" weight="fill" />
             {{ L("外观与自动主题", "Language & Appearance") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
-            <span class="ui-pill ui-pill-subtle">{{ themeSummaryLabel }}</span>
-            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('appearance') ? 'rotate-180' : ''" size="18" />
+            <UiBadge tone="info">{{ themeSummaryLabel }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('appearance') ? 'rotate-180' : ''" size="18" />
           </div>
         </summary>
-        <div v-if="sections.isMounted('appearance')" class="space-y-4 border-t border-slate-100 p-3 sm:p-4 lg:p-4">
+        <div v-if="sections.isMounted('appearance')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
           <div class="grid gap-4 md:grid-cols-2">
             <label class="block min-w-0">
               <span class="ui-label">{{ L("界面语言", "Interface Language") }}</span>
@@ -266,7 +269,7 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
                 <option value="zh-CN">简体中文</option>
                 <option value="en-US">English</option>
               </select>
-              <span class="mt-1.5 block text-xs text-slate-500">{{ L("默认跟随操作系统或浏览器语言，也可手动固定。", "Follows your OS or browser language by default, or set manually.") }}</span>
+              <span class="mt-1.5 block text-xs text-ink-muted">{{ L("默认跟随操作系统或浏览器语言，也可手动固定。", "Follows your OS or browser language by default, or set manually.") }}</span>
             </label>
             <label class="block min-w-0">
               <span class="ui-label">{{ L("主题模式", "Theme Mode") }}</span>
@@ -276,7 +279,7 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
                 <option value="light">{{ L("固定浅色", "Always Light") }}</option>
                 <option value="dark">{{ L("固定深色", "Always Dark") }}</option>
               </select>
-              <span class="mt-1.5 block text-xs text-slate-500">{{ L("“跟随系统”优先监听系统深浅色，失败时按时间兜底。", '"Follow System" listens to OS appearance and falls back to schedule.') }}</span>
+              <span class="mt-1.5 block text-xs text-ink-muted">{{ L("“跟随系统”优先监听系统深浅色，失败时按时间兜底。", '"Follow System" listens to OS appearance and falls back to schedule.') }}</span>
             </label>
           </div>
           <div class="grid gap-4 md:grid-cols-3">
@@ -291,64 +294,90 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
             <div class="block min-w-0">
               <span class="ui-label">{{ L("系统时区", "System time zone") }}</span>
               <div class="ui-field flex items-center justify-between gap-2">
-                <span class="font-mono text-xs font-semibold text-slate-600">{{ timeZoneLabel }}</span>
-                <span class="text-xs text-slate-500">{{ L("跟随操作系统", "Follows the OS") }}</span>
+                <span class="font-mono text-xs font-semibold text-ink-secondary">{{ timeZoneLabel }}</span>
+                <span class="text-xs text-ink-muted">{{ L("跟随操作系统", "Follows the OS") }}</span>
               </div>
             </div>
           </div>
         </div>
       </details>
 
-      <details :open="sections.isOpen('colo')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('colo', $event)">
-        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
-          <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
-            <PhGlobeHemisphereWest class="mr-2 shrink-0 text-slate-600" size="20" />
+      <details :open="sections.isOpen('visualGuides')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('visualGuides', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+          <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
+            <PhSlidersHorizontal class="mr-2 shrink-0 text-ink-secondary" size="20" />
+            {{ L("可视图样", "Visual Guides") }}
+          </h3>
+          <div class="flex shrink-0 items-center gap-3">
+            <UiBadge tone="info">{{ visualGuidesEnabled ? L("已开启", "Enabled") : L("已关闭", "Off") }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('visualGuides') ? 'rotate-180' : ''" size="18" />
+          </div>
+        </summary>
+        <div v-if="sections.isMounted('visualGuides')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
+          <div class="flex w-full cursor-pointer items-center justify-between gap-4 py-1 text-left" @click="setVisualGuidesEnabled(!visualGuidesEnabled)">
+            <span class="min-w-0">
+              <span class="block text-sm font-medium text-ink-secondary">{{ L("开启可视图样", "Enable Visual Guides") }}</span>
+              <span class="text-xs text-ink-faint">{{ L("在延迟时间轴、测量窗口和速度阈值区间中显示直观色带、刻度与滑块；关闭后仅保留精简输入框与预设。", "Shows zone bars, ticks, and sliders in latency axis, measurement window, and speed zones; turning off keeps compact inputs and presets.") }}</span>
+            </span>
+            <UiSwitch :model-value="visualGuidesEnabled" :aria-label="L('开启可视图样', 'Enable Visual Guides')" @click.stop @update:model-value="setVisualGuidesEnabled($event)" />
+          </div>
+          <div class="space-y-2 border-t border-line-subtle pt-3">
+            <p class="text-xs font-medium text-ink-muted">{{ L("交互图样预览（可直接拖动体验，不影响实际探测配置）", "Interactive preview (drag to try; does not affect saved settings)") }}</p>
+            <VisualGuidesSample />
+          </div>
+        </div>
+      </details>
+
+      <details :open="sections.isOpen('colo')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('colo', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+          <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
+            <PhGlobeHemisphereWest class="mr-2 shrink-0 text-ink-secondary" size="20" />
             {{ L("COLO 词典", "COLO Dictionary") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
-            <span class="ui-pill ui-pill-subtle">{{ coloDictionaryUpdating ? L("拉取中", "Fetching") : coloDictionaryProcessing ? L("处理中", "Processing") : L("综合 {rows} 行", "Combined {rows} rows", { rows: coloDictionaryStatus?.colo_rows || 0 }) }}</span>
-            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('colo') ? 'rotate-180' : ''" size="18" />
+            <UiBadge tone="info">{{ coloDictionaryUpdating ? L("拉取中", "Fetching") : coloDictionaryProcessing ? L("处理中", "Processing") : L("综合 {rows} 行", "Combined {rows} rows", { rows: coloDictionaryStatus?.colo_rows || 0 }) }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('colo') ? 'rotate-180' : ''" size="18" />
           </div>
         </summary>
-        <div v-if="sections.isMounted('colo')" class="space-y-4 border-t border-slate-100 p-3 sm:p-4 lg:p-4">
+        <div v-if="sections.isMounted('colo')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
           <div class="grid gap-2 sm:flex sm:flex-wrap sm:gap-3">
-            <button type="button" class="ui-button ui-button-secondary" :disabled="coloDictionaryUpdating" @click="$emit('refresh-colo-dictionary')">
+            <UiButton variant="secondary" :disabled="coloDictionaryUpdating" @click="$emit('refresh-colo-dictionary')">
               <PhArrowsClockwise size="18" />
               {{ coloDictionaryUpdating ? L("拉取中", "Fetching") : L("更新词典", "Update Dictionary") }}
-            </button>
-            <button type="button" class="ui-button ui-button-primary" :disabled="coloDictionaryProcessing" @click="$emit('process-colo-dictionary')">
+            </UiButton>
+            <UiButton variant="primary" :disabled="coloDictionaryProcessing" @click="$emit('process-colo-dictionary')">
               <PhArrowsClockwise size="18" />
               {{ coloDictionaryProcessing ? L("处理中", "Processing") : L("处理词典", "Process Dictionary") }}
-            </button>
+            </UiButton>
           </div>
-          <p class="text-xs text-slate-500">{{ L("可选功能：更新 Cloudflare 节点名称，用于输入源 COLO 预筛、国家/COLO 筛选和 MICS 抽样。普通测速不需要设置这里。", "Optional: updates Cloudflare colo names for source COLO precheck, region/COLO filtering, and MICS sampling. Not required for normal probing.") }}</p>
-          <div class="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 sm:grid-cols-3 xl:grid-cols-6">
+          <p class="text-xs text-ink-muted">{{ L("可选功能：更新 Cloudflare 节点名称，用于输入源 COLO 预筛、国家/COLO 筛选和 MICS 抽样。普通测速不需要设置这里。", "Optional: updates Cloudflare colo names for source COLO precheck, region/COLO filtering, and MICS sampling. Not required for normal probing.") }}</p>
+          <div class="grid gap-3 rounded-card border border-line bg-surface p-4 text-sm text-ink-secondary sm:grid-cols-3 xl:grid-cols-6">
             <div>
-              <p class="text-xs font-semibold text-slate-500">GEOFEED</p>
-              <p class="mt-2 text-base font-semibold text-slate-800">{{ coloDictionaryStatus?.geofeed_rows || 0 }}</p>
+              <p class="text-xs font-semibold text-ink-muted">GEOFEED</p>
+              <p class="mt-2 text-base font-semibold text-ink">{{ coloDictionaryStatus?.geofeed_rows || 0 }}</p>
             </div>
             <div>
-              <p class="text-xs font-semibold text-slate-500">{{ L("综合", "Combined") }}</p>
-              <p class="mt-2 text-base font-semibold text-slate-800">{{ coloDictionaryStatus?.colo_rows || 0 }}</p>
+              <p class="text-xs font-semibold text-ink-muted">{{ L("综合", "Combined") }}</p>
+              <p class="mt-2 text-base font-semibold text-ink">{{ coloDictionaryStatus?.colo_rows || 0 }}</p>
             </div>
             <div>
-              <p class="text-xs font-semibold text-slate-500">IPv4</p>
-              <p class="mt-2 text-base font-semibold text-slate-800">{{ coloDictionaryStatus?.colo_ipv4_rows || 0 }}</p>
+              <p class="text-xs font-semibold text-ink-muted">IPv4</p>
+              <p class="mt-2 text-base font-semibold text-ink">{{ coloDictionaryStatus?.colo_ipv4_rows || 0 }}</p>
             </div>
             <div>
-              <p class="text-xs font-semibold text-slate-500">IPv6</p>
-              <p class="mt-2 text-base font-semibold text-slate-800">{{ coloDictionaryStatus?.colo_ipv6_rows || 0 }}</p>
+              <p class="text-xs font-semibold text-ink-muted">IPv6</p>
+              <p class="mt-2 text-base font-semibold text-ink">{{ coloDictionaryStatus?.colo_ipv6_rows || 0 }}</p>
             </div>
             <div>
-              <p class="text-xs font-semibold text-slate-500">{{ L("未覆盖", "Unmatched") }}</p>
-              <p class="mt-2 text-base font-semibold text-slate-800">{{ coloDictionaryStatus?.unmatched_rows || 0 }}</p>
+              <p class="text-xs font-semibold text-ink-muted">{{ L("未覆盖", "Unmatched") }}</p>
+              <p class="mt-2 text-base font-semibold text-ink">{{ coloDictionaryStatus?.unmatched_rows || 0 }}</p>
             </div>
             <div>
-              <p class="text-xs font-semibold text-slate-500">{{ L("更新时间", "Updated At") }}</p>
-              <p class="mt-2 break-all text-xs text-slate-700">{{ coloDictionaryUpdatedAt }}</p>
+              <p class="text-xs font-semibold text-ink-muted">{{ L("更新时间", "Updated At") }}</p>
+              <p class="mt-2 break-all text-xs text-ink-secondary">{{ coloDictionaryUpdatedAt }}</p>
             </div>
           </div>
-          <div class="space-y-1 text-xs text-slate-500">
+          <div class="space-y-1 text-xs text-ink-muted">
             <p class="break-all">GEOFEED: {{ coloDictionaryStatus?.geofeed_path || "local-ip-ranges.csv" }}</p>
             <p class="break-all">{{ L("综合：", "Combined: ") }}{{ coloDictionaryStatus?.colo_path || "cloudflare-colos.csv" }}</p>
             <p class="break-all">IPv4: {{ coloDictionaryStatus?.colo_ipv4_path || "cloudflare-colos-ipv4.csv" }}</p>
@@ -358,27 +387,25 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details :open="sections.isOpen('hideUi')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('hideUi', $event)">
-        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
-          <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
-            <PhEyeSlash class="mr-2 shrink-0 text-slate-600" size="20" />
+      <details :open="sections.isOpen('hideUi')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('hideUi', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+          <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
+            <PhEyeSlash class="mr-2 shrink-0 text-ink-secondary" size="20" />
             {{ L("隐藏界面", "Visibility") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
-            <span class="ui-pill ui-pill-subtle">{{ settings.hideDnsView ? L("已隐藏 DNS", "DNS Hidden") : L("全部显示", "All Visible") }}</span>
-            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('hideUi') ? 'rotate-180' : ''" size="18" />
+            <UiBadge tone="info">{{ settings.hideDnsView ? L("已隐藏 DNS", "DNS Hidden") : L("全部显示", "All Visible") }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('hideUi') ? 'rotate-180' : ''" size="18" />
           </div>
         </summary>
-        <div v-if="sections.isMounted('hideUi')" class="border-t border-slate-100 p-3 sm:p-4 lg:p-4">
-          <button type="button" class="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-left" role="switch" :aria-checked="settings.hideDnsView" @click="settings.hideDnsView = !settings.hideDnsView">
+        <div v-if="sections.isMounted('hideUi')" class="border-t border-line-subtle p-3 sm:p-4 lg:p-4">
+          <div class="flex w-full cursor-pointer items-center justify-between gap-4 py-1 text-left" @click="settings.hideDnsView = !settings.hideDnsView">
             <span class="min-w-0">
-              <span class="block text-sm font-medium text-slate-700">{{ L("隐藏 DNS 记录读取页面", "Hide DNS Records Page") }}</span>
-              <span class="text-xs text-slate-400">{{ L("开启后从侧边栏与底部导航中隐藏“DNS 读取”页面；可在通用设置随时重新显示。", "Hides the DNS Records tab from sidebar and bottom navigation; re-enable anytime in General settings.") }}</span>
+              <span class="block text-sm font-medium text-ink-secondary">{{ L("隐藏 DNS 记录读取页面", "Hide DNS Records Page") }}</span>
+              <span class="text-xs text-ink-faint">{{ L("开启后从侧边栏与底部导航中隐藏“DNS 读取”页面；可在通用设置随时重新显示。", "Hides the DNS Records tab from sidebar and bottom navigation; re-enable anytime in General settings.") }}</span>
             </span>
-            <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="settings.hideDnsView ? 'bg-primary' : 'bg-slate-300'">
-              <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="settings.hideDnsView ? 'translate-x-5' : 'translate-x-0'"></span>
-            </span>
-          </button>
+            <UiSwitch :model-value="settings.hideDnsView" :aria-label="L('隐藏 DNS 记录读取页面', 'Hide DNS Records Page')" @click.stop @update:model-value="settings.hideDnsView = $event" />
+          </div>
         </div>
       </details>
     </div>

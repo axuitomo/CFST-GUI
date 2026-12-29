@@ -467,6 +467,9 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 	if cfg.FallbackMinSpeedMB < 0 {
 		warn("第二最低下载速度不能为负数，已改为关闭。", "Fallback minimum download speed cannot be negative; disabled.")
 		cfg.FallbackMinSpeedMB = 0
+	} else if cfg.FallbackMinSpeedMB > cfg.MinSpeedMB {
+		warn("第二速度阈值不能高于第一速度下限（%.2f MB/s），已调整为 %.2f MB/s。", "Second speed threshold cannot exceed primary speed floor (%.2f MB/s); clamped to %.2f MB/s.", cfg.MinSpeedMB, cfg.MinSpeedMB)
+		cfg.FallbackMinSpeedMB = cfg.MinSpeedMB
 	}
 	if cfg.PrintNum < 0 {
 		cfg.PrintNum = 0

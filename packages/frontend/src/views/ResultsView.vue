@@ -1,17 +1,19 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { PhArrowsClockwise, PhCloud, PhCopy, PhFileCsv, PhGlobeHemisphereWest, PhRocketLaunch, PhTable } from "@phosphor-icons/vue";
+import { PhArrowDown, PhArrowUp, PhArrowsClockwise, PhCheckSquare, PhCloud, PhCopy, PhFileCsv, PhGlobeHemisphereWest, PhRocketLaunch, PhSquare, PhTable, PhX } from "@phosphor-icons/vue";
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, TaskSnapshot } from "../lib/bridge";
-import { formatColoCountry, readColoCountryFormat, saveColoCountryFormat, type ColoCountryFormat } from "../lib/results/coloCountry";
+import { coloCountryCode, formatColoCountry, readColoCountryFormat, saveColoCountryFormat, type ColoCountryFormat } from "../lib/results/coloCountry";
 import ResultToolbar from "../components/ResultToolbar.vue";
 import { readResultDisplayColumns, saveResultDisplayColumns, visibleResultDisplayColumnCount, type ResultDisplayColumns } from "../lib/results/columns";
 import { formatResultCopyTarget, normalizeCopyFormatOptions, readResultCopySettings, type ResultCopyFormatOptions } from "../lib/results/copy";
 import { type ResultCountryOption, type ResultDisplayRow, type ResultTimeRange } from "../lib/results/history";
 import { computeTableWindow } from "../lib/results/tableViewport";
 import { taskActionLabels, taskSessionLabel, taskStageLabel, taskStatusLabel } from "../lib/app/labels";
-import { isComposingInputEvent } from "../lib/app/ime";
 import { L } from "../lib/i18n";
-import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
+import UiBadge from "../components/ui/UiBadge.vue";
+import UiButton from "../components/ui/UiButton.vue";
+import UiCard from "../components/ui/UiCard.vue";
+import UiChip from "../components/ui/UiChip.vue";
 
 interface SummaryStats {
   exported: number;
@@ -92,7 +94,6 @@ const emit = defineEmits<{
   (event: "refresh-results"): void;
   (event: "load-more-results"): void;
   (event: "rerun-address", address: string): void;
-  (event: "update-cloudflare-push-settings", settings: Partial<CloudflarePushSettings>): void;
   (event: "update-github-top-n", value: number): void;
   (event: "update-ip-filter", filter: ProbeResultIPFilter): void;
   (event: "update-order", order: ProbeResultOrder): void;
@@ -102,15 +103,72 @@ const emit = defineEmits<{
   (event: "update-time-range", range: ResultTimeRange): void;
 }>();
 
-const cloudflarePanelOpen = ref(false);
-const resultActionDisabled = computed(() => props.loading || props.csvExporting || props.githubExporting || props.cloudflarePushing || props.hasActiveTask || props.resultRows.length === 0);
+const selectedRowKeys = ref(new Set<string>());
+const displayRows = computed<ResultDisplayRow[]>(() => props.resultRows);
+
+function rowSelectionKey(row: ResultDisplayRow): string {
+  return `${row.address}|${row.source_port ?? ""}|${row.test_port ?? ""}`;
+}
+
+const selectedRows = computed(() => displayRows.value.filter((row) => selectedRowKeys.value.has(rowSelectionKey(row))));
+const allVisibleSelected = computed(() => displayRows.value.length > 0 && displayRows.value.every((row) => selectedRowKeys.value.has(rowSelectionKey(row))));
+
+function toggleRowSelection(row: ResultDisplayRow) {
+  const key = rowSelectionKey(row);
+  const next = new Set(selectedRowKeys.value);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  selectedRowKeys.value = next;
+}
+
+function toggleSelectAllVisible() {
+  if (allVisibleSelected.value) {
+    selectedRowKeys.value = new Set();
+    return;
+  }
+  selectedRowKeys.value = new Set(displayRows.value.map(rowSelectionKey));
+}
+
+function clearRowSelection() {
+  selectedRowKeys.value = new Set();
+}
+
+function selectTopOnePerRegion() {
+  const seen = new Set<string>();
+  const next = new Set<string>();
+  for (const row of displayRows.value) {
+    const region = coloCountryCode(row.colo) || (row.colo || "").trim().toUpperCase() || "-";
+    if (seen.has(region)) continue;
+    seen.add(region);
+    next.add(rowSelectionKey(row));
+  }
+  selectedRowKeys.value = next;
+}
+
+function copySelectedRows() {
+  if (selectedRows.value.length === 0) return;
+  const payload = selectedRows.value.map((row) => formatResultCopyTarget(row, copyFormat.value)).join("\n");
+  emit("copy-address", payload);
+}
+
+function toggleColumnSort(sortBy: ProbeResultSortBy) {
+  if (props.resultSortBy === sortBy) {
+    emit("update-order", props.resultOrder === "asc" ? "desc" : "asc");
+    return;
+  }
+  emit("update-sort", sortBy);
+}
+
+function toggleCountryChip(colo: string | undefined | null) {
+  const code = coloCountryCode(colo);
+  if (!code) return;
+  emit("update-country-filter", props.resultCountryFilter === code ? "" : code);
+}
+
+const resultActionDisabled = computed(() => props.loading || props.csvExporting || props.githubExporting || props.cloudflarePushing || props.hasActiveTask || displayRows.value.length === 0);
 const selectedPushTarget = computed(() => props.dnsPushTargets.find((item) => item.id === props.cloudflarePushSettings.providerId) ?? props.dnsPushTargets[0]);
 const cloudflarePushDisabled = computed(() => resultActionDisabled.value || (!props.cloudflareRoutingActive && !props.cloudflarePushSettings.recordName.trim() && !selectedPushTarget.value?.recordTarget));
 const selectedPushTargetLabel = computed(() => selectedPushTarget.value?.label || L("DNS 平台", "DNS Provider"));
-const cloudflarePushPreviewCount = computed(() => {
-  const topN = Math.max(0, Number(props.cloudflarePushSettings.topN) || 0);
-  return topN > 0 ? Math.min(topN, props.resultRows.length) : props.resultRows.length;
-});
 const countryFormatOptions = computed<Array<{ label: string; value: ColoCountryFormat }>>(() => [
   { label: L("国家名称", "Country Name"), value: "name" },
   { label: L("地区代码", "Region Code"), value: "code" },
@@ -121,7 +179,7 @@ watch(countryFormat, (value) => saveColoCountryFormat(value));
 const copyFormat = ref<ResultCopyFormatOptions>(normalizeCopyFormatOptions(readResultCopySettings()));
 const displayColumns = ref<ResultDisplayColumns>(readResultDisplayColumns());
 watch(displayColumns, (value) => saveResultDisplayColumns(value), { deep: true });
-const visibleDesktopColumnCount = computed(() => 2 + visibleResultDisplayColumnCount(displayColumns.value));
+const visibleDesktopColumnCount = computed(() => 3 + visibleResultDisplayColumnCount(displayColumns.value));
 
 type MobileMetricKey = "tcp" | "trace" | "avgSpeed" | "maxSpeed";
 const visibleMobileMetrics = computed<MobileMetricKey[]>(() => {
@@ -144,15 +202,15 @@ const visibleMobileMetrics = computed<MobileMetricKey[]>(() => {
 const mobileMetricGridClass = computed(() => {
   const count = visibleMobileMetrics.value.length;
   if (count <= 1) {
-    return "mt-3 grid grid-cols-1 border-t border-slate-100";
+    return "mt-3 grid grid-cols-1 border-t border-line-subtle";
   }
   if (count === 2) {
-    return "mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-2";
+    return "mt-3 grid grid-cols-2 border-t border-line-subtle sm:grid-cols-2";
   }
   if (count === 3) {
-    return "mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-3";
+    return "mt-3 grid grid-cols-2 border-t border-line-subtle sm:grid-cols-3";
   }
-  return "mt-3 grid grid-cols-2 border-t border-slate-100 sm:grid-cols-4";
+  return "mt-3 grid grid-cols-2 border-t border-line-subtle sm:grid-cols-4";
 });
 
 function mobileMetricCellClass(key: MobileMetricKey) {
@@ -164,15 +222,15 @@ function mobileMetricCellClass(key: MobileMetricKey) {
   }
   const classes = ["min-w-0 py-2.5"];
   if (idx % 2 === 0 && idx + 1 < total) {
-    classes.push("border-r border-slate-100 pr-3");
+    classes.push("border-r border-line-subtle pr-3");
   } else if (idx % 2 === 1) {
     classes.push("pl-3");
   }
   if (total > 2 && idx < 2) {
-    classes.push("border-b border-slate-100 sm:border-b-0");
+    classes.push("border-b border-line-subtle sm:border-b-0");
   }
   if (idx < total - 1) {
-    classes.push("sm:border-r sm:border-slate-100");
+    classes.push("sm:border-r sm:border-line-subtle");
   } else {
     classes.push("sm:border-r-0");
   }
@@ -196,36 +254,6 @@ function optionLabel<T extends string>(options: Array<{ label: string; value: T 
   return options.find((option) => option.value === value)?.label || value;
 }
 
-function inputValue(event: Event) {
-  return (event.currentTarget as HTMLInputElement).value;
-}
-
-function selectValue(event: Event) {
-  return (event.currentTarget as HTMLSelectElement).value;
-}
-
-function numberInputValue(event: Event) {
-  const value = Number.parseInt(inputValue(event) || "0", 10);
-  return Number.isFinite(value) ? value : 0;
-}
-
-function updateCloudflarePushProvider(event: Event) {
-  emit("update-cloudflare-push-settings", { providerId: inputValue(event) });
-}
-
-function updateCloudflareRecordName(event: Event) {
-  if (isComposingInputEvent(event)) return;
-  emit("update-cloudflare-push-settings", { recordName: inputValue(event) });
-}
-
-function updateCloudflareRecordType(event: Event) {
-  emit("update-cloudflare-push-settings", { recordType: selectValue(event) as CloudflarePushRecordType });
-}
-
-function updateCloudflareTopN(event: Event) {
-  emit("update-cloudflare-push-settings", { topN: numberInputValue(event) });
-}
-
 function resultStatusDotClass(stageStatus: string) {
   if (stageStatus.includes("failed")) {
     return "bg-rose-500";
@@ -235,7 +263,7 @@ function resultStatusDotClass(stageStatus: string) {
     return "bg-emerald-500";
   }
 
-  return "bg-slate-400";
+  return "bg-ink-faint";
 }
 
 function hasMetricValue(value: number | null | undefined): value is number {
@@ -248,11 +276,11 @@ function formatMetricNumber(value: number | null | undefined) {
 
 function mobileSpeedToneClass(row: ResultDisplayRow) {
   if (!hasMetricValue(row.download_mbps)) {
-    return "text-slate-400";
+    return "text-ink-faint";
   }
 
   if (row.stage_status.includes("failed")) {
-    return "text-rose-500";
+    return "text-danger";
   }
 
   return "text-cf";
@@ -379,18 +407,18 @@ const desktopScrollContainer = useTemplateRef<HTMLDivElement>("desktopScrollCont
 const desktopScrollTop = ref(0);
 const desktopHeaderHeight = ref(0);
 const desktopRowHeight = ref(DESKTOP_ROW_HEIGHT_FALLBACK);
-const isDesktopVirtualized = computed(() => props.resultRows.length > DESKTOP_WINDOW_ROWS);
+const isDesktopVirtualized = computed(() => displayRows.value.length > DESKTOP_WINDOW_ROWS);
 const desktopWindow = computed(() =>
   computeTableWindow({
     headerHeight: desktopHeaderHeight.value,
     overscan: DESKTOP_OVERSCAN,
     rowHeight: desktopRowHeight.value,
     scrollTop: isDesktopVirtualized.value ? desktopScrollTop.value : 0,
-    total: props.resultRows.length,
+    total: displayRows.value.length,
     windowRows: DESKTOP_WINDOW_ROWS,
   }),
 );
-const visibleDesktopRows = computed(() => (isDesktopVirtualized.value ? props.resultRows.slice(desktopWindow.value.start, desktopWindow.value.start + DESKTOP_WINDOW_ROWS) : props.resultRows));
+const visibleDesktopRows = computed(() => (isDesktopVirtualized.value ? displayRows.value.slice(desktopWindow.value.start, desktopWindow.value.start + DESKTOP_WINDOW_ROWS) : displayRows.value));
 
 function onDesktopScroll(event: Event) {
   desktopScrollTop.value = (event.currentTarget as HTMLDivElement).scrollTop || 0;
@@ -420,15 +448,15 @@ const MOBILE_WINDOW_ROWS = MOBILE_WINDOW_BASE_ROWS + MOBILE_OVERSCAN * 2;
 const mobileScrollContainer = useTemplateRef<HTMLDivElement>("mobileScrollContainer");
 const mobileScrollTop = ref(0);
 const mobileRowHeight = ref(MOBILE_ROW_HEIGHT_FALLBACK);
-const isMobileVirtualized = computed(() => props.platform === "mobile" && props.resultRows.length > MOBILE_WINDOW_ROWS);
+const isMobileVirtualized = computed(() => props.platform === "mobile" && displayRows.value.length > MOBILE_WINDOW_ROWS);
 
 const visibleMobileRows = computed(() => {
   if (!isMobileVirtualized.value) {
-    return props.resultRows.map((row, index) => ({ row, index }));
+    return displayRows.value.map((row, index) => ({ row, index }));
   }
   const stepHeight = Math.max(1, mobileRowHeight.value);
   const start = Math.max(0, Math.floor(mobileScrollTop.value / stepHeight) - MOBILE_OVERSCAN);
-  return props.resultRows.slice(start, start + MOBILE_WINDOW_ROWS).map((row, index) => ({ row, index: start + index }));
+  return displayRows.value.slice(start, start + MOBILE_WINDOW_ROWS).map((row, index) => ({ row, index: start + index }));
 });
 
 const mobileWindowOffset = computed(() => {
@@ -439,7 +467,7 @@ const mobileWindowOffset = computed(() => {
   return Math.max(0, Math.floor(mobileScrollTop.value / stepHeight) - MOBILE_OVERSCAN) * stepHeight;
 });
 
-const mobileTotalHeight = computed(() => props.resultRows.length * Math.max(1, mobileRowHeight.value));
+const mobileTotalHeight = computed(() => displayRows.value.length * Math.max(1, mobileRowHeight.value));
 const showRecoveringState = computed(() => props.platform === "mobile" && props.resultRows.length === 0 && props.resultsLoading && ["completed", "cooling", "no_results"].includes(props.taskSnapshot?.status || props.task.stage));
 
 function onMobileScroll(event: Event) {
@@ -482,16 +510,7 @@ function syncTableResizeObserver() {
   }
 }
 
-let unregisterAndroidBack: (() => void) | null = null;
-
 onMounted(() => {
-  unregisterAndroidBack = registerAndroidBackHandler("results", () => {
-    if (cloudflarePanelOpen.value) {
-      cloudflarePanelOpen.value = false;
-      return true;
-    }
-    return false;
-  });
   void nextTick().then(() => {
     measureDesktopTable();
     measureMobileList();
@@ -500,8 +519,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  unregisterAndroidBack?.();
-  unregisterAndroidBack = null;
   tableResizeObserver?.disconnect();
   tableResizeObserver = null;
 });
@@ -599,33 +616,26 @@ watch(
 
 <template>
   <section v-if="platform === 'desktop'" class="space-y-5">
-    <div class="grid grid-cols-3 gap-4">
-      <article class="ui-card p-4">
-        <p class="text-sm font-medium text-slate-500">{{ L("当前结果", "Current Results") }}</p>
-        <strong class="mt-2 block text-xl font-bold text-slate-800">{{ resultRows.length }}</strong>
-      </article>
-      <article class="ui-card p-4">
-        <p class="text-sm font-medium text-slate-500">{{ L("有效结果", "Passed") }}</p>
-        <strong class="mt-2 block text-xl font-bold text-emerald-600">{{ summary.passed || summary.exported }}</strong>
-      </article>
-      <article class="ui-card p-4">
-        <p class="text-sm font-medium text-slate-500">{{ L("失败结果", "Failed") }}</p>
-        <strong class="mt-2 block text-xl font-bold text-rose-500">{{ summary.failed }}</strong>
-      </article>
-    </div>
-
-    <article class="ui-card overflow-hidden">
-      <div class="border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-        <h3 class="flex items-center text-base font-semibold text-slate-800">
-          <PhTable class="mr-2 text-primary" size="20" />
-          {{ L("当前测速结果", "Current Probe Results") }}
-        </h3>
-        <p class="mt-1 text-sm text-slate-500">
-          {{ resultTimeRange === "current" ? L("新任务或单条重测会清空这里，仅展示当前任务结果。", "Cleared by a new task or single-IP rerun; shows only the current task results.") : L("当前展示本地保存的历史测速记录，最长保留 30 天。", "Showing locally saved historical probe records (retained up to 30 days).") }}
-        </p>
+    <UiCard as="article" padding="none" class="overflow-hidden">
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface-soft px-5 py-3">
+        <div class="min-w-0">
+          <h3 class="flex items-center text-base font-semibold text-ink">
+            <PhTable class="mr-2 text-primary" size="20" />
+            {{ L("当前测速结果", "Current Probe Results") }}
+          </h3>
+          <p class="mt-1 text-sm text-ink-muted">
+            {{ resultTimeRange === "current" ? L("新任务或单条重测会清空这里，仅展示当前任务结果。", "Cleared by a new task or single-IP rerun; shows only the current task results.") : L("当前展示本地保存的历史测速记录，最长保留 30 天。", "Showing locally saved historical probe records (retained up to 30 days).") }}
+          </p>
+        </div>
+        <div v-if="dnsPushTargets.length > 0" class="flex shrink-0 flex-wrap items-center gap-2">
+          <UiButton size="sm" class="h-8 gap-1.5" variant="primary" :disabled="cloudflarePushDisabled" :title="selectedPushTargetLabel" @click="$emit('push-cloudflare')">
+            <PhCloud size="14" weight="fill" />
+            <span>{{ cloudflarePushing ? L("推送中", "Pushing") : L("推送 DNS", "Push DNS") }}</span>
+          </UiButton>
+        </div>
       </div>
 
-      <div class="border-b border-slate-200 px-5 py-2.5">
+      <div class="border-b border-line px-5 py-2.5">
         <ResultToolbar
           :copy-format="copyFormat"
           :csv-exporting="csvExporting"
@@ -637,7 +647,7 @@ watch(
           :result-ip-filter="resultIpFilter"
           :result-ip-filter-options="resultIpFilterOptions"
           :result-order="resultOrder"
-          :result-rows="resultRows"
+          :result-rows="displayRows"
           :result-sort-by="resultSortBy"
           :result-sort-options="resultSortOptions"
           :result-time-range="resultTimeRange"
@@ -655,61 +665,14 @@ watch(
         />
       </div>
 
-      <div v-if="cloudflarePanelOpen" class="cf-push-panel grid gap-4 border-b px-5 py-4 md:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] md:items-end">
-        <div v-if="cloudflareRoutingActive" class="cf-push-routing md:col-span-3 rounded-lg border px-4 py-3 text-sm">
-          <span class="cf-push-title block font-semibold">{{ L("目标记录与分流推送", "Target Record & Routing Push") }}</span>
-          <span class="cf-push-copy mt-1 block text-xs">{{
-            L("会先推送设置页主记录，再按 {count} 条启用分流规则继续推送；阶段测试结果、平台 Top N 和规则 Top N 控制最终数量。", "Pushes the primary record from Settings first, then continues with {count} enabled routing rules; stage results, provider Top N, and rule Top N determine the final count.", {
-              count: cloudflareRoutingRuleCount,
-            })
-          }}</span>
-        </div>
-        <label v-if="dnsPushTargets.length > 1" class="md:col-span-4">
-          <span class="ui-label">{{ L("推送平台", "Push Provider") }}</span>
-          <select :value="cloudflarePushSettings.providerId" class="ui-field" @change="updateCloudflarePushProvider">
-            <option v-for="target in dnsPushTargets" :key="target.id" :value="target.id">{{ target.label }}</option>
-          </select>
-        </label>
-        <template v-if="!cloudflareRoutingActive">
-          <label>
-            <span class="ui-label">{{ L("记录名称", "Record Name") }}</span>
-            <input :value="cloudflarePushSettings.recordName" type="text" class="ui-field font-mono" placeholder="edge.example.com" @input="updateCloudflareRecordName" />
-          </label>
-          <label>
-            <span class="ui-label">{{ L("记录类型", "Record Type") }}</span>
-            <select :value="cloudflarePushSettings.recordType" class="ui-field" @change="updateCloudflareRecordType">
-              <option value="ALL">ALL / A + AAAA</option>
-              <option value="A">A / IPv4</option>
-              <option value="AAAA">AAAA / IPv6</option>
-            </select>
-          </label>
-        </template>
-        <label>
-          <span class="ui-label">{{ L("推送上限", "Push Limit") }}</span>
-          <input :value="cloudflarePushSettings.topN" min="0" type="number" class="ui-field" @input="updateCloudflareTopN" />
-        </label>
-        <button type="button" class="ui-button ui-button-primary whitespace-nowrap" :disabled="cloudflarePushDisabled" @click="$emit('push-cloudflare')">
-          <PhCloud size="16" weight="fill" />
-          {{ cloudflarePushing ? L("推送中", "Pushing") : cloudflareRoutingActive ? L("推送目标", "Push Targets") : L("推送 {target}", "Push {target}", { target: selectedPushTargetLabel }) }}
-        </button>
-        <p class="cf-push-copy md:col-span-4 text-xs">
-          <template v-if="cloudflareRoutingActive">{{ L("凭据、TTL 和目标记录名沿用设置页；主目标推送后，当前可见列表会继续交给分流规则筛选。", "Credentials, TTL, and target record name follow Settings; after pushing the primary target, the visible list is filtered by routing rules.") }}</template>
-          <template v-else>{{
-            L("凭据和 TTL 沿用设置页；本面板只覆盖本次推送目标和数量。0 表示当前可见列表不限数量；本次预计推送 {count} 条。", "Credentials and TTL follow Settings; this panel overrides only this push's target and count. 0 means unlimited for the visible list; estimated {count} records.", {
-              count: cloudflarePushPreviewCount,
-            })
-          }}</template>
-        </p>
-      </div>
-
-      <div class="border-b border-slate-200 px-5 py-2.5 text-xs text-slate-500">
+      <div class="border-b border-line px-5 py-2.5 text-xs text-ink-muted">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span class="overflow-safe">{{ L("状态：{status}", "Status: {status}", { status: taskStatusLabel(taskSnapshot?.status) }) }}</span>
           <span class="overflow-safe">{{ L("阶段：{stage}", "Stage: {stage}", { stage: taskStageLabel(taskSnapshot?.current_stage || task.stage) }) }}</span>
           <span class="overflow-safe">{{ L("更新：{ts}", "Updated: {ts}", { ts: taskSnapshot?.updated_at ? formatTimestampLabel(taskSnapshot.updated_at) : "-" }) }}</span>
         </div>
         <details class="mt-1.5">
-          <summary class="cursor-pointer font-medium text-slate-600">{{ L("任务详情", "Task Details") }}</summary>
+          <summary class="cursor-pointer font-medium text-ink-secondary">{{ L("任务详情", "Task Details") }}</summary>
           <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
             <span class="overflow-safe">{{ L("任务：{id}", "Task: {id}", { id: task.taskId || L("等待中", "Pending") }) }}</span>
             <span class="overflow-safe">{{ L("会话：{session}", "Session: {session}", { session: taskSessionLabel(taskSnapshot?.session_state || "persisted_only") }) }}</span>
@@ -721,10 +684,34 @@ watch(
         </details>
       </div>
 
+      <div v-if="displayRows.length > 0 || resultCountryFilter" class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-soft px-5 py-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <UiButton v-if="displayRows.length > 0" variant="ghost" size="sm" class="h-7" @click="selectTopOnePerRegion">{{ L("每地区留 Top 1", "Top 1 / Region") }}</UiButton>
+          <UiChip v-if="resultCountryFilter" active class="gap-1" @click="emit('update-country-filter', '')">
+            <span>{{ L("地区：", "Region: ") }}{{ resultCountryFilter }}</span>
+            <PhX size="11" />
+          </UiChip>
+        </div>
+        <div v-if="selectedRows.length > 0" class="flex flex-wrap items-center gap-2">
+          <span class="font-semibold text-primary">{{ L("已选 {count} 条", "{count} selected", { count: selectedRows.length }) }}</span>
+          <UiButton variant="primary" size="sm" class="h-7 gap-1" @click="copySelectedRows">
+            <PhCopy size="13" />
+            {{ L("复制所选", "Copy Selected") }}
+          </UiButton>
+          <UiButton variant="ghost" size="sm" class="h-7 px-2" @click="clearRowSelection">{{ L("取消", "Clear") }}</UiButton>
+        </div>
+      </div>
+
       <div ref="desktopScrollContainer" :class="['table-scroll desktop-data-table-scroll', isDesktopVirtualized ? 'max-h-[70vh] overflow-y-auto' : '']" @scroll="onDesktopScroll">
         <table class="desktop-data-table desktop-results-table text-sm">
-          <thead class="sticky top-0 z-10 text-left text-slate-500">
+          <thead class="sticky top-0 z-10 text-left text-ink-muted">
             <tr>
+              <th class="w-10 px-3 py-2.5 text-center">
+                <button type="button" class="inline-flex items-center justify-center rounded text-ink-faint transition hover:text-primary" :aria-label="allVisibleSelected ? L('取消全选', 'Deselect all') : L('全选当前结果', 'Select all')" @click="toggleSelectAllVisible">
+                  <PhCheckSquare v-if="allVisibleSelected" size="16" class="text-primary" weight="fill" />
+                  <PhSquare v-else size="16" />
+                </button>
+              </th>
               <th v-if="displayColumns.sourceDomain" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("域名来源", "Domain Source") }}</th>
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("IP 地址", "IP Address") }}</th>
               <th v-if="displayColumns.sourcePort" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("输入源端口", "Source Port") }}</th>
@@ -735,148 +722,165 @@ watch(
               <th v-if="displayColumns.country" class="whitespace-nowrap px-4 py-2.5 font-semibold" :aria-label="L('国家/地区', 'Country/Region')">
                 <span class="inline-flex items-center gap-1">
                   {{ L("国家/地区", "Country/Region") }}
-                  <button type="button" class="rounded text-slate-400 transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
+                  <button type="button" class="rounded text-ink-faint transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
                     <PhGlobeHemisphereWest size="15" />
                   </button>
                 </span>
               </th>
-              <th v-if="displayColumns.tcp" class="whitespace-nowrap px-4 py-2.5 font-semibold">TCP</th>
-              <th v-if="displayColumns.trace" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("追踪", "Trace") }}</th>
-              <th v-if="displayColumns.avgSpeed" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("平均速率", "Avg Speed") }}</th>
-              <th v-if="displayColumns.maxSpeed" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("最高速率", "Max Speed") }}</th>
+              <th v-if="displayColumns.tcp" class="whitespace-nowrap px-4 py-2.5 font-semibold">
+                <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'tcp' ? 'text-primary' : ''" @click="toggleColumnSort('tcp')">
+                  <span>TCP</span>
+                  <template v-if="resultSortBy === 'tcp'">
+                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
+                    <PhArrowDown v-else size="12" weight="bold" />
+                  </template>
+                </button>
+              </th>
+              <th v-if="displayColumns.trace" class="whitespace-nowrap px-4 py-2.5 font-semibold">
+                <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'trace' ? 'text-primary' : ''" @click="toggleColumnSort('trace')">
+                  <span>{{ L("追踪", "Trace") }}</span>
+                  <template v-if="resultSortBy === 'trace'">
+                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
+                    <PhArrowDown v-else size="12" weight="bold" />
+                  </template>
+                </button>
+              </th>
+              <th v-if="displayColumns.avgSpeed" class="whitespace-nowrap px-4 py-2.5 font-semibold">
+                <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'download' ? 'text-primary' : ''" @click="toggleColumnSort('download')">
+                  <span>{{ L("平均速率", "Avg Speed") }}</span>
+                  <template v-if="resultSortBy === 'download'">
+                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
+                    <PhArrowDown v-else size="12" weight="bold" />
+                  </template>
+                </button>
+              </th>
+              <th v-if="displayColumns.maxSpeed" class="whitespace-nowrap px-4 py-2.5 font-semibold">
+                <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'max_download' ? 'text-primary' : ''" @click="toggleColumnSort('max_download')">
+                  <span>{{ L("最高速率", "Max Speed") }}</span>
+                  <template v-if="resultSortBy === 'max_download'">
+                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
+                    <PhArrowDown v-else size="12" weight="bold" />
+                  </template>
+                </button>
+              </th>
               <th class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("操作", "Actions") }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-line-subtle">
             <tr v-if="desktopWindow.topSpacer > 0" aria-hidden="true">
               <td :colspan="visibleDesktopColumnCount" :style="{ borderWidth: 0, height: `${desktopWindow.topSpacer}px`, padding: 0 }"></td>
             </tr>
-            <tr v-for="(row, index) in visibleDesktopRows" :key="resultRowKey(row, desktopWindow.start + index)" class="desktop-data-row">
-              <td v-if="displayColumns.sourceDomain" class="max-w-[12rem] px-4 py-3 font-mono text-sm text-slate-600">
+            <tr v-for="(row, index) in visibleDesktopRows" :key="resultRowKey(row, desktopWindow.start + index)" class="desktop-data-row" :class="selectedRowKeys.has(rowSelectionKey(row)) ? 'bg-selected' : ''">
+              <td class="w-10 px-3 py-3 text-center">
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center rounded text-ink-faint transition hover:text-primary"
+                  :aria-label="selectedRowKeys.has(rowSelectionKey(row)) ? L('取消选择 {ip}', 'Deselect {ip}', { ip: row.address }) : L('选择 {ip}', 'Select {ip}', { ip: row.address })"
+                  @click="toggleRowSelection(row)"
+                >
+                  <PhCheckSquare v-if="selectedRowKeys.has(rowSelectionKey(row))" size="16" class="text-primary" weight="fill" />
+                  <PhSquare v-else size="16" />
+                </button>
+              </td>
+              <td v-if="displayColumns.sourceDomain" class="max-w-[12rem] px-4 py-3 font-mono text-sm text-ink-secondary">
                 <span class="block truncate" :title="row.source_domain || undefined">{{ row.source_domain || "-" }}</span>
               </td>
-              <td class="max-w-[12rem] px-4 py-3 font-mono text-sm tabular-nums text-slate-700">
+              <td class="max-w-[12rem] px-4 py-3 font-mono text-sm tabular-nums text-ink-secondary">
                 <span class="block truncate">{{ row.address }}</span>
-                <span v-if="(row.batch_count ?? 1) > 1" class="mt-0.5 block truncate font-sans text-[11px] text-slate-400">{{ L("所选周期测速 {count} 次", "{count} tests in period", { count: row.batch_count ?? 1 }) }}</span>
+                <span v-if="(row.batch_count ?? 1) > 1" class="mt-0.5 block truncate font-sans text-[11px] text-ink-faint">{{ L("所选周期测速 {count} 次", "{count} tests in period", { count: row.batch_count ?? 1 }) }}</span>
               </td>
-              <td v-if="displayColumns.sourcePort" class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.source_port) }}</td>
-              <td v-if="displayColumns.testPort" class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-slate-600">{{ formatPort(row.test_port) }}</td>
-              <td v-if="displayColumns.colo" class="whitespace-nowrap px-4 py-3 text-slate-600">
-                <span class="inline-flex items-center gap-1.5">
+              <td v-if="displayColumns.sourcePort" class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-ink-secondary">{{ formatPort(row.source_port) }}</td>
+              <td v-if="displayColumns.testPort" class="whitespace-nowrap px-4 py-3 font-mono text-sm tabular-nums text-ink-secondary">{{ formatPort(row.test_port) }}</td>
+              <td v-if="displayColumns.colo" class="whitespace-nowrap px-4 py-3 text-ink-secondary">
+                <button v-if="coloCountryCode(row.colo)" type="button" class="inline-flex items-center gap-1.5 rounded px-1 -mx-1 transition hover:bg-selected hover:text-primary" :title="L('点击按该国家/地区筛选', 'Click to filter by region')" @click="toggleCountryChip(row.colo)">
+                  <span v-if="row.stage_status.includes('failed')" class="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" :title="resultStageStatusLabel(row.stage_status)"></span>
+                  <span>{{ row.colo }}</span>
+                </button>
+                <span v-else class="inline-flex items-center gap-1.5">
                   <span v-if="row.stage_status.includes('failed')" class="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" :title="resultStageStatusLabel(row.stage_status)"></span>
                   <span>{{ row.colo || (row.stage_status.includes("failed") ? resultStageStatusLabel(row.stage_status) : "-") }}</span>
                 </span>
-                <span v-if="row.note" class="ui-pill ui-pill-subtle ml-2">{{ row.note }}</span>
+                <UiBadge v-if="row.note" tone="info" class="ml-2">{{ row.note }}</UiBadge>
               </td>
-              <td v-if="displayColumns.country" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatColoCountry(row.colo, countryFormat) }}</td>
-              <td v-if="displayColumns.tcp" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatMetric(row.tcp_latency_ms) }}</td>
-              <td v-if="displayColumns.trace" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatMetric(row.trace_latency_ms) }}</td>
-              <td v-if="displayColumns.avgSpeed" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.download_mbps) }}</td>
-              <td v-if="displayColumns.maxSpeed" class="whitespace-nowrap px-4 py-3 text-slate-600">{{ formatSpeed(row.max_download_mbps) }}</td>
+              <td v-if="displayColumns.country" class="whitespace-nowrap px-4 py-3 text-ink-secondary">
+                <button v-if="coloCountryCode(row.colo)" type="button" class="rounded px-1 -mx-1 transition hover:bg-selected hover:text-primary" :title="L('点击按该国家/地区筛选', 'Click to filter by country')" @click="toggleCountryChip(row.colo)">{{ formatColoCountry(row.colo, countryFormat) }}</button>
+                <span v-else>{{ formatColoCountry(row.colo, countryFormat) }}</span>
+              </td>
+              <td v-if="displayColumns.tcp" class="whitespace-nowrap px-4 py-3 text-ink-secondary">{{ formatMetric(row.tcp_latency_ms) }}</td>
+              <td v-if="displayColumns.trace" class="whitespace-nowrap px-4 py-3 text-ink-secondary">{{ formatMetric(row.trace_latency_ms) }}</td>
+              <td v-if="displayColumns.avgSpeed" class="whitespace-nowrap px-4 py-3 text-ink-secondary">{{ formatSpeed(row.download_mbps) }}</td>
+              <td v-if="displayColumns.maxSpeed" class="whitespace-nowrap px-4 py-3 text-ink-secondary">{{ formatSpeed(row.max_download_mbps) }}</td>
               <td class="px-4 py-3">
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
-                  <button type="button" class="ui-button ui-button-ghost px-2.5 py-1.5 text-xs" @click="$emit('copy-address', formatResultCopyTarget(row, copyFormat))">
+                  <UiButton variant="ghost" size="sm" @click="$emit('copy-address', formatResultCopyTarget(row, copyFormat))">
                     <PhCopy size="14" />
                     {{ L("复制", "Copy") }}
-                  </button>
-                  <button type="button" class="ui-button ui-button-secondary px-2.5 py-1.5 text-xs" :disabled="loading || !canRerunTask" @click="$emit('rerun-address', row.address)">
+                  </UiButton>
+                  <UiButton variant="secondary" size="sm" :disabled="loading || !canRerunTask" @click="$emit('rerun-address', row.address)">
                     <PhRocketLaunch size="14" />
                     {{ L("重测", "Rerun") }}
-                  </button>
+                  </UiButton>
                 </div>
               </td>
             </tr>
             <tr v-if="desktopWindow.bottomSpacer > 0" aria-hidden="true">
               <td :colspan="visibleDesktopColumnCount" :style="{ borderWidth: 0, height: `${desktopWindow.bottomSpacer}px`, padding: 0 }"></td>
             </tr>
-            <tr v-if="resultRows.length === 0">
-              <td :colspan="visibleDesktopColumnCount" class="px-4 py-8 text-center text-sm text-slate-400">
+            <tr v-if="displayRows.length === 0">
+              <td :colspan="visibleDesktopColumnCount" class="px-4 py-8 text-center text-sm text-ink-faint">
                 <p>{{ L("还没有测速结果。", "No probe results yet.") }}</p>
                 <p class="mt-1">{{ L("先添加输入源，再回到任务看板点击“{action}”。", 'Add an input source first, then return to Dashboard and click "{action}".', { action: startActionLabel }) }}</p>
-                <button type="button" class="ui-button ui-button-primary mt-3 px-4 py-2" @click="emit('go-sources')">{{ L("去添加输入源", "Add Input Source") }}</button>
+                <UiButton variant="primary" class="mt-3 px-4 py-2" @click="emit('go-sources')">{{ L("去添加输入源", "Add Input Source") }}</UiButton>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div v-if="(resultsTotalCount || 0) > resultRows.length" class="border-t border-slate-200 px-5 py-2.5">
-        <button type="button" class="ui-button ui-button-ghost w-full px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
+      <div v-if="(resultsTotalCount || 0) > resultRows.length" class="border-t border-line px-5 py-2.5">
+        <UiButton variant="ghost" block class="px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
           <PhArrowsClockwise :size="14" />
           {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: resultRows.length, total: resultsTotalCount || 0 }) }}
-        </button>
+        </UiButton>
       </div>
-    </article>
+    </UiCard>
   </section>
 
   <section v-else class="space-y-4">
-    <article class="ui-card p-4">
-      <div class="flex min-w-0 items-center">
-        <PhFileCsv class="mr-2 text-primary" size="18" />
-        <h3 class="text-sm font-semibold text-slate-800">{{ L("当前测速结果", "Current Probe Results") }}</h3>
-        <button type="button" class="ml-1 rounded text-slate-400 transition-colors hover:text-primary" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
-          <PhGlobeHemisphereWest size="16" />
-        </button>
-      </div>
-
-      <div v-if="cloudflarePanelOpen" class="cf-push-panel mt-4 grid gap-3 rounded-xl border p-3">
-        <div v-if="cloudflareRoutingActive" class="cf-push-routing rounded-lg border px-3 py-2 text-sm">
-          <span class="cf-push-title block font-semibold">{{ L("目标记录与分流推送", "Target Record & Routing Push") }}</span>
-          <span class="cf-push-copy mt-1 block text-xs">{{ L("先推送设置页主记录，再按 {count} 条启用分流规则继续推送。", "Pushes the primary record from Settings first, then continues with {count} enabled routing rules.", { count: cloudflareRoutingRuleCount }) }}</span>
+    <UiCard as="article" padding="none" class="p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center">
+          <PhFileCsv class="mr-2 text-primary" size="18" />
+          <h3 class="text-sm font-semibold text-ink">{{ L("当前测速结果", "Current Probe Results") }}</h3>
+          <button type="button" class="ml-1 rounded text-ink-faint transition-colors hover:text-primary" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
+            <PhGlobeHemisphereWest size="16" />
+          </button>
         </div>
-        <label v-if="dnsPushTargets.length > 1">
-          <span class="ui-label">{{ L("推送平台", "Push Provider") }}</span>
-          <select :value="cloudflarePushSettings.providerId" class="ui-field" @change="updateCloudflarePushProvider">
-            <option v-for="target in dnsPushTargets" :key="target.id" :value="target.id">{{ target.label }}</option>
-          </select>
-        </label>
-        <template v-if="!cloudflareRoutingActive">
-          <label>
-            <span class="ui-label">{{ L("记录名称", "Record Name") }}</span>
-            <input :value="cloudflarePushSettings.recordName" type="text" class="ui-field font-mono" placeholder="edge.example.com" @input="updateCloudflareRecordName" />
-          </label>
-          <div class="grid grid-cols-2 gap-3">
-            <label>
-              <span class="ui-label">{{ L("记录类型", "Record Type") }}</span>
-              <select :value="cloudflarePushSettings.recordType" class="ui-field" @change="updateCloudflareRecordType">
-                <option value="ALL">ALL</option>
-                <option value="A">A</option>
-                <option value="AAAA">AAAA</option>
-              </select>
-            </label>
-          </div>
-        </template>
-        <label>
-          <span class="ui-label">{{ L("推送上限", "Push Limit") }}</span>
-          <input :value="cloudflarePushSettings.topN" min="0" type="number" class="ui-field" @input="updateCloudflareTopN" />
-        </label>
-        <button type="button" class="ui-button ui-button-primary w-full px-3 py-2 text-xs" :disabled="cloudflarePushDisabled" @click="$emit('push-cloudflare')">
-          <PhCloud size="14" weight="fill" />
-          {{ cloudflarePushing ? L("推送中", "Pushing") : cloudflareRoutingActive ? L("推送目标", "Push Targets") : L("推送 {target}", "Push {target}", { target: selectedPushTargetLabel }) }}
-        </button>
-        <p class="cf-push-copy text-xs">
-          <template v-if="cloudflareRoutingActive">{{ L("凭据、TTL 和目标记录名沿用设置页；主目标推送后继续筛选分流规则。", "Credentials, TTL, and target record name follow Settings; routing rules are filtered after pushing the primary target.") }}</template>
-          <template v-else>{{ L("凭据和 TTL 沿用设置页；仅覆盖本次目标和数量。0 表示不限数量；预计推送 {count} 条。", "Credentials and TTL follow Settings; overrides only this push's target and count. 0 means unlimited; estimated {count} records.", { count: cloudflarePushPreviewCount }) }}</template>
-        </p>
+        <div v-if="dnsPushTargets.length > 0" class="flex shrink-0 items-center gap-1.5">
+          <UiButton size="sm" class="h-7 gap-1 px-2" variant="primary" :disabled="cloudflarePushDisabled" :title="selectedPushTargetLabel" @click="$emit('push-cloudflare')">
+            <PhCloud size="13" weight="fill" />
+            <span>{{ cloudflarePushing ? L("推送中", "Pushing") : L("推送 DNS", "Push DNS") }}</span>
+          </UiButton>
+        </div>
       </div>
 
       <div class="mt-4 grid grid-cols-3 gap-3 text-center">
-        <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p class="text-xs text-slate-500">{{ L("结果", "Results") }}</p>
-          <strong class="mt-1 block text-xl text-slate-800">{{ resultRows.length }}</strong>
+        <div class="min-w-0 rounded-card border border-line bg-surface-soft p-3">
+          <p class="text-xs text-ink-muted">{{ L("结果", "Results") }}</p>
+          <strong class="mt-1 block text-xl text-ink">{{ resultRows.length }}</strong>
         </div>
-        <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p class="text-xs text-slate-500">{{ L("通过", "Passed") }}</p>
-          <strong class="mt-1 block text-xl text-emerald-600">{{ summary.passed }}</strong>
+        <div class="min-w-0 rounded-card border border-line bg-surface-soft p-3">
+          <p class="text-xs text-ink-muted">{{ L("通过", "Passed") }}</p>
+          <strong class="mt-1 block text-xl text-success">{{ summary.passed }}</strong>
         </div>
-        <div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p class="text-xs text-slate-500">{{ L("失败", "Failed") }}</p>
-          <strong class="mt-1 block text-xl text-rose-500">{{ summary.failed }}</strong>
+        <div class="min-w-0 rounded-card border border-line bg-surface-soft p-3">
+          <p class="text-xs text-ink-muted">{{ L("失败", "Failed") }}</p>
+          <strong class="mt-1 block text-xl text-danger">{{ summary.failed }}</strong>
         </div>
       </div>
-    </article>
+    </UiCard>
 
-    <article class="ui-card p-2">
+    <UiCard as="article" padding="none" class="p-2">
       <ResultToolbar
         :copy-format="copyFormat"
         :csv-exporting="csvExporting"
@@ -888,7 +892,7 @@ watch(
         :result-ip-filter="resultIpFilter"
         :result-ip-filter-options="resultIpFilterOptions"
         :result-order="resultOrder"
-        :result-rows="resultRows"
+        :result-rows="displayRows"
         :result-sort-by="resultSortBy"
         :result-sort-options="resultSortOptions"
         :result-time-range="resultTimeRange"
@@ -904,35 +908,53 @@ watch(
         @update-sort="$emit('update-sort', $event)"
         @update-time-range="$emit('update-time-range', $event)"
       />
-    </article>
+    </UiCard>
 
-    <div v-if="resultRows.length === 0" class="ui-card p-8 text-center text-sm text-slate-400">
+    <div v-if="selectedRows.length > 0" class="flex items-center justify-between gap-2 rounded-card border border-primary/30 bg-selected px-3 py-2 text-xs">
+      <span class="font-semibold text-primary">{{ L("已选 {count} 条", "{count} selected", { count: selectedRows.length }) }}</span>
+      <div class="flex items-center gap-1.5">
+        <UiButton variant="primary" size="sm" class="h-7 gap-1" @click="copySelectedRows">
+          <PhCopy size="12" />
+          {{ L("复制所选", "Copy") }}
+        </UiButton>
+        <UiButton variant="ghost" size="sm" class="h-7 px-2" @click="clearRowSelection">{{ L("取消", "Clear") }}</UiButton>
+      </div>
+    </div>
+
+    <UiCard v-if="displayRows.length === 0" padding="none" class="p-8 text-center text-sm text-ink-faint">
       <template v-if="showRecoveringState">{{ L("正在恢复测速结果，请稍候…", "Restoring probe results, please wait…") }}</template>
       <template v-else>
         <p>{{ L("还没有测速结果。", "No probe results yet.") }}</p>
         <p class="mt-1">{{ L("先添加输入源，再回到任务看板点击“{action}”。", 'Add an input source first, then return to Dashboard and tap "{action}".', { action: startActionLabel }) }}</p>
-        <button type="button" class="ui-button ui-button-primary mt-3" @click="emit('go-sources')">{{ L("去添加输入源", "Add Input Source") }}</button>
+        <UiButton variant="primary" class="mt-3" @click="emit('go-sources')">{{ L("去添加输入源", "Add Input Source") }}</UiButton>
       </template>
-    </div>
+    </UiCard>
 
     <div v-else class="space-y-3">
       <div ref="mobileScrollContainer" :class="isMobileVirtualized ? 'max-h-[68dvh] overflow-y-auto overscroll-y-contain' : ''" @scroll="onMobileScroll">
         <div :style="isMobileVirtualized ? { height: `${mobileTotalHeight}px`, position: 'relative' } : undefined">
           <div :style="isMobileVirtualized ? { transform: `translateY(${mobileWindowOffset}px)` } : undefined" class="space-y-3">
-            <article v-for="item in visibleMobileRows" :key="resultRowKey(item.row, item.index)" class="ui-card px-4 pt-3.5 pb-2.5">
+            <UiCard v-for="item in visibleMobileRows" :key="resultRowKey(item.row, item.index)" as="article" padding="none" class="px-4 pt-3.5 pb-2.5" :class="selectedRowKeys.has(rowSelectionKey(item.row)) ? 'border-primary/50 bg-selected' : ''">
               <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0 flex-1">
-                  <p class="truncate font-mono text-base font-semibold tracking-tight tabular-nums text-slate-800">{{ item.row.address }}</p>
-                  <div class="relative mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
-                    <span :class="resultStatusDotClass(item.row.stage_status)" class="h-1.5 w-1.5 shrink-0 rounded-full" :title="resultStageStatusLabel(item.row.stage_status)" aria-hidden="true"></span>
-                    <span class="sr-only">{{ resultStageStatusLabel(item.row.stage_status) }}</span>
-                    <span class="truncate font-mono">{{ mobileMetaText(item.row) }}</span>
+                <div class="flex min-w-0 flex-1 items-start gap-2.5">
+                  <button type="button" class="mt-0.5 shrink-0 text-ink-faint transition hover:text-primary" :aria-label="selectedRowKeys.has(rowSelectionKey(item.row)) ? L('取消选择', 'Deselect') : L('选择', 'Select')" @click="toggleRowSelection(item.row)">
+                    <PhCheckSquare v-if="selectedRowKeys.has(rowSelectionKey(item.row))" size="18" class="text-primary" weight="fill" />
+                    <PhSquare v-else size="18" />
+                  </button>
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate font-mono text-base font-semibold tracking-tight tabular-nums text-ink">{{ item.row.address }}</p>
+                    <div class="relative mt-1 flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
+                      <span :class="resultStatusDotClass(item.row.stage_status)" class="h-1.5 w-1.5 shrink-0 rounded-full" :title="resultStageStatusLabel(item.row.stage_status)" aria-hidden="true"></span>
+                      <span class="sr-only">{{ resultStageStatusLabel(item.row.stage_status) }}</span>
+                      <button v-if="coloCountryCode(item.row.colo)" type="button" class="truncate font-mono transition hover:text-primary" @click="toggleCountryChip(item.row.colo)">{{ mobileMetaText(item.row) }}</button>
+                      <span v-else class="truncate font-mono">{{ mobileMetaText(item.row) }}</span>
+                    </div>
                   </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                     :title="L('复制', 'Copy')"
                     :aria-label="L('复制', 'Copy')"
                     @click="$emit('copy-address', formatResultCopyTarget(item.row, copyFormat))"
@@ -941,7 +963,7 @@ watch(
                   </button>
                   <button
                     type="button"
-                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-45"
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-45"
                     :disabled="loading || !canRerunTask"
                     :title="L('单条重测', 'Rerun Single IP')"
                     :aria-label="L('单条重测', 'Rerun Single IP')"
@@ -954,43 +976,43 @@ watch(
 
               <div v-if="visibleMobileMetrics.length > 0" :class="mobileMetricGridClass">
                 <div v-if="displayColumns.tcp" :class="mobileMetricCellClass('tcp')">
-                  <p class="text-[11px] font-medium text-slate-400">TCP</p>
+                  <p class="text-[11px] font-medium text-ink-faint">TCP</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
-                    <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.tcp_latency_ms) }}</strong>
-                    <span v-if="hasMetricValue(item.row.tcp_latency_ms)" class="ml-1 text-[11px] font-medium text-slate-400">ms</span>
+                    <strong class="text-lg leading-none font-bold tracking-tight text-ink">{{ formatMetricNumber(item.row.tcp_latency_ms) }}</strong>
+                    <span v-if="hasMetricValue(item.row.tcp_latency_ms)" class="ml-1 text-[11px] font-medium text-ink-faint">ms</span>
                   </p>
                 </div>
                 <div v-if="displayColumns.trace" :class="mobileMetricCellClass('trace')">
-                  <p class="text-[11px] font-medium text-slate-400">{{ L("追踪", "Trace") }}</p>
+                  <p class="text-[11px] font-medium text-ink-faint">{{ L("追踪", "Trace") }}</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
-                    <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.trace_latency_ms) }}</strong>
-                    <span v-if="hasMetricValue(item.row.trace_latency_ms)" class="ml-1 text-[11px] font-medium text-slate-400">ms</span>
+                    <strong class="text-lg leading-none font-bold tracking-tight text-ink">{{ formatMetricNumber(item.row.trace_latency_ms) }}</strong>
+                    <span v-if="hasMetricValue(item.row.trace_latency_ms)" class="ml-1 text-[11px] font-medium text-ink-faint">ms</span>
                   </p>
                 </div>
                 <div v-if="displayColumns.avgSpeed" :class="mobileMetricCellClass('avgSpeed')">
-                  <p class="text-[11px] font-medium text-slate-400">{{ L("平均速率", "Avg Speed") }}</p>
+                  <p class="text-[11px] font-medium text-ink-faint">{{ L("平均速率", "Avg Speed") }}</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
                     <strong :class="mobileSpeedToneClass(item.row)" class="text-lg leading-none font-bold tracking-tight">{{ formatMetricNumber(item.row.download_mbps) }}</strong>
-                    <span v-if="hasMetricValue(item.row.download_mbps)" class="ml-1 text-[11px] font-medium text-slate-400">MB/s</span>
+                    <span v-if="hasMetricValue(item.row.download_mbps)" class="ml-1 text-[11px] font-medium text-ink-faint">MB/s</span>
                   </p>
                 </div>
                 <div v-if="displayColumns.maxSpeed" :class="mobileMetricCellClass('maxSpeed')">
-                  <p class="text-[11px] font-medium text-slate-400">{{ L("最高速率", "Max Speed") }}</p>
+                  <p class="text-[11px] font-medium text-ink-faint">{{ L("最高速率", "Max Speed") }}</p>
                   <p class="mt-1 flex items-baseline font-mono tabular-nums">
-                    <strong class="text-lg leading-none font-bold tracking-tight text-slate-800">{{ formatMetricNumber(item.row.max_download_mbps) }}</strong>
-                    <span v-if="hasMetricValue(item.row.max_download_mbps)" class="ml-1 text-[11px] font-medium text-slate-400">MB/s</span>
+                    <strong class="text-lg leading-none font-bold tracking-tight text-ink">{{ formatMetricNumber(item.row.max_download_mbps) }}</strong>
+                    <span v-if="hasMetricValue(item.row.max_download_mbps)" class="ml-1 text-[11px] font-medium text-ink-faint">MB/s</span>
                   </p>
                 </div>
               </div>
-            </article>
+            </UiCard>
           </div>
         </div>
       </div>
 
-      <button v-if="(resultsTotalCount || 0) > resultRows.length" type="button" class="ui-button ui-button-ghost w-full px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
+      <UiButton v-if="(resultsTotalCount || 0) > resultRows.length" variant="ghost" block class="px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
         <PhArrowsClockwise size="14" />
         {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: resultRows.length, total: resultsTotalCount || 0 }) }}
-      </button>
+      </UiButton>
     </div>
   </section>
 </template>

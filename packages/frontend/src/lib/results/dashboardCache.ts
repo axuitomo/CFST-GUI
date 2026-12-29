@@ -1,4 +1,5 @@
 import type { TaskSnapshot, TaskTone } from "../bridge/types";
+import { createEmptyStageFunnel, FUNNEL_STAGE_ORDER, type FunnelStageStatus, type StageFunnelState } from "../probe/stageFunnel";
 import { ACTIVITY_FEED_LIMIT, type ActivityEntry } from "./activityFeed";
 
 /**
@@ -16,6 +17,7 @@ export const DASHBOARD_CACHE_STORAGE_KEY = "cfst.dashboard.state.v1";
 export const MAX_DASHBOARD_CACHE_BYTES = 64 * 1024;
 
 const TASK_TONES: TaskTone[] = ["idle", "preparing", "running", "partial", "cooling", "warning", "completed", "no_results", "cancelled", "failed"];
+const FUNNEL_STATUSES: FunnelStageStatus[] = ["idle", "running", "done", "skipped", "empty", "stopped", "failed"];
 
 export type DashboardCacheActivity = ActivityEntry;
 
@@ -38,6 +40,7 @@ export interface DashboardCacheSummary {
 
 export interface DashboardCache {
   activityFeed: DashboardCacheActivity[];
+  stageFunnel?: StageFunnelState;
   status: DashboardCacheStatus;
   summary: DashboardCacheSummary;
   taskSnapshot: TaskSnapshot | null;
@@ -88,6 +91,39 @@ function readSummary(value: unknown): DashboardCacheSummary {
   };
 }
 
+function readStageFunnel(value: unknown): StageFunnelState | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const state = createEmptyStageFunnel();
+  let hasAny = false;
+  for (const key of FUNNEL_STAGE_ORDER) {
+    const raw = value[key];
+    if (!isRecord(raw)) continue;
+    hasAny = true;
+    const status = FUNNEL_STATUSES.includes(raw.status as FunnelStageStatus) ? (raw.status as FunnelStageStatus) : "idle";
+    const reasons = Array.isArray(raw.reasons)
+      ? raw.reasons
+          .filter(isRecord)
+          .map((item) => ({ count: asCount(item.count), label: asText(item.label).trim() }))
+          .filter((item) => Boolean(item.label) && item.count > 0)
+          .slice(0, 12)
+      : [];
+    state[key] = {
+      durationMs: asCount(raw.durationMs),
+      failed: asCount(raw.failed),
+      input: asCount(raw.input),
+      key,
+      passed: asCount(raw.passed),
+      processed: asCount(raw.processed),
+      reasons,
+      skipped: asCount(raw.skipped),
+      status: status === "running" ? "stopped" : status,
+    };
+  }
+  return hasAny ? state : undefined;
+}
+
 function readTaskSnapshot(value: unknown): TaskSnapshot | null {
   // 快照字段多且只用于展示（视图侧全部可选链读取），这里只确认它是本应用写下的任务快照。
   if (!isRecord(value) || !asText(value.task_id).trim() || !asText(value.status).trim()) {
@@ -131,8 +167,10 @@ export function readDashboardCache(): DashboardCache | null {
     return null;
   }
 
+  const stageFunnel = readStageFunnel(parsed.stageFunnel);
   return {
     activityFeed,
+    ...(stageFunnel ? { stageFunnel } : {}),
     status,
     summary,
     taskSnapshot: readTaskSnapshot(parsed.taskSnapshot),

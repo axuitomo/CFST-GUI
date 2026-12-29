@@ -54,7 +54,7 @@ function resetColumns() {
   <button
     ref="triggerRef"
     type="button"
-    class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 font-semibold whitespace-nowrap text-[var(--text-secondary)] transition-colors hover:border-primary/40 hover:text-primary select-none lg:h-8"
+    class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-input-line bg-input px-2 font-semibold whitespace-nowrap text-ink-secondary transition-colors hover:border-primary/40 hover:text-primary select-none lg:h-8"
     :title="menuHint"
     :aria-label="L('列表显示', 'Columns')"
     aria-haspopup="dialog"
@@ -70,13 +70,13 @@ function resetColumns() {
   <UiPopover :open="isOpen()" :anchor-el="triggerRef" :popover-id="popoverId" :aria-label="L('列表显示', 'Columns')" align="start" :min-width="236" role="dialog" @close="closeMenu">
     <div class="space-y-2 p-2 text-xs">
       <div class="flex items-center justify-between gap-2 px-1">
-        <p class="text-[11px] text-[var(--text-muted)]">{{ L("控制结果列表显示列", "Visible result fields") }}</p>
+        <p class="text-[11px] text-ink-muted">{{ L("控制结果列表显示列", "Visible result fields") }}</p>
         <button v-if="!isDefault" type="button" class="cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/10" @click="resetColumns">
           {{ L("恢复默认", "Reset") }}
         </button>
       </div>
       <div class="grid grid-cols-1 gap-0.5">
-        <label v-for="option in columnOptions" :key="option.key" class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--hover-bg)] select-none">
+        <label v-for="option in columnOptions" :key="option.key" class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 font-medium text-ink transition-colors hover:bg-surface-hover select-none">
           <span class="inline-flex items-center gap-2">
             <input type="checkbox" class="h-3.5 w-3.5 accent-primary" :checked="displayColumns[option.key]" @change="toggleColumn(option.key, $event)" />
             <span>{{ option.label }}</span>

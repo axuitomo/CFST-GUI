@@ -1,0 +1,4 @@
+{
+  "comment": "Legacy UI consistency ceilings (ratchet: values may only decrease). Strict files are enforced at 0 in ui-consistency.mjs.",
+  "files": {}
+}

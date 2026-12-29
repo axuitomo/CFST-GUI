@@ -1,32 +1,47 @@
 - banner: 任务看板
 - main:
-  - article:
-    - paragraph: 当前任务状态
+  - region "测速控制台":
     - strong: 就绪
-    - paragraph: 处理进度
-    - paragraph: 0%
-  - article:
-    - paragraph: 总计
-    - strong: "-"
-  - article:
-    - paragraph: 已处理
-    - strong: "0"
-  - article:
-    - paragraph: 有效结果
-    - strong: "0"
-  - article:
-    - button "启动":
-      - img
-      - text: ""
-    - button "暂停" [disabled]:
-      - img
-      - text: ""
-    - button "终止" [disabled]:
-      - img
-      - text: ""
-    - button "继续" [disabled]:
-      - img
-      - text: ""
+    - text: 0% 已处理 0 / - 有效 0 完整模式
+    - progressbar
+    - list "测速阶段漏斗":
+      - listitem "点击切换下方诊断与参数":
+        - text: 0 IP 池
+        - paragraph: 等待上游输入
+        - text: — —
+      - listitem "点击切换下方诊断与参数":
+        - text: 1 TCP 筛选
+        - paragraph: 等待上游输入
+        - text: — —
+      - listitem "点击切换下方诊断与参数":
+        - text: 2 追踪探测
+        - paragraph: 等待上游输入
+        - text: — —
+      - listitem "点击切换下方诊断与参数":
+        - text: 3 文件测速
+        - paragraph: 等待上游输入
+        - text: — —
+    - button "启动"
+  - text: 底轨显示：
+  - button "进度条"
+  - button "本阶段转化率"
+  - text: 点击任意阶段切换下方诊断与参数
+  - region "诊断与参数":
+    - button "收起诊断与参数" [expanded]
+    - tablist "阶段诊断与参数切换":
+      - tab "0 IP 池" [selected]
+      - tab "1 TCP 筛选"
+      - tab "2 追踪探测"
+      - tab "3 文件测速"
+    - text: 阶段淘汰明细 暂无记录
+    - list:
+      - listitem: 暂无淘汰明细记录。
+    - text: 快捷切换输入源组
+    - group "快捷切换输入源组":
+      - button "原输入组 (1)" [pressed]
+    - text: 候选池上限
+    - spinbutton "候选池上限": /\d+/
+    - button "管理输入源与 IP 模式"
   - group: 测速端口与策略
   - group:
     - text: 实时测速详情

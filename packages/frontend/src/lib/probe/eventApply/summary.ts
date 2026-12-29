@@ -2,6 +2,7 @@
 import { stageSummaryDetail, stageTitle } from "../../app/labels";
 import { asCount, asString } from "../../app/valueCoerce";
 import { L } from "../../i18n";
+import { applyFunnelSummary } from "../stageFunnel";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handleStageSummary(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -24,6 +25,9 @@ export function handleStageSummary(ctx: ProbeEventContext, deps: ProbeEventApply
   }
   summary.passed = passed;
   summary.failed = failed;
+  if (deps.stageFunnel) {
+    applyFunnelSummary(deps.stageFunnel, event.payload, stage);
+  }
 
   pushProcessTrace({
     detail: stageSummaryDetail(event.payload),

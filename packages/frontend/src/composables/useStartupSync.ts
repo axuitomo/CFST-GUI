@@ -18,6 +18,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
     appInfo,
     status,
     summary,
+    stageFunnel,
     task,
     taskSnapshot,
     startupSyncing,
@@ -85,7 +86,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
   let schedulerRefreshInFlight = false;
   const ANDROID_START_GRACE_MS = 5000;
 
-  const dashboardCache = createDashboardCacheSync({ activityFeed, status, startupSyncing, summary, task, taskSnapshot });
+  const dashboardCache = createDashboardCacheSync({ activityFeed, stageFunnel, status, startupSyncing, summary, task, taskSnapshot });
   const { restoreDashboardCache, scheduleDashboardCacheSave, disposeDashboardCacheTimer } = dashboardCache;
 
   // 桥调用永久挂起时的兜底：到点就结束乐观期，不留一个永远点不动的界面。

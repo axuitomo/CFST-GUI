@@ -190,7 +190,7 @@ for (const mobile of [false, true]) {
         await navigate(page, section.id, mobile);
         const panel = page
           .locator(
-            section.id === "settings" ? ".settings-domain .bg-white" : ".ui-card, .ui-card-subtle",
+            section.id === "settings" ? ".settings-domain .bg-surface" : ".ui-card, .ui-card-subtle",
           )
           .first();
         await expect(panel).toBeVisible();

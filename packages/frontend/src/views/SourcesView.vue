@@ -10,10 +10,15 @@ import { sourceUrlCdnSwitch } from "../lib/sources/urls";
 import type { ColoFilterMode, SourceIPMode, SourceKind } from "../lib/bridge";
 import type { SourceGroupIPMode } from "../lib/sources/groups";
 import { duplicateSourceUrlIds, localizeBuiltinSourceProfileName, sourceInputIssue } from "../lib/sources/groups";
+import { inspectInlineSource } from "../lib/sources/inlineInspect";
 import SourceAddMenu from "../components/ui/SourceAddMenu.vue";
 import SourceGroupControls from "../components/ui/SourceGroupControls.vue";
 import SourceFeedback from "../components/ui/SourceFeedback.vue";
 import UiPopover from "../components/ui/UiPopover.vue";
+import UiSwitch from "../components/ui/UiSwitch.vue";
+import UiBadge from "../components/ui/UiBadge.vue";
+import UiButton from "../components/ui/UiButton.vue";
+import UiCard from "../components/ui/UiCard.vue";
 
 interface SourceEntry {
   colo_filter: string;
@@ -73,6 +78,7 @@ const props = defineProps<{
   invalid: number;
   pendingEmptySourceIds?: Set<string>;
   platform: "desktop" | "mobile";
+  poolLimit?: number;
   preparedCount: number;
   previewStates: Record<string, PreviewState | undefined>;
   requestStates: Record<string, string | undefined>;
@@ -114,6 +120,47 @@ const openMenuId = ref<string | null>(null);
 const openMenuAnchor = ref<HTMLElement | null>(null);
 const cardMenuPopoverId = nextPopoverId("source-card-menu");
 const activePopoverId = getActivePopoverId();
+const dragOverSourceId = ref<string | null>(null);
+
+function inlineInspection(source: SourceEntry) {
+  return inspectInlineSource(source.content || "", props.poolLimit ?? 65536);
+}
+
+function inlinePoolPercent(source: SourceEntry): number {
+  const info = inlineInspection(source);
+  if (info.poolLimit <= 0) return 0;
+  return Math.min(100, Math.round((info.estimatedHosts / info.poolLimit) * 100));
+}
+
+function onInlineDragOver(sourceId: string, event: DragEvent) {
+  event.preventDefault();
+  dragOverSourceId.value = sourceId;
+}
+
+function onInlineDragLeave(sourceId: string) {
+  if (dragOverSourceId.value === sourceId) {
+    dragOverSourceId.value = null;
+  }
+}
+
+async function onInlineDrop(source: SourceEntry, event: DragEvent) {
+  event.preventDefault();
+  dragOverSourceId.value = null;
+  const file = event.dataTransfer?.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    source.content = text;
+    markSourceTouched(source.id);
+    if (!source.name.trim()) {
+      source.name = file.name.replace(/\.(txt|csv)$/i, "");
+    }
+    emit("auto-save-pending");
+    handleSourceFieldBlur(source);
+  } catch {
+    // 浏览器或 WebView 拒绝读取拖入文件时忽略，不破坏当前内容。
+  }
+}
 const pendingScrollSourceId = ref<string | null>(null);
 const collapseCushionPx = ref(0);
 let collapseCushionTimer: ReturnType<typeof setTimeout> | undefined;
@@ -860,20 +907,20 @@ function updateActiveSourceProfile() {
 
 <template>
   <section v-if="platform === 'desktop'" ref="sectionRef" class="space-y-5" :style="collapseCushionPx > 0 ? { paddingBottom: `${collapseCushionPx}px` } : undefined" @focusout="handleSectionFocusOut">
-    <article class="ui-card overflow-hidden">
-      <div class="flex items-center justify-between gap-3 px-4 py-2 sm:px-5" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-slate-200' : ''">
+    <UiCard as="article" padding="none" class="overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-4 py-2 sm:px-5" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-line' : ''">
         <div class="min-w-0">
           <div class="flex min-w-0 items-center gap-2">
-            <span class="text-sm font-semibold text-slate-800">{{ L("输入组", "Source Group") }}</span>
-            <span class="truncate text-sm text-slate-600">{{ activeSourceProfile ? sourceProfileDisplayName(activeSourceProfile) : L("未选择输入组", "No group selected") }}</span>
-            <span class="ui-pill ui-pill-subtle shrink-0">{{ L("{count} 组", "{count} groups", { count: sourceProfiles.items.length }) }}</span>
+            <span class="text-sm font-semibold text-ink">{{ L("输入组", "Source Group") }}</span>
+            <span class="truncate text-sm text-ink-secondary">{{ activeSourceProfile ? sourceProfileDisplayName(activeSourceProfile) : L("未选择输入组", "No group selected") }}</span>
+            <UiBadge tone="info" class="shrink-0">{{ L("{count} 组", "{count} groups", { count: sourceProfiles.items.length }) }}</UiBadge>
           </div>
-          <p class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
+          <p class="mt-1 truncate text-xs text-ink-muted">{{ sourceGroupSummary }}</p>
         </div>
         <div class="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            class="ui-button ui-button-ghost h-9 w-9 p-0"
+          <UiButton
+            variant="ghost"
+            class="h-9 w-9 p-0"
             :class="sourceProfilesExpanded ? 'ui-header-toggle-active' : ''"
             :aria-pressed="sourceProfilesExpanded"
             :aria-label="sourceProfilesExpanded ? L('收起输入组管理', 'Collapse group management') : L('展开输入组管理', 'Expand group management')"
@@ -881,10 +928,10 @@ function updateActiveSourceProfile() {
             @click.stop="toggleSourceProfilesExpanded"
           >
             <PhFolderOpen size="16" />
-          </button>
-          <button
-            type="button"
-            class="ui-button ui-button-ghost h-9 w-9 p-0"
+          </UiButton>
+          <UiButton
+            variant="ghost"
+            class="h-9 w-9 p-0"
             :class="sourceGroupExpanded ? 'ui-header-toggle-active' : ''"
             :aria-expanded="sourceGroupExpanded"
             :aria-pressed="sourceGroupExpanded"
@@ -893,7 +940,7 @@ function updateActiveSourceProfile() {
             @click.stop="toggleSourceGroupExpanded"
           >
             <PhCaretUp v-if="sourceGroupExpanded" size="15" /><PhCaretDown v-else size="15" />
-          </button>
+          </UiButton>
         </div>
       </div>
       <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
@@ -913,110 +960,86 @@ function updateActiveSourceProfile() {
         </div>
       </Transition>
       <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
-        <div v-if="sourceProfilesExpanded" class="overflow-hidden border-t border-slate-100">
+        <div v-if="sourceProfilesExpanded" class="overflow-hidden border-t border-line-subtle">
           <div class="space-y-3 p-5">
             <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
               <label class="min-w-0">
                 <span class="ui-label">{{ L("新建空白输入组", "New Blank Source Group") }}</span>
                 <input v-model="sourceProfileNameDraft" class="ui-field" :placeholder="L('例如：VPS789 组合 / 自建源', 'e.g. VPS789 Combo / Custom List')" type="text" />
               </label>
-              <button type="button" class="ui-button ui-button-primary whitespace-nowrap" @click.stop="createBlankSourceProfile">
+              <UiButton variant="primary" @click.stop="createBlankSourceProfile">
                 <PhFloppyDisk size="18" weight="fill" />
                 {{ L("新建空白输入组", "New Blank Group") }}
-              </button>
+              </UiButton>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button type="button" class="ui-button ui-button-secondary whitespace-nowrap" @click.stop="updateActiveSourceProfile">{{ L("更新并保存当前输入组", "Update & Save Current Group") }}</button>
+              <UiButton variant="secondary" @click.stop="updateActiveSourceProfile">{{ L("更新并保存当前输入组", "Update & Save Current Group") }}</UiButton>
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" class="ui-button ui-button-secondary whitespace-nowrap" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
+                <UiButton variant="secondary" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
                   <PhShareNetwork size="16" />
                   {{ L("分享当前组", "Share Group") }}
-                </button>
-                <button type="button" class="ui-button ui-button-secondary whitespace-nowrap" @click.stop="promptImportSourceShare">
+                </UiButton>
+                <UiButton variant="secondary" @click.stop="promptImportSourceShare">
                   <PhDownloadSimple size="16" />
                   {{ L("导入口令", "Import Token") }}
-                </button>
+                </UiButton>
               </div>
             </div>
           </div>
-          <div v-if="sourceProfiles.items.length > 0" class="grid gap-3 border-t border-slate-100 p-5 pt-4 lg:grid-cols-2">
-            <div v-for="profile in sourceProfiles.items" :key="profile.id" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+          <div v-if="sourceProfiles.items.length > 0" class="grid gap-3 border-t border-line-subtle p-5 pt-4 lg:grid-cols-2">
+            <div v-for="profile in sourceProfiles.items" :key="profile.id" class="flex flex-col justify-between gap-3 rounded-card border border-line bg-surface-soft px-3.5 py-3">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <p class="truncate text-sm font-medium text-slate-700">{{ sourceProfileDisplayName(profile) }}</p>
-                  <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success shrink-0">{{ L("当前", "Active") }}</span>
-                  <span class="ui-pill shrink-0 bg-slate-100 text-slate-600">{{ sourceProfileSourceCount(profile) }}</span>
+                  <p class="truncate text-sm font-medium text-ink-secondary">{{ sourceProfileDisplayName(profile) }}</p>
+                  <UiBadge v-if="isActiveSourceProfile(profile)" tone="success" class="shrink-0">{{ L("当前", "Active") }}</UiBadge>
+                  <UiBadge tone="neutral" class="shrink-0">{{ sourceProfileSourceCount(profile) }}</UiBadge>
                 </div>
-                <p class="mt-1 text-xs text-slate-400">{{ L("保存时间：{ts}", "Saved: {ts}", { ts: sourceProfileSavedAt(profile) }) }}</p>
-                <p class="mt-1 truncate text-xs text-slate-500">{{ L("输入源：{names}", "Sources: {names}", { names: sourceProfileSourceNames(profile) }) }}</p>
+                <p class="mt-1 text-xs text-ink-faint">{{ L("保存时间：{ts}", "Saved: {ts}", { ts: sourceProfileSavedAt(profile) }) }}</p>
+                <p class="mt-1 truncate text-xs text-ink-muted">{{ L("输入源：{names}", "Sources: {names}", { names: sourceProfileSourceNames(profile) }) }}</p>
               </div>
-              <div class="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
-                <button type="button" class="ui-button ui-button-secondary shrink-0 whitespace-nowrap px-3 py-1.5 text-xs" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">{{ L("切换", "Switch") }}</button>
+              <div class="flex items-center justify-between gap-2 border-t border-line pt-2.5">
+                <UiButton variant="secondary" size="sm" class="shrink-0" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">{{ L("切换", "Switch") }}</UiButton>
                 <div class="flex flex-wrap justify-end gap-1">
-                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" @click.stop="renameSourceProfile(profile)">{{ L("重命名", "Rename") }}</button>
-                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" @click.stop="duplicateSourceProfile(profile)">{{ L("复制", "Duplicate") }}</button>
-                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">{{ L("分享", "Share") }}</button>
-                  <button type="button" class="ui-button ui-button-ghost shrink-0 whitespace-nowrap px-2.5 py-1.5 text-xs" @click.stop="emit('delete-source-profile', profile.id)">{{ L("删除", "Delete") }}</button>
+                  <UiButton variant="ghost" size="sm" class="shrink-0" @click.stop="renameSourceProfile(profile)">{{ L("重命名", "Rename") }}</UiButton>
+                  <UiButton variant="ghost" size="sm" class="shrink-0" @click.stop="duplicateSourceProfile(profile)">{{ L("复制", "Duplicate") }}</UiButton>
+                  <UiButton variant="ghost" size="sm" class="shrink-0" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">{{ L("分享", "Share") }}</UiButton>
+                  <UiButton variant="ghost" size="sm" class="shrink-0" @click.stop="emit('delete-source-profile', profile.id)">{{ L("删除", "Delete") }}</UiButton>
                 </div>
               </div>
             </div>
           </div>
         </div>
       </Transition>
-    </article>
+    </UiCard>
 
-    <div v-if="sources.length === 0" class="ui-card flex flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
-      <PhDatabase class="text-slate-300" size="40" />
-      <p class="text-sm text-slate-500">{{ L("添加链接、文件或手动名单后即可开始测速。IP 模式在输入组中统一设置。", "Add a URL, file, or inline list to begin probing. IP mode is configured for the entire source group.") }}</p>
+    <UiCard v-if="sources.length === 0" padding="none" class="flex flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
+      <PhDatabase class="text-ink-faint" size="40" />
+      <p class="text-sm text-ink-muted">{{ L("添加链接、文件或手动名单后即可开始测速。IP 模式在输入组中统一设置。", "Add a URL, file, or inline list to begin probing. IP mode is configured for the entire source group.") }}</p>
       <SourceAddMenu @add="emit('add', $event)" />
-    </div>
+    </UiCard>
 
-    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" @pointerleave="clearCollapseCushion">
+    <UiCard v-for="source in sources" :key="source.id" as="article" padding="none" :data-source-id="source.id" class="source-card-scroll-target p-4" @pointerleave="clearCollapseCushion">
       <div class="flex min-h-9 items-center gap-2">
         <div class="flex min-w-0 flex-1 items-center gap-2">
-          <h3 class="max-w-[12rem] truncate text-sm font-semibold text-slate-800">{{ source.name || L("未命名输入源", "Untitled Source") }}</h3>
-          <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
-          <span v-if="!isSourceExpanded(source.id) && sourceTargetSummary(source)" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
+          <h3 class="max-w-[12rem] truncate text-sm font-semibold text-ink">{{ source.name || L("未命名输入源", "Untitled Source") }}</h3>
+          <UiBadge tone="info" class="shrink-0">{{ sourceTypeLabel(source.kind) }}</UiBadge>
+          <span v-if="!isSourceExpanded(source.id) && sourceTargetSummary(source)" class="min-w-0 flex-1 truncate font-mono text-xs text-ink-muted">{{ sourceTargetSummary(source) }}</span>
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition"
-            :class="source.enabled ? 'bg-primary' : 'bg-slate-300'"
-            role="switch"
-            :aria-checked="source.enabled"
-            :aria-label="source.enabled ? L('停用输入源', 'Disable source') : L('启用输入源', 'Enable source')"
-            @click="toggleSourceEnabled(source)"
-          >
-            <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
-          </button>
-          <button
-            type="button"
-            class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0"
-            :aria-expanded="isSourceExpanded(source.id)"
-            :aria-label="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')"
-            :title="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')"
-            @click.stop="toggleSourceExpanded(source.id)"
-          >
+          <UiSwitch :model-value="source.enabled" :aria-label="source.enabled ? L('停用输入源', 'Disable source') : L('启用输入源', 'Enable source')" @update:model-value="toggleSourceEnabled(source)" />
+          <UiButton variant="ghost" class="h-9 w-9 p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" :title="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" @click.stop="toggleSourceExpanded(source.id)">
             <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
             <PhCaretDown v-else size="16" />
-          </button>
-          <button
-            type="button"
-            class="ui-button ui-button-ghost flex h-9 w-9 items-center justify-center p-0"
-            :aria-label="L('{name} 更多操作', 'More actions for {name}', { name: source.name || L('输入源', 'Source') })"
-            :aria-expanded="openMenuId === source.id"
-            :title="L('更多操作', 'More actions')"
-            @click.stop="toggleSourceMenu(source.id, $event)"
-          >
+          </UiButton>
+          <UiButton variant="ghost" class="h-9 w-9 p-0" :aria-label="L('{name} 更多操作', 'More actions for {name}', { name: source.name || L('输入源', 'Source') })" :aria-expanded="openMenuId === source.id" :title="L('更多操作', 'More actions')" @click.stop="toggleSourceMenu(source.id, $event)">
             <PhDotsThreeVertical size="20" />
-          </button>
+          </UiButton>
         </div>
       </div>
 
-      <div v-if="!isSourceExpanded(source.id) && !isSourceBodyLeaving(source.id) && sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-2 min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-600">
+      <div v-if="!isSourceExpanded(source.id) && !isSourceBodyLeaving(source.id) && sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-2 min-w-0 rounded-lg border border-line bg-surface-soft px-3 py-2 text-sm text-ink-secondary">
         <p>{{ sourcePreviewSummary(source.id) }}</p>
-        <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
+        <p class="mt-1 truncate font-mono text-xs text-ink-muted">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
       </div>
 
       <Transition
@@ -1029,7 +1052,7 @@ function updateActiveSourceProfile() {
         @after-enter="handleSourceBodyAfterEnter(source.id)"
       >
         <div v-if="isSourceExpanded(source.id)" class="mt-3 overflow-hidden">
-          <div class="border-t border-slate-100 pt-3">
+          <div class="border-t border-line-subtle pt-3">
             <div class="min-w-0">
               <label class="ui-label">{{ L("名称（可选）", "Name (Optional)") }}</label>
               <input v-model="source.name" type="text" :placeholder="L('例如：优选远程源 / 自建名单', 'e.g. Remote List / Custom IPs')" class="ui-field" @input="handleSourceNameInput(source, $event)" @blur="handleSourceNameBlur(source)" />
@@ -1037,24 +1060,57 @@ function updateActiveSourceProfile() {
 
             <div class="mt-4">
               <label class="ui-label">{{ sourceFieldLabel(source.kind) }}</label>
-              <textarea
-                v-if="source.kind === 'inline'"
-                v-model="source.content"
-                rows="6"
-                :placeholder="L('# 支持注释和域名\n1.1.1.1 # inline note\n104.16.0.0/16\nexample.com', '# Supports comments and hostnames\n1.1.1.1 # inline note\n104.16.0.0/16\nexample.com')"
-                class="ui-field min-h-32 font-mono"
-                @input="handleSourceTextInput(source, $event)"
-                @blur="handleSourceFieldBlur(source)"
-              />
+              <div v-if="source.kind === 'inline'" class="space-y-2">
+                <textarea
+                  v-model="source.content"
+                  rows="6"
+                  :placeholder="L('# 支持注释和域名（也可直接拖入 .txt/.csv）\n1.1.1.1 # inline note\n104.16.0.0/16\nexample.com', '# Supports comments and hostnames (or drop .txt/.csv)\n1.1.1.1 # inline note\n104.16.0.0/16\nexample.com')"
+                  class="ui-field min-h-32 font-mono transition"
+                  :class="dragOverSourceId === source.id ? 'border-primary ring-2 ring-primary/25' : ''"
+                  @input="handleSourceTextInput(source, $event)"
+                  @blur="handleSourceFieldBlur(source)"
+                  @dragover="onInlineDragOver(source.id, $event)"
+                  @dragleave="onInlineDragLeave(source.id)"
+                  @drop="onInlineDrop(source, $event)"
+                />
+                <div v-if="source.content.trim()" class="space-y-1.5 rounded-lg border border-line-subtle bg-surface-soft px-2.5 py-2 text-[11px]">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-ink-secondary">
+                    <span class="tabular-nums">
+                      {{
+                        L("已识别：IP {ip} · CIDR {cidr} · 域名 {domain}", "Detected: IP {ip} · CIDR {cidr} · Domain {domain}", {
+                          cidr: inlineInspection(source).cidrCount,
+                          domain: inlineInspection(source).domainCount,
+                          ip: inlineInspection(source).ipCount,
+                        })
+                      }}
+                    </span>
+                    <span class="font-mono tabular-nums" :class="inlineInspection(source).overLimit ? 'font-semibold text-warning' : 'text-ink-muted'">
+                      {{ L("约 {est} / {limit}", "~{est} / {limit}", { est: inlineInspection(source).estimatedHosts.toLocaleString(), limit: inlineInspection(source).poolLimit.toLocaleString() }) }}
+                    </span>
+                  </div>
+                  <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover" aria-hidden="true">
+                    <div class="h-full rounded-full transition-all" :class="inlineInspection(source).overLimit ? 'bg-amber-500' : 'bg-primary/70'" :style="{ width: `${inlinePoolPercent(source)}%` }"></div>
+                  </div>
+                  <p v-if="inlineInspection(source).invalidLines.length > 0" class="text-danger">
+                    {{
+                      L("检测到 {count} 行格式异常（首处：第 {line} 行 {text}）", "{count} invalid line(s) (first: L{line} {text})", {
+                        count: inlineInspection(source).invalidLines.length,
+                        line: inlineInspection(source).invalidLines[0].line,
+                        text: inlineInspection(source).invalidLines[0].text,
+                      })
+                    }}
+                  </p>
+                </div>
+              </div>
               <div v-else-if="source.kind === 'file'" class="space-y-1.5">
                 <div class="flex flex-col gap-3 sm:flex-row">
                   <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
-                  <button type="button" class="ui-button ui-button-ghost px-4" @click="$emit('select-file', source.id)">
+                  <UiButton variant="ghost" class="px-4" @click="$emit('select-file', source.id)">
                     <PhFolderOpen size="18" />
                     {{ L("选择文件", "Choose File") }}
-                  </button>
+                  </UiButton>
                 </div>
-                <p v-if="source.status_text.trim()" class="break-all text-xs text-slate-500">{{ source.status_text }}</p>
+                <p v-if="source.status_text.trim()" class="break-all text-xs text-ink-muted">{{ source.status_text }}</p>
               </div>
               <div v-else class="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -1066,14 +1122,14 @@ function updateActiveSourceProfile() {
                   @blur="handleSourceFieldBlur(source)"
                   @change="handleSourceFieldBlur(source)"
                 />
-                <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-10 px-3" @click="toggleSourceCdn(source)">
+                <UiButton v-if="sourceCdnSwitch(source)" variant="ghost" class="h-10 px-3" @click="toggleSourceCdn(source)">
                   {{ sourceCdnSwitch(source)?.label }}
-                </button>
+                </UiButton>
               </div>
             </div>
 
-            <details class="ui-collapse mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3">
-              <summary class="cursor-pointer text-sm text-slate-600">{{ L("更多设置（类型）", "More Settings (Type)") }}</summary>
+            <details class="ui-collapse mt-3 rounded-card border border-line bg-surface-soft px-3 py-3">
+              <summary class="cursor-pointer text-sm text-ink-secondary">{{ L("更多设置（类型）", "More Settings (Type)") }}</summary>
               <label class="mt-3 block">
                 <span class="ui-label">{{ L("输入源类型", "Source Type") }}</span>
                 <select v-model="source.kind" class="ui-field h-11" @change="handleSourceKindChange(source)">
@@ -1085,34 +1141,34 @@ function updateActiveSourceProfile() {
             </details>
 
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <button type="button" class="ui-button ui-button-ghost px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
+              <UiButton variant="ghost" class="px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
                 <PhEye size="16" />
                 {{ previewButtonLabel(source.id) }}
-              </button>
-              <button type="button" :aria-label="L('删除输入源', 'Delete source')" :title="L('删除输入源', 'Delete source')" class="ui-button ui-button-ghost px-3" @click.stop="removeSource(source.id)">
+              </UiButton>
+              <UiButton :aria-label="L('删除输入源', 'Delete source')" :title="L('删除输入源', 'Delete source')" variant="ghost" class="px-3" @click.stop="removeSource(source.id)">
                 <PhTrash size="18" />
-              </button>
+              </UiButton>
             </div>
 
-            <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-3 rounded-xl border border-slate-200 bg-white px-3 py-3">
+            <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-3 rounded-card border border-line bg-surface px-3 py-3">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
-                  <p class="text-xs font-semibold text-slate-500">{{ L("预览结果", "Preview Results") }}</p>
-                  <p class="mt-1 text-sm text-slate-700">
+                  <p class="text-xs font-semibold text-ink-muted">{{ L("预览结果", "Preview Results") }}</p>
+                  <p class="mt-1 text-sm text-ink-secondary">
                     {{ L("共 {count} 条候选", "{count} candidates", { count: sourcePreviewState(source.id)?.totalCount || 0 }) }}
                     <span v-if="(sourcePreviewState(source.id)?.invalidCount || 0) > 0">{{ L("，忽略 {count} 条非法输入", ", ignored {count} invalid", { count: sourcePreviewState(source.id)?.invalidCount || 0 }) }}</span>
                   </p>
                 </div>
-                <p class="break-all text-xs text-slate-500">{{ sourcePreviewState(source.id)?.updatedAt ? formatTimestampLabel(sourcePreviewState(source.id)?.updatedAt || "") : "" }}</p>
+                <p class="break-all text-xs text-ink-muted">{{ sourcePreviewState(source.id)?.updatedAt ? formatTimestampLabel(sourcePreviewState(source.id)?.updatedAt || "") : "" }}</p>
               </div>
 
               <div class="mt-3 flex flex-wrap gap-2">
-                <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700">
+                <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-line bg-surface-soft px-2 py-1 text-xs text-ink-secondary">
                   {{ entry }}
                 </code>
               </div>
 
-              <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-amber-600">
+              <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-warning">
                 <p v-for="warning in sourcePreviewState(source.id)?.warnings || []" :key="warning" class="break-all">{{ warning }}</p>
               </div>
             </div>
@@ -1120,27 +1176,27 @@ function updateActiveSourceProfile() {
         </div>
       </Transition>
       <SourceFeedback :source="source" :collapsed="!isSourceExpanded(source.id)" :untouched="isSourceUntouchedEmpty(source)" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
-    </article>
-    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3">
+    </UiCard>
+    <div v-if="sources.length > 0" class="flex justify-end border-t border-line pt-3">
       <SourceAddMenu @add="emit('add', $event)" />
     </div>
   </section>
 
   <section v-else ref="sectionRef" class="space-y-4" :style="collapseCushionPx > 0 ? { paddingBottom: `${collapseCushionPx}px` } : undefined" @focusout="handleSectionFocusOut">
-    <article class="ui-card overflow-hidden">
-      <div class="flex items-center justify-between gap-3 px-3 py-2" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-slate-100' : ''">
+    <UiCard as="article" padding="none" class="overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-3 py-2" :class="sourceProfilesExpanded || sourceGroupExpanded ? 'border-b border-line-subtle' : ''">
         <div class="min-w-0">
           <div class="flex min-w-0 items-center gap-1.5">
-            <h3 class="shrink-0 text-sm font-semibold text-slate-800">{{ L("输入组", "Source Group") }}</h3>
-            <span class="truncate text-sm text-slate-600">{{ activeSourceProfile ? sourceProfileDisplayName(activeSourceProfile) : L("未选择", "None") }}</span>
-            <span class="ui-pill ui-pill-subtle shrink-0">{{ L("{count} 组", "{count} groups", { count: sourceProfiles.items.length }) }}</span>
+            <h3 class="shrink-0 text-sm font-semibold text-ink">{{ L("输入组", "Source Group") }}</h3>
+            <span class="truncate text-sm text-ink-secondary">{{ activeSourceProfile ? sourceProfileDisplayName(activeSourceProfile) : L("未选择", "None") }}</span>
+            <UiBadge tone="info" class="shrink-0">{{ L("{count} 组", "{count} groups", { count: sourceProfiles.items.length }) }}</UiBadge>
           </div>
-          <p class="mt-1 truncate text-xs text-slate-500">{{ sourceGroupSummary }}</p>
+          <p class="mt-1 truncate text-xs text-ink-muted">{{ sourceGroupSummary }}</p>
         </div>
         <div class="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            class="ui-button ui-button-ghost h-9 w-9 p-0"
+          <UiButton
+            variant="ghost"
+            class="h-9 w-9 p-0"
             :class="sourceProfilesExpanded ? 'ui-header-toggle-active' : ''"
             :aria-pressed="sourceProfilesExpanded"
             :aria-label="sourceProfilesExpanded ? L('收起输入组管理', 'Collapse group management') : L('展开输入组管理', 'Expand group management')"
@@ -1148,10 +1204,10 @@ function updateActiveSourceProfile() {
             @click.stop="toggleSourceProfilesExpanded"
           >
             <PhFolderOpen size="16" />
-          </button>
-          <button
-            type="button"
-            class="ui-button ui-button-ghost h-9 w-9 p-0"
+          </UiButton>
+          <UiButton
+            variant="ghost"
+            class="h-9 w-9 p-0"
             :class="sourceGroupExpanded ? 'ui-header-toggle-active' : ''"
             :aria-expanded="sourceGroupExpanded"
             :aria-pressed="sourceGroupExpanded"
@@ -1160,7 +1216,7 @@ function updateActiveSourceProfile() {
             @click.stop="toggleSourceGroupExpanded"
           >
             <PhCaretUp v-if="sourceGroupExpanded" size="14" /><PhCaretDown v-else size="14" />
-          </button>
+          </UiButton>
         </div>
       </div>
       <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
@@ -1180,94 +1236,78 @@ function updateActiveSourceProfile() {
         </div>
       </Transition>
       <Transition name="ui-reveal" @before-leave="handleRevealBeforeLeave" @leave="handleRevealLeave" @after-leave="handleRevealAfterLeave" @leave-cancelled="handleRevealAfterLeave">
-        <div v-if="sourceProfilesExpanded" class="space-y-3 overflow-hidden border-t border-slate-100 p-4">
+        <div v-if="sourceProfilesExpanded" class="space-y-3 overflow-hidden border-t border-line-subtle p-4">
           <div class="flex gap-2">
             <input v-model="sourceProfileNameDraft" class="ui-field h-11 min-w-0 flex-1" :placeholder="L('输入组名称', 'Group name')" type="text" />
-            <button type="button" class="ui-button ui-button-primary h-11 shrink-0 whitespace-nowrap px-3" @click.stop="createBlankSourceProfile">{{ L("新建空白", "New Blank") }}</button>
+            <UiButton variant="primary" class="h-11 shrink-0 px-3" @click.stop="createBlankSourceProfile">{{ L("新建空白", "New Blank") }}</UiButton>
           </div>
-          <button type="button" class="ui-button ui-button-secondary h-10 w-full whitespace-nowrap" @click.stop="updateActiveSourceProfile">{{ L("更新并保存当前输入组", "Update & Save Current Group") }}</button>
+          <UiButton variant="secondary" block class="h-10" @click.stop="updateActiveSourceProfile">{{ L("更新并保存当前输入组", "Update & Save Current Group") }}</UiButton>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" class="ui-button ui-button-secondary h-10 whitespace-nowrap px-2.5 text-xs" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
+            <UiButton variant="secondary" size="sm" class="h-10 px-2.5" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
               <PhShareNetwork size="15" />
               {{ L("分享当前组", "Share Group") }}
-            </button>
-            <button type="button" class="ui-button ui-button-secondary h-10 whitespace-nowrap px-2.5 text-xs" @click.stop="promptImportSourceShare">
+            </UiButton>
+            <UiButton variant="secondary" size="sm" class="h-10 px-2.5" @click.stop="promptImportSourceShare">
               <PhDownloadSimple size="15" />
               {{ L("导入口令", "Import Token") }}
-            </button>
+            </UiButton>
           </div>
           <div v-if="sourceProfiles.items.length > 0" class="space-y-2">
-            <div v-for="profile in sourceProfiles.items" :key="profile.id" class="ui-card-subtle px-3 py-3">
+            <UiCard v-for="profile in sourceProfiles.items" :key="profile.id" tone="subtle" padding="none" class="px-3 py-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <p class="truncate text-sm font-medium text-slate-700">{{ sourceProfileDisplayName(profile) }}</p>
-                    <span v-if="isActiveSourceProfile(profile)" class="ui-pill ui-pill-success shrink-0">{{ L("当前", "Active") }}</span>
+                    <p class="truncate text-sm font-medium text-ink-secondary">{{ sourceProfileDisplayName(profile) }}</p>
+                    <UiBadge v-if="isActiveSourceProfile(profile)" tone="success" class="shrink-0">{{ L("当前", "Active") }}</UiBadge>
                   </div>
-                  <p class="mt-1 truncate text-xs text-slate-400">{{ L("保存时间：{ts}", "Saved: {ts}", { ts: sourceProfileSavedAt(profile) }) }}</p>
-                  <p class="mt-1 truncate text-xs text-slate-500">{{ sourceProfileSourceCount(profile) }} · {{ sourceProfileSourceNames(profile) }}</p>
+                  <p class="mt-1 truncate text-xs text-ink-faint">{{ L("保存时间：{ts}", "Saved: {ts}", { ts: sourceProfileSavedAt(profile) }) }}</p>
+                  <p class="mt-1 truncate text-xs text-ink-muted">{{ sourceProfileSourceCount(profile) }} · {{ sourceProfileSourceNames(profile) }}</p>
                 </div>
-                <button type="button" class="ui-button ui-button-secondary h-9 shrink-0 whitespace-nowrap px-3 text-xs" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">{{ L("切换", "Switch") }}</button>
+                <UiButton variant="secondary" size="sm" class="h-9 shrink-0 px-3" :disabled="isActiveSourceProfile(profile)" @click.stop="emit('switch-source-profile', profile.id)">{{ L("切换", "Switch") }}</UiButton>
               </div>
-              <div class="mt-3 grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2.5">
-                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" @click.stop="renameSourceProfile(profile)">{{ L("重命名", "Rename") }}</button>
-                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" @click.stop="duplicateSourceProfile(profile)">{{ L("复制", "Duplicate") }}</button>
-                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">{{ L("分享", "Share") }}</button>
-                <button type="button" class="ui-button ui-button-ghost h-9 whitespace-nowrap px-1.5 text-xs" @click.stop="emit('delete-source-profile', profile.id)">{{ L("删除", "Delete") }}</button>
+              <div class="mt-3 grid grid-cols-4 gap-1.5 border-t border-line pt-2.5">
+                <UiButton variant="ghost" size="sm" class="h-9 px-1.5" @click.stop="renameSourceProfile(profile)">{{ L("重命名", "Rename") }}</UiButton>
+                <UiButton variant="ghost" size="sm" class="h-9 px-1.5" @click.stop="duplicateSourceProfile(profile)">{{ L("复制", "Duplicate") }}</UiButton>
+                <UiButton variant="ghost" size="sm" class="h-9 px-1.5" :disabled="profile.sources.length === 0" @click.stop="emit('share-source-profile', profile.id)">{{ L("分享", "Share") }}</UiButton>
+                <UiButton variant="ghost" size="sm" class="h-9 px-1.5" @click.stop="emit('delete-source-profile', profile.id)">{{ L("删除", "Delete") }}</UiButton>
               </div>
-            </div>
+            </UiCard>
           </div>
         </div>
       </Transition>
-    </article>
+    </UiCard>
 
-    <div v-if="sources.length === 0" class="ui-card border-2 border-dashed p-6 text-center">
-      <p class="text-sm text-slate-500">{{ L("暂无输入源。添加链接、文件或手动名单后即可开始测速。", "No sources yet. Add a URL, file, or inline list to start probing.") }}</p>
+    <UiCard v-if="sources.length === 0" padding="none" class="border-2 border-dashed p-6 text-center">
+      <p class="text-sm text-ink-muted">{{ L("暂无输入源。添加链接、文件或手动名单后即可开始测速。", "No sources yet. Add a URL, file, or inline list to start probing.") }}</p>
       <div class="mt-3 flex justify-center">
         <SourceAddMenu @add="emit('add', $event)" />
       </div>
-    </div>
+    </UiCard>
 
-    <article v-for="source in sources" :key="source.id" :data-source-id="source.id" class="ui-card source-card-scroll-target p-4" @pointerleave="clearCollapseCushion">
+    <UiCard v-for="source in sources" :key="source.id" as="article" padding="none" :data-source-id="source.id" class="source-card-scroll-target p-4" @pointerleave="clearCollapseCushion">
       <div class="flex min-h-10 items-center gap-2">
         <div class="flex min-w-0 flex-1 items-center gap-2">
-          <h3 class="max-w-[7rem] truncate text-sm font-semibold text-slate-800">{{ source.name || L("未命名输入源", "Untitled Source") }}</h3>
-          <span class="ui-pill ui-pill-subtle shrink-0">{{ sourceTypeLabel(source.kind) }}</span>
-          <span v-if="!isSourceExpanded(source.id) && sourceTargetSummary(source)" class="min-w-0 flex-1 truncate font-mono text-xs text-slate-500">{{ sourceTargetSummary(source) }}</span>
+          <h3 class="max-w-[7rem] truncate text-sm font-semibold text-ink">{{ source.name || L("未命名输入源", "Untitled Source") }}</h3>
+          <UiBadge tone="info" class="shrink-0">{{ sourceTypeLabel(source.kind) }}</UiBadge>
+          <span v-if="!isSourceExpanded(source.id) && sourceTargetSummary(source)" class="min-w-0 flex-1 truncate font-mono text-xs text-ink-muted">{{ sourceTargetSummary(source) }}</span>
         </div>
         <div class="flex shrink-0 items-center gap-2.5">
-          <button type="button" class="relative inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-full" role="switch" :aria-checked="source.enabled" :aria-label="source.enabled ? L('停用输入源', 'Disable source') : L('启用输入源', 'Enable source')" @click="toggleSourceEnabled(source)">
-            <span class="relative inline-flex h-6 w-11 items-center rounded-full transition" :class="source.enabled ? 'bg-primary' : 'bg-slate-300'">
-              <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="source.enabled ? 'translate-x-5' : 'translate-x-0'"></span>
-            </span>
-          </button>
-          <button
-            type="button"
-            class="ui-button ui-button-ghost flex h-10 w-10 items-center justify-center p-0"
-            :aria-expanded="isSourceExpanded(source.id)"
-            :aria-label="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')"
-            :title="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')"
-            @click.stop="toggleSourceExpanded(source.id)"
-          >
+          <span class="inline-flex h-10 w-12 shrink-0 cursor-pointer items-center justify-center" @click="toggleSourceEnabled(source)">
+            <UiSwitch :model-value="source.enabled" :aria-label="source.enabled ? L('停用输入源', 'Disable source') : L('启用输入源', 'Enable source')" @click.stop @update:model-value="toggleSourceEnabled(source)" />
+          </span>
+          <UiButton variant="ghost" class="h-10 w-10 p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" :title="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" @click.stop="toggleSourceExpanded(source.id)">
             <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
             <PhCaretDown v-else size="16" />
-          </button>
-          <button
-            type="button"
-            class="ui-button ui-button-ghost flex h-10 w-10 items-center justify-center p-0"
-            :aria-label="L('{name} 更多操作', 'More actions for {name}', { name: source.name || L('输入源', 'Source') })"
-            :aria-expanded="openMenuId === source.id"
-            :title="L('更多操作', 'More actions')"
-            @click.stop="toggleSourceMenu(source.id, $event)"
-          >
+          </UiButton>
+          <UiButton variant="ghost" class="h-10 w-10 p-0" :aria-label="L('{name} 更多操作', 'More actions for {name}', { name: source.name || L('输入源', 'Source') })" :aria-expanded="openMenuId === source.id" :title="L('更多操作', 'More actions')" @click.stop="toggleSourceMenu(source.id, $event)">
             <PhDotsThreeVertical size="20" />
-          </button>
+          </UiButton>
         </div>
       </div>
 
-      <div v-if="!isSourceExpanded(source.id) && !isSourceBodyLeaving(source.id) && sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div v-if="!isSourceExpanded(source.id) && !isSourceBodyLeaving(source.id) && sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-2 rounded-lg border border-line bg-surface-soft px-3 py-2 text-sm text-ink-secondary">
         <p>{{ sourcePreviewSummary(source.id) }}</p>
-        <p class="mt-1 truncate font-mono text-xs text-slate-500">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
+        <p class="mt-1 truncate font-mono text-xs text-ink-muted">{{ (sourcePreviewState(source.id)?.entries || []).join(", ") }}</p>
       </div>
 
       <Transition
@@ -1280,32 +1320,42 @@ function updateActiveSourceProfile() {
         @after-enter="handleSourceBodyAfterEnter(source.id)"
       >
         <div v-if="isSourceExpanded(source.id)" class="mt-3 overflow-hidden">
-          <div class="border-t border-slate-100 pt-3">
+          <div class="border-t border-line-subtle pt-3">
             <div class="min-w-0">
-              <label class="block text-xs text-slate-500">{{ L("名称（可选）", "Name (Optional)") }}</label>
+              <label class="block text-xs text-ink-muted">{{ L("名称（可选）", "Name (Optional)") }}</label>
               <input v-model="source.name" type="text" :placeholder="L('输入源名称', 'Source name')" class="ui-field mt-1 h-11" @input="handleSourceNameInput(source, $event)" @blur="handleSourceNameBlur(source)" />
             </div>
 
             <div class="mt-4">
-              <label class="block text-xs text-slate-500">{{ sourceFieldLabel(source.kind) }}</label>
-              <textarea
-                v-if="source.kind === 'inline'"
-                v-model="source.content"
-                rows="5"
-                :placeholder="L('# 支持注释和域名\n1.1.1.1 # inline note\nexample.com', '# Supports comments and hostnames\n1.1.1.1 # inline note\nexample.com')"
-                class="ui-field mt-1 min-h-28 font-mono"
-                @input="handleSourceTextInput(source, $event)"
-                @blur="handleSourceFieldBlur(source)"
-              />
+              <label class="block text-xs text-ink-muted">{{ sourceFieldLabel(source.kind) }}</label>
+              <div v-if="source.kind === 'inline'" class="mt-1 space-y-2">
+                <textarea
+                  v-model="source.content"
+                  rows="5"
+                  :placeholder="L('# 支持注释和域名\n1.1.1.1 # inline note\nexample.com', '# Supports comments and hostnames\n1.1.1.1 # inline note\nexample.com')"
+                  class="ui-field min-h-28 font-mono"
+                  @input="handleSourceTextInput(source, $event)"
+                  @blur="handleSourceFieldBlur(source)"
+                />
+                <div v-if="source.content.trim()" class="space-y-1 rounded-lg border border-line-subtle bg-surface-soft px-2.5 py-1.5 text-[11px]">
+                  <div class="flex flex-wrap items-center justify-between gap-1 text-ink-secondary">
+                    <span class="tabular-nums">{{ L("IP {ip} · CIDR {cidr} · 域名 {domain}", "IP {ip} · CIDR {cidr} · Domain {domain}", { cidr: inlineInspection(source).cidrCount, domain: inlineInspection(source).domainCount, ip: inlineInspection(source).ipCount }) }}</span>
+                    <span class="font-mono tabular-nums" :class="inlineInspection(source).overLimit ? 'font-semibold text-warning' : 'text-ink-muted'">~{{ inlineInspection(source).estimatedHosts.toLocaleString() }}</span>
+                  </div>
+                  <p v-if="inlineInspection(source).invalidLines.length > 0" class="text-danger">
+                    {{ L("异常 {count} 行（L{line} {text}）", "{count} invalid (L{line} {text})", { count: inlineInspection(source).invalidLines.length, line: inlineInspection(source).invalidLines[0].line, text: inlineInspection(source).invalidLines[0].text }) }}
+                  </p>
+                </div>
+              </div>
               <div v-else-if="source.kind === 'file'" class="mt-1 space-y-1.5">
                 <div class="flex gap-2">
                   <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
-                  <button type="button" class="ui-button ui-button-ghost h-11 px-3" @click="$emit('select-file', source.id)">
+                  <UiButton variant="ghost" class="h-11 px-3" @click="$emit('select-file', source.id)">
                     <PhFolderOpen size="18" />
                     {{ L("选择", "Choose") }}
-                  </button>
+                  </UiButton>
                 </div>
-                <p v-if="source.status_text.trim()" class="break-all text-xs text-slate-500">{{ source.status_text }}</p>
+                <p v-if="source.status_text.trim()" class="break-all text-xs text-ink-muted">{{ source.status_text }}</p>
               </div>
               <div v-else class="mt-1 flex flex-col gap-2 sm:flex-row">
                 <input
@@ -1317,14 +1367,14 @@ function updateActiveSourceProfile() {
                   @blur="handleSourceFieldBlur(source)"
                   @change="handleSourceFieldBlur(source)"
                 />
-                <button v-if="sourceCdnSwitch(source)" type="button" class="ui-button ui-button-ghost h-11 px-3" @click="toggleSourceCdn(source)">
+                <UiButton v-if="sourceCdnSwitch(source)" variant="ghost" class="h-11 px-3" @click="toggleSourceCdn(source)">
                   {{ sourceCdnSwitch(source)?.label }}
-                </button>
+                </UiButton>
               </div>
             </div>
 
-            <details class="ui-collapse mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-              <summary class="cursor-pointer text-sm text-slate-600">{{ L("更多设置（类型）", "More Settings (Type)") }}</summary>
+            <details class="ui-collapse mt-4 rounded-card border border-line bg-surface-soft px-3 py-3">
+              <summary class="cursor-pointer text-sm text-ink-secondary">{{ L("更多设置（类型）", "More Settings (Type)") }}</summary>
               <label class="mt-3 block">
                 <span class="ui-label">{{ L("输入源类型", "Source Type") }}</span>
                 <select v-model="source.kind" class="ui-field h-11" @change="handleSourceKindChange(source)">
@@ -1336,34 +1386,34 @@ function updateActiveSourceProfile() {
             </details>
 
             <div class="mt-4 flex items-center justify-between gap-2">
-              <button type="button" class="ui-button ui-button-ghost flex-1 px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
+              <UiButton variant="ghost" class="flex-1 px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
                 <PhEye size="16" />
                 {{ previewButtonLabel(source.id) }}
-              </button>
-              <button type="button" :aria-label="L('删除输入源', 'Delete source')" :title="L('删除输入源', 'Delete source')" class="ui-button ui-button-ghost h-11 w-11 shrink-0 p-0" @click.stop="removeSource(source.id)">
+              </UiButton>
+              <UiButton :aria-label="L('删除输入源', 'Delete source')" :title="L('删除输入源', 'Delete source')" variant="ghost" class="h-11 w-11 shrink-0 p-0" @click.stop="removeSource(source.id)">
                 <PhTrash size="18" />
-              </button>
+              </UiButton>
             </div>
 
-            <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-4 rounded-xl border border-slate-200 bg-white px-3 py-3">
-              <p class="text-xs text-slate-500">{{ L("预览结果 · 共 {count} 条", "Preview · {count} items", { count: sourcePreviewState(source.id)?.totalCount || 0 }) }}</p>
+            <div v-if="sourcePreviewState(source.id) && isSourcePreviewVisible(source.id)" class="mt-4 rounded-card border border-line bg-surface px-3 py-3">
+              <p class="text-xs text-ink-muted">{{ L("预览结果 · 共 {count} 条", "Preview · {count} items", { count: sourcePreviewState(source.id)?.totalCount || 0 }) }}</p>
               <div class="mt-3 flex flex-wrap gap-2">
-                <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700">
+                <code v-for="entry in sourcePreviewState(source.id)?.entries || []" :key="entry" class="break-all rounded-lg border border-line bg-surface-soft px-2 py-1 text-xs text-ink-secondary">
                   {{ entry }}
                 </code>
               </div>
-              <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-amber-600">
+              <div v-if="(sourcePreviewState(source.id)?.warnings || []).length > 0" class="mt-3 space-y-1 text-xs text-warning">
                 <p v-for="warning in sourcePreviewState(source.id)?.warnings || []" :key="warning" class="break-all">{{ warning }}</p>
               </div>
             </div>
 
-            <p class="mt-3 text-xs text-slate-500">{{ source.enabled ? L("任务启动时参与读取", "Included when task starts") : L("任务启动时跳过", "Skipped when task starts") }}</p>
+            <p class="mt-3 text-xs text-ink-muted">{{ source.enabled ? L("任务启动时参与读取", "Included when task starts") : L("任务启动时跳过", "Skipped when task starts") }}</p>
           </div>
         </div>
       </Transition>
       <SourceFeedback :source="source" :collapsed="!isSourceExpanded(source.id)" :untouched="isSourceUntouchedEmpty(source)" :duplicate="duplicateSourceIds.has(source.id)" :busy="Boolean(sourceRequestState(source.id))" :error="previewErrors[source.id]" :preview="sourcePreviewState(source.id)" />
-    </article>
-    <div v-if="sources.length > 0" class="flex justify-end border-t border-slate-200 pt-3">
+    </UiCard>
+    <div v-if="sources.length > 0" class="flex justify-end border-t border-line pt-3">
       <SourceAddMenu @add="emit('add', $event)" />
     </div>
   </section>
@@ -1398,7 +1448,7 @@ function updateActiveSourceProfile() {
         v-if="!isSourceExpanded(openMenuSource.id)"
         type="button"
         role="menuitem"
-        class="w-full rounded-lg px-3 py-2 text-left text-sm text-rose-600 transition hover:bg-rose-50"
+        class="w-full rounded-lg px-3 py-2 text-left text-sm text-danger transition hover:bg-danger-surface"
         @click="
           removeSource(openMenuSource.id);
           closeAllSourceMenus();

@@ -4,6 +4,8 @@ import { createVaporApp, nextTick, reactive, vaporInteropPlugin } from "vue";
 import SourceAddMenu from "./SourceAddMenu.vue";
 import SourceFeedback from "./SourceFeedback.vue";
 import SourceGroupControls from "./SourceGroupControls.vue";
+import UiChip from "./UiChip.vue";
+import UiSegmented from "./UiSegmented.vue";
 import ResultToolbar from "../ResultToolbar.vue";
 import { normalizeSourceConfig } from "../../lib/bridge/config";
 import { applyLanguagePreference, setSystemLocaleForTest } from "../../lib/i18n";
@@ -21,6 +23,7 @@ beforeEach(() => {
 
 afterEach(() => {
   unmount?.();
+  unmount = undefined;
   host.replaceChildren();
   delete document.documentElement.dataset.theme;
   localStorage.clear();
@@ -287,4 +290,111 @@ test("ResultToolbar collapses display columns into a popover with sourceDomain h
   await page.getByRole("button", { name: "恢复默认" }).click();
   await expect.element(domainCheckbox).not.toBeChecked();
   await expect.element(tcpCheckbox).toBeChecked();
+});
+
+function sampleRgb(color: string, backdrop = "#000000"): [number, number, number] {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return [r, g, b];
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const linear = (channel: number) => {
+    const normalized = channel / 255;
+    return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+function contrastRatio(fg: string, bg: string, backdrop = "#000000"): number {
+  const l1 = relativeLuminance(sampleRgb(fg, backdrop));
+  const l2 = relativeLuminance(sampleRgb(bg, backdrop));
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+test("keeps active segmented capsules and chips high-contrast across light and dark themes", async () => {
+  const segHost = document.createElement("div");
+  const chipHost = document.createElement("div");
+  const toolbarHost = document.createElement("div");
+  host.append(segHost, chipHost, toolbarHost);
+
+  const segApp = createVaporApp(UiSegmented, {
+    ariaLabel: "策略预设",
+    modelValue: "full",
+    options: [
+      { value: "fast", label: "极速模式" },
+      { value: "full", label: "完整模式" },
+    ],
+  }).use(vaporInteropPlugin);
+  const chipApp = createVaporApp(UiChip, { active: true }).use(vaporInteropPlugin);
+  const toolbarApp = createVaporApp(ResultToolbar, {
+    csvExporting: false,
+    exportDisabled: true,
+    mergeDuplicateIps: true,
+    resultCountryFilter: "",
+    resultCountryFilterOptions: [],
+    resultIpFilter: "all",
+    resultIpFilterOptions: [{ label: "全部", value: "all" }],
+    resultOrder: "desc",
+    resultRows: [{ address: "1.1.1.1", colo: "HKG", download_mbps: 12.5, max_download_mbps: 24.68, test_port: 443 }],
+    resultSortBy: "download",
+    resultSortOptions: [{ label: "平均速率", value: "download" }],
+    resultTimeRange: "current",
+    resultsLoading: false,
+  }).use(vaporInteropPlugin);
+  segApp.mount(segHost);
+  chipApp.mount(chipHost);
+  toolbarApp.mount(toolbarHost);
+  unmount = () => {
+    segApp.unmount();
+    chipApp.unmount();
+    toolbarApp.unmount();
+  };
+
+  await page.getByRole("button", { name: "复制选项" }).click();
+  const activeSeg = segHost.querySelector<HTMLButtonElement>(".ui-seg-btn.is-active")!;
+  const inactiveSeg = segHost.querySelector<HTMLButtonElement>(".ui-seg-btn:not(.is-active)")!;
+  const activeChip = chipHost.querySelector<HTMLButtonElement>(".ui-chip.ui-chip-active")!;
+  const activeIpBtn = toolbarHost.querySelector<HTMLButtonElement>('[role="group"][aria-label="IP 版本"] button[aria-pressed="true"]')!;
+  const activeSpeedBtn = document.querySelector<HTMLButtonElement>('[role="group"][aria-label="速度取值"] button[aria-pressed="true"]')!;
+
+  for (const theme of ["light", "dark"] as const) {
+    document.documentElement.dataset.theme = theme;
+    await nextTick();
+    for (const btn of [activeSeg, activeChip, activeIpBtn, activeSpeedBtn]) {
+      const style = getComputedStyle(btn);
+      expect(contrastRatio(style.color, style.backgroundColor), `${theme} contrast for ${btn.className || btn.textContent?.trim()}`).toBeGreaterThanOrEqual(4.5);
+      expect(sampleRgb(style.color), `${theme} inverse ink for ${btn.className || btn.textContent?.trim()}`).toEqual([255, 255, 255]);
+    }
+    expect(getComputedStyle(activeSeg).fontWeight).toBe("600");
+    expect(getComputedStyle(activeSeg).fontSize).toBe("12px");
+    expect(getComputedStyle(activeChip).fontWeight).toBe("600");
+    expect(getComputedStyle(inactiveSeg).color).not.toBe(getComputedStyle(activeSeg).color);
+  }
+});
+
+test("uses semantic range slider track and thumb across light and dark themes", async () => {
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.className = "h-1.5 w-full cursor-pointer accent-amber-500";
+  host.append(slider);
+
+  for (const [theme, expectedTrack] of [
+    ["light", "rgba(148, 163, 184, 0.22)"],
+    ["dark", "rgba(148, 163, 184, 0.18)"],
+  ] as const) {
+    document.documentElement.dataset.theme = theme;
+    await nextTick();
+    const style = getComputedStyle(slider);
+    expect(style.appearance).toBe("none");
+    expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(document.documentElement).getPropertyValue("--rail-track-bg").trim()).toBe(expectedTrack);
+  }
 });

@@ -134,10 +134,10 @@ function closeWindow() {
 <template>
   <main class="theme-shell app-screen hidden overflow-hidden lg:flex">
     <aside class="theme-sidebar app-screen desktop-shell-sidebar sticky top-0 flex shrink-0 flex-col transition-[width] duration-200 ease-out" :class="sidebarCollapsed ? 'w-20' : 'w-56'">
-      <div class="relative flex h-14 items-center border-b border-slate-800" :class="sidebarCollapsed ? 'justify-center px-3' : 'justify-between px-5'">
+      <div class="relative flex h-14 items-center border-b border-sidebar-line" :class="sidebarCollapsed ? 'justify-center px-3' : 'justify-between px-5'">
         <div class="flex min-w-0 items-center" :class="sidebarCollapsed ? 'justify-center' : ''">
           <img src="/favicon.png" alt="" class="h-6 w-6 shrink-0 rounded-md" :class="sidebarCollapsed ? '' : 'mr-2.5'" />
-          <span v-if="!sidebarCollapsed" class="truncate text-base font-bold tracking-wide text-white">CFST-GUI</span>
+          <span v-if="!sidebarCollapsed" class="truncate text-base font-bold tracking-wide text-ink-inverse">CFST-GUI</span>
         </div>
         <button
           type="button"
@@ -156,7 +156,7 @@ function closeWindow() {
         <button
           v-for="view in views"
           :key="view.id"
-          :class="['flex w-full items-center rounded-lg text-left', selectedView === view.id ? 'bg-primary text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white', sidebarCollapsed ? 'h-14 justify-center px-0' : 'px-3 py-2.5']"
+          :class="['flex w-full items-center rounded-control text-left', selectedView === view.id ? 'bg-primary text-ink-inverse' : 'text-sidebar-ink hover:bg-sidebar-hover hover:text-ink-inverse', sidebarCollapsed ? 'h-14 justify-center px-0' : 'px-3 py-2.5']"
           type="button"
           :aria-label="view.title"
           :title="sidebarCollapsed ? view.title : undefined"
@@ -165,21 +165,21 @@ function closeWindow() {
           <component :is="iconMap[view.id]" class="shrink-0" :class="sidebarCollapsed ? '' : 'mr-2.5'" size="19" :weight="selectedView === view.id ? 'fill' : 'regular'" />
           <div v-if="!sidebarCollapsed" class="min-w-0">
             <p class="truncate text-sm font-medium">{{ view.title }}</p>
-            <p class="mt-0.5 text-xs text-slate-400">{{ view.copy }}</p>
+            <p class="mt-0.5 text-xs text-sidebar-muted">{{ view.copy }}</p>
           </div>
         </button>
       </nav>
 
-      <div class="border-t border-slate-800 px-3 py-3 text-xs">
+      <div class="border-t border-sidebar-line px-3 py-3 text-xs">
         <div v-if="sidebarCollapsed" class="flex items-center justify-center">
-          <span class="truncate text-[11px] font-semibold text-slate-500" :title="L('桌面版 {ver}', 'Desktop {ver}', { ver: appVersionLabel })">{{ appVersionLabel }}</span>
+          <span class="truncate text-[11px] font-semibold text-sidebar-muted" :title="L('桌面版 {ver}', 'Desktop {ver}', { ver: appVersionLabel })">{{ appVersionLabel }}</span>
         </div>
         <div v-else class="flex items-center justify-between">
           <div class="flex items-center" :class="sidebarCollapsed ? 'justify-center' : ''">
-            <span class="mr-2 h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
+            <span class="ui-dot ui-pulse-dot mr-2 text-success"></span>
             <span>{{ L("服务已连接", "Connected") }}</span>
           </div>
-          <span class="shrink-0 text-xs text-slate-500">{{ L("桌面版 {ver}", "Desktop {ver}", { ver: appVersionLabel }) }}</span>
+          <span class="shrink-0 text-xs text-sidebar-muted">{{ L("桌面版 {ver}", "Desktop {ver}", { ver: appVersionLabel }) }}</span>
         </div>
       </div>
     </aside>
@@ -187,7 +187,7 @@ function closeWindow() {
     <section class="desktop-shell-main flex min-w-0 flex-1 flex-col overflow-hidden">
       <header class="theme-header desktop-drag-region sticky top-0 z-20 flex h-14 items-center justify-between border-b px-6 shadow-sm">
         <div class="flex min-w-0 items-center gap-4">
-          <h1 class="min-w-0 truncate text-lg font-semibold text-slate-800">{{ routeTitle }}</h1>
+          <h1 class="min-w-0 truncate text-lg font-semibold text-ink">{{ routeTitle }}</h1>
         </div>
 
         <div class="flex shrink-0 items-center gap-3">

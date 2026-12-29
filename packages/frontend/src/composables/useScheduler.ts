@@ -51,7 +51,7 @@ export function useScheduler(deps: UseSchedulerDeps) {
     if (checkLevel2) {
       const l2DailyTimes = schedulerDailyTimesFromText(settings.canaryLevel2DailyTimes);
       if (l2DailyTimes.length === 0) {
-        showToast(L("请填写有效的 2 级每日定时时间", "Please enter valid Level-2 daily schedule times"), "error");
+        showToast(L("请填写有效的线上测速每日定时时间", "Please enter valid Live Speed Test daily schedule times"), "error");
         return;
       }
       settings.canaryLevel2DailyTimes = l2DailyTimes.join("\n");

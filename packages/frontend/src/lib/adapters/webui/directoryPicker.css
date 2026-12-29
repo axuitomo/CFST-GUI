@@ -158,7 +158,7 @@
 }
 
 .cfst-dir-picker__status--error {
-  color: #b91c1c;
+  color: var(--danger-text);
 }
 
 .cfst-dir-picker__upload {

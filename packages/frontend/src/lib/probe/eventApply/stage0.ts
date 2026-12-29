@@ -2,6 +2,7 @@
 import { asCount, asString } from "../../app/valueCoerce";
 import { stageTitle } from "../../app/labels";
 import { L } from "../../i18n";
+import { applyFunnelProgress } from "../stageFunnel";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handleMcisProgress(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -51,6 +52,15 @@ export function handlePreprocessed(ctx: ProbeEventContext, deps: ProbeEventApply
   summary.failed = 0;
   summary.total = asCount(event.payload.total, summary.accepted);
   task.stage = "stage0_pool";
+  if (deps.stageFunnel) {
+    const pool = deps.stageFunnel.stage0_pool;
+    pool.input = summary.total;
+    pool.processed = summary.total;
+    pool.passed = summary.accepted;
+    pool.failed = summary.filtered + summary.invalid;
+    pool.reasons = [...(summary.filtered > 0 ? [{ count: summary.filtered, label: L("过滤", "Filtered") }] : []), ...(summary.invalid > 0 ? [{ count: summary.invalid, label: L("非法", "Invalid") }] : [])].sort((a, b) => b.count - a.count);
+    pool.status = summary.accepted > 0 ? "done" : "empty";
+  }
   applySourceStatuses(event.payload.source_statuses);
   pushProcessTrace({
     detail: L(`候选 ${summary.total} 条，接受 ${summary.accepted} 条，过滤 ${summary.filtered} 条，非法 ${summary.invalid} 条。`, `Candidates ${summary.total}, accepted ${summary.accepted}, filtered ${summary.filtered}, invalid ${summary.invalid}.`),
@@ -84,6 +94,14 @@ export function handleProgress(ctx: ProbeEventContext, deps: ProbeEventApplyDeps
     summary.processed = completed;
     summary.total = asCount(event.payload.total, summary.total);
     summary.downloadTarget = asCount(event.payload.qualified_target);
+    if (deps.stageFunnel) {
+      applyFunnelProgress(deps.stageFunnel, task.stage, {
+        failed: summary.failed,
+        passed: summary.passed,
+        processed: summary.processed,
+        total: summary.total,
+      });
+    }
     if (task.stage !== "stage3_get") {
       resetDownloadSpeedState();
     }

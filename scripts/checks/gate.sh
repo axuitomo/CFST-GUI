@@ -89,6 +89,7 @@ if ((has_frontend)); then
   launch_bg "oxlint" "$FRONTEND_DIR" node node_modules/oxlint/bin/oxlint --deny-warnings src vite.config.ts capacitor.config.ts vitest.config.ts vitest.browser.config.ts
   launch_bg "vue-tsc" "$FRONTEND_DIR" node node_modules/vue-tsc/bin/vue-tsc.js --noEmit
   launch_bg "vapor-mode" "$ROOT_DIR" node scripts/checks/vapor-mode.mjs
+  launch_bg "ui-consistency" "$ROOT_DIR" node scripts/checks/ui-consistency.mjs
 fi
 if ((full_scope || has_frontend || has_go || ${#script_files[@]} > 0)); then
   launch_bg "no-string-code" "$ROOT_DIR" node scripts/checks/no-string-code.mjs

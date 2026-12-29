@@ -5,6 +5,7 @@ import type { TaskSnapshot, TaskTone } from "../lib/bridge";
 import { taskActionLabel, taskToneLabel, type TaskActionKind } from "../lib/app/labels";
 import { currentLocale, L } from "../lib/i18n";
 import { asBoolean, asCount, asString } from "../lib/app/valueCoerce";
+import { createEmptyStageFunnel, resetStageFunnel } from "../lib/probe/stageFunnel";
 import { createProbeTaskControl } from "./probeTaskControl";
 import { createProbeTaskLaunch } from "./probeTaskLaunch";
 import type { MCISProgressState, ProbeTaskDeps } from "./probeTaskDeps";
@@ -64,6 +65,7 @@ export function useProbeTask(deps: ProbeTaskDeps) {
     processed: 0,
     total: 0,
   });
+  const stageFunnel = reactive(createEmptyStageFunnel());
   const mcisProgress = reactive<MCISProgressState>({
     active: false,
     candidateCount: 0,
@@ -216,6 +218,7 @@ export function useProbeTask(deps: ProbeTaskDeps) {
     summary.processed = 0;
     summary.total = 0;
     resetMCISProgress();
+    resetStageFunnel(stageFunnel);
     clearProcessTrace();
   }
 
@@ -288,6 +291,7 @@ export function useProbeTask(deps: ProbeTaskDeps) {
     progressPercent,
     resetMCISProgress,
     resetProbeSummary,
+    stageFunnel,
     startupSyncing,
     status,
     summary,

@@ -75,7 +75,7 @@ test("uses updated DNS settings labels, ALL routing default, capsule filter mode
   await providersSection.getByRole("button", { name: "新增规则", exact: true }).click();
 
   const ruleCard = providersSection
-    .locator("div.rounded-xl.border div.rounded-xl.border")
+    .locator("div.rounded-card.border div.rounded-card.border")
     .filter({ has: page.getByLabel("规则名称") })
     .first();
   await expect(ruleCard.getByRole("combobox", { name: "记录类型" })).toHaveValue("ALL");
@@ -88,7 +88,7 @@ test("uses updated DNS settings labels, ALL routing default, capsule filter mode
 
   await denyBtn.click();
   await expect(denyBtn).toHaveAttribute("aria-pressed", "true");
-  await expect(denyBtn).toHaveClass(/bg-white/);
+  await expect(denyBtn).toHaveClass(/is-active/);
   await expect(allowBtn).toHaveAttribute("aria-pressed", "false");
   await expect(ruleCard).toContainText("黑名单：排除匹配项");
 });
@@ -146,45 +146,48 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
   await expect(enableSwitch).toHaveAttribute("aria-checked", "true");
   await expect(canarySummary).toContainText("均衡推荐");
 
-  await expect(canarySection.getByText("策略预设")).toBeVisible();
+  await expect(canarySection.getByRole("group", { name: "策略预设" })).toBeVisible();
   await expect(canarySection.getByText("触发规则")).toBeVisible();
-  await expect(canarySection.getByText("运行状态与试跑")).toBeVisible();
+  await expect(canarySection.getByText("运行状态")).toBeVisible();
+  await expect(canarySection.getByRole("button", { name: "手动试跑" })).toBeVisible();
 
   // 状态枚举与旧文案映射：不暴露原始英文 probe 或「定时任务未启用。」
-  await expect(canarySection.getByText("金丝雀运维未启用。")).toBeVisible();
+  await expect(canarySection.getByText("自动运维未启用。")).toBeVisible();
   await canarySection.getByText("排障详情", { exact: true }).click();
-  await expect(canarySection.getByText("运行阶段：3 级全量测速")).toBeVisible();
+  await expect(canarySection.getByText("运行阶段：全量补货测速")).toBeVisible();
 
-  // 均衡推荐预设默认开启 1 级（10 分钟）、2 级（每日）与晚高峰暂停 3 级，3 级默认关闭
-  await expect(canarySection.getByLabel("1 级巡检间隔（分钟）")).toHaveValue("10");
-  await expect(canarySection.getByLabel("2 级触发方式")).toHaveValue("daily");
-  await expect(canarySection.getByLabel("3 级执行间隔（分钟）")).toHaveCount(0);
+  // 均衡推荐预设默认开启快速巡检（10 分钟）、线上测速（每日）与晚高峰暂停全量补货，全量补货默认关闭
+  await expect(canarySection.getByLabel("快速巡检间隔（分钟）")).toHaveValue("10");
+  await expect(canarySection.getByLabel("线上测速触发方式")).toHaveValue("daily");
+  await expect(canarySection.getByLabel("全量补货间隔（分钟）")).toHaveCount(0);
 
-  // 切到「轻量防掉线」预设后 2 级与 3 级关闭；再切换 2 级与 3 级触发方式检查子参数显隐
+  // 切到「轻量防掉线」预设后线上测速与全量补货关闭；验证联动禁用态
   await canarySection.getByRole("button", { name: "轻量防掉线", exact: true }).click();
-  await expect(canarySection.getByLabel("1 级巡检间隔（分钟）")).toHaveValue("5");
-  await expect(canarySection.getByLabel("2 级触发方式")).toHaveCount(0);
+  await expect(canarySection.getByLabel("快速巡检间隔（分钟）")).toHaveValue("5");
+  await expect(canarySection.getByLabel("线上测速触发方式")).toHaveCount(0);
 
-  await canarySection.getByLabel("线上测速（淘汰变慢或失效的线上 IP）").check();
-  await expect(canarySection.getByLabel("2 级触发方式")).toHaveValue("interval");
-  await expect(canarySection.getByLabel("2 级执行间隔（分钟）")).toHaveValue("60");
-
-  await canarySection.getByLabel("全量补货（重测 IP 池并更新 DNS）").check();
-  await expect(canarySection.getByLabel("3 级执行间隔（分钟）")).toHaveValue("60");
-  await canarySection.getByLabel("全量补货（重测 IP 池并更新 DNS）").uncheck();
-  await expect(canarySection.getByLabel("3 级执行间隔（分钟）")).toHaveCount(0);
-
-  // 展开「高级保护与输出设置」检查保护参数与晚高峰开关
   const advancedSection = canarySection.locator("details").filter({ hasText: "高级保护与输出设置" });
+  await expect(advancedSection.locator("summary")).toContainText("3次剔除 · 保留1个 · 冷却30m");
   await advancedSection.locator("summary").click();
-  await expect(advancedSection.getByText("2 级最低下载速度（MB/s）")).toBeVisible();
+  await expect(advancedSection.getByLabel("线上测速淘汰阈值（MB/s）")).toBeDisabled();
+
+  await canarySection.getByLabel("线上测速", { exact: true }).check();
+  await expect(canarySection.getByLabel("线上测速触发方式")).toHaveValue("interval");
+  await expect(canarySection.getByLabel("线上测速间隔（分钟）")).toHaveValue("60");
+  await expect(advancedSection.getByLabel("线上测速淘汰阈值（MB/s）")).toBeEnabled();
+
+  await canarySection.getByLabel("全量补货", { exact: true }).check();
+  await expect(canarySection.getByLabel("全量补货间隔（分钟）")).toHaveValue("60");
+  await canarySection.getByLabel("全量补货", { exact: true }).uncheck();
+  await expect(canarySection.getByLabel("全量补货间隔（分钟）")).toHaveCount(0);
+
   await expect(advancedSection.getByText("连续异常几次后剔除")).toBeVisible();
   await expect(advancedSection.getByText("测速成功后自动推送 DNS 记录")).toBeVisible();
   await expect(advancedSection.getByText("DNS 推送后自动导出 GitHub")).toBeVisible();
-  const peakCheckbox = advancedSection.getByRole("checkbox", { name: /晚高峰暂停 3 级补货/ });
+  const peakCheckbox = advancedSection.getByRole("checkbox", { name: /晚高峰暂停全量补货/ });
   await expect(peakCheckbox).toBeVisible();
   await expect(peakCheckbox).not.toBeChecked();
-  await expect(advancedSection.getByText(/每天 19:30–01:00/)).toBeVisible();
+  await expect(advancedSection.getByText("19:30–01:00")).toBeVisible();
 
   // 在「域名解析平台配置」启用 Cloudflare 并开启允许修改 CNAME，验证托管平台卡片与未勾选提示
   const providersSection = page.locator("details").filter({
@@ -196,12 +199,12 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
   await providersSection.getByLabel("记录名称").first().fill("emby.example.com");
   await providersSection.getByLabel("允许修改 CNAME").first().check();
 
-  await expect(canarySection.getByText("未勾选任何维护平台，1·2 级巡检与 3 级 DNS 回写都不会生效。")).toBeVisible();
+  await expect(canarySection.getByText("未勾选任何维护平台，快速巡检、线上测速与 DNS 回写都不会生效。")).toBeVisible();
   await expect(canarySection.getByText("Cloudflare（emby.example.com）")).toBeVisible();
   await expect(canarySection.getByText("仅主域名", { exact: true })).toBeVisible();
   await expect(canarySection.getByText("替换 CNAME", { exact: true })).toBeVisible();
 
-  // 窄屏与宽屏下金丝雀运维面板无横向溢出
+  // 窄屏与宽屏下自动运维面板无横向溢出
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))

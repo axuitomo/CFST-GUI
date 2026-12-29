@@ -26,33 +26,44 @@
         - paragraph: 读取当前域名与子域名记录
     - text: 服务已连接 桌面版 Vtest
   - heading "任务看板" [level=1]
-  - article:
-    - paragraph: 当前状态
-    - strong: 就绪
-  - article:
-    - paragraph: 已处理
-    - strong: 0 / -
-  - article:
-    - paragraph: 有效结果
-    - strong: "0"
-  - article:
-    - heading "测速进度" [level=2]:
-      - img
-      - text: ""
-    - paragraph: 实时显示已处理数量、测速进度和可用结果。
-    - button "启动任务":
-      - img
-      - text: ""
-    - button "暂停任务" [disabled]:
-      - img
-      - text: ""
-    - button "终止任务" [disabled]:
-      - img
-      - text: ""
-    - button "继续任务" [disabled]:
-      - img
-      - text: ""
-    - text: 任务 等待中 0% 完成
+  - region "测速控制台":
+    - heading "测速控制台" [level=2]
+    - text: 就绪 已处理 0 / - 有效 0 完整模式 等待中 (0%)
+    - button "启动任务"
+    - progressbar
+    - list "测速阶段漏斗":
+      - listitem "点击切换下方诊断与参数":
+        - text: 0 IP 池 — —
+        - paragraph: 等待上游输入
+      - listitem "点击切换下方诊断与参数":
+        - text: 1 TCP 筛选 — —
+        - paragraph: 等待上游输入
+      - listitem "点击切换下方诊断与参数":
+        - text: 2 追踪探测 — —
+        - paragraph: 等待上游输入
+      - listitem "点击切换下方诊断与参数":
+        - text: 3 文件测速 — —
+        - paragraph: 等待上游输入
+  - text: 底轨显示：
+  - button "进度条"
+  - button "本阶段转化率"
+  - text: 点击任意阶段切换下方诊断与参数
+  - region "诊断与参数":
+    - button "收起诊断与参数" [expanded]
+    - tablist "阶段诊断与参数切换":
+      - tab "0 IP 池" [selected]
+      - tab "1 TCP 筛选"
+      - tab "2 追踪探测"
+      - tab "3 文件测速"
+    - text: 阶段淘汰明细 暂无记录
+    - list:
+      - listitem: 暂无淘汰明细记录。
+    - text: 快捷切换输入源组
+    - group "快捷切换输入源组":
+      - button "原输入组 (1)" [pressed]
+    - text: 候选池上限
+    - spinbutton "候选池上限": /\d+/
+    - button "管理输入源与 IP 模式"
   - group: 测速端口与策略
   - group:
     - text: 实时测速详情
@@ -68,22 +79,3 @@
   - text: 实时测试进程
   - button "清空"
   - text: 等待任务启动...
-  - article:
-    - heading "最近活动" [level=3]
-    - paragraph: 关键状态变化会在这里滚动保留。
-    - text: 2 条
-    - list:
-      - listitem:
-        - paragraph: 配置已加载
-        - paragraph: 配置已加载。
-        - paragraph: /\d+-\d+-\d+ \d+:\d+:\d+/
-      - listitem:
-        - paragraph: 应用已启动
-        - paragraph: 正在读取配置与任务状态。
-        - paragraph: /\d+-\d+-\d+ \d+:\d+:\d+/
-  - article:
-    - heading "最近导出" [level=3]
-    - paragraph: 保留最新的导出路径、数量和失败摘要。
-    - text: 0 条
-    - list:
-      - listitem: 当前还没有导出记录。

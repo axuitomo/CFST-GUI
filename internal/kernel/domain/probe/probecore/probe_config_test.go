@@ -124,6 +124,7 @@ func TestNormalizeProbeConfigConstraintsAndWarnings(t *testing.T) {
 	cfg.MinDelayMS = -1
 	cfg.MaxLossRate = 2
 	cfg.MinSpeedMB = -1
+	cfg.FallbackMinSpeedMB = 99
 	cfg.PrintNum = -1
 	cfg.IPFile = " "
 	cfg.OutputFile = " "
@@ -174,6 +175,9 @@ func TestNormalizeProbeConfigConstraintsAndWarnings(t *testing.T) {
 	if normalized.MaxLossRate != float64(utils.MaxAllowedLossRate) {
 		t.Fatalf("MaxLossRate = %.2f, want %.2f", normalized.MaxLossRate, utils.MaxAllowedLossRate)
 	}
+	if normalized.FallbackMinSpeedMB != normalized.MinSpeedMB {
+		t.Fatalf("FallbackMinSpeedMB = %.2f, want clamped to MinSpeedMB %.2f", normalized.FallbackMinSpeedMB, normalized.MinSpeedMB)
+	}
 	if normalized.CSVEncoding != utils.CSVEncodingUTF8 {
 		t.Fatalf("CSVEncoding = %q, want %q", normalized.CSVEncoding, utils.CSVEncodingUTF8)
 	}
@@ -197,6 +201,7 @@ func TestNormalizeProbeConfigConstraintsAndWarnings(t *testing.T) {
 		"文件测速URL不能为空",
 		"追踪有效状态码固定为",
 		"TCP 丢包率上限最大支持 100%",
+		"第二速度阈值不能高于第一速度下限",
 		"未知 CSV 编码",
 		"未知调试日志模式",
 		"未知调试日志粒度",

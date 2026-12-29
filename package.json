@@ -10,6 +10,7 @@
     "check:tests": "node scripts/run-script.mjs check:tests",
     "check:license": "node scripts/build/check-canonical-license.mjs",
     "check:vapor": "node scripts/checks/vapor-mode.mjs",
+    "check:ui": "node scripts/checks/ui-consistency.mjs",
     "check:notices": "node scripts/build/generate-third-party-notices.mjs --check",
     "check:stringcode": "node scripts/checks/no-string-code.mjs",
     "check:kinds": "node scripts/checks/dns-provider-kinds.mjs",

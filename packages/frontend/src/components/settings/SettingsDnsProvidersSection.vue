@@ -3,21 +3,31 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { PhArrowsClockwise, PhCaretDown, PhCloud, PhEye, PhEyeSlash } from "@phosphor-icons/vue";
 import { registerAndroidSubLayer } from "../../composables/useAndroidBackHandler";
 import { closePopover, getActivePopoverId, nextPopoverId, openPopover } from "../../composables/usePopoverLayer";
-import type { DNSSubdomainSnapshot } from "../../lib/bridge";
+import type { DNSSubdomainSnapshot, ProbeResult } from "../../lib/bridge";
 import type { CloudflareRoutingRuleForm, DNSProviderKind, DnsProviderForm, SettingsForm } from "../../lib/config/settingsForm";
+import { evaluateRoutingRuleHits } from "../../lib/dns/pushPreview";
 import { dnsProviderFormComplete } from "../../lib/dns/providerForm";
 import { DNS_PROVIDER_KINDS, dnsProviderCredentialLabels, dnsProviderDefaultTTL, dnsProviderPlatformLabel, dnsProviderRecordNameHint, dnsProviderSpec } from "../../lib/dns/providerRegistry";
-import { appendRegionPresetCodes } from "../../lib/results/regionPresets";
 import { isComposingInputEvent, isImeComposing } from "../../lib/app/ime";
 import { L } from "../../lib/i18n";
-import RegionPresetChips from "../ui/RegionPresetChips.vue";
+import RegionTokenInput from "../ui/RegionTokenInput.vue";
 import UiPopover from "../ui/UiPopover.vue";
+import UiSegmented, { type UiSegmentedOption } from "../ui/UiSegmented.vue";
+import UiBadge, { type UiBadgeTone } from "../ui/UiBadge.vue";
+import UiButton from "../ui/UiButton.vue";
+import UiChip from "../ui/UiChip.vue";
+
+const filterModeOptions = computed<UiSegmentedOption[]>(() => [
+  { value: "allow", label: L("白名单", "Allowlist") },
+  { value: "deny", label: L("黑名单", "Denylist") },
+]);
 import { ttlOptions, type SettingsSectionController } from "./types";
 
 const props = defineProps<{
   dnsSubdomainErrors: Record<string, string>;
   dnsSubdomains: Record<string, DNSSubdomainSnapshot[]>;
   dnsSubdomainsLoading: Record<string, boolean>;
+  resultRows?: ProbeResult[];
   sections: SettingsSectionController;
   settings: SettingsForm;
 }>();
@@ -27,7 +37,19 @@ defineEmits<{
 }>();
 
 const collapsedCloudflareRoutingRuleIds = ref(new Set<string>());
+const expandedRoutingPreviewRuleIds = ref(new Set<string>());
 const expandedDnsProviderIds = ref(new Set<string>());
+
+function ruleHitPreview(rule: CloudflareRoutingRuleForm) {
+  return evaluateRoutingRuleHits(props.resultRows ?? [], rule);
+}
+
+function toggleRoutingPreview(ruleId: string) {
+  const next = new Set(expandedRoutingPreviewRuleIds.value);
+  if (next.has(ruleId)) next.delete(ruleId);
+  else next.add(ruleId);
+  expandedRoutingPreviewRuleIds.value = next;
+}
 const visibleDnsProviderSecrets = ref(new Set<string>());
 const subdomainPopoverId = nextPopoverId("dnshe-subdomain");
 const activePopoverId = getActivePopoverId();
@@ -152,9 +174,9 @@ function dnsProviderStatusText(entry: DnsProviderForm) {
   return dnsProviderFormComplete(entry) ? L("已就绪", "Ready") : L("待补全", "Incomplete");
 }
 
-function dnsProviderStatusClass(entry: DnsProviderForm) {
-  if (!entry.enabled) return "bg-slate-100 text-slate-500";
-  return dnsProviderFormComplete(entry) ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700";
+function dnsProviderStatusTone(entry: DnsProviderForm): UiBadgeTone {
+  if (!entry.enabled) return "neutral";
+  return dnsProviderFormComplete(entry) ? "success" : "warning";
 }
 
 function dnsSubdomainOptions(providerId: string): DNSSubdomainSnapshot[] {
@@ -356,29 +378,29 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
 </script>
 
 <template>
-  <details id="settings-section-cloudflare" :open="sections.isOpen('cloudflare')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('cloudflare', $event)">
-    <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
-      <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
+  <details id="settings-section-cloudflare" :open="sections.isOpen('cloudflare')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('cloudflare', $event)">
+    <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+      <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
         <PhCloud class="mr-2 shrink-0 text-cf" size="20" weight="fill" />
         {{ L("域名解析平台配置", "DNS Providers") }}
       </h3>
       <div class="flex shrink-0 items-center gap-3">
-        <span class="ui-pill ui-pill-subtle">{{ cloudflareConfigLabel }}</span>
-        <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('cloudflare') ? 'rotate-180' : ''" size="18" />
+        <UiBadge tone="info">{{ cloudflareConfigLabel }}</UiBadge>
+        <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('cloudflare') ? 'rotate-180' : ''" size="18" />
       </div>
     </summary>
-    <div v-if="sections.isMounted('cloudflare')" class="space-y-4 border-t border-slate-100 p-3 sm:p-4 lg:p-4">
-      <p class="text-sm text-slate-500">
+    <div v-if="sections.isMounted('cloudflare')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
+      <p class="text-sm text-ink-muted">
         {{ L("每个平台独立保存凭据、记录名称、记录类型、TTL 和 Top N。测速后自动推送、定时任务和手动推送都会写入全部已启用平台；凭据与目标完整时自动启用。", "Each provider stores its own credentials, record name, record type, TTL, and Top N. Post-probe, scheduled, and manual pushes write to all enabled providers.") }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <button v-for="kind in DNS_PROVIDER_KINDS" :key="kind" type="button" class="ui-button ui-button-secondary" @click="addDnsProvider(kind)">{{ L("添加 {platform} 平台", "Add {platform}", { platform: dnsProviderPlatformLabel(kind) }) }}</button>
+        <UiButton v-for="kind in DNS_PROVIDER_KINDS" :key="kind" variant="secondary" @click="addDnsProvider(kind)">{{ L("添加 {platform} 平台", "Add {platform}", { platform: dnsProviderPlatformLabel(kind) }) }}</UiButton>
       </div>
-      <div v-if="settings.dnsProviders.length === 0" class="rounded-xl border border-dashed border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-slate-500">
+      <div v-if="settings.dnsProviders.length === 0" class="rounded-card border border-dashed border-info-line bg-info-surface px-4 py-3 text-sm text-ink-muted">
         {{ L("还没有 DNS 平台。添加平台并填完整凭据后才会执行自动 DNS 推送。", "No DNS providers yet. Add a provider and complete its credentials to enable DNS push.") }}
       </div>
 
-      <div v-for="(entry, providerIndex) in settings.dnsProviders" :key="entry.id" class="rounded-xl border border-slate-200 bg-slate-50/70">
+      <div v-for="(entry, providerIndex) in settings.dnsProviders" :key="entry.id" class="rounded-card border border-line bg-surface-soft">
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <button
             type="button"
@@ -389,23 +411,23 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
           >
             <span class="min-w-0 flex-1">
               <span class="flex min-w-0 items-center gap-2">
-                <span class="min-w-0 truncate text-sm font-semibold text-slate-700">{{ dnsProviderTitle(entry, providerIndex) }}</span>
-                <span class="ui-pill shrink-0" :class="dnsProviderStatusClass(entry)">{{ dnsProviderStatusText(entry) }}</span>
+                <span class="min-w-0 truncate text-sm font-semibold text-ink-secondary">{{ dnsProviderTitle(entry, providerIndex) }}</span>
+                <UiBadge :tone="dnsProviderStatusTone(entry)" class="shrink-0">{{ dnsProviderStatusText(entry) }}</UiBadge>
               </span>
-              <span class="block truncate text-xs text-slate-500">{{ dnsProviderPlatformLabel(entry.provider) }} · {{ dnsProviderTargetSummary(entry) }}</span>
+              <span class="block truncate text-xs text-ink-muted">{{ dnsProviderPlatformLabel(entry.provider) }} · {{ dnsProviderTargetSummary(entry) }}</span>
             </span>
-            <PhCaretDown class="shrink-0 text-slate-400 transition" :class="dnsProviderCardExpanded(entry.id) ? 'rotate-180' : ''" size="16" />
+            <PhCaretDown class="shrink-0 text-ink-faint transition" :class="dnsProviderCardExpanded(entry.id) ? 'rotate-180' : ''" size="16" />
           </button>
           <div class="flex shrink-0 items-center gap-4">
-            <label class="flex items-center gap-2 text-sm text-slate-600">
-              <input v-model="entry.enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+            <label class="flex items-center gap-2 text-sm text-ink-secondary">
+              <input v-model="entry.enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
               {{ L("启用", "Enabled") }}
             </label>
-            <button type="button" class="text-sm font-semibold text-rose-600 hover:text-rose-700" @click="removeDnsProvider(providerIndex)">{{ L("删除", "Delete") }}</button>
+            <button type="button" class="text-sm font-semibold text-danger hover:text-danger" @click="removeDnsProvider(providerIndex)">{{ L("删除", "Delete") }}</button>
           </div>
         </div>
 
-        <div v-show="dnsProviderCardExpanded(entry.id)" class="space-y-3 border-t border-slate-200 p-4">
+        <div v-show="dnsProviderCardExpanded(entry.id)" class="space-y-3 border-t border-line p-4">
           <div class="grid gap-3 md:grid-cols-2">
             <label>
               <span class="ui-label">{{ L("平台备注名", "Provider Label") }}</span>
@@ -414,7 +436,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
             <label>
               <span class="ui-label">{{ dnsProviderSpec(entry.provider).tokenOnly ? L("记录名称", "Record Name") : L("完整域名", "Full Domain") }}</span>
               <input v-model="entry.recordName" :placeholder="dnsProviderSpec(entry.provider).tokenOnly ? 'edge.example.com' : 'api.example.com'" type="text" class="ui-field font-mono" />
-              <p v-if="!dnsProviderSpec(entry.provider).tokenOnly" class="mt-2 text-xs text-slate-500">{{ dnsProviderRecordNameHint(entry.provider) }}</p>
+              <p v-if="!dnsProviderSpec(entry.provider).tokenOnly" class="mt-2 text-xs text-ink-muted">{{ dnsProviderRecordNameHint(entry.provider) }}</p>
             </label>
 
             <template v-if="!dnsProviderSpec(entry.provider).tokenOnly">
@@ -427,10 +449,10 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                 <input v-model="entry.apiSecret" :placeholder="entry.maskedSecret || dnsProviderCredentialLabels(entry.provider).secretHint" :type="dnsProviderSecretsVisible(entry.id) ? 'text' : 'password'" class="ui-field font-mono" autocomplete="off" />
               </label>
               <div class="flex justify-end md:col-span-2">
-                <button type="button" class="ui-button ui-button-ghost px-4" @click="toggleDnsProviderSecrets(entry.id)">
+                <UiButton variant="ghost" class="px-4" @click="toggleDnsProviderSecrets(entry.id)">
                   <component :is="dnsProviderSecretsVisible(entry.id) ? PhEyeSlash : PhEye" :size="18" />
                   {{ dnsProviderSecretsVisible(entry.id) ? L("隐藏凭据", "Hide Credentials") : L("显示凭据", "Show Credentials") }}
-                </button>
+                </UiButton>
               </div>
               <div v-if="dnsProviderSpec(entry.provider).supportsSubdomain" class="md:col-span-2">
                 <label :for="`dns-provider-subdomain-${entry.id}`" class="ui-label">{{ L("子域名（可选）", "Subdomain (Optional)") }}</label>
@@ -452,21 +474,21 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                     @input="handleSubdomainInput(entry.id, $event.currentTarget as HTMLInputElement, $event)"
                     @keydown="handleSubdomainKeydown(entry, $event)"
                   />
-                  <button type="button" class="ui-button ui-button-secondary px-4" :disabled="props.dnsSubdomainsLoading[entry.id]" @click="$emit('load-dns-subdomains', entry.id)">
+                  <UiButton variant="secondary" class="px-4" :disabled="props.dnsSubdomainsLoading[entry.id]" @click="$emit('load-dns-subdomains', entry.id)">
                     <PhArrowsClockwise :class="{ 'animate-spin': props.dnsSubdomainsLoading[entry.id] }" size="16" />
                     {{ props.dnsSubdomainsLoading[entry.id] ? L("读取中", "Loading") : L("读取子域名", "Load Subdomains") }}
-                  </button>
+                  </UiButton>
                 </div>
-                <p class="mt-2 text-xs text-slate-500">
+                <p class="mt-2 text-xs text-ink-muted">
                   {{ L("填子域名标签（如 test）或完整域名；账号下没有同名子域时，标签会解析为 test.<上方完整域名>，留空时按上方完整域名匹配。", "Enter a subdomain label (e.g. test) or full domain; labels resolve as test.<full domain> when needed, or leave blank to match the full domain above.") }}
                 </p>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <span class="text-slate-500">{{ L("当前目标：", "Target: ") }}</span>
-                  <span class="ui-pill bg-sky-50 font-mono text-sky-700">{{ dnsSubdomainPreview(entry) }}</span>
-                  <span v-if="dnsSubdomainSelected(entry)" class="ui-pill bg-emerald-50 text-emerald-700">{{ dnsSubdomainSelected(entry)?.status || L("已选择", "Selected") }}</span>
+                  <span class="text-ink-muted">{{ L("当前目标：", "Target: ") }}</span>
+                  <UiBadge tone="info" class="font-mono">{{ dnsSubdomainPreview(entry) }}</UiBadge>
+                  <UiBadge v-if="dnsSubdomainSelected(entry)" tone="success">{{ dnsSubdomainSelected(entry)?.status || L("已选择", "Selected") }}</UiBadge>
                 </div>
-                <p v-if="dnsSubdomainOptions(entry.id).length > 0" class="mt-2 text-xs text-slate-500">{{ L("已读取 {count} 个子域名，可在输入框中输入标签或从下拉提示中选择。", "Loaded {count} subdomain(s); type a label or pick from the suggestions.", { count: dnsSubdomainOptions(entry.id).length }) }}</p>
-                <p v-if="props.dnsSubdomainErrors[entry.id]" class="mt-2 text-xs text-rose-600">{{ props.dnsSubdomainErrors[entry.id] }}</p>
+                <p v-if="dnsSubdomainOptions(entry.id).length > 0" class="mt-2 text-xs text-ink-muted">{{ L("已读取 {count} 个子域名，可在输入框中输入标签或从下拉提示中选择。", "Loaded {count} subdomain(s); type a label or pick from the suggestions.", { count: dnsSubdomainOptions(entry.id).length }) }}</p>
+                <p v-if="props.dnsSubdomainErrors[entry.id]" class="mt-2 text-xs text-danger">{{ props.dnsSubdomainErrors[entry.id] }}</p>
               </div>
             </template>
 
@@ -475,10 +497,10 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                 <label :for="`dns-provider-token-${entry.id}`" class="ui-label">API Token</label>
                 <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
                   <input :id="`dns-provider-token-${entry.id}`" v-model="entry.apiToken" :placeholder="entry.maskedToken || L('重新输入完整 Token 以保存', 'Enter full Token to save')" :type="dnsProviderSecretsVisible(entry.id) ? 'text' : 'password'" class="ui-field font-mono" autocomplete="off" />
-                  <button type="button" class="ui-button ui-button-ghost px-4" @click="toggleDnsProviderSecrets(entry.id)">
+                  <UiButton variant="ghost" class="px-4" @click="toggleDnsProviderSecrets(entry.id)">
                     <component :is="dnsProviderSecretsVisible(entry.id) ? PhEyeSlash : PhEye" :size="18" />
                     {{ dnsProviderSecretsVisible(entry.id) ? L("隐藏 Token", "Hide Token") : L("显示 Token", "Show Token") }}
-                  </button>
+                  </UiButton>
                 </div>
               </div>
               <label class="md:col-span-2">
@@ -495,7 +517,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                   <option value="A">A / IPv4</option>
                   <option value="AAAA">AAAA / IPv6</option>
                 </select>
-                <p v-if="dnsProviderSpec(entry.provider).tokenOnly" class="mt-2 text-xs text-slate-500">{{ L("IPv4 写入 A，IPv6 写入 AAAA；上传固定使用灰色解析。", "IPv4 writes A, IPv6 writes AAAA; records are always DNS-only (unproxied).") }}</p>
+                <p v-if="dnsProviderSpec(entry.provider).tokenOnly" class="mt-2 text-xs text-ink-muted">{{ L("IPv4 写入 A，IPv6 写入 AAAA；上传固定使用灰色解析。", "IPv4 writes A, IPv6 writes AAAA; records are always DNS-only (unproxied).") }}</p>
               </label>
               <label v-if="dnsProviderSpec(entry.provider).tokenOnly">
                 <span class="ui-label">TTL</span>
@@ -510,39 +532,48 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
               <label>
                 <span class="ui-label">Top N</span>
                 <input v-model.number="entry.topN" min="0" type="number" class="ui-field" />
-                <p class="mt-2 text-xs text-slate-500">{{ L("0 表示不限数量；仅推送阶段测试通过的结果。", "0 means unlimited; pushes only stage-passed results.") }}</p>
+                <p class="mt-2 text-xs text-ink-muted">{{ L("0 表示不限数量；仅推送阶段测试通过的结果。", "0 means unlimited; pushes only stage-passed results.") }}</p>
               </label>
             </div>
-            <label class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 md:col-span-2">
-              <input v-model="entry.allowCNAME" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+            <label class="flex items-start gap-3 rounded-card border border-warning-line bg-warning-surface px-4 py-3 md:col-span-2">
+              <input v-model="entry.allowCNAME" type="checkbox" class="mt-1 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
               <span class="min-w-0">
-                <span class="block text-sm font-semibold text-slate-800">{{ L("允许修改 CNAME", "Allow Overwriting CNAME") }}</span>
-                <span class="text-xs text-slate-500">{{ L("默认关闭。关闭时，目标记录名上存在 CNAME 会拒绝本次推送，不会删除别名；开启后按覆盖语义先删除 CNAME 再写入 A/AAAA。", "Disabled by default. When off, existing CNAME records block the push; when on, CNAME is removed before writing A/AAAA.") }}</span>
+                <span class="block text-sm font-semibold text-ink">{{ L("允许修改 CNAME", "Allow Overwriting CNAME") }}</span>
+                <span class="text-xs text-ink-muted">{{ L("默认关闭。关闭时，目标记录名上存在 CNAME 会拒绝本次推送，不会删除别名；开启后按覆盖语义先删除 CNAME 再写入 A/AAAA。", "Disabled by default. When off, existing CNAME records block the push; when on, CNAME is removed before writing A/AAAA.") }}</span>
               </span>
             </label>
           </div>
 
-          <div class="space-y-3 border-t border-slate-200 pt-3">
+          <div class="space-y-3 border-t border-line pt-3">
             <label class="flex items-start gap-3">
-              <input v-model="entry.routingEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+              <input v-model="entry.routingEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
               <span class="min-w-0">
-                <span class="block text-sm font-semibold text-slate-800">{{ L("启用分流设置", "Enable Routing Rules") }}</span>
-                <span class="text-xs text-slate-500">{{ L("阶段测试通过的结果按国家/COLO 规则分别覆盖推送到指定 DNS 记录名。所有 DNS 平台都支持。", "Overwrite specific DNS record names per country/COLO rule using stage-passed results. Supported by all providers.") }}</span>
+                <span class="block text-sm font-semibold text-ink">{{ L("启用分流设置", "Enable Routing Rules") }}</span>
+                <span class="text-xs text-ink-muted">{{ L("阶段测试通过的结果按国家/COLO 规则分别覆盖推送到指定 DNS 记录名。所有 DNS 平台都支持。", "Overwrite specific DNS record names per country/COLO rule using stage-passed results. Supported by all providers.") }}</span>
               </span>
             </label>
-            <p class="text-xs text-slate-500">{{ L("国家/COLO 筛选词支持 JP,HKG,NRT,US,UK；国家码遵循 ISO 3166-1 alpha-2，UK 兼容为 GB。", "Country/COLO tokens support JP,HKG,NRT,US,UK; ISO 3166-1 alpha-2 (UK maps to GB).") }}</p>
+            <p class="text-xs text-ink-muted">{{ L("国家/COLO 筛选词支持 JP,HKG,NRT,US,UK；国家码遵循 ISO 3166-1 alpha-2，UK 兼容为 GB。", "Country/COLO tokens support JP,HKG,NRT,US,UK; ISO 3166-1 alpha-2 (UK maps to GB).") }}</p>
             <div v-if="entry.routingRules.length > 0" class="space-y-3">
-              <div v-for="(rule, ruleIndex) in entry.routingRules" :key="rule.id" class="rounded-xl border border-slate-200 bg-white/70 p-4">
+              <div v-for="(rule, ruleIndex) in entry.routingRules" :key="rule.id" class="rounded-card border border-line bg-surface-soft p-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                  <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                    <input v-model="rule.enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+                  <label class="flex items-center gap-2 text-sm font-semibold text-ink-secondary">
+                    <input v-model="rule.enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
                     {{ L("启用规则", "Enable Rule") }}
                   </label>
-                  <span v-if="collapsedCloudflareRoutingRuleIds.has(rule.id)" class="min-w-0 truncate text-sm text-slate-600">{{ rule.name || L("规则 {index}", "Rule {index}", { index: ruleIndex + 1 }) }}</span>
-                  <div class="flex items-center gap-3">
+                  <span v-if="collapsedCloudflareRoutingRuleIds.has(rule.id)" class="min-w-0 truncate text-sm text-ink-secondary">{{ rule.name || L("规则 {index}", "Rule {index}", { index: ruleIndex + 1 }) }}</span>
+                  <div class="flex items-center gap-2">
+                    <UiChip
+                      v-if="(resultRows?.length ?? 0) > 0"
+                      class="shrink-0 rounded-full px-2.5 py-0.5 tabular-nums"
+                      :class="ruleHitPreview(rule).selected.length > 0 ? 'border-success-line bg-success-surface text-success' : 'border-warning-line bg-warning-surface text-warning'"
+                      :title="L('点击预览命中的前 5 条 IP', 'Click to preview matched IPs')"
+                      @click="toggleRoutingPreview(rule.id)"
+                    >
+                      {{ L("命中 {hit} 条", "{hit} hit", { hit: ruleHitPreview(rule).selected.length }) }}
+                    </UiChip>
                     <button
                       type="button"
-                      class="flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-800"
+                      class="flex items-center gap-1 text-sm font-medium text-ink-secondary hover:text-ink"
                       :aria-expanded="!collapsedCloudflareRoutingRuleIds.has(rule.id)"
                       :aria-label="collapsedCloudflareRoutingRuleIds.has(rule.id) ? L('展开规则', 'Expand rule') : L('折叠规则', 'Collapse rule')"
                       @click="toggleCloudflareRoutingRule(rule.id)"
@@ -550,7 +581,14 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                       <PhCaretDown class="transition" :class="collapsedCloudflareRoutingRuleIds.has(rule.id) ? '' : 'rotate-180'" size="16" />
                       {{ collapsedCloudflareRoutingRuleIds.has(rule.id) ? L("展开", "Expand") : L("折叠", "Collapse") }}
                     </button>
-                    <button type="button" class="text-sm font-semibold text-rose-600 hover:text-rose-700" @click="removeCloudflareRoutingRule(entry, ruleIndex)">{{ L("删除", "Delete") }}</button>
+                    <button type="button" class="text-sm font-semibold text-danger hover:text-danger" @click="removeCloudflareRoutingRule(entry, ruleIndex)">{{ L("删除", "Delete") }}</button>
+                  </div>
+                </div>
+                <div v-if="expandedRoutingPreviewRuleIds.has(rule.id) && (resultRows?.length ?? 0) > 0" class="mt-2 rounded-lg border border-line bg-surface-soft px-3 py-2 text-xs">
+                  <p v-if="ruleHitPreview(rule).selected.length === 0" class="text-warning">{{ L("当前结果中没有满足该规则的 IP。", "No current probe results match this rule.") }}</p>
+                  <div v-else class="flex flex-wrap items-center gap-1.5 font-mono">
+                    <span v-for="item in ruleHitPreview(rule).selected.slice(0, 5)" :key="`${rule.id}-${item.address}-${item.test_port}`" class="rounded border border-line bg-surface px-1.5 py-0.5 text-[11px] text-ink-secondary"> {{ item.address }}{{ item.colo ? ` · ${item.colo}` : "" }} </span>
+                    <span v-if="ruleHitPreview(rule).selected.length > 5" class="text-[11px] text-ink-muted">+{{ ruleHitPreview(rule).selected.length - 5 }}</span>
                   </div>
                 </div>
                 <div v-if="!collapsedCloudflareRoutingRuleIds.has(rule.id)" class="mt-3 grid gap-3 md:grid-cols-2">
@@ -572,46 +610,24 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                   </label>
                   <div>
                     <span class="ui-label">{{ L("白名单/黑名单", "Allowlist / Denylist") }}</span>
-                    <div class="inline-flex max-w-full flex-wrap rounded-full border border-slate-200 bg-slate-100 p-1" role="group" :aria-label="L('白名单/黑名单', 'Allowlist / Denylist')">
-                      <button
-                        type="button"
-                        class="rounded-full px-4 py-2 text-sm font-semibold transition lg:px-3 lg:py-1.5 lg:text-xs"
-                        :class="rule.filterMode === 'allow' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-                        :aria-pressed="rule.filterMode === 'allow'"
-                        @click="rule.filterMode = 'allow'"
-                      >
-                        {{ L("白名单", "Allowlist") }}
-                      </button>
-                      <button
-                        type="button"
-                        class="rounded-full px-4 py-2 text-sm font-semibold transition lg:px-3 lg:py-1.5 lg:text-xs"
-                        :class="rule.filterMode === 'deny' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-                        :aria-pressed="rule.filterMode === 'deny'"
-                        @click="rule.filterMode = 'deny'"
-                      >
-                        {{ L("黑名单", "Denylist") }}
-                      </button>
-                    </div>
-                    <p class="mt-2 text-xs text-slate-500">{{ rule.filterMode === "deny" ? L("黑名单：排除匹配项", "Denylist: exclude matches") : L("白名单：只上传匹配项", "Allowlist: upload matches only") }}</p>
+                    <UiSegmented :model-value="rule.filterMode" :options="filterModeOptions" :aria-label="L('白名单/黑名单', 'Allowlist / Denylist')" size="sm" @update:model-value="rule.filterMode = $event === 'deny' ? 'deny' : 'allow'" />
+                    <p class="mt-2 text-xs text-ink-muted">{{ rule.filterMode === "deny" ? L("黑名单：排除匹配项", "Denylist: exclude matches") : L("白名单：只上传匹配项", "Allowlist: upload matches only") }}</p>
                   </div>
-                  <div class="space-y-2">
-                    <label class="block">
-                      <span class="ui-label">{{ L("国家/COLO 筛选词", "Country / COLO Tokens") }}</span>
-                      <input v-model="rule.filterTokens" type="text" class="ui-field font-mono" placeholder="JP,HKG,NRT,US,UK" />
-                    </label>
-                    <RegionPresetChips @select="rule.filterTokens = appendRegionPresetCodes(rule.filterTokens, $event)" />
+                  <div class="space-y-1.5">
+                    <span class="ui-label">{{ L("国家/COLO 筛选词", "Country / COLO Tokens") }}</span>
+                    <RegionTokenInput v-model="rule.filterTokens" :aria-label="L('国家/COLO 筛选词', 'Country / COLO Tokens')" placeholder="JP,HKG,NRT,US,UK" />
                   </div>
                   <label>
                     <span class="ui-label">{{ L("规则 Top N", "Rule Top N") }}</span>
                     <input v-model.number="rule.topN" min="0" type="number" class="ui-field" />
-                    <p class="mt-2 text-xs text-slate-500">{{ L("0 表示该规则不限数量。", "0 means unlimited for this rule.") }}</p>
+                    <p class="mt-2 text-xs text-ink-muted">{{ L("0 表示该规则不限数量。", "0 means unlimited for this rule.") }}</p>
                   </label>
                 </div>
               </div>
             </div>
-            <div v-else class="rounded-xl border border-dashed border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-slate-500">{{ L("尚未添加分流规则。关闭分流或没有启用规则时，将继续使用单记录名 Top N 推送。", "No routing rules added yet. When disabled or empty, single-record Top N push is used.") }}</div>
+            <div v-else class="rounded-card border border-dashed border-info-line bg-info-surface px-4 py-3 text-sm text-ink-muted">{{ L("尚未添加分流规则。关闭分流或没有启用规则时，将继续使用单记录名 Top N 推送。", "No routing rules added yet. When disabled or empty, single-record Top N push is used.") }}</div>
             <div class="flex justify-end">
-              <button type="button" class="ui-button ui-button-secondary" @click="addCloudflareRoutingRule(entry)">{{ L("新增规则", "Add Rule") }}</button>
+              <UiButton variant="secondary" @click="addCloudflareRoutingRule(entry)">{{ L("新增规则", "Add Rule") }}</UiButton>
             </div>
           </div>
         </div>
@@ -636,7 +652,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
       >
         <span class="min-w-0 flex-1">
           <span class="block truncate font-mono text-sm">{{ item.full_domain || item.subdomain }}</span>
-          <span class="block truncate text-xs text-slate-500">{{ item.subdomain }} · {{ item.status }}</span>
+          <span class="block truncate text-xs text-ink-muted">{{ item.subdomain }} · {{ item.status }}</span>
         </span>
         <span v-if="isSubdomainOptionSelected(activeSubdomainEntry, item)" class="shrink-0 text-xs font-bold text-primary">✓</span>
       </button>

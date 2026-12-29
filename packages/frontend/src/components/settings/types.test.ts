@@ -4,9 +4,9 @@ import { canaryProviderDisplayTitle, canaryProviderScopeSummary, schedulerMessag
 
 describe("settings status & workflow formatters", () => {
   it("maps scheduler workflow stages and levels to Chinese labels", () => {
-    expect(workflowLabel("canary_level1")).toBe("1 级边缘巡检");
-    expect(workflowLabel("canary_level2")).toBe("2 级线上测速");
-    expect(workflowLabel("probe")).toBe("3 级全量测速");
+    expect(workflowLabel("canary_level1")).toBe("快速巡检");
+    expect(workflowLabel("canary_level2")).toBe("线上测速");
+    expect(workflowLabel("probe")).toBe("全量补货测速");
     expect(workflowLabel("dns")).toBe("推送 DNS 记录");
     expect(workflowLabel("github")).toBe("导出 GitHub");
     expect(workflowLabel("probe_failed")).toBe("测速失败");
@@ -24,10 +24,10 @@ describe("settings status & workflow formatters", () => {
   });
 
   it("normalizes legacy scheduler disabled message", () => {
-    expect(schedulerMessageText("定时任务未启用。")).toBe("金丝雀运维未启用。");
-    expect(schedulerMessageText("定时任务未启用")).toBe("金丝雀运维未启用。");
+    expect(schedulerMessageText("定时任务未启用。")).toBe("自动运维未启用。");
+    expect(schedulerMessageText("定时任务未启用")).toBe("自动运维未启用。");
     expect(schedulerMessageText("")).toBe("尚无运维记录");
-    expect(schedulerMessageText("金丝雀 1 级巡检完成")).toBe("金丝雀 1 级巡检完成");
+    expect(schedulerMessageText("快速巡检完成")).toBe("快速巡检完成");
   });
 
   it("formats canary provider title and scope summary with routing and allowCNAME", () => {
@@ -43,6 +43,6 @@ describe("settings status & workflow formatters", () => {
       { id: "r1", name: "JP", enabled: true, filterMode: "allow", filterTokens: "JP", recordName: "jp.example.com", recordType: "ALL", topN: 2 },
       { id: "r2", name: "US", enabled: false, filterMode: "allow", filterTokens: "US", recordName: "us.example.com", recordType: "A", topN: 2 },
     ];
-    expect(canaryProviderScopeSummary(provider)).toBe("主域名 + 1 条已启用分流规则 · 已开启允许修改 CNAME，遇 CNAME 触发 3 级替换");
+    expect(canaryProviderScopeSummary(provider)).toBe("主域名 + 1 条已启用分流规则 · 已开启允许修改 CNAME，遇 CNAME 触发全量补货替换");
   });
 });

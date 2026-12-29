@@ -3,21 +3,23 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { appDialogState, resolveAppDialog, setAppDialogMounted } from "../../composables/useAppDialog";
 import { registerAndroidGlobalLayer } from "../../composables/useAndroidBackHandler";
 import { isImeComposing } from "../../lib/app/ime";
+import UiButton, { type UiButtonInstance, type UiButtonVariant } from "./UiButton.vue";
+import UiCard from "./UiCard.vue";
 
 const inputRef = ref<HTMLInputElement | null>(null);
-const confirmBtnRef = ref<HTMLButtonElement | null>(null);
+const confirmBtnRef = ref<UiButtonInstance | null>(null);
 const composingInput = ref(false);
 let previousFocus: HTMLElement | null = null;
 let unregisterAndroidBack: (() => void) | null = null;
 
-const confirmButtonClass = computed(() => {
+const confirmButtonVariant = computed<UiButtonVariant>(() => {
   if (appDialogState.tone === "danger") {
-    return "ui-button ui-button-danger";
+    return "danger";
   }
   if (appDialogState.tone === "warning") {
-    return "ui-button ui-button-warning";
+    return "warning";
   }
-  return "ui-button ui-button-primary";
+  return "primary";
 });
 
 function syncDialogBackLayer(open: boolean) {
@@ -94,37 +96,37 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="appDialogState.open" class="safe-overlay-pad fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 backdrop-blur-[1px]" role="presentation" @pointerdown.self="resolveAppDialog(false)">
-      <section class="ui-card shadow-panel max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-5" role="dialog" aria-modal="true" :aria-label="appDialogState.title">
-        <h2 class="text-base font-semibold text-slate-900">{{ appDialogState.title }}</h2>
-        <p v-if="appDialogState.message" class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
+    <div v-if="appDialogState.open" class="safe-overlay-pad fixed inset-0 z-[100] flex items-center justify-center bg-scrim backdrop-blur-[1px]" role="presentation" @pointerdown.self="resolveAppDialog(false)">
+      <UiCard as="section" padding="none" class="shadow-panel max-h-full w-full max-w-md overflow-y-auto p-5" role="dialog" aria-modal="true" :aria-label="appDialogState.title">
+        <h2 class="text-base font-semibold text-ink">{{ appDialogState.title }}</h2>
+        <p v-if="appDialogState.message" class="mt-2 whitespace-pre-line text-sm leading-6 text-ink-secondary">
           {{ appDialogState.message }}
         </p>
 
         <form v-if="appDialogState.kind === 'prompt'" class="mt-4" @submit.prevent="handleSubmit">
           <input ref="inputRef" v-model="appDialogState.inputValue" :type="appDialogState.inputType" :placeholder="appDialogState.placeholder" class="ui-field h-11" autocomplete="off" @compositionstart="composingInput = true" @compositionend="composingInput = false" />
           <div class="mt-5 flex justify-end gap-2">
-            <button type="button" class="ui-button ui-button-ghost" @click="resolveAppDialog(false)">
+            <UiButton variant="ghost" @click="resolveAppDialog(false)">
               {{ appDialogState.cancelText }}
-            </button>
-            <button type="submit" :class="confirmButtonClass">
+            </UiButton>
+            <UiButton type="submit" :variant="confirmButtonVariant">
               {{ appDialogState.confirmText }}
-            </button>
+            </UiButton>
           </div>
         </form>
 
         <div v-else class="mt-5 flex flex-wrap justify-end gap-2">
-          <button type="button" class="ui-button ui-button-ghost" @click="resolveAppDialog('cancel')">
+          <UiButton variant="ghost" @click="resolveAppDialog('cancel')">
             {{ appDialogState.cancelText }}
-          </button>
-          <button v-if="appDialogState.secondaryText" type="button" class="ui-button ui-button-secondary" @click="resolveAppDialog('secondary')">
+          </UiButton>
+          <UiButton v-if="appDialogState.secondaryText" variant="secondary" @click="resolveAppDialog('secondary')">
             {{ appDialogState.secondaryText }}
-          </button>
-          <button ref="confirmBtnRef" type="button" :class="confirmButtonClass" @click="resolveAppDialog(true)">
+          </UiButton>
+          <UiButton ref="confirmBtnRef" :variant="confirmButtonVariant" @click="resolveAppDialog(true)">
             {{ appDialogState.confirmText }}
-          </button>
+          </UiButton>
         </div>
-      </section>
+      </UiCard>
     </div>
   </Teleport>
 </template>

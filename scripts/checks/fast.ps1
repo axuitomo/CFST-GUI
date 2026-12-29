@@ -119,6 +119,9 @@ function Complete-FastFrontend([object[]]$Jobs, [bool]$RunGate) {
         Push-Location $script:CfstRoot
         try { node scripts/checks/vapor-mode.mjs } finally { Pop-Location }
         if ($LASTEXITCODE -ne 0) { Add-FastFailure "vapor-mode" "see output above" }
+        Push-Location $script:CfstRoot
+        try { node scripts/checks/ui-consistency.mjs } finally { Pop-Location }
+        if ($LASTEXITCODE -ne 0) { Add-FastFailure "ui-consistency" "see output above" }
         & (Join-Path $PSScriptRoot "frontend-boundary.ps1")
         if ($LASTEXITCODE -ne 0) { Add-FastFailure "frontend-boundary" "see output above" }
         $sw.Stop()

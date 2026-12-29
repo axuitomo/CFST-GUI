@@ -6,6 +6,8 @@ import type { SettingsForm } from "../../lib/config/settingsForm";
 import { L } from "../../lib/i18n";
 import type { SettingsSectionController, SettingsTimestampFormatOptions } from "./types";
 import SettingsCanaryOpsSection from "./SettingsCanaryOpsSection.vue";
+import UiBadge from "../ui/UiBadge.vue";
+import UiButton from "../ui/UiButton.vue";
 
 const props = defineProps<{
   appInfo: AppInfo;
@@ -61,10 +63,10 @@ const exportTargetDisplay = computed(() => {
             <PhQuestion size="13" />
           </button>
         </h3>
-        <p class="settings-domain-copy">{{ L("配置金丝雀运维、结果导出与 DNS 自动推送。", "Configure Canary Ops, result export, and automatic DNS push.") }}</p>
+        <p class="settings-domain-copy">{{ L("配置自动运维、结果导出与 DNS 自动推送。", "Configure automation, result export, and automatic DNS push.") }}</p>
       </div>
     </div>
-    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
       <SettingsCanaryOpsSection
         :app-info="appInfo"
         :format-timestamp="formatTimestamp"
@@ -75,39 +77,39 @@ const exportTargetDisplay = computed(() => {
         @run-scheduler-level="$emit('run-scheduler-level', $event)"
         @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur', $event)"
       />
-      <details :open="sections.isOpen('export')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('export', $event)">
-        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
-          <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
-            <PhDownload class="mr-2 shrink-0 text-slate-500" size="20" />
+      <details :open="sections.isOpen('export')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('export', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+          <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
+            <PhDownload class="mr-2 shrink-0 text-ink-muted" size="20" />
             {{ L("导出设置", "Export Settings") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
-            <span class="ui-pill ui-pill-subtle">{{ settings.exportOverwrite === "append" ? L("追加写入", "Append") : L("覆盖写出", "Overwrite") }}</span>
-            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('export') ? 'rotate-180' : ''" size="18" />
+            <UiBadge tone="info">{{ settings.exportOverwrite === "append" ? L("追加写入", "Append") : L("覆盖写出", "Overwrite") }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('export') ? 'rotate-180' : ''" size="18" />
           </div>
         </summary>
-        <div v-if="sections.isMounted('export')" class="grid gap-4 border-t border-slate-100 p-3 sm:p-4 md:grid-cols-2 lg:p-4">
+        <div v-if="sections.isMounted('export')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">
           <label class="md:col-span-2">
             <span class="ui-label">{{ L("导出目录", "Export Directory") }}</span>
             <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-3">
               <input v-model="settings.exportTargetDir" :placeholder="exportTargetPlaceholder" type="text" class="ui-field" />
-              <button type="button" class="ui-button ui-button-ghost px-4" @click.stop="$emit('select-export-target')">
+              <UiButton variant="ghost" class="px-4" @click.stop="$emit('select-export-target')">
                 <PhFolderOpen size="18" />
                 {{ L("选择目录", "Browse") }}
-              </button>
-              <button
-                type="button"
-                class="ui-button ui-button-ghost px-4"
+              </UiButton>
+              <UiButton
+                variant="ghost"
+                class="px-4"
                 @click="
                   settings.exportTargetDir = '';
                   settings.exportTargetUri = '';
                 "
               >
                 {{ L("清除", "Clear") }}
-              </button>
+              </UiButton>
             </div>
-            <p class="mt-2 break-all text-xs text-slate-500">{{ exportTargetDisplay }}</p>
-            <p v-if="isAndroidApp" class="mt-1 text-xs text-slate-500">{{ L("调试日志和诊断包导出时会单独选择目录，不受此 CSV 导出目录权限影响。", "Debug logs and diagnostic packages prompt separately and are unaffected by this directory.") }}</p>
+            <p class="mt-2 break-all text-xs text-ink-muted">{{ exportTargetDisplay }}</p>
+            <p v-if="isAndroidApp" class="mt-1 text-xs text-ink-muted">{{ L("调试日志和诊断包导出时会单独选择目录，不受此 CSV 导出目录权限影响。", "Debug logs and diagnostic packages prompt separately and are unaffected by this directory.") }}</p>
           </label>
           <label>
             <span class="ui-label">{{ L("文件名", "File Name") }}</span>
@@ -116,7 +118,7 @@ const exportTargetDisplay = computed(() => {
           <label>
             <span class="ui-label">{{ L("文件名模板", "File Name Template") }}</span>
             <input v-model="settings.exportFileNameTemplate" placeholder="result-{date}-{profile}.csv" type="text" class="ui-field font-mono" />
-            <p class="mt-2 text-xs text-slate-500">{{ L("支持 {date}、{time}、{task_id}、{profile}；填写后优先于固定文件名。", "Supports {date}, {time}, {task_id}, {profile}; overrides fixed file name when set.") }}</p>
+            <p class="mt-2 text-xs text-ink-muted">{{ L("支持 {date}、{time}、{task_id}、{profile}；填写后优先于固定文件名。", "Supports {date}, {time}, {task_id}, {profile}; overrides fixed file name when set.") }}</p>
           </label>
           <label class="md:col-span-2">
             <span class="ui-label">{{ L("覆盖策略", "Overwrite Policy") }}</span>
@@ -124,7 +126,7 @@ const exportTargetDisplay = computed(() => {
               <option value="replace_on_start">{{ L("启动时覆盖", "Overwrite on Start") }}</option>
               <option value="append">{{ L("追加写入", "Append") }}</option>
             </select>
-            <p class="mt-2 text-xs text-slate-500">{{ L("追加写入会复用已有 CSV 表头，空文件会自动补表头。", "Append reuses existing CSV headers and writes a header for empty files.") }}</p>
+            <p class="mt-2 text-xs text-ink-muted">{{ L("追加写入会复用已有 CSV 表头，空文件会自动补表头。", "Append reuses existing CSV headers and writes a header for empty files.") }}</p>
           </label>
           <label>
             <span class="ui-label">{{ L("端口策略", "Port Column Policy") }}</span>
@@ -132,7 +134,7 @@ const exportTargetDisplay = computed(() => {
               <option value="separate_column">{{ L("新增一列（独立测速端口列）", "Separate Port Column") }}</option>
               <option value="same_column">{{ L("与 IP 同列（IP:端口）", "Combine with IP (IP:Port)") }}</option>
             </select>
-            <p class="mt-2 text-xs text-slate-500">{{ L("控制 CSV 导出时测速端口的写入方式；与 IP 同列时 IPv6 自动使用 [IP]:端口。", "Controls how probe ports are exported to CSV; IPv6 uses [IP]:port when combined.") }}</p>
+            <p class="mt-2 text-xs text-ink-muted">{{ L("控制 CSV 导出时测速端口的写入方式；与 IP 同列时 IPv6 自动使用 [IP]:端口。", "Controls how probe ports are exported to CSV; IPv6 uses [IP]:port when combined.") }}</p>
           </label>
           <label>
             <span class="ui-label">{{ L("CSV 编码", "CSV Encoding") }}</span>
@@ -140,36 +142,36 @@ const exportTargetDisplay = computed(() => {
               <option value="utf-8">UTF-8</option>
               <option value="utf-8-bom">UTF-8 with BOM</option>
             </select>
-            <p class="mt-2 text-xs text-slate-500">{{ L("BOM 只会写入新文件或空文件，追加到已有 CSV 时不会重复写入。", "BOM is written only to new or empty files, never when appending.") }}</p>
+            <p class="mt-2 text-xs text-ink-muted">{{ L("BOM 只会写入新文件或空文件，追加到已有 CSV 时不会重复写入。", "BOM is written only to new or empty files, never when appending.") }}</p>
           </label>
         </div>
       </details>
 
-      <details :open="sections.isOpen('postPush')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('postPush', $event)">
-        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
-          <h3 class="flex min-w-0 items-center text-sm font-semibold text-slate-800 sm:text-lg">
-            <PhArrowSquareOut class="mr-2 shrink-0 text-emerald-600" size="20" weight="fill" />
+      <details :open="sections.isOpen('postPush')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('postPush', $event)">
+        <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+          <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
+            <PhArrowSquareOut class="mr-2 shrink-0 text-success" size="20" weight="fill" />
             {{ L("手动测速后推送", "Push After Manual Probe") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
-            <span class="ui-pill ui-pill-subtle">{{ postPushSummaryLabel }}</span>
-            <PhCaretDown class="text-slate-400 transition" :class="sections.isOpen('postPush') ? 'rotate-180' : ''" size="18" />
+            <UiBadge tone="info">{{ postPushSummaryLabel }}</UiBadge>
+            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('postPush') ? 'rotate-180' : ''" size="18" />
           </div>
         </summary>
-        <div v-if="sections.isMounted('postPush')" class="grid gap-4 border-t border-slate-100 p-3 sm:p-4 md:grid-cols-2 lg:p-4">
-          <div class="md:col-span-2 text-sm text-slate-500">{{ L("手动测速完成后按勾选推送；自动运维的 DNS 推送由「自动运维」卡片控制，避免重复。", "Applies after manual probes; DNS push for scheduled automation is controlled by the Automation card.") }}</div>
-          <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
-            <input v-model="settings.postProbePushCloudflareEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+        <div v-if="sections.isMounted('postPush')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">
+          <div class="md:col-span-2 text-sm text-ink-muted">{{ L("手动测速完成后按勾选推送；自动运维的 DNS 推送由「自动运维」卡片控制，避免重复。", "Applies after manual probes; DNS push for scheduled automation is controlled by the Automation card.") }}</div>
+          <label class="flex items-start gap-3 rounded-card border border-line bg-surface-soft px-4 py-3">
+            <input v-model="settings.postProbePushCloudflareEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
             <span class="min-w-0">
-              <span class="block text-sm font-medium text-slate-700">{{ L("测速完成后推送 DNS 记录", "Push DNS Records After Probe") }}</span>
-              <span class="text-xs text-slate-500">{{ L("按阶段测试通过结果与各平台的记录类型、分流规则及 Top N 写入。", "Writes stage-passed results using each provider's record type, routing rules, and Top N.") }}</span>
+              <span class="block text-sm font-medium text-ink-secondary">{{ L("测速完成后推送 DNS 记录", "Push DNS Records After Probe") }}</span>
+              <span class="text-xs text-ink-muted">{{ L("按阶段测试通过结果与各平台的记录类型、分流规则及 Top N 写入。", "Writes stage-passed results using each provider's record type, routing rules, and Top N.") }}</span>
             </span>
           </label>
-          <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3">
-            <input v-model="settings.postProbePushGitHubEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary" />
+          <label class="flex items-start gap-3 rounded-card border border-line bg-surface-soft px-4 py-3">
+            <input v-model="settings.postProbePushGitHubEnabled" type="checkbox" class="mt-1 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
             <span class="min-w-0">
-              <span class="block text-sm font-medium text-slate-700">{{ L("测速完成后推送 GitHub", "Push to GitHub After Probe") }}</span>
-              <span class="text-xs text-slate-500">{{ L("需要 GitHub 配置完整；按阶段测试通过结果与 GitHub Top N 导出。", "Requires complete GitHub configuration; exports stage-passed results up to GitHub Top N.") }}</span>
+              <span class="block text-sm font-medium text-ink-secondary">{{ L("测速完成后推送 GitHub", "Push to GitHub After Probe") }}</span>
+              <span class="text-xs text-ink-muted">{{ L("需要 GitHub 配置完整；按阶段测试通过结果与 GitHub Top N 导出。", "Requires complete GitHub configuration; exports stage-passed results up to GitHub Top N.") }}</span>
             </span>
           </label>
         </div>

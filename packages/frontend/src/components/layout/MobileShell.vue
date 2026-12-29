@@ -44,7 +44,7 @@ const iconMap: Record<ViewName, Component> = {
       <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 items-center">
           <img src="/favicon.png" alt="" class="mr-2 h-6 w-6 shrink-0 rounded-md" />
-          <span class="truncate font-bold text-slate-800">{{ routeTitle }}</span>
+          <span class="truncate font-bold text-ink">{{ routeTitle }}</span>
         </div>
         <SaveStatus :state="saveState" />
       </div>
@@ -59,7 +59,7 @@ const iconMap: Record<ViewName, Component> = {
     </main>
 
     <nav class="theme-nav pb-safe px-safe z-50 flex min-h-16 shrink-0 items-center justify-around border-t">
-      <button v-for="view in views" :key="view.id" :class="selectedView === view.id ? 'text-primary' : 'text-slate-400'" class="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 py-2 transition" type="button" @click="emit('change-view', view.id)">
+      <button v-for="view in views" :key="view.id" :class="selectedView === view.id ? 'text-primary' : 'text-ink-faint'" class="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 py-2 transition" type="button" @click="emit('change-view', view.id)">
         <component :is="iconMap[view.id]" size="24" :weight="selectedView === view.id ? 'fill' : 'regular'" />
         <span class="text-[11px] font-medium">{{ view.shortLabel }}</span>
       </button>

@@ -7,6 +7,7 @@ function createCollapsedSections(): Record<SettingsSectionKey, boolean> {
   return {
     about: false,
     appearance: false,
+    visualGuides: false,
     backup: false,
     canaryOps: false,
     cloudflare: false,

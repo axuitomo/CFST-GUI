@@ -3,11 +3,17 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { PhCaretDown, PhGauge, PhLightning } from "@phosphor-icons/vue";
 import type { AppInfo, SchedulerStatus } from "../../lib/bridge";
 import { isGitHubConfigured, type CanaryLevel1TriggerMode, type CanaryLevel2TriggerMode, type SchedulerTriggerMode, type SettingsForm } from "../../lib/config/settingsForm";
-import { applyCanaryOpsPreset, CANARY_PEAK_HOURS_LABEL, canaryOpsPolicySummary, canaryOpsPresetLabel, canaryOpsPresetOptions, detectCanaryOpsPreset, formatCanaryInterval, isCanaryPeakHours, type CanaryOpsBuiltinPresetId } from "../../lib/config/canaryOpsPresets";
+import { applyCanaryOpsPreset, CANARY_PEAK_HOURS_LABEL, canaryOpsPresetLabel, canaryOpsPresetOptions, detectCanaryOpsPreset, formatCanaryInterval, isCanaryPeakHours, type CanaryOpsBuiltinPresetId } from "../../lib/config/canaryOpsPresets";
 import { currentLocalMinutes, formatLocalTimeZoneLabel } from "../../lib/app/time";
 import { schedulerDailyTimesFromText } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import CanaryTimeListInput from "./CanaryTimeListInput.vue";
+import UiSegmented, { type UiSegmentedOption } from "../ui/UiSegmented.vue";
+import UiSwitch from "../ui/UiSwitch.vue";
+import UiBadge, { type UiBadgeTone } from "../ui/UiBadge.vue";
+import UiButton from "../ui/UiButton.vue";
+import UiChip from "../ui/UiChip.vue";
+import UiInput from "../ui/UiInput.vue";
 import { canaryProviderDisplayTitle, canaryProviderTags, schedulerMessageText, statusText, workflowLabel, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
 
 const props = defineProps<{
@@ -19,7 +25,7 @@ const props = defineProps<{
   settings: SettingsForm;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   (event: "run-scheduler-level", level: string): void;
   (event: "scheduler-daily-times-blur", level?: "level2" | "level3"): void;
 }>();
@@ -45,7 +51,11 @@ const hasCnameSkippedProviders = computed(() => selectedEnabledProviders.value.s
 const presetId = computed(() => detectCanaryOpsPreset(props.settings));
 const presetLabel = computed(() => canaryOpsPresetLabel(presetId.value));
 const presetOptions = computed(() => canaryOpsPresetOptions());
-const policySummary = computed(() => canaryOpsPolicySummary(props.settings, selectedEnabledProviders.value.length));
+const presetSegmentedOptions = computed<UiSegmentedOption[]>(() => presetOptions.value.map((preset) => ({ value: preset.id, label: preset.label })));
+function onSelectPreset(value: string) {
+  const matched = presetOptions.value.find((preset) => preset.id === value);
+  if (matched) applyPreset(matched.id);
+}
 
 const hasAnyRule = computed(() => {
   const s = props.settings;
@@ -57,6 +67,58 @@ const hasAnyRule = computed(() => {
     (s.schedulerTriggerMode === "daily" && schedulerDailyTimesFromText(s.schedulerDailyTimes).length > 0)
   );
 });
+
+const trialMenuOpen = ref(false);
+const trialMenuRef = ref<HTMLElement | null>(null);
+const trialOptions = computed(() => [
+  { key: "level1", label: L("快速巡检", "Fast Check") },
+  { key: "level2", label: L("线上测速", "Live Speed Test") },
+  { key: "level3", label: L("全量补货", "Full Replenish") },
+]);
+
+function closeTrialMenu() {
+  trialMenuOpen.value = false;
+}
+
+function handleTrialDocumentPointerDown(event: PointerEvent) {
+  if (!trialMenuRef.value) return;
+  const target = event.target as Node | null;
+  if (target && !trialMenuRef.value.contains(target)) {
+    closeTrialMenu();
+  }
+}
+
+function handleTrialDocumentKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    closeTrialMenu();
+  }
+}
+
+function detachTrialMenuListeners() {
+  if (typeof document === "undefined") return;
+  document.removeEventListener("pointerdown", handleTrialDocumentPointerDown);
+  document.removeEventListener("keydown", handleTrialDocumentKeydown);
+}
+
+watch(trialMenuOpen, (open) => {
+  if (typeof document === "undefined") return;
+  if (open) {
+    document.addEventListener("pointerdown", handleTrialDocumentPointerDown);
+    document.addEventListener("keydown", handleTrialDocumentKeydown);
+  } else {
+    detachTrialMenuListeners();
+  }
+});
+
+function toggleTrialMenu() {
+  if (props.runningLevel) return;
+  trialMenuOpen.value = !trialMenuOpen.value;
+}
+
+function runTrialLevel(level: string) {
+  closeTrialMenu();
+  emit("run-scheduler-level", level);
+}
 
 const nowTick = ref(Date.now());
 let statusTickTimer: ReturnType<typeof setInterval> | null = null;
@@ -87,7 +149,10 @@ watch(
   { immediate: true },
 );
 
-onBeforeUnmount(stopStatusTickTimer);
+onBeforeUnmount(() => {
+  stopStatusTickTimer();
+  detachTrialMenuListeners();
+});
 
 const cooldownRemainingMinutes = computed(() => {
   const raw = props.schedulerStatus?.cooldown_until;
@@ -106,12 +171,12 @@ const alertActive = computed(() => {
 
 const FAILED_WORKFLOW_STAGES = new Set(["start_failed", "probe_failed", "dns_read_failed", "load_config_failed", "upload_selection_failed"]);
 
-const statusPillTone = computed(() => {
-  if (!props.settings.schedulerEnabled) return "ui-pill-subtle";
-  if (FAILED_WORKFLOW_STAGES.has(props.schedulerStatus?.workflow_stage || "")) return "ui-pill-danger";
-  if (cooldownRemainingMinutes.value > 0) return "ui-pill-warning";
-  if (alertActive.value) return "ui-pill-danger";
-  return "ui-pill-subtle";
+const statusPillTone = computed<UiBadgeTone>(() => {
+  if (!props.settings.schedulerEnabled) return "info";
+  if (FAILED_WORKFLOW_STAGES.has(props.schedulerStatus?.workflow_stage || "")) return "danger";
+  if (cooldownRemainingMinutes.value > 0) return "warning";
+  if (alertActive.value) return "danger";
+  return "info";
 });
 
 function shortLevelLabel(level?: string) {
@@ -176,11 +241,37 @@ const levelTimeline = computed(() => {
 });
 
 const githubConfigured = computed(() => isGitHubConfigured(props.settings));
+const liveSpeedEnabled = computed(() => props.settings.canaryLevel2TriggerMode !== "disabled");
+const githubExportDisabled = computed(() => !githubConfigured.value || !props.settings.schedulerAutoDnsPush);
 
 const level2GlobalMinSpeed = computed(() => (props.settings.probeStrategy === "full" ? props.settings.minDownloadMBs || 0 : 0));
 const level2GlobalFallbackSpeed = computed(() => (props.settings.probeStrategy === "full" ? props.settings.fallbackMinDownloadMBs || 0 : 0));
 const level2EffectiveMinSpeed = computed(() => Math.max(props.settings.canaryLevel2MinDownloadMBs || 0, level2GlobalMinSpeed.value));
 const level2FallbackActive = computed(() => props.settings.probeDownloadSuccessLimit > 0 && level2GlobalFallbackSpeed.value > 0 && level2GlobalFallbackSpeed.value < level2EffectiveMinSpeed.value);
+const level2FallbackInactiveHint = computed(() => {
+  if (props.settings.probeStrategy !== "full") {
+    return L("第二速度复用第三阶段（极速模式不启用）", "Second speed reuses Stage 3 (inactive in Fast mode)");
+  }
+  if (props.settings.probeDownloadSuccessLimit <= 0) {
+    return L("第二速度复用第三阶段（需设目标 IP 数 > 0 才生效）", "Second speed reuses Stage 3 (requires Stop After Successes > 0)");
+  }
+  if (level2GlobalFallbackSpeed.value <= 0) {
+    return L("第二速度复用第三阶段（当前为 0，未开启补足）", "Second speed reuses Stage 3 (currently 0, backfill off)");
+  }
+  return L("第二速度复用第三阶段（须小于 {speed} MB/s 才生效）", "Second speed reuses Stage 3 (must be below {speed} MB/s)", { speed: level2EffectiveMinSpeed.value });
+});
+
+const advancedSummary = computed(() => {
+  const fail = clampMinInt(props.settings.canaryLevel1FailThreshold, 1, 3);
+  const keep = clampMinInt(props.settings.canaryMinKeepIPs, 1, 1);
+  const cooldown = clampMinInt(props.settings.canaryCooldownMinutes, 0, 30);
+  const base = L("{fail}次剔除 · 保留{keep}个 · 冷却{cooldown}m", "{fail}x prune · keep {keep} · {cooldown}m cooldown", {
+    cooldown,
+    fail,
+    keep,
+  });
+  return props.settings.canaryDisableLevel3DuringPeakHours ? `${base} · ${L("晚高峰静默", "Peak pause")}` : base;
+});
 
 const intervalDrafts = reactive({ level1: 5, level2: 60, level3: 60 });
 
@@ -321,314 +412,407 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
   }
   props.settings.schedulerIntervalMinutes = minutes;
 }
-
-function isRunningLevel(level: string) {
-  return props.runningLevel === level;
-}
 </script>
 
 <template>
-  <details v-if="schedulerAvailable" :open="sections.isOpen('canaryOps')" class="border-b border-slate-200 last:border-b-0" @toggle="sections.syncOpen('canaryOps', $event)">
-    <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-4 py-2.5 transition hover:bg-slate-100/70 sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
-      <h3 class="flex shrink-0 items-center whitespace-nowrap text-sm font-semibold text-slate-800 sm:text-lg">
+  <details v-if="schedulerAvailable" :open="sections.isOpen('canaryOps')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('canaryOps', $event)">
+    <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
+      <h3 class="flex shrink-0 items-center whitespace-nowrap text-sm font-semibold text-ink sm:text-lg">
         <PhGauge class="mr-2 shrink-0 text-cf" size="20" />
         {{ L("自动运维", "Automation") }}
       </h3>
       <div class="flex min-w-0 items-center gap-2 sm:gap-3">
-        <span class="ui-pill" :class="statusPillTone">{{ statusPill }}</span>
-        <PhCaretDown class="shrink-0 text-slate-400 transition" :class="sections.isOpen('canaryOps') ? 'rotate-180' : ''" size="18" />
+        <UiBadge :tone="statusPillTone" class="font-mono tabular-nums">{{ statusPill }}</UiBadge>
+        <PhCaretDown class="shrink-0 text-ink-faint transition" :class="sections.isOpen('canaryOps') ? 'rotate-180' : ''" size="18" />
       </div>
     </summary>
-    <div v-if="sections.isMounted('canaryOps')" class="space-y-3 border-t border-slate-100 p-3 sm:space-y-4 sm:p-4 lg:space-y-3 lg:p-4">
-      <button type="button" class="flex w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-left sm:px-4 sm:py-3" role="switch" :aria-checked="settings.schedulerEnabled" @click="toggleSchedulerEnabled">
-        <span class="min-w-0">
-          <span class="block text-sm font-medium text-slate-700">{{ L("开启自动运维（健康巡检 + 定时更新）", "Enable Automation (health checks + scheduled updates)") }}</span>
-          <span class="text-xs text-slate-500">{{ schedulerPlatformHint }}</span>
+    <div v-if="sections.isMounted('canaryOps')" class="space-y-6 border-t border-line-subtle p-4 sm:p-5 lg:p-6">
+      <div class="flex w-full cursor-pointer items-center justify-between gap-4 py-1 text-left" @click="toggleSchedulerEnabled">
+        <span class="min-w-0 space-y-0.5">
+          <span class="block text-sm font-semibold text-ink sm:text-base">{{ L("开启自动运维（健康巡检 + 定时更新）", "Enable Automation (health checks + scheduled updates)") }}</span>
+          <span class="block text-xs leading-relaxed text-ink-muted">{{ schedulerPlatformHint }}</span>
         </span>
-        <span class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition" :class="settings.schedulerEnabled ? 'bg-primary' : 'bg-slate-300'">
-          <span class="absolute left-[2px] top-[2px] h-5 w-5 rounded-full bg-white shadow transition" :class="settings.schedulerEnabled ? 'translate-x-5' : 'translate-x-0'"></span>
-        </span>
-      </button>
+        <UiSwitch :model-value="settings.schedulerEnabled" :aria-label="L('开启自动运维', 'Enable Automation')" @click.stop @update:model-value="toggleSchedulerEnabled" />
+      </div>
 
-      <div v-if="schedulerStatus?.last_alert_message" class="break-words rounded-xl border px-3 py-2.5 text-xs sm:px-4 sm:py-3" :class="alertActive ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50 text-slate-600'">
+      <div v-if="!settings.schedulerEnabled && schedulerStatus?.last_alert_message" class="rounded-lg break-words text-xs leading-relaxed" :class="alertActive ? 'border-l-2 border-danger bg-danger-surface px-3.5 py-2.5 text-danger' : 'border border-line bg-surface-soft px-3.5 py-2.5 text-ink-secondary'">
         <span class="font-medium">{{ L("最近告警：", "Last alert: ") }}</span>{{ schedulerStatus.last_alert_message }}
-        <span v-if="schedulerStatus.last_alert_at" class="ml-1 text-slate-400">· {{ formatTimestamp(schedulerStatus.last_alert_at) }}</span>
+        <span v-if="schedulerStatus.last_alert_at" class="ml-1 font-mono tabular-nums text-ink-faint">· {{ formatTimestamp(schedulerStatus.last_alert_at) }}</span>
       </div>
 
       <template v-if="settings.schedulerEnabled">
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+        <section class="space-y-3 rounded-card border border-line bg-surface-soft p-4 text-xs text-ink-secondary">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-slate-700">{{ L("托管平台（已选 {selected}/{total}）", "Managed Providers ({selected}/{total} selected)", { selected: selectedEnabledProviders.length, total: enabledDnsProviders.length }) }}</span>
-            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              <button v-if="enabledDnsProviders.length > 0" type="button" class="ui-chip max-w-full whitespace-nowrap" @click="toggleAllProviders">
-                {{ allProvidersSelected ? L("取消全选", "Clear") : L("全选", "Select All") }}
-              </button>
-              <button type="button" class="ui-chip max-w-full whitespace-nowrap" @click="openDnsProviders">
-                {{ L("去管理 DNS 平台", "Manage DNS Providers") }}
-              </button>
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+              <span class="text-sm font-semibold text-ink">{{ L("运行状态", "Runtime Status") }}</span>
+              <UiBadge v-if="cooldownRemainingMinutes > 0" tone="warning" class="max-w-full font-mono tabular-nums">{{ L("冷却中 · 剩余 {minutes} 分钟", "Cooling down · {minutes} min left", { minutes: cooldownRemainingMinutes }) }}</UiBadge>
+              <UiBadge v-if="peakHoursActive" tone="info" class="max-w-full font-mono tabular-nums">{{ L("高峰期静默（{window}）", "Peak pause ({window})", { window: CANARY_PEAK_HOURS_LABEL }) }}</UiBadge>
+            </div>
+            <div ref="trialMenuRef" class="relative shrink-0">
+              <UiButton variant="ghost" size="sm" class="h-8 gap-1.5 font-medium" :disabled="!!runningLevel" :aria-expanded="trialMenuOpen" aria-haspopup="menu" @click="toggleTrialMenu">
+                <PhLightning size="13" class="shrink-0" />
+                <span>{{ runningLevel ? L("执行中…", "Running…") : L("手动试跑", "Run Now") }}</span>
+                <PhCaretDown size="12" class="shrink-0 transition" :class="trialMenuOpen ? 'rotate-180' : ''" />
+              </UiButton>
+              <div v-if="trialMenuOpen" role="menu" class="absolute right-0 top-[calc(100%+6px)] z-30 w-40 rounded-card border border-line bg-surface p-1 shadow-lg">
+                <button v-for="option in trialOptions" :key="option.key" type="button" role="menuitem" class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-ink-secondary transition hover:bg-surface-hover hover:text-ink" @click="runTrialLevel(option.key)">
+                  {{ option.label }}
+                </button>
+              </div>
             </div>
           </div>
-          <p class="mt-1 text-xs text-slate-500">{{ L("1·2 级巡检与 3 级补货都只作用于勾选平台的主域名及已启用分流规则。", "Level 1/2 checks and Level 3 replenishment only touch selected providers' primary domains and active routing rules.") }}</p>
-          <div v-if="enabledDnsProviders.length === 0" class="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs text-slate-500">
-            {{ L("暂无已启用的 DNS 解析平台，请先在「网络与任务 → 域名解析平台配置」中启用平台。", "No enabled DNS providers. Enable one under Network & Tasks -> DNS Providers.") }}
+
+          <div v-if="schedulerStatus?.last_alert_message" class="break-words rounded-lg text-xs leading-relaxed" :class="alertActive ? 'border-l-2 border-danger bg-danger-surface px-3 py-2 text-danger' : 'text-ink-muted'">
+            <span class="font-medium">{{ L("最近告警：", "Last alert: ") }}</span>{{ schedulerStatus.last_alert_message }}
+            <span v-if="schedulerStatus.last_alert_at" class="ml-1 font-mono tabular-nums text-ink-faint">· {{ formatTimestamp(schedulerStatus.last_alert_at) }}</span>
           </div>
-          <div v-else class="mt-3 grid gap-2 sm:grid-cols-2">
-            <label v-for="card in enabledProviderCards" :key="card.provider.id" class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 sm:px-4 sm:py-3">
-              <input :checked="isProviderSelected(card.provider.id)" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary" @change="toggleProviderSelection(card.provider.id)" />
-              <span class="min-w-0">
-                <span class="block break-all text-sm font-medium text-slate-700">{{ canaryProviderDisplayTitle(card.provider) }}</span>
-                <span class="mt-1 flex flex-wrap gap-1">
-                  <span class="ui-pill ui-pill-subtle max-w-full">{{ card.tags.scopeLabel }}</span>
-                  <span class="ui-pill max-w-full" :class="card.tags.cnameOverwrite ? 'ui-pill-warning' : 'ui-pill-subtle'">{{ card.tags.cnameLabel }}</span>
+
+          <div class="grid gap-3 border-t border-line pt-3 sm:grid-cols-3 sm:gap-4">
+            <div v-for="level in levelTimeline" :key="level.key" class="min-w-0 space-y-0.5">
+              <p class="text-xs font-semibold text-ink">{{ level.label }}</p>
+              <p class="text-xs leading-relaxed text-ink-muted">{{ L("上次：", "Last: ") }}<span class="font-mono tabular-nums">{{ level.lastAt ? formatTimestamp(level.lastAt) : L("未运行", "Never") }}</span></p>
+              <p class="text-xs leading-relaxed text-ink-muted">{{ L("下次：", "Next: ") }}<span class="font-mono tabular-nums">{{ level.nextAt ? formatTimestamp(level.nextAt) : L("未计划", "Not scheduled") }}</span></p>
+              <p v-if="level.pendingLabel" class="text-xs font-medium text-warning">{{ level.pendingLabel }}</p>
+            </div>
+          </div>
+
+          <div v-if="observedAbnormalIPs.length > 0" class="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs">
+            <span class="font-medium text-warning">{{ L("观察中异常 IP：", "Watching abnormal IPs:") }}</span>
+            <UiBadge v-for="[ip, count] in observedAbnormalIPs" :key="ip" tone="warning" class="max-w-full break-all font-mono tabular-nums">{{ ip }}×{{ count }}</UiBadge>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs">
+            <p class="min-w-0 break-words text-ink-secondary">{{ L("最近消息：", "Last message: ") }}{{ schedulerMessageText(schedulerStatus?.last_message) }}</p>
+            <p class="shrink-0 text-ink-muted">
+              {{ L("巡检 / 剔除 / 唤醒：", "Checked / Pruned / Wake-up: ") }}<span class="font-mono tabular-nums">{{ schedulerStatus?.last_inspected_count ?? 0 }} / {{ schedulerStatus?.last_pruned_count ?? 0 }}</span> /
+              {{ schedulerStatus?.last_wakeup_triggered ? L("已唤醒全量补货", "Full Replenish queued") : L("未唤醒", "Not triggered") }}
+            </p>
+          </div>
+
+          <details class="border-t border-line pt-2.5">
+            <summary class="cursor-pointer text-xs text-ink-muted transition hover:text-ink">{{ L("排障详情", "Troubleshooting Details") }}</summary>
+            <div class="mt-2.5 grid gap-2 text-xs leading-relaxed sm:grid-cols-2">
+              <p class="break-all"><span class="text-ink-muted">{{ L("任务 ID：", "Task ID: ") }}</span><span class="font-mono tabular-nums">{{ schedulerStatus?.last_task_id || "-" }}</span></p>
+              <p><span class="text-ink-muted">{{ L("运行阶段：", "Workflow stage: ") }}</span>{{ workflowLabel(schedulerStatus?.workflow_stage || "") }}</p>
+              <p><span class="text-ink-muted">{{ L("上次运行：", "Last run: ") }}</span><span class="font-mono tabular-nums">{{ schedulerStatus?.last_run_at ? formatTimestamp(schedulerStatus.last_run_at) : "-" }}</span></p>
+              <p><span class="text-ink-muted">{{ L("执行 / DNS / GitHub：", "Probe / DNS / GitHub: ") }}</span>{{ statusText(schedulerStatus?.last_probe_status || "") }} / {{ statusText(schedulerStatus?.last_dns_status || "") }} / {{ statusText(schedulerStatus?.last_github_status || "") }}</p>
+            </div>
+          </details>
+        </section>
+
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center">
+              <span class="text-sm font-semibold text-ink">{{ L("托管平台（已选 ", "Managed Providers (") }}<span class="font-mono tabular-nums">{{ selectedEnabledProviders.length }}/{{ enabledDnsProviders.length }}</span>{{ L("）", " selected)") }}</span>
+              <span class="ui-tip">
+                <span tabindex="0" class="ui-tip-trigger" :aria-label="L('托管平台说明', 'Managed providers info')">?</span>
+                <span role="tooltip" class="ui-tip-body">{{ L("快速巡检、线上测速与全量补货仅作用于勾选平台的主域名及已启用分流规则。", "Fast Check, Live Speed Test, and Full Replenish only affect selected providers' primary domains and active routing rules.") }}</span>
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+              <UiChip v-if="enabledDnsProviders.length > 0" class="max-w-full whitespace-nowrap" @click="toggleAllProviders">
+                {{ allProvidersSelected ? L("取消全选", "Clear") : L("全选", "Select All") }}
+              </UiChip>
+              <UiChip class="max-w-full whitespace-nowrap" @click="openDnsProviders">
+                {{ L("去管理 DNS 平台", "Manage DNS Providers") }}
+              </UiChip>
+            </div>
+          </div>
+          <p v-if="enabledDnsProviders.length === 0" class="text-xs leading-relaxed text-ink-muted">
+            {{ L("暂无已启用的 DNS 解析平台，请先在「网络与任务 → 域名解析平台配置」中启用平台。", "No enabled DNS providers. Enable one under Network & Tasks -> DNS Providers.") }}
+          </p>
+          <div v-else class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <label v-for="card in enabledProviderCards" :key="card.provider.id" class="flex min-w-0 items-start gap-2.5 py-1 text-sm text-ink-secondary">
+              <input :checked="isProviderSelected(card.provider.id)" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong text-primary focus:ring-primary" @change="toggleProviderSelection(card.provider.id)" />
+              <span class="min-w-0 space-y-1">
+                <span class="block break-all text-sm font-medium text-ink">{{ canaryProviderDisplayTitle(card.provider) }}</span>
+                <span class="flex flex-wrap gap-1.5">
+                  <UiBadge tone="info" class="max-w-full">{{ card.tags.scopeLabel }}</UiBadge>
+                  <UiBadge :tone="card.tags.cnameOverwrite ? 'warning' : 'info'" class="max-w-full">{{ card.tags.cnameLabel }}</UiBadge>
                 </span>
               </span>
             </label>
           </div>
-          <p v-if="selectedEnabledProviders.length === 0" class="mt-2 text-xs text-amber-600">{{ L("未勾选任何维护平台，1·2 级巡检与 3 级 DNS 回写都不会生效。", "No provider selected; Level 1/2 checks and Level 3 DNS writes will not run.") }}</p>
-          <p v-else-if="hasCnameSkippedProviders" class="mt-2 text-xs text-amber-600">{{ L("未开启「允许修改 CNAME」的平台遇到 CNAME 记录会跳过，不会修改。", "Providers without CNAME overwrite skip CNAME records.") }}</p>
+          <p v-if="selectedEnabledProviders.length === 0" class="text-xs leading-relaxed text-warning">{{ L("未勾选任何维护平台，快速巡检、线上测速与 DNS 回写都不会生效。", "No provider selected; Fast Check, Live Speed Test, and DNS writes will not run.") }}</p>
+          <p v-else-if="hasCnameSkippedProviders" class="text-xs leading-relaxed text-warning">{{ L("未开启「允许修改 CNAME」的平台遇到 CNAME 记录会跳过，不会修改。", "Providers without CNAME overwrite skip CNAME records.") }}</p>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-slate-700">{{ L("策略预设", "Strategy Preset") }}</span>
-            <span v-if="presetId === 'custom'" class="text-xs text-slate-500">{{ presetLabel }}</span>
+        <section class="space-y-3 border-t border-line-subtle pt-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-ink">{{ L("触发规则", "Trigger Rules") }}</span>
+              <span v-if="presetId === 'custom'" class="text-xs text-ink-muted">{{ presetLabel }}</span>
+            </div>
+            <UiSegmented :model-value="presetId" :options="presetSegmentedOptions" :aria-label="L('策略预设', 'Strategy Preset')" size="sm" @update:model-value="onSelectPreset" />
           </div>
-          <div class="mt-3 inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-semibold lg:text-xs" role="group" :aria-label="L('策略预设', 'Strategy Preset')">
-            <button
-              v-for="preset in presetOptions"
-              :key="preset.id"
-              type="button"
-              class="min-w-0 max-w-full truncate rounded-full px-4 py-2 transition lg:px-3 lg:py-1.5"
-              :class="presetId === preset.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-              :aria-pressed="presetId === preset.id"
-              :title="preset.description"
-              @click="applyPreset(preset.id)"
-            >
-              {{ preset.label }}
-            </button>
-          </div>
-          <p class="mt-2 text-xs text-slate-500">{{ L("选择预设会覆盖下方三级规则与保护参数，可继续手动微调。", "Choosing a preset overwrites the rules and protection values below; you can still tweak them.") }}</p>
-          <p class="mt-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">{{ policySummary }}</p>
-        </div>
 
-        <div class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
-          <span class="block text-sm font-semibold text-slate-700">{{ L("触发规则", "Trigger Rules") }}</span>
-
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <label class="flex min-w-0 items-start gap-2 text-sm font-medium text-slate-700 sm:items-center">
-              <input :checked="settings.canaryLevel1TriggerMode === 'interval'" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary sm:mt-0" @change="level1TriggerModeModel = settings.canaryLevel1TriggerMode === 'interval' ? 'disabled' : 'interval'" />
-              <span>{{ L("快速巡检（拦截与失联检测，不测速）", "Fast Check (interception & reachability, no speed test)") }}</span>
-            </label>
-            <div v-if="settings.canaryLevel1TriggerMode === 'interval'" class="mt-2 flex flex-wrap items-center gap-2">
-              <span class="text-xs text-slate-500">{{ L("间隔", "Every") }}</span>
-              <span class="ui-input-unit w-32 shrink-0 text-sm">
-                <input v-model.number="settings.canaryLevel1IntervalMinutes" min="1" type="number" class="ui-field" :aria-label="L('1 级巡检间隔（分钟）', 'Level 1 interval (min)')" @blur="settings.canaryLevel1IntervalMinutes = clampMinInt(settings.canaryLevel1IntervalMinutes, 1, intervalDrafts.level1 || 5)" />
-                <span class="ui-input-unit-label">{{ L("分钟", "min") }}</span>
-              </span>
-              <div class="grid w-full grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap lg:text-xs" role="group" :aria-label="L('快速巡检间隔预设', 'Fast check interval presets')">
-                <button
-                  v-for="minutes in INTERVAL_CHIPS"
-                  :key="minutes"
-                  type="button"
-                  class="min-w-0 max-w-full truncate rounded-full px-2 py-2 text-center transition sm:px-3 lg:py-1.5"
-                  :class="settings.canaryLevel1IntervalMinutes === minutes ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-                  :aria-pressed="settings.canaryLevel1IntervalMinutes === minutes"
-                  @click="setIntervalMinutes('level1', minutes)"
-                >
-                  {{ formatCanaryInterval(minutes) }}
-                </button>
+          <div class="divide-y divide-line rounded-card border border-line bg-surface">
+            <div class="space-y-3 px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center">
+                  <label class="flex min-w-0 items-center gap-2.5 text-sm font-medium text-ink">
+                    <input :checked="settings.canaryLevel1TriggerMode === 'interval'" type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary focus:ring-primary" @change="level1TriggerModeModel = settings.canaryLevel1TriggerMode === 'interval' ? 'disabled' : 'interval'" />
+                    <span>{{ L("快速巡检", "Fast Check") }}</span>
+                  </label>
+                  <span class="ui-tip">
+                    <span tabindex="0" class="ui-tip-trigger" :aria-label="L('快速巡检说明', 'Fast Check info')">?</span>
+                    <span role="tooltip" class="ui-tip-body">{{ L("拦截与失联检测，不测速。", "Interception & reachability check, no speed test.") }}</span>
+                  </span>
+                </div>
+                <span v-if="settings.canaryLevel1TriggerMode !== 'interval'" class="text-xs text-ink-faint">{{ L("未启用", "Off") }}</span>
+              </div>
+              <div v-if="settings.canaryLevel1TriggerMode === 'interval'" class="flex flex-wrap items-center gap-3 pl-6">
+                <span class="text-xs text-ink-muted">{{ L("间隔", "Every") }}</span>
+                <UiInput
+                  :model-value="settings.canaryLevel1IntervalMinutes"
+                  min="1"
+                  type="number"
+                  :unit="L('分钟', 'min')"
+                  input-class="font-mono tabular-nums"
+                  class="w-32 shrink-0 text-sm"
+                  :aria-label="L('快速巡检间隔（分钟）', 'Fast Check interval (min)')"
+                  @update:model-value="settings.canaryLevel1IntervalMinutes = Number($event)"
+                  @blur="settings.canaryLevel1IntervalMinutes = clampMinInt(settings.canaryLevel1IntervalMinutes, 1, intervalDrafts.level1 || 5)"
+                />
+                <div class="grid w-full grid-cols-3 gap-1 rounded-card border border-line bg-surface-muted p-1 text-xs font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap" role="group" :aria-label="L('快速巡检间隔预设', 'Fast check interval presets')">
+                  <button
+                    v-for="minutes in INTERVAL_CHIPS"
+                    :key="minutes"
+                    type="button"
+                    class="min-w-0 max-w-full truncate rounded-full px-3 py-1 text-center font-mono tabular-nums transition"
+                    :class="settings.canaryLevel1IntervalMinutes === minutes ? 'bg-primary text-ink-inverse shadow-sm' : 'text-ink-muted hover:text-ink'"
+                    :aria-pressed="settings.canaryLevel1IntervalMinutes === minutes"
+                    @click="setIntervalMinutes('level1', minutes)"
+                  >
+                    {{ formatCanaryInterval(minutes) }}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="flex min-w-0 items-start gap-2 text-sm font-medium text-slate-700 sm:items-center">
-                <input :checked="settings.canaryLevel2TriggerMode !== 'disabled'" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary sm:mt-0" @change="level2TriggerModeModel = settings.canaryLevel2TriggerMode === 'disabled' ? 'interval' : 'disabled'" />
-                <span>{{ L("线上测速（淘汰变慢或失效的线上 IP）", "Live Speed Test (prune slow or dead live IPs)") }}</span>
-              </label>
-              <span v-if="settings.canaryLevel2TriggerMode !== 'disabled'" class="block w-full shrink-0 text-sm sm:w-auto">
-                <select v-model="level2TriggerModeModel" class="ui-field w-full sm:w-auto" :aria-label="L('2 级触发方式', 'Level 2 trigger')">
+            <div class="space-y-3 px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center">
+                  <label class="flex min-w-0 items-center gap-2.5 text-sm font-medium text-ink">
+                    <input :checked="settings.canaryLevel2TriggerMode !== 'disabled'" type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary focus:ring-primary" @change="level2TriggerModeModel = settings.canaryLevel2TriggerMode === 'disabled' ? 'interval' : 'disabled'" />
+                    <span>{{ L("线上测速", "Live Speed Test") }}</span>
+                  </label>
+                  <span class="ui-tip">
+                    <span tabindex="0" class="ui-tip-trigger" :aria-label="L('线上测速说明', 'Live Speed Test info')">?</span>
+                    <span role="tooltip" class="ui-tip-body">{{ L("淘汰变慢或失效的线上 IP。", "Prunes slow or dead live IPs.") }}</span>
+                  </span>
+                </div>
+                <span v-if="settings.canaryLevel2TriggerMode === 'disabled'" class="text-xs text-ink-faint">{{ L("未启用", "Off") }}</span>
+                <select v-else v-model="level2TriggerModeModel" class="ui-field w-full shrink-0 text-xs sm:w-auto" :aria-label="L('线上测速触发方式', 'Live Speed Test trigger')">
                   <option value="interval">{{ L("固定间隔", "Fixed Interval") }}</option>
                   <option value="daily">{{ L("每日固定时间", "Daily Times") }}</option>
                 </select>
-              </span>
-            </div>
-            <div v-if="settings.canaryLevel2TriggerMode === 'interval'" class="mt-2 flex flex-wrap items-center gap-2">
-              <span class="text-xs text-slate-500">{{ L("间隔", "Every") }}</span>
-              <span class="ui-input-unit w-32 shrink-0 text-sm">
-                <input v-model.number="settings.canaryLevel2IntervalMinutes" min="1" type="number" class="ui-field" :aria-label="L('2 级执行间隔（分钟）', 'Level 2 interval (min)')" @blur="settings.canaryLevel2IntervalMinutes = clampMinInt(settings.canaryLevel2IntervalMinutes, 1, intervalDrafts.level2 || 60)" />
-                <span class="ui-input-unit-label">{{ L("分钟", "min") }}</span>
-              </span>
-              <div class="grid w-full grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap lg:text-xs" role="group" :aria-label="L('线上测速间隔预设', 'Live speed test interval presets')">
-                <button
-                  v-for="minutes in INTERVAL_CHIPS"
-                  :key="minutes"
-                  type="button"
-                  class="min-w-0 max-w-full truncate rounded-full px-2 py-2 text-center transition sm:px-3 lg:py-1.5"
-                  :class="settings.canaryLevel2IntervalMinutes === minutes ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-                  :aria-pressed="settings.canaryLevel2IntervalMinutes === minutes"
-                  @click="setIntervalMinutes('level2', minutes)"
-                >
-                  {{ formatCanaryInterval(minutes) }}
-                </button>
+              </div>
+              <div v-if="settings.canaryLevel2TriggerMode === 'interval'" class="flex flex-wrap items-center gap-3 pl-6">
+                <span class="text-xs text-ink-muted">{{ L("间隔", "Every") }}</span>
+                <UiInput
+                  :model-value="settings.canaryLevel2IntervalMinutes"
+                  min="1"
+                  type="number"
+                  :unit="L('分钟', 'min')"
+                  input-class="font-mono tabular-nums"
+                  class="w-32 shrink-0 text-sm"
+                  :aria-label="L('线上测速间隔（分钟）', 'Live Speed Test interval (min)')"
+                  @update:model-value="settings.canaryLevel2IntervalMinutes = Number($event)"
+                  @blur="settings.canaryLevel2IntervalMinutes = clampMinInt(settings.canaryLevel2IntervalMinutes, 1, intervalDrafts.level2 || 60)"
+                />
+                <div class="grid w-full grid-cols-3 gap-1 rounded-card border border-line bg-surface-muted p-1 text-xs font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap" role="group" :aria-label="L('线上测速间隔预设', 'Live speed test interval presets')">
+                  <button
+                    v-for="minutes in INTERVAL_CHIPS"
+                    :key="minutes"
+                    type="button"
+                    class="min-w-0 max-w-full truncate rounded-full px-3 py-1 text-center font-mono tabular-nums transition"
+                    :class="settings.canaryLevel2IntervalMinutes === minutes ? 'bg-primary text-ink-inverse shadow-sm' : 'text-ink-muted hover:text-ink'"
+                    :aria-pressed="settings.canaryLevel2IntervalMinutes === minutes"
+                    @click="setIntervalMinutes('level2', minutes)"
+                  >
+                    {{ formatCanaryInterval(minutes) }}
+                  </button>
+                </div>
+              </div>
+              <div v-else-if="settings.canaryLevel2TriggerMode === 'daily'" class="pl-6">
+                <CanaryTimeListInput :model-value="settings.canaryLevel2DailyTimes" :suggestions="LEVEL2_TIME_SUGGESTIONS" @update:model-value="settings.canaryLevel2DailyTimes = $event" @blur="$emit('scheduler-daily-times-blur', 'level2')" />
               </div>
             </div>
-            <div v-else-if="settings.canaryLevel2TriggerMode === 'daily'" class="mt-2">
-              <CanaryTimeListInput :model-value="settings.canaryLevel2DailyTimes" :suggestions="LEVEL2_TIME_SUGGESTIONS" @update:model-value="settings.canaryLevel2DailyTimes = $event" @blur="$emit('scheduler-daily-times-blur', 'level2')" />
-            </div>
-          </div>
 
-          <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="flex min-w-0 items-start gap-2 text-sm font-medium text-slate-700 sm:items-center">
-                <input :checked="settings.schedulerTriggerMode !== 'disabled'" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary sm:mt-0" @change="schedulerTriggerModeModel = settings.schedulerTriggerMode === 'disabled' ? 'interval' : 'disabled'" />
-                <span>{{ L("全量补货（重测 IP 池并更新 DNS）", "Full Replenish (re-probe IP pool and update DNS)") }}</span>
-              </label>
-              <span v-if="settings.schedulerTriggerMode !== 'disabled'" class="block w-full shrink-0 text-sm sm:w-auto">
-                <select v-model="schedulerTriggerModeModel" class="ui-field w-full sm:w-auto" :aria-label="L('3 级触发方式', 'Level 3 trigger')">
+            <div class="space-y-3 px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center">
+                  <label class="flex min-w-0 items-center gap-2.5 text-sm font-medium text-ink">
+                    <input :checked="settings.schedulerTriggerMode !== 'disabled'" type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary focus:ring-primary" @change="schedulerTriggerModeModel = settings.schedulerTriggerMode === 'disabled' ? 'interval' : 'disabled'" />
+                    <span>{{ L("全量补货", "Full Replenish") }}</span>
+                  </label>
+                  <span class="ui-tip">
+                    <span tabindex="0" class="ui-tip-trigger" :aria-label="L('全量补货说明', 'Full Replenish info')">?</span>
+                    <span role="tooltip" class="ui-tip-body">{{ L("重测 IP 池并更新 DNS。", "Re-probes the IP pool and updates DNS.") }}</span>
+                  </span>
+                </div>
+                <span v-if="settings.schedulerTriggerMode === 'disabled'" class="text-xs text-ink-faint">{{ L("仅按需自动唤醒", "Auto wake-up only") }}</span>
+                <select v-else v-model="schedulerTriggerModeModel" class="ui-field w-full shrink-0 text-xs sm:w-auto" :aria-label="L('全量补货触发方式', 'Full Replenish trigger')">
                   <option value="interval">{{ L("固定间隔", "Fixed Interval") }}</option>
                   <option value="daily">{{ L("每日固定时间", "Daily Times") }}</option>
                 </select>
-              </span>
-            </div>
-            <p v-if="settings.schedulerTriggerMode === 'disabled'" class="mt-1 text-xs text-slate-500">{{ L("仅当有效 IP 低于保留阈值时由 1·2 级自动唤醒。", "Only woken up by Level 1/2 when healthy IPs drop below the keep threshold.") }}</p>
-            <div v-if="settings.schedulerTriggerMode === 'interval'" class="mt-2 flex flex-wrap items-center gap-2">
-              <span class="text-xs text-slate-500">{{ L("间隔", "Every") }}</span>
-              <span class="ui-input-unit w-32 shrink-0 text-sm">
-                <input v-model.number="settings.schedulerIntervalMinutes" min="1" type="number" class="ui-field" :aria-label="L('3 级执行间隔（分钟）', 'Level 3 interval (min)')" @blur="settings.schedulerIntervalMinutes = clampMinInt(settings.schedulerIntervalMinutes, 1, intervalDrafts.level3 || 60)" />
-                <span class="ui-input-unit-label">{{ L("分钟", "min") }}</span>
-              </span>
-              <span v-if="settings.schedulerIntervalMinutes >= 60" class="text-xs text-slate-500">= {{ formatCanaryInterval(settings.schedulerIntervalMinutes) }}</span>
-              <div class="grid w-full grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1 text-sm font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap lg:text-xs" role="group" :aria-label="L('全量补货间隔预设', 'Full replenish interval presets')">
-                <button
-                  v-for="minutes in INTERVAL_CHIPS"
-                  :key="minutes"
-                  type="button"
-                  class="min-w-0 max-w-full truncate rounded-full px-2 py-2 text-center transition sm:px-3 lg:py-1.5"
-                  :class="settings.schedulerIntervalMinutes === minutes ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-                  :aria-pressed="settings.schedulerIntervalMinutes === minutes"
-                  @click="setIntervalMinutes('level3', minutes)"
-                >
-                  {{ formatCanaryInterval(minutes) }}
-                </button>
+              </div>
+              <div v-if="settings.schedulerTriggerMode === 'interval'" class="flex flex-wrap items-center gap-3 pl-6">
+                <span class="text-xs text-ink-muted">{{ L("间隔", "Every") }}</span>
+                <UiInput
+                  :model-value="settings.schedulerIntervalMinutes"
+                  min="1"
+                  type="number"
+                  :unit="L('分钟', 'min')"
+                  input-class="font-mono tabular-nums"
+                  class="w-32 shrink-0 text-sm"
+                  :aria-label="L('全量补货间隔（分钟）', 'Full Replenish interval (min)')"
+                  @update:model-value="settings.schedulerIntervalMinutes = Number($event)"
+                  @blur="settings.schedulerIntervalMinutes = clampMinInt(settings.schedulerIntervalMinutes, 1, intervalDrafts.level3 || 60)"
+                />
+                <span v-if="settings.schedulerIntervalMinutes >= 60" class="font-mono text-xs tabular-nums text-ink-muted">= {{ formatCanaryInterval(settings.schedulerIntervalMinutes) }}</span>
+                <div class="grid w-full grid-cols-3 gap-1 rounded-card border border-line bg-surface-muted p-1 text-xs font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap" role="group" :aria-label="L('全量补货间隔预设', 'Full replenish interval presets')">
+                  <button
+                    v-for="minutes in INTERVAL_CHIPS"
+                    :key="minutes"
+                    type="button"
+                    class="min-w-0 max-w-full truncate rounded-full px-3 py-1 text-center font-mono tabular-nums transition"
+                    :class="settings.schedulerIntervalMinutes === minutes ? 'bg-primary text-ink-inverse shadow-sm' : 'text-ink-muted hover:text-ink'"
+                    :aria-pressed="settings.schedulerIntervalMinutes === minutes"
+                    @click="setIntervalMinutes('level3', minutes)"
+                  >
+                    {{ formatCanaryInterval(minutes) }}
+                  </button>
+                </div>
+              </div>
+              <div v-else-if="settings.schedulerTriggerMode === 'daily'" class="pl-6">
+                <CanaryTimeListInput :model-value="settings.schedulerDailyTimes" :suggestions="LEVEL3_TIME_SUGGESTIONS" @update:model-value="settings.schedulerDailyTimes = $event" @blur="$emit('scheduler-daily-times-blur', 'level3')" />
               </div>
             </div>
-            <div v-else-if="settings.schedulerTriggerMode === 'daily'" class="mt-2">
-              <CanaryTimeListInput :model-value="settings.schedulerDailyTimes" :suggestions="LEVEL3_TIME_SUGGESTIONS" @update:model-value="settings.schedulerDailyTimes = $event" @blur="$emit('scheduler-daily-times-blur', 'level3')" />
-            </div>
           </div>
-        </div>
+        </section>
 
-        <div class="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600 sm:p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-slate-700">{{ L("运行状态与试跑", "Runtime Status & Test Runs") }}</span>
-            <div class="flex flex-wrap gap-2 text-xs font-semibold">
-              <button type="button" class="ui-button ui-button-ghost max-w-full whitespace-nowrap px-4 py-2 text-sm lg:px-3 lg:py-1.5 lg:text-xs" :disabled="!!runningLevel" @click="$emit('run-scheduler-level', 'level1')">
-                <PhLightning size="14" class="shrink-0" />
-                {{ isRunningLevel("level1") ? L("执行中…", "Running…") : L("立即快速巡检", "Run Fast Check") }}
-              </button>
-              <button type="button" class="ui-button ui-button-ghost max-w-full whitespace-nowrap px-4 py-2 text-sm lg:px-3 lg:py-1.5 lg:text-xs" :disabled="!!runningLevel" @click="$emit('run-scheduler-level', 'level2')">
-                <PhLightning size="14" class="shrink-0" />
-                {{ isRunningLevel("level2") ? L("执行中…", "Running…") : L("立即线上测速", "Run Live Speed Test") }}
-              </button>
-              <button type="button" class="ui-button ui-button-ghost max-w-full whitespace-nowrap px-4 py-2 text-sm lg:px-3 lg:py-1.5 lg:text-xs" :disabled="!!runningLevel" @click="$emit('run-scheduler-level', 'level3')">
-                <PhLightning size="14" class="shrink-0" />
-                {{ isRunningLevel("level3") ? L("执行中…", "Running…") : L("立即补货", "Run Full Replenish") }}
-              </button>
-            </div>
-          </div>
-          <div class="mt-3 grid gap-2 sm:grid-cols-3">
-            <div v-for="level in levelTimeline" :key="level.key" class="min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
-              <p class="text-xs font-semibold text-slate-600">{{ level.label }}</p>
-              <p class="mt-1 tabular-nums text-xs text-slate-500">{{ L("上次：", "Last: ") }}{{ level.lastAt ? formatTimestamp(level.lastAt) : L("未运行", "Never") }}</p>
-              <p class="tabular-nums text-xs text-slate-500">{{ L("下次：", "Next: ") }}{{ level.nextAt ? formatTimestamp(level.nextAt) : L("未计划", "Not scheduled") }}</p>
-              <p v-if="level.pendingLabel" class="mt-1 text-xs font-medium text-amber-700">{{ level.pendingLabel }}</p>
-            </div>
-          </div>
-          <div v-if="cooldownRemainingMinutes > 0 || peakHoursActive || observedAbnormalIPs.length > 0" class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-            <span v-if="cooldownRemainingMinutes > 0" class="ui-pill ui-pill-warning max-w-full">{{ L("冷却中 · 剩余 {minutes} 分钟", "Cooling down · {minutes} min left", { minutes: cooldownRemainingMinutes }) }}</span>
-            <span v-if="peakHoursActive" class="ui-pill ui-pill-subtle max-w-full">{{ L("高峰期静默中（{window}）", "Peak hours ({window})", { window: CANARY_PEAK_HOURS_LABEL }) }}</span>
-            <template v-if="observedAbnormalIPs.length > 0">
-              <span class="text-xs font-medium text-amber-700">{{ L("观察中异常 IP：", "Watching abnormal IPs:") }}</span>
-              <span v-for="[ip, count] in observedAbnormalIPs" :key="ip" class="ui-pill ui-pill-warning max-w-full break-all font-mono">{{ ip }}×{{ count }}</span>
-            </template>
-          </div>
-          <p class="mt-3 break-words text-xs text-slate-700">{{ L("最近消息：", "Last message: ") }}{{ schedulerMessageText(schedulerStatus?.last_message) }}</p>
-          <p class="mt-1 text-xs text-slate-500">
-            {{ L("巡检 / 剔除 / 唤醒：", "Checked / Pruned / Wake-up: ") }}{{ schedulerStatus?.last_inspected_count ?? 0 }} / {{ schedulerStatus?.last_pruned_count ?? 0 }} / {{ schedulerStatus?.last_wakeup_triggered ? L("已唤醒 3 级", "Level 3 triggered") : L("未唤醒", "Not triggered") }}
-          </p>
-          <details class="mt-3">
-            <summary class="cursor-pointer text-xs text-slate-500">{{ L("排障详情", "Troubleshooting Details") }}</summary>
-            <div class="mt-2 grid gap-2 text-xs sm:grid-cols-2">
-              <p class="break-all"><span class="text-slate-500">{{ L("任务 ID：", "Task ID: ") }}</span><span class="font-mono">{{ schedulerStatus?.last_task_id || "-" }}</span></p>
-              <p><span class="text-slate-500">{{ L("运行阶段：", "Workflow stage: ") }}</span>{{ workflowLabel(schedulerStatus?.workflow_stage || "") }}</p>
-              <p><span class="text-slate-500">{{ L("上次运行：", "Last run: ") }}</span>{{ schedulerStatus?.last_run_at ? formatTimestamp(schedulerStatus.last_run_at) : "-" }}</p>
-              <p><span class="text-slate-500">{{ L("执行 / DNS / GitHub：", "Probe / DNS / GitHub: ") }}</span>{{ statusText(schedulerStatus?.last_probe_status || "") }} / {{ statusText(schedulerStatus?.last_dns_status || "") }} / {{ statusText(schedulerStatus?.last_github_status || "") }}</p>
+        <div class="rounded-card border border-line bg-surface">
+          <details class="probe-stage">
+            <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover">
+              <span class="min-w-0 text-sm font-semibold text-ink">{{ L("高级保护与输出设置", "Advanced Protection & Output") }}</span>
+              <span class="flex shrink-0 items-center gap-2 sm:gap-3">
+                <span class="font-mono text-xs tabular-nums text-ink-muted">{{ advancedSummary }}</span>
+                <PhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" size="16" />
+              </span>
+            </summary>
+            <div class="space-y-5 border-t border-line-subtle p-4 sm:p-5">
+              <div class="grid gap-x-6 gap-y-4 text-sm md:grid-cols-2">
+                <div class="min-w-0 space-y-1.5">
+                  <div class="flex items-center">
+                    <label for="canary-fail-threshold" class="text-sm font-medium text-ink-secondary">{{ L("连续异常几次后剔除", "Prune After Consecutive Failures") }}</label>
+                    <span class="ui-tip">
+                      <span tabindex="0" class="ui-tip-trigger" :aria-label="L('连续异常剔除说明', 'Prune threshold info')">?</span>
+                      <span role="tooltip" class="ui-tip-body">{{ L("默认 3 次，避免单次网络抖动误删记录。", "Default 3 to avoid pruning on transient glitches.") }}</span>
+                    </span>
+                  </div>
+                  <input id="canary-fail-threshold" v-model.number="settings.canaryLevel1FailThreshold" min="1" type="number" class="ui-field font-mono tabular-nums" @blur="settings.canaryLevel1FailThreshold = clampMinInt(settings.canaryLevel1FailThreshold, 1, 3)" />
+                </div>
+
+                <div class="min-w-0 space-y-1.5" :class="{ 'opacity-50': !liveSpeedEnabled }">
+                  <div class="flex items-center">
+                    <label for="canary-live-speed-floor" class="text-sm font-medium text-ink-secondary">{{ L("线上测速淘汰阈值（MB/s）", "Live Speed Test Threshold (MB/s)") }}</label>
+                    <span class="ui-tip ui-tip-end">
+                      <span tabindex="0" class="ui-tip-trigger" :aria-label="L('线上测速淘汰阈值说明', 'Live speed threshold info')">?</span>
+                      <span role="tooltip" class="ui-tip-body">{{
+                        L(
+                          "仅用于单独抬高 2 级主门槛：实际生效取 max(此值, 探测策略 → 第三阶段的第一速度下限)。第二速度（补足下限）不在此单设，直接复用第三阶段（仅完整模式、目标 IP 数 > 0 且 0 < 第二速度 < 实际生效主门槛时生效；2 级仍测完所有线上 IP 并保留全部达主门槛 IP）。",
+                          "Raises only the Level 2 primary floor: effective = max(this value, Stage 3 primary floor). Second speed (backfill) directly reuses Stage 3 (active only in Full Mode when Stop After Successes > 0 and 0 < fallback < effective floor; Level 2 still probes all live IPs and keeps all meeting the primary floor).",
+                        )
+                      }}</span>
+                    </span>
+                  </div>
+                  <input
+                    id="canary-live-speed-floor"
+                    v-model.number="settings.canaryLevel2MinDownloadMBs"
+                    min="0"
+                    step="0.5"
+                    type="number"
+                    class="ui-field font-mono tabular-nums disabled:cursor-not-allowed disabled:bg-disabled"
+                    :disabled="!liveSpeedEnabled"
+                    @blur="settings.canaryLevel2MinDownloadMBs = clampMinNumber(settings.canaryLevel2MinDownloadMBs, 0)"
+                  />
+                  <p v-if="!liveSpeedEnabled" class="text-xs text-ink-muted">{{ L("未启用线上测速", "Live Speed Test disabled") }}</p>
+                  <p v-else class="text-xs text-ink-muted">
+                    {{ L("实际生效：", "Effective: ") }}<span class="font-mono tabular-nums text-ink-secondary">{{ level2EffectiveMinSpeed }} MB/s</span>
+                    <template v-if="level2FallbackActive"> · {{ L("补足区间 ", "Backfill ") }}<span class="font-mono tabular-nums">{{ settings.fallbackMinDownloadMBs }}–{{ level2EffectiveMinSpeed }} MB/s</span>{{ L("（复用第三阶段）", " (from Stage 3)") }}</template>
+                    <template v-else> · {{ level2FallbackInactiveHint }}</template>
+                  </p>
+                </div>
+
+                <div class="min-w-0 space-y-1.5">
+                  <div class="flex items-center">
+                    <label for="canary-min-keep-ips" class="text-sm font-medium text-ink-secondary">{{ L("最低保留有效 IP 数", "Minimum Healthy IPs") }}</label>
+                    <span class="ui-tip">
+                      <span tabindex="0" class="ui-tip-trigger" :aria-label="L('最低保留 IP 数说明', 'Minimum healthy IPs info')">?</span>
+                      <span role="tooltip" class="ui-tip-body">{{ L("单域名有效 A/AAAA 数量低于此阈值时自动唤醒全量补货（默认 1）。", "Triggers Full Replenish when a domain's valid A/AAAA count drops below this threshold (default 1).") }}</span>
+                    </span>
+                  </div>
+                  <input id="canary-min-keep-ips" v-model.number="settings.canaryMinKeepIPs" min="1" type="number" class="ui-field font-mono tabular-nums" @blur="settings.canaryMinKeepIPs = clampMinInt(settings.canaryMinKeepIPs, 1, 1)" />
+                </div>
+
+                <div class="min-w-0 space-y-1.5">
+                  <div class="flex items-center">
+                    <label for="canary-cooldown-minutes" class="text-sm font-medium text-ink-secondary">{{ L("补货后冷静期（分钟）", "Cooldown After Replenish (min)") }}</label>
+                    <span class="ui-tip ui-tip-end">
+                      <span tabindex="0" class="ui-tip-trigger" :aria-label="L('补货后冷静期说明', 'Cooldown info')">?</span>
+                      <span role="tooltip" class="ui-tip-body">{{ L("补货完成或全量不合格后进入冷却期，防止反复唤醒死循环。", "Cooldown after replenish or zero-pass run to prevent rapid retry loops.") }}</span>
+                    </span>
+                  </div>
+                  <input id="canary-cooldown-minutes" v-model.number="settings.canaryCooldownMinutes" min="0" type="number" class="ui-field font-mono tabular-nums" @blur="settings.canaryCooldownMinutes = clampMinInt(settings.canaryCooldownMinutes, 0, 30)" />
+                </div>
+              </div>
+
+              <div class="grid gap-x-8 gap-y-3 border-t border-line-subtle pt-4 md:grid-cols-2">
+                <div class="flex min-w-0 items-center md:col-span-2">
+                  <label class="flex min-w-0 items-center gap-2.5">
+                    <input v-model="settings.canaryDisableLevel3DuringPeakHours" type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary focus:ring-primary" />
+                    <span class="text-sm font-medium text-ink">{{ L("晚高峰暂停全量补货", "Pause Full Replenish During Peak Hours") }}</span>
+                  </label>
+                  <span class="ml-2 font-mono text-xs tabular-nums text-ink-muted">{{ CANARY_PEAK_HOURS_LABEL }}</span>
+                  <span class="ui-tip">
+                    <span tabindex="0" class="ui-tip-trigger" :aria-label="L('晚高峰说明', 'Peak hours info')">?</span>
+                    <span role="tooltip" class="ui-tip-body">{{
+                      L("高峰期：每天 {window}（本地时间 {zone}）。开启后此时段仅保留快速巡检、线上测速与剔除。", "Peak hours: {window} daily (local time {zone}). Only Fast Check, Live Speed Test, and pruning run during this window.", { window: CANARY_PEAK_HOURS_LABEL, zone: timeZoneLabel })
+                    }}</span>
+                  </span>
+                </div>
+
+                <div class="flex min-w-0 items-center">
+                  <label class="flex min-w-0 items-center gap-2.5">
+                    <input v-model="settings.schedulerAutoDnsPush" type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary focus:ring-primary" />
+                    <span class="text-sm font-medium text-ink">{{ L("测速成功后自动推送 DNS 记录", "Auto-Push DNS After Probe") }}</span>
+                  </label>
+                  <span class="ui-tip">
+                    <span tabindex="0" class="ui-tip-trigger" :aria-label="L('自动推送 DNS 说明', 'Auto-push DNS info')">?</span>
+                    <span role="tooltip" class="ui-tip-body">{{ L("写入上方勾选的托管平台；取消勾选后仅手动推送与自动唤醒的全量补货会写 DNS。", "Writes to the selected managed providers; when unchecked, only manual pushes and auto-triggered Full Replenish write DNS.") }}</span>
+                  </span>
+                </div>
+
+                <div class="min-w-0 space-y-1" :class="{ 'opacity-50': githubExportDisabled }">
+                  <div class="flex min-w-0 items-center">
+                    <label class="flex min-w-0 items-center gap-2.5">
+                      <input v-model="settings.schedulerAutoGithubExport" type="checkbox" class="h-4 w-4 shrink-0 rounded border-line-strong text-primary focus:ring-primary" :disabled="githubExportDisabled" />
+                      <span class="text-sm font-medium text-ink">{{ L("DNS 推送后自动导出 GitHub", "Auto-Export to GitHub After DNS") }}</span>
+                    </label>
+                    <span class="ui-tip ui-tip-end">
+                      <span tabindex="0" class="ui-tip-trigger" :aria-label="L('自动导出 GitHub 说明', 'Auto-export GitHub info')">?</span>
+                      <span role="tooltip" class="ui-tip-body">{{ L("失败仅记录状态，不影响已完成的 DNS 推送结果。", "Failures are logged without affecting completed DNS pushes.") }}</span>
+                    </span>
+                  </div>
+                  <p v-if="!githubConfigured" class="pl-6 text-xs text-ink-muted">{{ L("未配置 GitHub（Owner/Repo/Token）", "GitHub not configured (Owner/Repo/Token)") }}</p>
+                  <p v-else-if="!settings.schedulerAutoDnsPush" class="pl-6 text-xs text-ink-muted">{{ L("需先开启自动推送 DNS 记录", "Requires auto-push DNS to be enabled") }}</p>
+                </div>
+              </div>
             </div>
           </details>
         </div>
-
-        <details class="probe-stage rounded-xl border border-slate-200 bg-slate-50/70">
-          <summary class="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold text-slate-700 sm:px-4 sm:py-3">
-            {{ L("高级保护与输出设置", "Advanced Protection & Output") }}
-            <PhCaretDown class="probe-stage-caret shrink-0 text-slate-400" size="16" />
-          </summary>
-          <div class="grid gap-3 border-t border-slate-200 p-3 text-sm sm:p-4 md:grid-cols-2">
-            <label class="min-w-0">
-              <span class="ui-label">{{ L("连续异常几次后剔除", "Prune After Consecutive Failures") }}</span>
-              <input v-model.number="settings.canaryLevel1FailThreshold" min="1" type="number" class="ui-field" @blur="settings.canaryLevel1FailThreshold = clampMinInt(settings.canaryLevel1FailThreshold, 1, 3)" />
-              <p class="mt-1 text-xs text-slate-500">{{ L("默认 3 次，避免单次网络抖动误删记录。", "Default 3 to avoid pruning on transient glitches.") }}</p>
-            </label>
-            <label class="min-w-0">
-              <span class="ui-label">{{ L("2 级最低下载速度（MB/s）", "Level 2 Min Download Speed (MB/s)") }}</span>
-              <input v-model.number="settings.canaryLevel2MinDownloadMBs" min="0" step="0.5" type="number" class="ui-field" @blur="settings.canaryLevel2MinDownloadMBs = clampMinNumber(settings.canaryLevel2MinDownloadMBs, 0)" />
-              <p class="mt-1 text-xs text-slate-500">
-                {{ L("实际生效门槛 = max(此值, 全局测速门槛 {global} MB/s) = {effective} MB/s。", "Effective floor = max(this, global probe floor {global} MB/s) = {effective} MB/s.", { global: level2GlobalMinSpeed, effective: level2EffectiveMinSpeed }) }}
-                <template v-if="level2FallbackActive">
-                  {{
-                    L(" 不足 {limit} 个时按速率从 [{fallback}, {effective}) MB/s 补足（不提前中断线上 IP 巡检）。", " Backfills from [{fallback}, {effective}) MB/s when fewer than {limit} meet the primary floor (all live IPs are still tested).", {
-                      effective: level2EffectiveMinSpeed,
-                      fallback: settings.fallbackMinDownloadMBs,
-                      limit: settings.probeDownloadSuccessLimit,
-                    })
-                  }}
-                </template>
-              </p>
-            </label>
-            <label class="min-w-0">
-              <span class="ui-label">{{ L("最低保留有效 IP 数", "Minimum Healthy IPs") }}</span>
-              <input v-model.number="settings.canaryMinKeepIPs" min="1" type="number" class="ui-field" @blur="settings.canaryMinKeepIPs = clampMinInt(settings.canaryMinKeepIPs, 1, 1)" />
-              <p class="mt-1 text-xs text-slate-500">{{ L("单域名有效 A/AAAA 数量低于此阈值时自动唤醒 3 级补货（默认 1）。", "Triggers Level 3 replenish when a domain's valid A/AAAA count drops below this threshold (default 1).") }}</p>
-            </label>
-            <label class="min-w-0">
-              <span class="ui-label">{{ L("补货后冷静期（分钟）", "Cooldown After Replenish (min)") }}</span>
-              <input v-model.number="settings.canaryCooldownMinutes" min="0" type="number" class="ui-field" @blur="settings.canaryCooldownMinutes = clampMinInt(settings.canaryCooldownMinutes, 0, 30)" />
-              <p class="mt-1 text-xs text-slate-500">{{ L("补货完成或全量不合格后进入冷却期，防止反复唤醒死循环。", "Cooldown after replenish or zero-pass run to prevent rapid retry loops.") }}</p>
-            </label>
-            <label class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3 md:col-span-2">
-              <input v-model="settings.canaryDisableLevel3DuringPeakHours" type="checkbox" class="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary" />
-              <span class="min-w-0">
-                <span class="block text-sm font-medium text-slate-700">{{ L("晚高峰暂停 3 级补货", "Pause Level 3 During Peak Hours") }}</span>
-                <span class="text-xs text-slate-500">{{ L("高峰期：每天 {window}（本地时间 {zone}）。开启后此时段仅保留 1·2 级巡检与剔除。", "Peak hours: {window} daily (local time {zone}). Only Level 1/2 checks and pruning run during this window.", { window: CANARY_PEAK_HOURS_LABEL, zone: timeZoneLabel }) }}</span>
-              </span>
-            </label>
-            <label class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3">
-              <input v-model="settings.schedulerAutoDnsPush" type="checkbox" class="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary" />
-              <span class="min-w-0">
-                <span class="block text-sm font-medium text-slate-700">{{ L("测速成功后自动推送 DNS 记录", "Auto-Push DNS After Probe") }}</span>
-                <span class="text-xs text-slate-500">{{ L("写入上方勾选的托管平台；取消勾选后仅手动推送与 1·2 级自动唤醒的补货会写 DNS。", "Writes to the selected managed providers; when unchecked, only manual pushes and Level 1/2 wake-up replenish write DNS.") }}</span>
-              </span>
-            </label>
-            <label class="flex min-w-0 items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:px-4 sm:py-3" :class="{ 'opacity-60': !githubConfigured }">
-              <input v-model="settings.schedulerAutoGithubExport" type="checkbox" class="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-primary focus:ring-primary" :disabled="!githubConfigured" />
-              <span class="min-w-0">
-                <span class="block text-sm font-medium text-slate-700">{{ L("DNS 推送后自动导出 GitHub", "Auto-Export to GitHub After DNS") }}</span>
-                <span class="text-xs text-slate-500">{{ githubConfigured ? L("失败仅记录状态，不影响已完成的 DNS 推送结果。", "Failures are logged without affecting completed DNS pushes.") : L("未配置 GitHub（Owner/Repo/Token），暂不可用。", "GitHub is not configured (Owner/Repo/Token); unavailable.") }}</span>
-              </span>
-            </label>
-          </div>
-        </details>
       </template>
     </div>
   </details>

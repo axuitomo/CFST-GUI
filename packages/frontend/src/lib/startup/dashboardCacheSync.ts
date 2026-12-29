@@ -2,11 +2,13 @@
 import { watch, type Ref } from "vue";
 import type { TaskSnapshot } from "../bridge";
 import { readDashboardCache, writeDashboardCache, type DashboardCacheStatus, type DashboardCacheSummary } from "../results/dashboardCache";
+import { FUNNEL_STAGE_ORDER, type StageFunnelState } from "../probe/stageFunnel";
 import { ACTIVITY_FEED_LIMIT, type ActivityEntry } from "../results/activityFeed";
 
 export interface DashboardCacheSyncOptions {
   status: DashboardCacheStatus;
   summary: DashboardCacheSummary;
+  stageFunnel?: StageFunnelState;
   activityFeed: Ref<ActivityEntry[]>;
   taskSnapshot: Ref<TaskSnapshot | null>;
   task: { taskId: string };
@@ -14,7 +16,7 @@ export interface DashboardCacheSyncOptions {
 }
 
 export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
-  const { status, summary, activityFeed, taskSnapshot, task, startupSyncing } = options;
+  const { status, summary, stageFunnel, activityFeed, taskSnapshot, task, startupSyncing } = options;
   let dashboardCacheTimer: number | undefined;
   let dashboardCachePending = false;
 
@@ -28,6 +30,11 @@ export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
     }
     Object.assign(status, cached.status);
     Object.assign(summary, cached.summary);
+    if (stageFunnel && cached.stageFunnel) {
+      for (const key of FUNNEL_STAGE_ORDER) {
+        Object.assign(stageFunnel[key], cached.stageFunnel[key]);
+      }
+    }
     activityFeed.value = cached.activityFeed;
     // 快照用于展示任务上下文（端口等）；任务号只从它里面取，没有快照就不显示任务号，
     // 不让缓存里的任务号比快照活得更久。
@@ -45,8 +52,17 @@ export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
     dashboardCacheTimer = window.setTimeout(() => {
       dashboardCacheTimer = undefined;
       dashboardCachePending = false;
+      const clonedFunnel = stageFunnel
+        ? {
+            stage0_pool: { ...stageFunnel.stage0_pool, reasons: [...stageFunnel.stage0_pool.reasons] },
+            stage1_tcp: { ...stageFunnel.stage1_tcp, reasons: [...stageFunnel.stage1_tcp.reasons] },
+            stage2_trace: { ...stageFunnel.stage2_trace, reasons: [...stageFunnel.stage2_trace.reasons] },
+            stage3_get: { ...stageFunnel.stage3_get, reasons: [...stageFunnel.stage3_get.reasons] },
+          }
+        : undefined;
       writeDashboardCache({
         activityFeed: activityFeed.value.slice(0, ACTIVITY_FEED_LIMIT),
+        ...(clonedFunnel ? { stageFunnel: clonedFunnel } : {}),
         status: { ...status },
         summary: { ...summary },
         taskSnapshot: taskSnapshot.value,
@@ -61,8 +77,12 @@ export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
     }
   }
 
-  // 看板展示状态的回写：状态、统计、任务身份与最近动态任一变化都会调度一次节流写入。
-  watch([() => status.title, () => status.detail, () => status.tone, summary, task, taskSnapshot, activityFeed], scheduleDashboardCacheSave, { deep: true });
+  // 看板展示状态的回写：状态、统计、漏斗明细、任务身份与最近动态任一变化都会调度一次节流写入。
+  const sources: unknown[] = [() => status.title, () => status.detail, () => status.tone, summary, task, taskSnapshot, activityFeed];
+  if (stageFunnel) {
+    sources.push(stageFunnel);
+  }
+  watch(sources, scheduleDashboardCacheSave, { deep: true });
 
   return { restoreDashboardCache, scheduleDashboardCacheSave, disposeDashboardCacheTimer };
 }

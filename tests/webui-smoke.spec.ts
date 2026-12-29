@@ -607,7 +607,7 @@ test("applies collapsed copy options to both batch copy and row copy", async ({ 
   await page.locator("tbody tr.desktop-data-row").getByRole("button", { name: "复制", exact: true }).click();
 
   await page.getByRole("button", { name: "复制选项" }).click();
-  await page.getByRole("button", { name: "平均速率", exact: true }).click();
+  await page.getByRole("dialog", { name: "复制选项" }).getByRole("button", { name: "平均速率", exact: true }).click();
   await page.getByRole("checkbox", { name: "复制带端口" }).uncheck();
   await page.locator("tbody tr.desktop-data-row").getByRole("button", { name: "复制", exact: true }).click();
 
@@ -695,12 +695,12 @@ test("toggles result display columns and shows DNS-resolved source domain left o
   await page.getByRole("button", { name: "列表显示" }).click();
   await page.getByRole("checkbox", { name: "域名来源" }).check();
 
-  // 桌面端「域名来源」在「IP 地址」左侧
+  // 桌面端最左列为多选复选框，「域名来源」在「IP 地址」左侧
   const headers = await page.locator("thead th").allInnerTexts();
-  expect(headers.findIndex((text) => text.includes("域名来源"))).toBe(0);
-  expect(headers.findIndex((text) => text.includes("IP 地址"))).toBe(1);
-  await expect(page.locator("tbody tr.desktop-data-row").nth(0).locator("td").nth(0)).toHaveText("edge.example.com");
-  await expect(page.locator("tbody tr.desktop-data-row").nth(1).locator("td").nth(0)).toHaveText("-");
+  expect(headers.findIndex((text) => text.includes("域名来源"))).toBe(1);
+  expect(headers.findIndex((text) => text.includes("IP 地址"))).toBe(2);
+  await expect(page.locator("tbody tr.desktop-data-row").nth(0).locator("td").nth(1)).toHaveText("edge.example.com");
+  await expect(page.locator("tbody tr.desktop-data-row").nth(1).locator("td").nth(1)).toHaveText("-");
 
   // 关闭 TCP 列并检查
   await page.getByRole("checkbox", { name: "TCP" }).uncheck();

@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" ref="panelRef" :role="role" :aria-label="ariaLabel" :data-popover-id="popoverId" :style="panelStyle" class="ui-popover fixed z-[75] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-panel">
+    <div v-if="open" ref="panelRef" :role="role" :aria-label="ariaLabel" :data-popover-id="popoverId" :style="panelStyle" class="ui-popover fixed z-[75] overflow-y-auto rounded-card border border-line bg-surface-elevated p-1 shadow-panel">
       <slot />
     </div>
   </Teleport>

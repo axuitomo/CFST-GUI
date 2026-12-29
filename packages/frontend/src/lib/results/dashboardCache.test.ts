@@ -103,4 +103,21 @@ describe("dashboardCache", () => {
     expect(saved?.taskSnapshot).toBeNull();
     expect(saved?.status).toEqual(sample.status);
   });
+
+  it("persists stageFunnel and downgrades stale running status to stopped on read", () => {
+    stubBrowserStorage();
+    writeDashboardCache({
+      ...sample,
+      stageFunnel: {
+        stage0_pool: { durationMs: 0, failed: 6, input: 96, key: "stage0_pool", passed: 90, processed: 96, reasons: [{ count: 6, label: "过滤" }], skipped: 0, status: "done" },
+        stage1_tcp: { durationMs: 0, failed: 61, input: 90, key: "stage1_tcp", passed: 29, processed: 90, reasons: [{ count: 47, label: "TCP 无响应" }], skipped: 0, status: "running" },
+        stage2_trace: { durationMs: 0, failed: 0, input: 0, key: "stage2_trace", passed: 0, processed: 0, reasons: [], skipped: 0, status: "idle" },
+        stage3_get: { durationMs: 0, failed: 0, input: 0, key: "stage3_get", passed: 0, processed: 0, reasons: [], skipped: 0, status: "idle" },
+      },
+    });
+    const saved = readDashboardCache();
+    expect(saved?.stageFunnel?.stage0_pool.passed).toBe(90);
+    expect(saved?.stageFunnel?.stage1_tcp.status).toBe("stopped");
+    expect(saved?.stageFunnel?.stage1_tcp.reasons).toEqual([{ count: 47, label: "TCP 无响应" }]);
+  });
 });

@@ -122,6 +122,9 @@ complete_frontend() {
     (cd "$ROOT_DIR" && node scripts/checks/vapor-mode.mjs) || code=$?
     ((code == 0)) || fail "vapor-mode" "see output above"
     code=0
+    (cd "$ROOT_DIR" && node scripts/checks/ui-consistency.mjs) || code=$?
+    ((code == 0)) || fail "ui-consistency" "see output above"
+    code=0
     bash "$ROOT_DIR/scripts/checks/frontend-boundary.sh" || code=$?
     ((code == 0)) || fail "frontend-boundary" "see output above"
     record "vapor+boundary" "$start"

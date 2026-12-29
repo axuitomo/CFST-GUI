@@ -3,6 +3,7 @@ import { coolingReasonLabel } from "../../app/labels";
 import { asBoolean, asCount, asString } from "../../app/valueCoerce";
 import { L } from "../../i18n";
 import { clearDownloadSpeedRows } from "../../results/downloadSpeedRows";
+import { finalizeStageFunnel } from "../stageFunnel";
 import type { ProbeEventApplyDeps, ProbeEventContext } from "./types";
 
 export function handleCompleted(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) {
@@ -31,6 +32,9 @@ export function handleCompleted(ctx: ProbeEventContext, deps: ProbeEventApplyDep
     pushWarningTrace(completedWarnings, event.ts);
   }
   const hasResults = resultCount > 0;
+  if (deps.stageFunnel) {
+    finalizeStageFunnel(deps.stageFunnel, hasResults ? "completed" : "no_results");
+  }
   updateHistory({
     debugLogPath: eventDebugLogPath,
     debugLogTarget: eventDebugLogTarget,
@@ -69,6 +73,9 @@ export function handleFailed(ctx: ProbeEventContext, deps: ProbeEventApplyDeps) 
   taskResultCSVPath.value = asString(event.payload.source_path || taskResultCSVPath.value).trim();
   task.exportPath = asString(event.payload.target_path || task.exportPath).trim();
   const failureMessage = asString(status.detail || event.payload.message).trim() || L("探测任务失败。", "Probe task failed.");
+  if (deps.stageFunnel) {
+    finalizeStageFunnel(deps.stageFunnel, "failed");
+  }
   updateHistory({
     debugLogPath: eventDebugLogPath,
     debugLogTarget: eventDebugLogTarget,
@@ -120,6 +127,9 @@ export function handleCancelled(ctx: ProbeEventContext, deps: ProbeEventApplyDep
     }
   }
   const cancelMessage = asString(event.payload.message || nextTaskState.detail).trim() || L("测速任务已终止。", "Probe task stopped.");
+  if (deps.stageFunnel) {
+    finalizeStageFunnel(deps.stageFunnel, "cancelled");
+  }
   updateHistory({
     debugLogPath: eventDebugLogPath,
     debugLogTarget: eventDebugLogTarget,

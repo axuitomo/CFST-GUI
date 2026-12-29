@@ -31,6 +31,7 @@ export interface StartupSyncDeps {
   appInfo: Ref<AppInfo>;
   status: ProbeTaskState["status"];
   summary: ProbeTaskState["summary"];
+  stageFunnel?: ProbeTaskState["stageFunnel"];
   task: ProbeTaskState["task"];
   taskSnapshot: ProbeTaskState["taskSnapshot"];
   startupSyncing: ProbeTaskState["startupSyncing"];
