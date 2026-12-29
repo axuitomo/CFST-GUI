@@ -1,0 +1,11 @@
+{
+  "methodology-guard": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node hooks/methodology-guard.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}
