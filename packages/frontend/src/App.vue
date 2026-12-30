@@ -47,16 +47,23 @@ import AndroidSelectSheet from "./components/ui/AndroidSelectSheet.vue";
 import AppDialog from "./components/ui/AppDialog.vue";
 import DesktopSelectPopover from "./components/ui/DesktopSelectPopover.vue";
 import ToastStack from "./components/ui/ToastStack.vue";
+import ViewLoadingPlaceholder from "./components/ui/ViewLoadingPlaceholder.vue";
 import DashboardView from "./views/DashboardView.vue";
-// 视图分包：首屏只解析看板，其余视图按需加载并在空闲时预取，避免一次解析全部模板。
+// 视图分包：首屏只解析看板，其余视图经 __asyncLoader 在首帧绘制后立即预解析，
+// 避免首次切页仍走异步微任务而闪出空白；弱网未就绪时由 ViewLoadingPlaceholder 兜底。
 const dnsViewImport = () => import("./views/DnsView.vue");
 const resultsViewImport = () => import("./views/ResultsView.vue");
 const settingsViewImport = () => import("./views/SettingsView.vue");
 const sourcesViewImport = () => import("./views/SourcesView.vue");
-const DnsView = defineAsyncComponent(dnsViewImport);
-const ResultsView = defineAsyncComponent(resultsViewImport);
-const SettingsView = defineAsyncComponent(settingsViewImport);
-const SourcesView = defineAsyncComponent(sourcesViewImport);
+const DnsView = defineAsyncComponent({ delay: 0, loader: dnsViewImport, loadingComponent: ViewLoadingPlaceholder });
+const ResultsView = defineAsyncComponent({ delay: 0, loader: resultsViewImport, loadingComponent: ViewLoadingPlaceholder });
+const SettingsView = defineAsyncComponent({ delay: 0, loader: settingsViewImport, loadingComponent: ViewLoadingPlaceholder });
+const SourcesView = defineAsyncComponent({ delay: 0, loader: sourcesViewImport, loadingComponent: ViewLoadingPlaceholder });
+
+type AsyncViewWrapper = { __asyncLoader?: () => Promise<unknown> };
+function preloadAsyncView(view: AsyncViewWrapper, fallbackImport: () => Promise<unknown>) {
+  return typeof view.__asyncLoader === "function" ? view.__asyncLoader() : fallbackImport();
+}
 
 const views = computed<Array<{ id: ViewName; title: string; copy: string; shortLabel: string }>>(() => [
   { id: "dashboard", title: L("任务看板", "Dashboard"), copy: L("运行状态、进度条与测试进程", "Run status, progress & live stages"), shortLabel: L("看板", "Dashboard") },
@@ -479,6 +486,7 @@ const {
   scheduleDraftSave,
   syncSavedSourceSnapshotSignature,
   markConfigHydrated,
+  configHydratedRef,
   setLastSavedSnapshotSignature,
   lastSavedSnapshotSignature,
   lastDraftSnapshotSignature,
@@ -873,7 +881,7 @@ watch(selectedView, (view, previousView) => {
   }
 });
 
-const { startupTimedOut, retryStartupSync } = useStartupSync({
+const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStartupSync({
   loading,
   probeWarnings,
   configPath,
@@ -881,6 +889,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
   status,
   summary,
   stageFunnel,
+  sourceProfiles,
   task,
   taskSnapshot,
   startupSyncing,
@@ -902,7 +911,7 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
   applyProbeEvent,
   handleBeforeUnload,
   prefetchViews: () => {
-    void Promise.all([resultsViewImport(), sourcesViewImport(), settingsViewImport(), dnsViewImport()]);
+    void Promise.all([preloadAsyncView(ResultsView as AsyncViewWrapper, resultsViewImport), preloadAsyncView(SourcesView as AsyncViewWrapper, sourcesViewImport), preloadAsyncView(DnsView as AsyncViewWrapper, dnsViewImport), preloadAsyncView(SettingsView as AsyncViewWrapper, settingsViewImport)]).catch(() => undefined);
   },
   refreshAppInfo,
   applyStorageStatus,
@@ -959,9 +968,10 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
       :startup-timed-out="startupTimedOut"
-      :loading="loading"
+      :cached-source-profile-chips="cachedSourceProfileChips"
+      :loading="loading || !configHydratedRef"
       :mcis-progress="mcisProgress"
-      :no-sources="noSources"
+      :no-sources="configHydratedRef && noSources"
       platform="desktop"
       :process-trace="processTrace"
       :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort, url: settings.probeURL }"
@@ -1178,9 +1188,10 @@ const { startupTimedOut, retryStartupSync } = useStartupSync({
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
       :startup-timed-out="startupTimedOut"
-      :loading="loading"
+      :cached-source-profile-chips="cachedSourceProfileChips"
+      :loading="loading || !configHydratedRef"
       :mcis-progress="mcisProgress"
-      :no-sources="noSources"
+      :no-sources="configHydratedRef && noSources"
       platform="mobile"
       :process-trace="processTrace"
       :probe-config="{ portPolicy: settings.probePortPolicy, tcpPort: settings.probeTcpPort, url: settings.probeURL }"

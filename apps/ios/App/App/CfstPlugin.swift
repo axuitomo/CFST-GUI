@@ -339,7 +339,8 @@ public final class CfstPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDele
             } else {
                 vc.overrideUserInterfaceStyle = dark ? .dark : .light
             }
-            let bgColor = store.surfaceColor(dark: dark)
+            let resolvedDark = store.effectiveDark(traitStyle: vc.traitCollection.userInterfaceStyle)
+            let bgColor = store.surfaceColor(dark: resolvedDark)
             vc.view.backgroundColor = bgColor
             self.webView?.backgroundColor = bgColor
             self.webView?.scrollView.backgroundColor = bgColor

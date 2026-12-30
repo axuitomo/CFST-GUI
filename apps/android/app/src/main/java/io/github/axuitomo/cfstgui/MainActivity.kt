@@ -9,6 +9,8 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
@@ -20,6 +22,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -41,6 +44,8 @@ class MainActivity : BridgeActivity() {
     private var insetHost: View? = null
     private var lastNightModeMask: Int = Configuration.UI_MODE_NIGHT_UNDEFINED
     private var unsupportedWebView = false
+    private var firstWebFrameReady = false
+    private var splashStartUptimeMs = 0L
     private lateinit var backCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,13 +53,21 @@ class MainActivity : BridgeActivity() {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         lastNightModeMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         // 主题必须在 super.onCreate 之前确定；跟随系统模式下直接按系统 uiMode 判定，否则读缓存值。
+        // 使用不被 values-night 覆盖的 .Light / .Dark 显式样式，确保系统深色而应用浅色时系统栏图标仍为深色。
         val launchTheme =
             if (AndroidSurfaceTheme.effectiveDark(this)) {
                 R.style.AppTheme_NoActionBarLaunch_Dark
             } else {
-                R.style.AppTheme_NoActionBarLaunch
+                R.style.AppTheme_NoActionBarLaunch_Light
             }
         setTheme(launchTheme)
+        splashStartUptimeMs = SystemClock.uptimeMillis()
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition {
+            !firstWebFrameReady &&
+                !unsupportedWebView &&
+                SystemClock.uptimeMillis() - splashStartUptimeMs < SPLASH_MAX_HOLD_MS
+        }
         registerPlugin(CfstPlugin::class.java)
         val webViewDebuggingEnabled = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         WebView.setWebContentsDebuggingEnabled(webViewDebuggingEnabled)
@@ -91,7 +104,9 @@ class MainActivity : BridgeActivity() {
 
                 override fun onPageLoaded(webView: WebView) {
                     pageLoading = false
+                    firstWebFrameReady = true
                     reinjectNativeSafeAreaFallbackVars(webView)
+                    refreshSurfaceColors()
                 }
 
                 override fun onPageCommitVisible(
@@ -99,15 +114,21 @@ class MainActivity : BridgeActivity() {
                     url: String?,
                 ) {
                     pageLoading = false
+                    if (isNativeSafeAreaInjectableUrl(url)) {
+                        firstWebFrameReady = true
+                    }
                     reinjectNativeSafeAreaFallbackVars(webView)
+                    refreshSurfaceColors()
                 }
 
                 override fun onReceivedError(webView: WebView) {
                     pageLoading = false
+                    firstWebFrameReady = true
                 }
 
                 override fun onReceivedHttpError(webView: WebView) {
                     pageLoading = false
+                    firstWebFrameReady = true
                 }
             },
         )
@@ -168,9 +189,9 @@ class MainActivity : BridgeActivity() {
             lastNightModeMask = nightModeMask
             val currentTheme =
                 if (AndroidSurfaceTheme.effectiveDark(this)) {
-                    R.style.AppTheme_NoActionBarLaunch_Dark
+                    R.style.AppTheme_NoActionBar_Dark
                 } else {
-                    R.style.AppTheme_NoActionBarLaunch
+                    R.style.AppTheme_NoActionBar_Light
                 }
             theme.applyStyle(currentTheme, true)
             (bridge?.getPlugin("Cfst")?.instance as? CfstPlugin)?.notifySystemThemeChanged(
@@ -303,7 +324,7 @@ class MainActivity : BridgeActivity() {
 
     /** 刷新窗口、decorView、insetHost 与 WebView 底色及系统栏图标明暗；启动、恢复与前端主题切换都会调用。 */
     fun refreshSurfaceColors() {
-        runOnUiThread {
+        val apply = {
             val dark = AndroidSurfaceTheme.effectiveDark(this)
             val colorRes = if (dark) R.color.app_background_dark else R.color.app_background
             val background = ContextCompat.getColor(this, colorRes)
@@ -314,6 +335,11 @@ class MainActivity : BridgeActivity() {
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             controller.isAppearanceLightStatusBars = !dark
             controller.isAppearanceLightNavigationBars = !dark
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            apply()
+        } else {
+            runOnUiThread { apply() }
         }
     }
 
@@ -369,6 +395,7 @@ class MainActivity : BridgeActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        private const val SPLASH_MAX_HOLD_MS = 800L
     }
 }
 

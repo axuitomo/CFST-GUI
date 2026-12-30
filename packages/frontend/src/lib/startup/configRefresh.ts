@@ -25,6 +25,8 @@ export interface ConfigRefreshDeps {
   startupTimedOut: Ref<boolean>;
   pushActivity: (title: string, detail: string) => void;
   showToast: (message: string, tone?: "success" | "error" | "info") => void;
+  shouldPreserveStatus?: () => boolean;
+  onDeferredConfigStatus?: (status: { detail: string; title: string; tone: TaskTone }) => void;
 }
 
 export async function refreshConfig(deps: ConfigRefreshDeps) {
@@ -49,6 +51,8 @@ export async function refreshConfig(deps: ConfigRefreshDeps) {
     startupTimedOut,
     pushActivity,
     showToast,
+    shouldPreserveStatus,
+    onDeferredConfigStatus,
   } = deps;
   loading.value = true;
 
@@ -86,13 +90,22 @@ export async function refreshConfig(deps: ConfigRefreshDeps) {
     const successMessage = result.message || L("配置已加载。", "Configuration loaded.");
     const syncWarning = storageStatus.value?.last_sync_error?.trim() || "";
     const successDetail = syncWarning ? statusDetailWithStorage(L(`${successMessage} 但存储状态异常：${syncWarning}`, `${successMessage} Storage warning: ${syncWarning}`), storageStatus.value) : statusDetailWithStorage(successMessage, storageStatus.value);
-    setStatus({
+    const loadedStatus: { detail: string; title: string; tone: TaskTone } = {
       detail: successDetail,
       title: syncWarning ? L("存储状态异常", "Storage Warning") : L("配置已加载", "Configuration Loaded"),
       tone: syncWarning ? "warning" : "idle",
-    });
+    };
+    if (!syncWarning && shouldPreserveStatus?.()) {
+      // 启动乐观期已展示上次任务的非空闲状态时，先不刷回「就绪」，待任务快照恢复完成再覆盖或回落。
+      onDeferredConfigStatus?.(loadedStatus);
+    } else {
+      setStatus(loadedStatus);
+    }
     pushActivity(syncWarning ? L("配置已加载（存储状态异常）", "Configuration loaded (storage warning)") : L("配置已加载", "Configuration loaded"), syncWarning || successMessage || L("已读取当前配置快照。", "Loaded current configuration snapshot."));
-    showToast(syncWarning ? L(`配置已加载，但存储状态异常：${syncWarning}`, `Configuration loaded with storage warning: ${syncWarning}`) : successMessage || L("配置已加载", "Configuration loaded"), syncWarning ? "info" : "success");
+    // 正常冷启动静默更新状态与动态流，不再弹出覆盖多个页面的成功 toast；仅在存储异常时提示。
+    if (syncWarning) {
+      showToast(L(`配置已加载，但存储状态异常：${syncWarning}`, `Configuration loaded with storage warning: ${syncWarning}`), "info");
+    }
   } finally {
     loading.value = false;
   }

@@ -36,16 +36,16 @@ function terminalStatusFromSnapshot(status: string): { detail: string; title: st
   }
 }
 
-export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps) {
+export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps): Promise<boolean> {
   const { appInfo, appendLog, androidBatteryStatus, androidKeepAliveStatus, taskSessionState, applyTaskSnapshot, task, finishTaskAction, setStatus, pushActivity, navigateTo, refreshTaskData } = deps;
   if (appInfo.value.platform !== "android") {
-    return;
+    return false;
   }
   try {
     const result = await getAndroidRuntimeStatus();
     appendLog("bridge.get_android_runtime_status", result);
     if (!result.ok || !result.data) {
-      return;
+      return false;
     }
     if (result.data.battery) {
       androidBatteryStatus.value = result.data.battery;
@@ -92,14 +92,16 @@ export async function restoreAndroidRuntimeState(deps: AndroidRuntimeRestoreDeps
       if (runtimeTaskId) {
         await refreshTaskData(runtimeTaskId);
       }
-      return;
+      return true;
     }
     if (!foregroundRunning && !runtimeAttached && taskSessionState.value !== "paused_runtime") {
       finishTaskAction();
       deps.onDetachedWithoutSnapshot?.();
     }
+    return false;
   } catch (error) {
     appendLog("bridge.get_android_runtime_status.failed", error instanceof Error ? error.message : String(error));
+    return false;
   }
 }
 
@@ -118,16 +120,16 @@ export interface LatestTaskRestoreDeps {
   appendLog: (event: string, payload: unknown) => void;
 }
 
-export async function restoreLatestTaskState(deps: LatestTaskRestoreDeps) {
+export async function restoreLatestTaskState(deps: LatestTaskRestoreDeps): Promise<boolean> {
   const { task, hasActiveTask, finishTaskAction, applyTaskSnapshot, summarizeFailureSummary, setStatus, pushActivity, updateHistory, summary, reconcileTaskData, navigateTo, appendLog } = deps;
   const result = await listTaskSnapshots(1);
   appendLog("bridge.list_task_snapshots", result);
   const latest = result.ok && result.data && Array.isArray(result.data.items) ? result.data.items[0] : null;
   if (!latest?.task_id) {
-    return;
+    return false;
   }
   if (hasActiveTask.value && task.taskId && task.taskId !== latest.task_id) {
-    return;
+    return true;
   }
 
   finishTaskAction();
@@ -169,4 +171,5 @@ export async function restoreLatestTaskState(deps: LatestTaskRestoreDeps) {
   if (sessionState === "active_runtime" || sessionState === "paused_runtime") {
     void navigateTo("dashboard");
   }
+  return true;
 }

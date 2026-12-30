@@ -936,29 +936,29 @@ html[data-theme="dark"] .task-process-ts {
   .ui-toast {
     color: var(--text-secondary);
     border: 1px solid var(--border-default);
-    background: var(--surface-translucent-95);
+    background: var(--app-panel-bg);
     box-shadow: var(--shadow-panel);
   }
 
   .ui-toast-success {
     color: var(--success-text);
     border-color: var(--success-border);
-    background: var(--success-bg);
-    background: color-mix(in srgb, var(--success-bg) 88%, var(--app-panel-bg));
+    background: var(--app-panel-bg);
+    background-image: linear-gradient(var(--success-bg), var(--success-bg));
   }
 
   .ui-toast-danger {
     color: var(--danger-text);
     border-color: var(--danger-border);
-    background: var(--danger-bg);
-    background: color-mix(in srgb, var(--danger-bg) 88%, var(--app-panel-bg));
+    background: var(--app-panel-bg);
+    background-image: linear-gradient(var(--danger-bg), var(--danger-bg));
   }
 
   .ui-toast-info {
     color: var(--text-secondary);
     border-color: var(--info-border);
-    background: var(--info-bg);
-    background: color-mix(in srgb, var(--info-bg) 80%, var(--app-panel-bg));
+    background: var(--app-panel-bg);
+    background-image: linear-gradient(var(--info-bg), var(--info-bg));
   }
 
   .theme-shell {
@@ -1080,11 +1080,13 @@ html[data-theme="dark"] .task-process-ts {
 }
 
 /* 折叠/展开只过渡容器高度，避免内容淡入与布局变化叠加造成闪烁。 */
-details.ui-collapse {
+details.ui-collapse,
+.ui-collapse-panel {
   interpolate-size: allow-keywords;
 }
 
-details.ui-collapse::details-content {
+details.ui-collapse::details-content,
+.ui-collapse-panel {
   overflow: hidden;
   block-size: 0;
   transition:
@@ -1092,8 +1094,17 @@ details.ui-collapse::details-content {
     content-visibility 260ms allow-discrete;
 }
 
-details.ui-collapse[open]::details-content {
+.ui-collapse-panel {
+  content-visibility: hidden;
+}
+
+details.ui-collapse[open]::details-content,
+.ui-collapse-panel.is-open {
   block-size: auto;
+}
+
+.ui-collapse-panel.is-open {
+  content-visibility: visible;
 }
 
 /* v-if 折叠块用的 Vue <Transition name="ui-reveal"> 类名：展开慢、收起快。 */
@@ -1132,7 +1143,8 @@ details.ui-collapse[open]::details-content {
 @media (max-width: 1023px) {
   .ui-reveal-enter-active,
   .ui-reveal-leave-active,
-  details.ui-collapse::details-content {
+  details.ui-collapse::details-content,
+  .ui-collapse-panel {
     transition: none;
   }
 }
@@ -1143,6 +1155,7 @@ details.ui-collapse[open]::details-content {
 
 @media (prefers-reduced-motion: reduce) {
   details.ui-collapse::details-content,
+  .ui-collapse-panel,
   .ui-reveal-enter-active,
   .ui-reveal-leave-active,
   .ui-progress-fill,

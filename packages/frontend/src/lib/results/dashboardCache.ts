@@ -38,8 +38,20 @@ export interface DashboardCacheSummary {
   total: number;
 }
 
+export interface CachedSourceProfileChip {
+  count: number;
+  id: string;
+  name: string;
+}
+
+export interface CachedSourceProfileChips {
+  activeProfileId: string;
+  items: CachedSourceProfileChip[];
+}
+
 export interface DashboardCache {
   activityFeed: DashboardCacheActivity[];
+  sourceProfileChips?: CachedSourceProfileChips;
   stageFunnel?: StageFunnelState;
   status: DashboardCacheStatus;
   summary: DashboardCacheSummary;
@@ -124,6 +136,28 @@ function readStageFunnel(value: unknown): StageFunnelState | undefined {
   return hasAny ? state : undefined;
 }
 
+function readSourceProfileChips(value: unknown): CachedSourceProfileChips | undefined {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    return undefined;
+  }
+  const items = value.items
+    .filter(isRecord)
+    .map((entry) => ({
+      count: asCount(entry.count),
+      id: asText(entry.id).trim(),
+      name: asText(entry.name),
+    }))
+    .filter((entry) => Boolean(entry.id))
+    .slice(0, 32);
+  if (items.length === 0) {
+    return undefined;
+  }
+  return {
+    activeProfileId: asText(value.activeProfileId).trim(),
+    items,
+  };
+}
+
 function readTaskSnapshot(value: unknown): TaskSnapshot | null {
   // 快照字段多且只用于展示（视图侧全部可选链读取），这里只确认它是本应用写下的任务快照。
   if (!isRecord(value) || !asText(value.task_id).trim() || !asText(value.status).trim()) {
@@ -168,8 +202,10 @@ export function readDashboardCache(): DashboardCache | null {
   }
 
   const stageFunnel = readStageFunnel(parsed.stageFunnel);
+  const sourceProfileChips = readSourceProfileChips(parsed.sourceProfileChips);
   return {
     activityFeed,
+    ...(sourceProfileChips ? { sourceProfileChips } : {}),
     ...(stageFunnel ? { stageFunnel } : {}),
     status,
     summary,

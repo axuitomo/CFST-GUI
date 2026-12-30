@@ -28,12 +28,19 @@ afterEach(() => {
 });
 
 describe("dashboardCache", () => {
-  it("round-trips the last known board state", () => {
+  it("round-trips the last known board state including source profile chip summaries", () => {
     stubBrowserStorage();
+    const withChips: DashboardCache = {
+      ...sample,
+      sourceProfileChips: {
+        activeProfileId: "original",
+        items: [{ count: 2, id: "original", name: "原输入组" }],
+      },
+    };
 
-    writeDashboardCache(sample);
+    writeDashboardCache(withChips);
 
-    expect(readDashboardCache()).toEqual(sample);
+    expect(readDashboardCache()).toEqual(withChips);
   });
 
   it("ignores malformed, foreign and value-less payloads", () => {

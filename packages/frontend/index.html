@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" id="cfst-theme-color" content="#f5f7fc" />
     <title>CFST-GUI</title>
     <script>
       // 首帧启动画面与页面底色跟随上次已知主题（src/lib/surfaceTheme.ts 写入同一个 key），
@@ -29,6 +30,8 @@
         if (initialDark) {
           document.documentElement.dataset.theme = "dark";
           document.documentElement.classList.add("dark");
+          var themeMeta = document.getElementById("cfst-theme-color");
+          if (themeMeta) themeMeta.setAttribute("content", "#09090b");
         }
         var cachedLanguageMode = window.localStorage.getItem("cfst.language-mode");
         var navLang = (Array.isArray(window.navigator.languages) && window.navigator.languages[0]) || window.navigator.language || "zh-CN";
@@ -41,11 +44,26 @@
       }
     </script>
     <style>
+      /* 首帧底色与配色方案内联声明，避免打包 CSS 生效前或骨架淡出瞬间露出浏览器默认纯白底。 */
+      html,
+      body {
+        margin: 0;
+        color-scheme: light;
+        background: #f5f7fc;
+        background: oklab(0.9760407 -0.0001771 -0.0069879);
+      }
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
+        color-scheme: dark;
+        background: #09090b;
+        background: oklab(0.1407653 0.0011959 -0.0042197);
+      }
       /* 首帧启动画面：内联样式，早于打包后的 CSS/JS 生效，覆盖 WebView 重建和冷启动期间
-         从系统启动窗口到 Vue 挂载之间的空档。它按任务看板的形状画骨架（侧栏 / 顶栏 /
-         卡片 / 底部导航），而不是一块纯色底，避免这段时间被看成「白屏卡住」。
-         挂载后由 src/main.ts 淡出移除，下方兜底超时保证引导失败时不会永久遮挡界面。 */
+         从系统启动窗口到 Vue 挂载之间的空档。按新版任务看板控制台结构绘制（移动端 4 行纵向
+         列表、桌面端单卡 4 列分段漏斗），圆角与设计系统 rounded-card (0.75rem) 对齐。
+         挂载后由 src/main.ts 在首帧绘制后淡出移除，下方兜底超时保证引导失败时不会永久遮挡。 */
       #cfst-boot {
+        --boot-bg: #f5f7fc;
         --boot-bg: oklab(0.9760407 -0.0001771 -0.0069879);
         --boot-bar: oklab(0.9417512 -0.0020417 -0.0160533);
         --boot-card: oklab(1 0 0);
@@ -70,6 +88,7 @@
         transition: opacity 0.12s ease;
       }
       html[data-theme="dark"] #cfst-boot {
+        --boot-bg: #09090b;
         --boot-bg: oklab(0.1407653 0.0011959 -0.0042197);
         --boot-bar: oklab(0.2739363 0.0015127 -0.0052642);
         --boot-card: oklab(0.2103309 0.001604 -0.0056366);
@@ -119,7 +138,7 @@
       }
       #cfst-boot .boot-header {
         display: flex;
-        height: 3.5rem;
+        height: 4rem;
         align-items: center;
         gap: 0.5rem;
         padding: 0 max(1rem, var(--cfst-boot-safe-right)) 0 max(1rem, var(--cfst-boot-safe-left));
@@ -145,13 +164,73 @@
         gap: 0.6rem;
         padding: 1rem;
         border: 1px solid var(--boot-border);
-        border-radius: 1rem;
+        border-radius: 0.75rem;
         background: var(--boot-card);
       }
-      #cfst-boot .boot-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+      #cfst-boot .boot-console {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--boot-border);
+        border-radius: 0.75rem;
+        background: var(--boot-card);
+      }
+      #cfst-boot .boot-console-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         gap: 0.75rem;
+        padding: 1rem;
+      }
+      #cfst-boot .boot-console-meta {
+        display: flex;
+        min-width: 0;
+        flex: 1;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+      #cfst-boot .boot-console-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+      #cfst-boot .boot-console-cta-desktop {
+        display: none;
+      }
+      #cfst-boot .boot-track {
+        height: 2px;
+        width: 100%;
+        background: var(--boot-border);
+      }
+      #cfst-boot .boot-funnel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #cfst-boot .boot-stage {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid var(--boot-border);
+      }
+      #cfst-boot .boot-stage:last-child {
+        border-bottom: none;
+      }
+      #cfst-boot .boot-stage-left,
+      #cfst-boot .boot-stage-right {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      #cfst-boot .boot-stage-right {
+        align-items: flex-end;
+      }
+      #cfst-boot .boot-console-actions {
+        display: flex;
+        border-top: 1px solid var(--boot-border);
+        padding: 0.75rem;
       }
       #cfst-boot .boot-hint {
         margin: 0;
@@ -194,6 +273,9 @@
           padding-bottom: calc(0.75rem + var(--cfst-boot-safe-bottom));
           padding-left: max(0.625rem, var(--cfst-boot-safe-left));
         }
+        #cfst-boot .boot-header {
+          height: 3.5rem;
+        }
         #cfst-boot .boot-header img {
           display: none;
         }
@@ -202,10 +284,33 @@
         }
         #cfst-boot .boot-content {
           gap: 1.25rem;
-          padding: 1.25rem max(1.25rem, var(--cfst-boot-safe-right)) max(1.25rem, var(--cfst-boot-safe-bottom)) max(1.25rem, var(--cfst-boot-safe-left));
+          padding: 1.25rem max(1.5rem, var(--cfst-boot-safe-right)) max(1.25rem, var(--cfst-boot-safe-bottom)) max(1.5rem, var(--cfst-boot-safe-left));
         }
-        #cfst-boot .boot-grid {
+        #cfst-boot .boot-console-head {
+          padding: 1rem 1.25rem;
+        }
+        #cfst-boot .boot-console-cta-desktop {
+          display: block;
+          flex-shrink: 0;
+        }
+        #cfst-boot .boot-console-actions {
+          display: none;
+        }
+        #cfst-boot .boot-funnel {
           grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        #cfst-boot .boot-stage {
+          flex-direction: column;
+          align-items: flex-start;
+          padding: 1rem 1.25rem;
+          border-right: 1px solid var(--boot-border);
+          border-bottom: none;
+        }
+        #cfst-boot .boot-stage:last-child {
+          border-right: none;
+        }
+        #cfst-boot .boot-stage-right {
+          align-items: flex-start;
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -238,31 +343,66 @@
             <span class="boot-bar" style="--w: 6rem; --h: 1.1rem"></span>
           </div>
           <div class="boot-content">
-            <div class="boot-card">
-              <span class="boot-bar" style="--w: 5rem; --h: 0.7rem"></span>
-              <span class="boot-bar" style="--w: 9rem; --h: 1.75rem"></span>
-              <p id="cfst-boot-hint" class="boot-hint">正在读取配置与任务状态…</p>
+            <div class="boot-console">
+              <div class="boot-console-head">
+                <div class="boot-console-meta">
+                  <div class="boot-console-row">
+                    <span class="boot-bar" style="--w: 4.5rem; --h: 1.35rem"></span>
+                    <span class="boot-bar" style="--w: 2.5rem; --h: 1.1rem"></span>
+                  </div>
+                  <p id="cfst-boot-hint" class="boot-hint">正在读取配置与任务状态…</p>
+                </div>
+                <span class="boot-bar boot-console-cta-desktop" style="--w: 6rem; --h: 2.1rem"></span>
+              </div>
+              <div class="boot-track"></div>
+              <div class="boot-funnel">
+                <div class="boot-stage">
+                  <div class="boot-stage-left">
+                    <span class="boot-bar" style="--w: 4.5rem; --h: 0.9rem"></span>
+                    <span class="boot-bar" style="--w: 6.5rem; --h: 0.7rem"></span>
+                  </div>
+                  <div class="boot-stage-right">
+                    <span class="boot-bar" style="--w: 3.5rem; --h: 1.1rem"></span>
+                    <span class="boot-bar" style="--w: 2.25rem; --h: 0.7rem"></span>
+                  </div>
+                </div>
+                <div class="boot-stage">
+                  <div class="boot-stage-left">
+                    <span class="boot-bar" style="--w: 4.5rem; --h: 0.9rem"></span>
+                    <span class="boot-bar" style="--w: 6.5rem; --h: 0.7rem"></span>
+                  </div>
+                  <div class="boot-stage-right">
+                    <span class="boot-bar" style="--w: 3.5rem; --h: 1.1rem"></span>
+                    <span class="boot-bar" style="--w: 2.25rem; --h: 0.7rem"></span>
+                  </div>
+                </div>
+                <div class="boot-stage">
+                  <div class="boot-stage-left">
+                    <span class="boot-bar" style="--w: 4.5rem; --h: 0.9rem"></span>
+                    <span class="boot-bar" style="--w: 6.5rem; --h: 0.7rem"></span>
+                  </div>
+                  <div class="boot-stage-right">
+                    <span class="boot-bar" style="--w: 3.5rem; --h: 1.1rem"></span>
+                    <span class="boot-bar" style="--w: 2.25rem; --h: 0.7rem"></span>
+                  </div>
+                </div>
+                <div class="boot-stage">
+                  <div class="boot-stage-left">
+                    <span class="boot-bar" style="--w: 4.5rem; --h: 0.9rem"></span>
+                    <span class="boot-bar" style="--w: 6.5rem; --h: 0.7rem"></span>
+                  </div>
+                  <div class="boot-stage-right">
+                    <span class="boot-bar" style="--w: 3.5rem; --h: 1.1rem"></span>
+                    <span class="boot-bar" style="--w: 2.25rem; --h: 0.7rem"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="boot-console-actions">
+                <span class="boot-bar" style="--h: 2.5rem; border-radius: 0.5rem"></span>
+              </div>
             </div>
-            <div class="boot-grid">
-              <div class="boot-card">
-                <span class="boot-bar" style="--w: 3.5rem; --h: 0.7rem"></span>
-                <span class="boot-bar" style="--w: 4.5rem; --h: 1.5rem"></span>
-              </div>
-              <div class="boot-card">
-                <span class="boot-bar" style="--w: 3.5rem; --h: 0.7rem"></span>
-                <span class="boot-bar" style="--w: 4.5rem; --h: 1.5rem"></span>
-              </div>
-              <div class="boot-card">
-                <span class="boot-bar" style="--w: 3.5rem; --h: 0.7rem"></span>
-                <span class="boot-bar" style="--w: 4.5rem; --h: 1.5rem"></span>
-              </div>
-              <div class="boot-card">
-                <span class="boot-bar" style="--w: 3.5rem; --h: 0.7rem"></span>
-                <span class="boot-bar" style="--w: 4.5rem; --h: 1.5rem"></span>
-              </div>
-            </div>
             <div class="boot-card">
-              <span class="boot-bar" style="--h: 0.75rem"></span>
+              <span class="boot-bar" style="--w: 14rem; --h: 0.85rem"></span>
             </div>
           </div>
         </div>

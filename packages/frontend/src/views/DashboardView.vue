@@ -4,6 +4,7 @@ import { PhPause, PhPlay, PhPlayCircle, PhStopCircle } from "@phosphor-icons/vue
 import { taskActionLabels } from "../lib/app/labels";
 import { L } from "../lib/i18n";
 import type { SourceProfileStore, TaskSnapshot, TaskTone } from "../lib/bridge";
+import type { CachedSourceProfileChips } from "../lib/results/dashboardCache";
 import type { DownloadSpeedRow } from "../lib/results/downloadSpeedRows";
 import type { MCISProgressState } from "../composables/useProbeTask";
 import type { SettingsForm } from "../lib/config/settingsForm";
@@ -71,6 +72,7 @@ interface TimestampFormatOptions {
 }
 
 const {
+  cachedSourceProfileChips = null,
   canCancelTask,
   canPauseTask,
   canResumeTask,
@@ -98,6 +100,7 @@ const {
   task,
   taskSnapshot,
 } = defineProps<{
+  cachedSourceProfileChips?: CachedSourceProfileChips | null;
   canCancelTask: boolean;
   canPauseTask: boolean;
   canResumeTask: boolean;
@@ -144,12 +147,13 @@ const emit = defineEmits<{
 const fallbackFunnel = createEmptyStageFunnel();
 const effectiveFunnel = computed(() => stageFunnel ?? fallbackFunnel);
 const railMode = ref<"progress" | "stage">("progress");
-const selectedStage = ref<FunnelStageKey>("stage0_pool");
-const diagnosticsOpen = ref(true);
+const selectedStage = ref<FunnelStageKey | null>(null);
+const diagnosticsOpen = ref(false);
 
 function selectStage(key: FunnelStageKey) {
   if (diagnosticsOpen.value && selectedStage.value === key) {
     diagnosticsOpen.value = false;
+    selectedStage.value = null;
     return;
   }
   selectedStage.value = key;
@@ -157,7 +161,13 @@ function selectStage(key: FunnelStageKey) {
 }
 
 function toggleDiagnosticsOpen() {
-  diagnosticsOpen.value = !diagnosticsOpen.value;
+  if (diagnosticsOpen.value) {
+    diagnosticsOpen.value = false;
+    selectedStage.value = null;
+    return;
+  }
+  selectedStage.value = selectedStage.value ?? "stage0_pool";
+  diagnosticsOpen.value = true;
 }
 
 // 极速策略会跳过下载测速；空闲或不在文件测速阶段时也没有实时数据可展示。
@@ -374,7 +384,7 @@ function normalizedPositivePort(value: number | null | undefined) {
           <div class="ui-progress-fill" :style="{ backgroundColor: globalBarColor(statusTone), transform: `scaleX(${clampedProgressPercent / 100})` }"></div>
         </div>
 
-        <PipelineFunnel :active-stage="task.stage" :funnel="effectiveFunnel" :rail-mode="railMode" :selected-stage="diagnosticsOpen ? selectedStage : null" :settings="settings" :status-tone="statusTone" :task-active="hasActiveTask" @select-stage="selectStage" />
+        <PipelineFunnel :active-stage="task.stage" :funnel="effectiveFunnel" :rail-mode="railMode" :selected-stage="selectedStage" :settings="settings" :status-tone="statusTone" :task-active="hasActiveTask" @select-stage="selectStage" />
       </UiCard>
 
       <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[13px] text-ink-secondary">
@@ -390,7 +400,8 @@ function normalizedPositivePort(value: number | null | undefined) {
 
     <div class="dashboard-console">
       <PipelineStageDrawer
-        :entry="effectiveFunnel[selectedStage]"
+        :cached-profiles="cachedSourceProfileChips"
+        :entry="effectiveFunnel[selectedStage ?? 'stage0_pool']"
         :loading="loading"
         :open="diagnosticsOpen"
         :settings="settings"
@@ -425,10 +436,6 @@ function normalizedPositivePort(value: number | null | undefined) {
             <p class="text-sm font-medium text-ink-muted">{{ L("端口策略", "Port Policy") }}</p>
             <strong class="mt-1 block truncate text-base font-semibold text-ink">{{ portPolicyLabel(resolvedPortPolicy()) }}</strong>
           </div>
-          <div class="col-span-2 min-w-0 xl:col-span-4">
-            <p class="text-sm font-medium text-ink-muted">{{ L("当前测速地址", "Current Download URL") }}</p>
-            <strong class="mt-1 block break-all font-mono text-sm font-semibold text-ink">{{ currentSpeedTestURL || "-" }}</strong>
-          </div>
         </div>
       </div>
     </UiCard>
@@ -438,38 +445,37 @@ function normalizedPositivePort(value: number | null | undefined) {
         {{ L("实时测速详情", "Live Speed Details") }}
         <UiBadge v-if="showDownloadSpeedTable" tone="info" class="ml-2">{{ L("并发 {count}", "Concurrency {count}", { count: downloadSpeedConcurrency }) }}</UiBadge>
       </summary>
-      <div v-if="showDownloadSpeedTable" class="p-4">
-        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-ink-muted">{{ L("当前测速地址：", "Current URL: ") }}<span class="font-mono text-ink-secondary">{{ downloadSpeedState.url }}</span></p>
-        <table class="w-full table-fixed text-left" :aria-label="L('实时测速详情', 'Live Speed Details')">
-          <colgroup>
-            <col class="w-[40%]" />
-            <col class="w-[15%]" />
-            <col class="w-[22.5%]" />
-            <col class="w-[22.5%]" />
-          </colgroup>
-          <thead>
-            <tr class="text-xs font-medium text-ink-muted">
-              <th scope="col" class="pb-2 pr-3 font-medium">IP</th>
-              <th scope="col" class="pb-2 pr-3 font-medium">COLO</th>
-              <th scope="col" class="pb-2 pr-3 font-medium">{{ L("实时速率", "Live Speed") }}</th>
-              <th scope="col" class="pb-2 font-medium">{{ L("平均速率", "Avg Speed") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
-              <td class="truncate py-1 pr-3 font-mono text-xs text-ink-secondary" :title="row.ip">{{ row.ip }}</td>
-              <td class="truncate py-1 pr-3 text-xs text-ink-secondary">{{ row.colo || "-" }}</td>
-              <td class="whitespace-nowrap py-1 pr-3 text-xs font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>
-              <td class="whitespace-nowrap py-1 text-xs font-semibold tabular-nums text-success">{{ formatSpeed(row.averageSpeedMbS) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <UiEmptyState v-if="downloadSpeedRows.length === 0" compact :title="L('当前没有正在测速的 IP。', 'No IP is currently running a speed test.')" class="mt-2" />
-        <p class="mt-3 text-xs text-ink-muted">{{ L("并发测速时每个 IP 一行；采样停止后会自动移除。", "Shows one row per IP during concurrent speed tests; removed automatically when sampling ends.") }}</p>
-      </div>
-      <div v-else class="p-4">
-        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-ink-muted">{{ L("当前测速地址：", "Current URL: ") }}<span class="font-mono text-ink-secondary">{{ downloadSpeedState.url }}</span></p>
-        <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div class="p-4">
+        <p class="mb-3 break-all text-xs text-ink-muted">{{ L("当前测速地址：", "Current URL: ") }}<span class="font-mono text-ink-secondary">{{ currentSpeedTestURL || "-" }}</span></p>
+        <template v-if="showDownloadSpeedTable">
+          <table class="w-full table-fixed text-left" :aria-label="L('实时测速详情', 'Live Speed Details')">
+            <colgroup>
+              <col class="w-[40%]" />
+              <col class="w-[15%]" />
+              <col class="w-[22.5%]" />
+              <col class="w-[22.5%]" />
+            </colgroup>
+            <thead>
+              <tr class="text-xs font-medium text-ink-muted">
+                <th scope="col" class="pb-2 pr-3 font-medium">IP</th>
+                <th scope="col" class="pb-2 pr-3 font-medium">COLO</th>
+                <th scope="col" class="pb-2 pr-3 font-medium">{{ L("实时速率", "Live Speed") }}</th>
+                <th scope="col" class="pb-2 font-medium">{{ L("平均速率", "Avg Speed") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
+                <td class="truncate py-1 pr-3 font-mono text-xs text-ink-secondary" :title="row.ip">{{ row.ip }}</td>
+                <td class="truncate py-1 pr-3 text-xs text-ink-secondary">{{ row.colo || "-" }}</td>
+                <td class="whitespace-nowrap py-1 pr-3 text-xs font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>
+                <td class="whitespace-nowrap py-1 text-xs font-semibold tabular-nums text-success">{{ formatSpeed(row.averageSpeedMbS) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <UiEmptyState v-if="downloadSpeedRows.length === 0" compact :title="L('当前没有正在测速的 IP。', 'No IP is currently running a speed test.')" class="mt-2" />
+          <p class="mt-3 text-xs text-ink-muted">{{ L("并发测速时每个 IP 一行；采样停止后会自动移除。", "Shows one row per IP during concurrent speed tests; removed automatically when sampling ends.") }}</p>
+        </template>
+        <div v-else class="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <div class="min-w-0">
             <p class="text-sm font-medium text-ink-muted">IP</p>
             <strong class="mt-1 block truncate text-base font-semibold text-ink">{{ downloadSpeedState.active || downloadSpeedState.ip ? downloadSpeedState.ip || "-" : "-" }}</strong>
@@ -536,7 +542,7 @@ function normalizedPositivePort(value: number | null | undefined) {
           <div class="ui-progress-fill" :style="{ backgroundColor: globalBarColor(statusTone), transform: `scaleX(${clampedProgressPercent / 100})` }"></div>
         </div>
 
-        <PipelineFunnel :active-stage="task.stage" :funnel="effectiveFunnel" mobile :rail-mode="railMode" :selected-stage="diagnosticsOpen ? selectedStage : null" :settings="settings" :status-tone="statusTone" :task-active="hasActiveTask" @select-stage="selectStage" />
+        <PipelineFunnel :active-stage="task.stage" :funnel="effectiveFunnel" mobile :rail-mode="railMode" :selected-stage="selectedStage" :settings="settings" :status-tone="statusTone" :task-active="hasActiveTask" @select-stage="selectStage" />
 
         <div class="flex gap-2 border-t border-line p-3">
           <UiButton v-if="noSources && !hasActiveTask" variant="primary" size="lg" block @click="emit('go-sources')">
@@ -589,7 +595,8 @@ function normalizedPositivePort(value: number | null | undefined) {
 
     <div class="dashboard-console">
       <PipelineStageDrawer
-        :entry="effectiveFunnel[selectedStage]"
+        :cached-profiles="cachedSourceProfileChips"
+        :entry="effectiveFunnel[selectedStage ?? 'stage0_pool']"
         :loading="loading"
         :open="diagnosticsOpen"
         :settings="settings"
@@ -624,10 +631,6 @@ function normalizedPositivePort(value: number | null | undefined) {
             <p class="text-xs font-medium text-ink-muted">{{ L("策略", "Policy") }}</p>
             <strong class="mt-1 block truncate text-base font-semibold text-ink">{{ portPolicyLabel(resolvedPortPolicy()) }}</strong>
           </div>
-          <div class="col-span-2 min-w-0">
-            <p class="text-xs font-medium text-ink-muted">{{ L("当前测速地址", "Current Download URL") }}</p>
-            <strong class="mt-1 block break-all font-mono text-xs font-semibold text-ink">{{ currentSpeedTestURL || "-" }}</strong>
-          </div>
         </div>
       </div>
     </UiCard>
@@ -637,38 +640,37 @@ function normalizedPositivePort(value: number | null | undefined) {
         {{ L("实时测速详情", "Live Speed Details") }}
         <UiBadge v-if="showDownloadSpeedTable" tone="info" class="ml-2">{{ L("并发 {count}", "Concurrency {count}", { count: downloadSpeedConcurrency }) }}</UiBadge>
       </summary>
-      <div v-if="showDownloadSpeedTable" class="p-4">
-        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-ink-muted">{{ L("当前测速地址：", "Current URL: ") }}<span class="font-mono text-ink-secondary">{{ downloadSpeedState.url }}</span></p>
-        <table class="w-full table-fixed text-left" :aria-label="L('实时测速详情', 'Live Speed Details')">
-          <colgroup>
-            <col class="w-[44%]" />
-            <col class="w-[13%]" />
-            <col class="w-[21.5%]" />
-            <col class="w-[21.5%]" />
-          </colgroup>
-          <thead>
-            <tr class="text-[11px] font-medium text-ink-muted">
-              <th scope="col" class="pb-2 pr-1.5 font-medium">IP</th>
-              <th scope="col" class="pb-2 pr-1.5 font-medium">COLO</th>
-              <th scope="col" class="pb-2 pr-1.5 font-medium">{{ L("实时速率", "Live Speed") }}</th>
-              <th scope="col" class="pb-2 font-medium">{{ L("平均速率", "Avg Speed") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
-              <td class="truncate py-1 pr-1.5 font-mono text-xs text-ink-secondary" :title="row.ip">{{ row.ip }}</td>
-              <td class="truncate py-1 pr-1.5 text-xs text-ink-secondary">{{ row.colo || "-" }}</td>
-              <td class="whitespace-nowrap py-1 pr-1.5 text-[11px] font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>
-              <td class="whitespace-nowrap py-1 text-[11px] font-semibold tabular-nums text-success">{{ formatSpeed(row.averageSpeedMbS) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <UiEmptyState v-if="downloadSpeedRows.length === 0" compact :title="L('当前没有正在测速的 IP。', 'No IP is currently running a speed test.')" class="mt-2" />
-        <p class="mt-3 text-xs text-ink-muted">{{ L("并发测速时每个 IP 一行；采样停止后会自动移除。", "Shows one row per IP during concurrent speed tests; removed automatically when sampling ends.") }}</p>
-      </div>
-      <div v-else class="p-4">
-        <p v-if="downloadSpeedState.url" class="mb-3 break-all text-xs text-ink-muted">{{ L("当前测速地址：", "Current URL: ") }}<span class="font-mono text-ink-secondary">{{ downloadSpeedState.url }}</span></p>
-        <div class="grid grid-cols-2 gap-3">
+      <div class="p-4">
+        <p class="mb-3 break-all text-xs text-ink-muted">{{ L("当前测速地址：", "Current URL: ") }}<span class="font-mono text-ink-secondary">{{ currentSpeedTestURL || "-" }}</span></p>
+        <template v-if="showDownloadSpeedTable">
+          <table class="w-full table-fixed text-left" :aria-label="L('实时测速详情', 'Live Speed Details')">
+            <colgroup>
+              <col class="w-[44%]" />
+              <col class="w-[13%]" />
+              <col class="w-[21.5%]" />
+              <col class="w-[21.5%]" />
+            </colgroup>
+            <thead>
+              <tr class="text-[11px] font-medium text-ink-muted">
+                <th scope="col" class="pb-2 pr-1.5 font-medium">IP</th>
+                <th scope="col" class="pb-2 pr-1.5 font-medium">COLO</th>
+                <th scope="col" class="pb-2 pr-1.5 font-medium">{{ L("实时速率", "Live Speed") }}</th>
+                <th scope="col" class="pb-2 font-medium">{{ L("平均速率", "Avg Speed") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
+                <td class="truncate py-1 pr-1.5 font-mono text-xs text-ink-secondary" :title="row.ip">{{ row.ip }}</td>
+                <td class="truncate py-1 pr-1.5 text-xs text-ink-secondary">{{ row.colo || "-" }}</td>
+                <td class="whitespace-nowrap py-1 pr-1.5 text-[11px] font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>
+                <td class="whitespace-nowrap py-1 text-[11px] font-semibold tabular-nums text-success">{{ formatSpeed(row.averageSpeedMbS) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <UiEmptyState v-if="downloadSpeedRows.length === 0" compact :title="L('当前没有正在测速的 IP。', 'No IP is currently running a speed test.')" class="mt-2" />
+          <p class="mt-3 text-xs text-ink-muted">{{ L("并发测速时每个 IP 一行；采样停止后会自动移除。", "Shows one row per IP during concurrent speed tests; removed automatically when sampling ends.") }}</p>
+        </template>
+        <div v-else class="grid grid-cols-2 gap-3">
           <div class="min-w-0">
             <p class="text-xs font-medium text-ink-muted">IP</p>
             <strong class="mt-1 block truncate text-base font-semibold text-ink">{{ downloadSpeedState.active || downloadSpeedState.ip ? downloadSpeedState.ip || "-" : "-" }}</strong>

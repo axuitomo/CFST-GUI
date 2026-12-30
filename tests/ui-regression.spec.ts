@@ -213,6 +213,68 @@ for (const mobile of [false, true]) {
       }
     });
 
+    test("keeps diagnostics drawer collapsed by default and clears stage selection when collapsed", async ({
+      page,
+    }) => {
+      const funnel = page.getByRole("list", { name: "测速阶段漏斗" });
+      const drawer = page.getByRole("region", { name: "诊断与参数" });
+      const expandBtn = drawer.getByRole("button", { name: "展开诊断与参数" });
+      const collapseBtn = drawer.getByRole("button", { name: "收起诊断与参数" });
+
+      await expect(expandBtn).toHaveAttribute("aria-expanded", "false");
+      await expect(drawer.getByRole("tab", { selected: true })).toHaveCount(0);
+      await expect(funnel.locator("[aria-pressed='true']")).toHaveCount(0);
+
+      await funnel.getByRole("listitem").nth(1).click();
+      await expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+      await expect(funnel.getByRole("listitem").nth(1)).toHaveAttribute("aria-pressed", "true");
+      await expect(drawer.getByRole("tab", { name: "1 TCP 筛选" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+
+      await collapseBtn.click();
+      await expect(expandBtn).toHaveAttribute("aria-expanded", "false");
+      await expect(drawer.getByRole("tab", { selected: true })).toHaveCount(0);
+      await expect(funnel.locator("[aria-pressed='true']")).toHaveCount(0);
+
+      await drawer.getByRole("tab", { name: "2 追踪探测" }).click();
+      await expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+      await expect(funnel.getByRole("listitem").nth(2)).toHaveAttribute("aria-pressed", "true");
+      await expect(drawer.getByRole("tab", { name: "2 追踪探测" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+
+      await funnel.getByRole("listitem").nth(2).click();
+      await expect(expandBtn).toHaveAttribute("aria-expanded", "false");
+      await expect(drawer.getByRole("tab", { selected: true })).toHaveCount(0);
+      await expect(funnel.locator("[aria-pressed='true']")).toHaveCount(0);
+
+      await expandBtn.click();
+      await expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+      await expect(funnel.getByRole("listitem").nth(0)).toHaveAttribute("aria-pressed", "true");
+      await expect(drawer.getByRole("tab", { name: "0 IP 池" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+
+      const panel = drawer.locator(".ui-collapse-panel");
+      await expect(panel).toHaveClass(/is-open/);
+      await expect(panel).toHaveAttribute("aria-hidden", "false");
+      await collapseBtn.click();
+      await expect(panel).not.toHaveClass(/is-open/);
+      await expect(panel).toHaveAttribute("aria-hidden", "true");
+
+      const portCard = page.locator("details.dashboard-port-card");
+      await portCard.locator("summary").click();
+      await expect(portCard).toHaveAttribute("open", "");
+      await expect(portCard).not.toContainText("当前测速地址");
+
+      const speedCard = page.locator("details.dashboard-speed-card");
+      await expect(speedCard).toContainText("当前测速地址：");
+    });
+
     test("hides collapsed URLs and updates the existing editor without losing its draft", async ({
       page,
     }) => {
@@ -315,4 +377,48 @@ test("mounts only one shell while resizing across the desktop breakpoint", async
     await expect(page.locator(".dashboard-workbench")).toHaveCount(1);
     await expect(page.getByRole("navigation").getByRole("button")).toHaveCount(5);
   }
+});
+
+test("uses the same collapse transition on diagnostics drawer as port policy card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await sourceBackend(page);
+  await page.goto("/");
+  await expect(page.locator("#cfst-boot")).toHaveCount(0);
+
+  const timings = await page.evaluate(() => {
+    const portCard = document.querySelector("details.dashboard-port-card");
+    const drawerPanel = document.querySelector(".ui-collapse-panel");
+    if (!portCard || !drawerPanel) return null;
+    const portStyle = getComputedStyle(portCard, "::details-content");
+    const drawerStyle = getComputedStyle(drawerPanel);
+    return {
+      portDuration: portStyle.transitionDuration,
+      portTiming: portStyle.transitionTimingFunction,
+      portProperty: portStyle.transitionProperty,
+      drawerDuration: drawerStyle.transitionDuration,
+      drawerTiming: drawerStyle.transitionTimingFunction,
+      drawerProperty: drawerStyle.transitionProperty,
+    };
+  });
+  expect(timings).not.toBeNull();
+  expect(timings!.drawerDuration).toBe(timings!.portDuration);
+  expect(timings!.drawerTiming).toBe(timings!.portTiming);
+  expect(timings!.drawerProperty).toBe(timings!.portProperty);
+
+  const drawer = page.getByRole("region", { name: "诊断与参数" });
+  const panel = drawer.locator(".ui-collapse-panel");
+  await expect.poll(() => panel.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
+  await drawer.getByRole("button", { name: "展开诊断与参数" }).click();
+  await expect
+    .poll(() => panel.evaluate((el) => el.getBoundingClientRect().height))
+    .toBeGreaterThan(80);
+  const openHeight = await panel.evaluate((el) => el.getBoundingClientRect().height);
+  await drawer.getByRole("button", { name: "收起诊断与参数" }).click();
+  await expect
+    .poll(() => panel.evaluate((el) => el.getBoundingClientRect().height))
+    .toBeLessThan(openHeight);
+  await expect.poll(() => panel.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
 });

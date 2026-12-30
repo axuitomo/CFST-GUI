@@ -98,8 +98,9 @@ test("retains mixed legacy modes until the user unifies them", async ({ page }) 
 
 test("applies COLO filtering from the input group to source previews", async ({ page }) => {
   const backend = await sourceBackend(page);
+  const configLoaded = page.waitForResponse((response) => response.url().endsWith("/api/command/config.load"));
   await page.goto("/");
-  await expect(page.locator(".ui-toast").filter({ hasText: "配置已加载。" })).toBeVisible();
+  await configLoaded;
   await page.getByRole("button", { name: "输入源", exact: true }).click();
   await page.getByRole("button", { name: "展开输入组设置" }).click();
   await page.getByPlaceholder("JP,HKG,NRT,US,UK").first().fill("JP,HKG");
@@ -124,8 +125,9 @@ test("applies COLO filtering from the input group to source previews", async ({ 
 
 test("retains empty-group edits when an older config save completes", async ({ page }) => {
   const backend = await sourceBackend(page);
+  const configLoaded = page.waitForResponse((response) => response.url().endsWith("/api/command/config.load"));
   await page.goto("/");
-  await expect(page.locator(".ui-toast").filter({ hasText: "配置已加载。" })).toBeVisible();
+  await configLoaded;
   await page.getByRole("button", { name: "输入源", exact: true }).click();
   await page.getByRole("button", { name: "展开输入组设置" }).click();
 

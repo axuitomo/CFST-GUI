@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/axuitomo/CFST-GUI/internal/adapters/desktop/wailsruntime"
 	"github.com/axuitomo/CFST-GUI/internal/adapters/host"
@@ -176,6 +177,10 @@ func runGUI() error {
 	})
 	wailsApp.RegisterService(application.NewService(app))
 
+	var startupSnapshot map[string]any
+	if loaded, err := app.host.Core.LoadConfig(); err == nil {
+		startupSnapshot = loaded.Snapshot
+	}
 	window := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:       "main",
 		Title:      "CFST-GUI",
@@ -186,8 +191,8 @@ func runGUI() error {
 		MinHeight:  640,
 		StartState: application.WindowStateMaximised,
 		URL:        "/",
-		// 显式设置窗口底色，避免 Windows WebView2 在首帧渲染前显示默认黑色/透明背景。
-		BackgroundColour: application.NewRGB(248, 250, 252),
+		// 首帧底色与 styles.css --app-bg（浅色 #F5F7FC / 深色 #09090B）一致，避免深浅色冷启动闪烁。
+		BackgroundColour: resolveStartupBackgroundColour(startupSnapshot, detectSystemDarkMode(), time.Now()),
 	})
 	desktopWindow = window
 	wailsruntime.SetApplication(wailsApp, window)

@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { listenToProbeEvents, onBridgeRuntimeReady, rebindProbeEventListener, subscribeDroppedSources } from "../lib/bridge";
 import { L } from "../lib/i18n";
 import { createDashboardCacheSync } from "../lib/startup/dashboardCacheSync";
+import type { CachedSourceProfileChips } from "../lib/results/dashboardCache";
 import { refreshConfig as refreshConfigImpl } from "../lib/startup/configRefresh";
 import { restoreAndroidRuntimeState, restoreLatestTaskState } from "../lib/startup/taskRestore";
 import type { StartupSyncDeps } from "./startupSyncDeps";
@@ -19,6 +20,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
     status,
     summary,
     stageFunnel,
+    sourceProfiles,
     task,
     taskSnapshot,
     startupSyncing,
@@ -79,14 +81,14 @@ export function useStartupSync(deps: StartupSyncDeps) {
   let removeDroppedSourcesListener: (() => void) | null = null;
   let removeRuntimeReadyListener: (() => void) | null = null;
   let startupFallbackTimer: number | undefined;
-  let prefetchIdleHandle: number | undefined;
-  let prefetchTimeoutHandle: ReturnType<typeof globalThis.setTimeout> | undefined;
   let unmounted = false;
   let androidRuntimeReconcileInFlight = false;
   let schedulerRefreshInFlight = false;
+  let deferredConfigStatus: { detail: string; title: string; tone: typeof status.tone } | null = null;
   const ANDROID_START_GRACE_MS = 5000;
+  const cachedSourceProfileChips = ref<CachedSourceProfileChips | null>(null);
 
-  const dashboardCache = createDashboardCacheSync({ activityFeed, stageFunnel, status, startupSyncing, summary, task, taskSnapshot });
+  const dashboardCache = createDashboardCacheSync({ activityFeed, cachedSourceProfileChips, sourceProfiles, stageFunnel, status, startupSyncing, summary, task, taskSnapshot });
   const { restoreDashboardCache, scheduleDashboardCacheSave, disposeDashboardCacheTimer } = dashboardCache;
 
   // 桥调用永久挂起时的兜底：到点就结束乐观期，不留一个永远点不动的界面。
@@ -100,22 +102,12 @@ export function useStartupSync(deps: StartupSyncDeps) {
     }
   }
 
-  function clearPrefetchTimer() {
-    if (prefetchIdleHandle !== undefined && typeof window.cancelIdleCallback === "function") {
-      window.cancelIdleCallback(prefetchIdleHandle);
-      prefetchIdleHandle = undefined;
-    }
-    if (prefetchTimeoutHandle !== undefined) {
-      globalThis.clearTimeout(prefetchTimeoutHandle);
-      prefetchTimeoutHandle = undefined;
-    }
-  }
-
   // 启动同步收尾：乐观期结束，任务动作按真实状态重新计算。缓存的展示值不需要在这里清空，
   // 真实状态到达时已经逐项覆盖（状态由配置加载覆盖，任务与统计由任务快照覆盖）。
   // 乐观期内所有变化都被节流写入跳过，这里补一次，让缓存与同步结束后的看板一致。
   function finishStartupSync() {
     clearStartupFallbackTimer();
+    deferredConfigStatus = null;
     startupSyncing.value = false;
 
     scheduleDashboardCacheSave();
@@ -168,6 +160,10 @@ export function useStartupSync(deps: StartupSyncDeps) {
       refreshDroppedSources,
       setLastSavedSnapshotSignature,
       setStatus,
+      shouldPreserveStatus: () => startupSyncing.value && status.tone !== "idle",
+      onDeferredConfigStatus: (next) => {
+        deferredConfigStatus = next;
+      },
       showToast,
       startupTimedOut,
       statusDetailWithStorage,
@@ -186,8 +182,8 @@ export function useStartupSync(deps: StartupSyncDeps) {
     });
   }
 
-  async function restoreAndroidRuntime() {
-    await restoreAndroidRuntimeState({
+  async function restoreAndroidRuntime(): Promise<boolean> {
+    return restoreAndroidRuntimeState({
       androidBatteryStatus,
       androidKeepAliveStatus,
       appInfo,
@@ -261,8 +257,8 @@ export function useStartupSync(deps: StartupSyncDeps) {
     void refreshSchedulerOnForeground();
   }
 
-  async function restoreTaskHistory() {
-    await restoreLatestTaskState({
+  async function restoreTaskHistory(): Promise<boolean> {
+    return restoreLatestTaskState({
       appendLog,
       applyTaskSnapshot,
       finishTaskAction,
@@ -319,11 +315,19 @@ export function useStartupSync(deps: StartupSyncDeps) {
     removeDroppedSourcesListener = subscribeDroppedSources(() => {
       void refreshDroppedSources();
     });
-    // 首帧优先：到这里挂载已经完成、探测与拖放监听都已注册，但浏览器还没机会把界面画出来。
-    // 立刻跑下面的启动 IPC 链会把首帧一起拖后（慢机上是几百毫秒的骨架屏），因此先让出一帧，
-    // 让用户先看到用缓存回填的看板，再开始读配置与任务快照。让位只推迟一帧，监听器已就位，
-    // 探测事件的最终状态本来就由任务快照校正，不会因此漏掉结论。
-    // 监听器必须先注册，避免后台任务在首屏恢复期间漏事件；应用信息与配置彼此独立，随后并行读取。
+    // 首帧优先：到这里挂载已经完成、探测与拖放监听都已注册，先让出一帧让浏览器画出现有看板，
+    // 再并行启动视图分包预取（直接预解析 async wrapper）与配置读取 IPC。
+    await new Promise<void>((resolve) => {
+      if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(() => resolve());
+      } else {
+        resolve();
+      }
+    });
+    if (unmounted) {
+      return;
+    }
+    prefetchViews();
     await Promise.all([runStartupStep("app_info.refresh", refreshAppInfo), runStartupStep("config.refresh", refreshConfig)]);
     if (!removeProbeListener) {
       await runStartupStep("probe.listen.retry", subscribeProbeEvents);
@@ -332,9 +336,18 @@ export function useStartupSync(deps: StartupSyncDeps) {
     // 上面几步决定桥通道与配置，必须先落地。其余启动步骤互不依赖，并行推进：每个结果一到
     // 就更新看板，冷启动的等待时间从「各步耗时之和」变成「最慢的一步」。
     // 任务状态两步保持原有先后顺序，避免快照与原生运行时会话互相覆盖。
+    let restoredTask = false;
     const restoreTaskState = async () => {
-      await runStartupStep("android_runtime.restore", restoreAndroidRuntime);
-      await runStartupStep("task_history.restore", restoreTaskHistory);
+      await runStartupStep("android_runtime.restore", async () => {
+        if (await restoreAndroidRuntime()) {
+          restoredTask = true;
+        }
+      });
+      await runStartupStep("task_history.restore", async () => {
+        if (await restoreTaskHistory()) {
+          restoredTask = true;
+        }
+      });
     };
     await Promise.all([
       runStartupStep("android_battery.refresh", refreshAndroidBatteryStatus),
@@ -345,38 +358,20 @@ export function useStartupSync(deps: StartupSyncDeps) {
       runStartupStep("scheduler.refresh", refreshSchedulerStatus),
       runStartupStep("result_history.migrate", migrateResultHistory),
     ]);
+    if (!restoredTask && deferredConfigStatus) {
+      setStatus(deferredConfigStatus);
+    }
+    deferredConfigStatus = null;
     finishStartupSync();
     if (unmounted) {
       return;
     }
     void deps.autoCheckForUpdatesOnStartup?.();
-    // 启动同步完成后空闲预取其余视图片段，首次切换不必等下载与解析。
-    clearPrefetchTimer();
-    const requestIdle = window.requestIdleCallback?.bind(window);
-    if (requestIdle) {
-      prefetchIdleHandle = requestIdle(
-        () => {
-          prefetchIdleHandle = undefined;
-          if (!unmounted) {
-            prefetchViews();
-          }
-        },
-        { timeout: 3000 },
-      );
-    } else {
-      prefetchTimeoutHandle = globalThis.setTimeout(() => {
-        prefetchTimeoutHandle = undefined;
-        if (!unmounted) {
-          prefetchViews();
-        }
-      }, 1200);
-    }
   });
 
   onBeforeUnmount(() => {
     unmounted = true;
     clearStartupFallbackTimer();
-    clearPrefetchTimer();
     window.removeEventListener("resize", scheduleViewportSizeRefresh);
     window.removeEventListener("beforeunload", handleBeforeUnload);
     window.removeEventListener("pagehide", flushPendingSettingsSave);
@@ -398,6 +393,7 @@ export function useStartupSync(deps: StartupSyncDeps) {
     removeDroppedSourcesListener?.();
   });
   return {
+    cachedSourceProfileChips,
     startupTimedOut,
     retryStartupSync,
     refreshConfig,

@@ -1,7 +1,7 @@
 // 看板乐观 UI 缓存（冷启动首帧回填 + 节流回写），从 useStartupSync 拆出。
 import { watch, type Ref } from "vue";
-import type { TaskSnapshot } from "../bridge";
-import { readDashboardCache, writeDashboardCache, type DashboardCacheStatus, type DashboardCacheSummary } from "../results/dashboardCache";
+import type { SourceProfileStore, TaskSnapshot } from "../bridge";
+import { readDashboardCache, writeDashboardCache, type CachedSourceProfileChips, type DashboardCacheStatus, type DashboardCacheSummary } from "../results/dashboardCache";
 import { FUNNEL_STAGE_ORDER, type StageFunnelState } from "../probe/stageFunnel";
 import { ACTIVITY_FEED_LIMIT, type ActivityEntry } from "../results/activityFeed";
 
@@ -9,14 +9,30 @@ export interface DashboardCacheSyncOptions {
   status: DashboardCacheStatus;
   summary: DashboardCacheSummary;
   stageFunnel?: StageFunnelState;
+  sourceProfiles?: Ref<SourceProfileStore>;
+  cachedSourceProfileChips?: Ref<CachedSourceProfileChips | null>;
   activityFeed: Ref<ActivityEntry[]>;
   taskSnapshot: Ref<TaskSnapshot | null>;
   task: { taskId: string };
   startupSyncing: Ref<boolean>;
 }
 
+function summarizeSourceProfileChips(store: SourceProfileStore | undefined): CachedSourceProfileChips | undefined {
+  if (!store || store.items.length === 0) {
+    return undefined;
+  }
+  return {
+    activeProfileId: store.active_profile_id,
+    items: store.items.slice(0, 32).map((profile) => ({
+      count: profile.sources.length,
+      id: profile.id,
+      name: profile.name,
+    })),
+  };
+}
+
 export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
-  const { status, summary, stageFunnel, activityFeed, taskSnapshot, task, startupSyncing } = options;
+  const { status, summary, stageFunnel, sourceProfiles, cachedSourceProfileChips, activityFeed, taskSnapshot, task, startupSyncing } = options;
   let dashboardCacheTimer: number | undefined;
   let dashboardCachePending = false;
 
@@ -34,6 +50,9 @@ export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
       for (const key of FUNNEL_STAGE_ORDER) {
         Object.assign(stageFunnel[key], cached.stageFunnel[key]);
       }
+    }
+    if (cachedSourceProfileChips && cached.sourceProfileChips) {
+      cachedSourceProfileChips.value = cached.sourceProfileChips;
     }
     activityFeed.value = cached.activityFeed;
     // 快照用于展示任务上下文（端口等）；任务号只从它里面取，没有快照就不显示任务号，
@@ -60,8 +79,10 @@ export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
             stage3_get: { ...stageFunnel.stage3_get, reasons: [...stageFunnel.stage3_get.reasons] },
           }
         : undefined;
+      const sourceProfileChips = summarizeSourceProfileChips(sourceProfiles?.value);
       writeDashboardCache({
         activityFeed: activityFeed.value.slice(0, ACTIVITY_FEED_LIMIT),
+        ...(sourceProfileChips ? { sourceProfileChips } : {}),
         ...(clonedFunnel ? { stageFunnel: clonedFunnel } : {}),
         status: { ...status },
         summary: { ...summary },
@@ -78,9 +99,19 @@ export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
   }
 
   // 看板展示状态的回写：状态、统计、漏斗明细、任务身份与最近动态任一变化都会调度一次节流写入。
+  // sourceProfiles 只监听摘要签名（id/name/count），避免 deep watch 遍历大段内联 IP 列表。
   const sources: unknown[] = [() => status.title, () => status.detail, () => status.tone, summary, task, taskSnapshot, activityFeed];
   if (stageFunnel) {
     sources.push(stageFunnel);
+  }
+  if (sourceProfiles) {
+    sources.push(() => {
+      const store = sourceProfiles.value;
+      return `${store.active_profile_id}|${store.items
+        .slice(0, 32)
+        .map((profile) => `${profile.id}:${profile.name}:${profile.sources.length}`)
+        .join("|")}`;
+    });
   }
   watch(sources, scheduleDashboardCacheSave, { deep: true });
 

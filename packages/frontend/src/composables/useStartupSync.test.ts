@@ -149,6 +149,19 @@ describe("useStartupSync", () => {
     expect(deps.setStatus).toHaveBeenCalledWith(expect.objectContaining({ tone: "failed" }));
   });
 
+  it("preserves non-idle cached status during refreshConfig without emitting a cold-start success toast", async () => {
+    loadConfig.mockResolvedValueOnce({ ok: true, data: { config_snapshot: {} }, message: "配置已加载。", warnings: [] });
+    const deps = makeDeps({
+      startupSyncing: ref(true),
+      status: reactive({ title: "已完成", detail: "历史任务", tone: "completed" }) as StartupSyncDeps["status"],
+    });
+    const api = useStartupSync(deps);
+    await api.refreshConfig();
+    expect(deps.setStatus).not.toHaveBeenCalled();
+    expect(deps.showToast).not.toHaveBeenCalled();
+    expect(deps.loading.value).toBe(false);
+  });
+
   it("clears stale active state on Android foreground reconciliation when native service is stopped", async () => {
     vi.useFakeTimers();
     getAndroidRuntimeStatus.mockResolvedValueOnce({

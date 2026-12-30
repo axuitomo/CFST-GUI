@@ -18,9 +18,17 @@ function dismissBootScreen(): void {
   if (!boot) {
     return;
   }
-  boot.dataset.hidden = "true";
-  // 与 index.html 的 opacity 过渡（0.12s）对齐：多留 40ms 给过渡收尾，避免提前抽掉节点露白。
-  window.setTimeout(() => boot.remove(), 160);
+  const hide = () => {
+    boot.dataset.hidden = "true";
+    // 与 index.html 的 opacity 过渡（0.12s）对齐：多留 40ms 给过渡收尾，避免提前抽掉节点露白。
+    window.setTimeout(() => boot.remove(), 160);
+  };
+  // 等两帧让挂载后的真实看板完成首次布局与绘制，再淡出启动骨架。
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(hide));
+    return;
+  }
+  hide();
 }
 
 initI18n();

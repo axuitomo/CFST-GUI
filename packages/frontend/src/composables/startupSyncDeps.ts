@@ -1,6 +1,6 @@
 // 启动同步依赖契约（从 useStartupSync 拆出，保持 App.vue 传参结构不变）。
 import type { Ref } from "vue";
-import type { AppInfo, ProbeEventEnvelope, TaskSnapshot, TaskTone } from "../lib/bridge";
+import type { AppInfo, ProbeEventEnvelope, SourceProfileStore, TaskSnapshot, TaskTone } from "../lib/bridge";
 import type { ToastTone, ViewName } from "../lib/app/types";
 import type { useActivityFeed } from "./useActivityFeed";
 import type { useAndroidRuntime } from "./useAndroidRuntime";
@@ -32,6 +32,7 @@ export interface StartupSyncDeps {
   status: ProbeTaskState["status"];
   summary: ProbeTaskState["summary"];
   stageFunnel?: ProbeTaskState["stageFunnel"];
+  sourceProfiles?: Ref<SourceProfileStore>;
   task: ProbeTaskState["task"];
   taskSnapshot: ProbeTaskState["taskSnapshot"];
   startupSyncing: ProbeTaskState["startupSyncing"];

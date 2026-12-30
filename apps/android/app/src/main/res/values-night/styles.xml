@@ -5,9 +5,12 @@
       缓存的主题）也取深色底色。运行时的窗口与 WebView 底色由 MainActivity 按缓存主题设置，
       两者在“跟随系统”档位下一致；前端强制浅色而系统为深色时，冷启动首帧仍可能偏深。
     -->
-    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash_dark</item>
-        <item name="windowSplashScreenBackground">@color/app_background_dark</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/app_background_dark</item>
     </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBarLaunch.Dark.Base" />
 </resources>

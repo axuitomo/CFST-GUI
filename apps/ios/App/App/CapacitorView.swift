@@ -50,8 +50,8 @@ public final class CfstSurfaceThemeStore: ObservableObject {
 
     public func surfaceColor(dark: Bool) -> UIColor {
         dark
-            ? UIColor(red: 15.0 / 255.0, green: 23.0 / 255.0, blue: 42.0 / 255.0, alpha: 1.0)
-            : UIColor(red: 248.0 / 255.0, green: 250.0 / 255.0, blue: 252.0 / 255.0, alpha: 1.0)
+            ? UIColor(red: 9.0 / 255.0, green: 9.0 / 255.0, blue: 11.0 / 255.0, alpha: 1.0)
+            : UIColor(red: 245.0 / 255.0, green: 247.0 / 255.0, blue: 252.0 / 255.0, alpha: 1.0)
     }
 }
 

@@ -52,7 +52,7 @@ export interface PersistConfigOptions {
 export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   const { settings, loading, probeWarnings, configPath, sources, sourceGroupIPMode, buildConfigSnapshot, currentSourceSignature, markSourceSaveBaselines, applySourceProfileStore, applyStorageStatus, refreshSchedulerStatus, appendLog, showToast, pushActivity, setStatus, applyNavigation } = deps;
   let draftSaveTimer: number | undefined;
-  let configHydrated = false;
+  const configHydrated = ref(false);
   let draftRestoring = false;
   let configSaveInFlight: Promise<boolean> | null = null;
   let activeSaveOptions: PersistConfigOptions | null = null;
@@ -104,7 +104,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   }
 
   function scheduleDraftSave() {
-    if (!configHydrated || draftRestoring || deps.hasActiveTask()) {
+    if (!configHydrated.value || draftRestoring || deps.hasActiveTask()) {
       return;
     }
     if (draftSaveTimer !== undefined) {
@@ -121,7 +121,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   }
 
   async function saveDraftNow() {
-    if (!configHydrated || draftRestoring) {
+    if (!configHydrated.value || draftRestoring) {
       return;
     }
     const snapshot = buildConfigSnapshot();
@@ -196,7 +196,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   }
 
   async function runAutoSaveSettings(reason: string) {
-    if (!configHydrated || draftRestoring) {
+    if (!configHydrated.value || draftRestoring) {
       return true;
     }
     while (currentSnapshotSignature() !== lastSavedSnapshotSignature) {
@@ -448,7 +448,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       window.clearTimeout(draftSaveTimer);
       draftSaveTimer = undefined;
     }
-    if (!configHydrated || draftRestoring || currentSnapshotSignature() === lastSavedSnapshotSignature) {
+    if (!configHydrated.value || draftRestoring || currentSnapshotSignature() === lastSavedSnapshotSignature) {
       return;
     }
     if (!validateCanSave({ redirectOnMaskedToken: false, silentMaskedToken: true })) {
@@ -488,10 +488,11 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
     scheduleDraftSave,
     syncSavedSourceSnapshotSignature,
     validateCanSave,
-    configHydrated: () => configHydrated,
+    configHydratedRef: configHydrated,
+    configHydrated: () => configHydrated.value,
     draftRestoring: () => draftRestoring,
     markConfigHydrated: () => {
-      configHydrated = true;
+      configHydrated.value = true;
     },
     lastSavedSnapshotSignature: () => lastSavedSnapshotSignature,
     lastDraftSnapshotSignature: () => lastDraftSnapshotSignature,
