@@ -1,6 +1,6 @@
 // DNS 提供商表单 ↔ 快照纯转换：从 App.vue 原样迁出。
 // 无状态依赖；SettingsView 的 DnsProviderCard 后续复用同一单点。
-import { isMaskedTokenValue, type DNSProviderSnapshot } from "../bridge";
+import { isMaskedTokenValue, type DNSProviderSnapshot, type DNSSubdomainSnapshot } from "../bridge";
 import { dnsProviderDefaultTTL, dnsProviderPlatformLabel, dnsProviderSpec } from "./providerRegistry";
 import type { CloudflareRoutingRuleForm, DNSProviderKind, DnsProviderForm } from "../config/settingsForm";
 import { asCount, nonNegativeCount, normalizeCloudflareTTL } from "../app/valueCoerce";
@@ -79,6 +79,24 @@ export function dnsProviderFormFromSnapshot(item: DNSProviderSnapshot, index: nu
     topN: rule.top_n,
   }));
   return form;
+}
+
+export function resolveDnsProviderRecordName(entry: Pick<DnsProviderForm, "provider" | "recordName" | "subdomain">, knownSubdomains: ReadonlyArray<Pick<DNSSubdomainSnapshot, "subdomain" | "full_domain">> = []): string {
+  const recordName = entry.recordName.trim().replace(/\.$/, "");
+  const subdomain = entry.subdomain.trim();
+  if (entry.provider !== "dnshe" || subdomain === "" || subdomain.includes(".")) {
+    return recordName || subdomain;
+  }
+  if (knownSubdomains.some((item) => item.subdomain.toLowerCase() === subdomain.toLowerCase() || item.full_domain.toLowerCase() === subdomain.toLowerCase())) {
+    return recordName || subdomain;
+  }
+  if (!recordName) {
+    return subdomain;
+  }
+  if (recordName.toLowerCase().startsWith(`${subdomain.toLowerCase()}.`)) {
+    return recordName;
+  }
+  return `${subdomain}.${recordName}`;
 }
 
 export function dnsProviderFormComplete(entry: DnsProviderForm) {

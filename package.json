@@ -3,7 +3,7 @@
   "license": "GPL-3.0-only",
   "private": true,
   "scripts": {
-    "build": "cd packages/frontend && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit && node node_modules/vite/bin/vite.js build && node ../../scripts/build/keep-dist-gitkeep.mjs",
+    "build": "cd packages/frontend && node node_modules/typescript/bin/tsc --runExternalCode --noEmit && node node_modules/vite/bin/vite.js build && node ../../scripts/build/keep-dist-gitkeep.mjs",
     "gate": "node scripts/run-script.mjs gate",
     "check:gate": "node scripts/run-script.mjs check:gate",
     "check:fast": "node scripts/run-script.mjs check:fast",
@@ -33,8 +33,7 @@
     "test:worker": "node --test apps/probe-worker/worker.test.mjs",
     "test:e2e": "playwright test --project=chromium --grep-invert @layout",
     "test:layout": "playwright test --project=chromium --grep @layout",
-    "tsc:ts7": "cd packages/frontend && node node_modules/typescript7/bin/tsc --noEmit",
-    "typecheck": "cd packages/frontend && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit"
+    "typecheck": "cd packages/frontend && node node_modules/typescript/bin/tsc --runExternalCode --noEmit"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

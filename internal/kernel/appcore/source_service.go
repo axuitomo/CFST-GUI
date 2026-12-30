@@ -29,7 +29,9 @@ func (s *Service) inspectSource(request contracts.SourcePreviewRequest, fetch bo
 		ctx, cancel = context.WithTimeout(ctx, sourcePreviewTimeout)
 		defer cancel()
 	}
-	result, err := s.processProbeSourceWithOptions(ctx, cfg, request.Source, s.sourceHTTPClient(cfg), s.now(), "", !fetch)
+	client, closeClient := s.ownedSourceHTTPClient(cfg)
+	defer closeClient()
+	result, err := s.processProbeSourceWithOptions(ctx, cfg, request.Source, client, s.now(), "", !fetch)
 	warnings := append(configWarnings, result.Warnings...)
 	if err != nil {
 		return NewCommandResult("SOURCE_READ_FAILED", nil, err.Error(), false, nil, warnings)

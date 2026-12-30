@@ -1,8 +1,9 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhCaretDown } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
 import type { TraceColoMode } from "../../lib/bridge";
-import { parseClampedInt, PROBE_STAGE2_THREADS_MAX, PROBE_STAGE2_THREADS_MIN } from "../../lib/config/probeFieldLimits";
+import { readNumberInput } from "../../lib/app/valueCoerce";
+import { parseClampedInt, parseNonNegativeInt, PROBE_STAGE2_THREADS_MAX, PROBE_STAGE2_THREADS_MIN } from "../../lib/config/probeFieldLimits";
 import { deriveTraceURL } from "../../lib/config/settingsForm";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import { parseRegionCodes } from "../../lib/results/regionPresets";
@@ -38,6 +39,18 @@ function onStage2ThreadsInput(event: Event) {
   if (next !== null) props.settings.probeConcurrencyStage2 = next;
 }
 
+function onStage2LimitInput(event: Event) {
+  const next = parseNonNegativeInt((event.currentTarget as HTMLInputElement).value);
+  if (next !== null) props.settings.probeStageLimitStage2 = next;
+}
+
+function onStage2TimeoutBlur(event: Event) {
+  const clamped = Math.max(1, Math.round(Number.isFinite(props.settings.probeTimeoutStage2Ms) ? props.settings.probeTimeoutStage2Ms : 1));
+  props.settings.probeTimeoutStage2Ms = clamped;
+  const target = event.currentTarget as HTMLInputElement | null;
+  if (target && target.value !== String(clamped)) target.value = String(clamped);
+}
+
 function switchProbeTraceColoMode(mode: TraceColoMode) {
   props.settings.probeTraceColoMode = mode;
   if (mode === "trace_url" && !props.settings.probeTraceURL.trim()) {
@@ -68,7 +81,7 @@ const probeTraceHostCannotSee1034 = computed(() => probeTraceHost.value === "clo
           }}{{ probeRegionCodes.length ? `${settings.probeTraceCfColoMode === "allow" ? L("白名单 ", "Allow ") : L("黑名单 ", "Deny ")}${L("{count} 项", "{count} item(s)", { count: probeRegionCodes.length })}` : L("地区码不限", "All Regions") }}
         </span>
       </span>
-      <PhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" size="16" />
+      <IconPhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" width="16" height="16" aria-hidden="true" />
     </summary>
     <div class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
       <section class="space-y-3">
@@ -94,7 +107,7 @@ const probeTraceHostCannotSee1034 = computed(() => probeTraceHost.value === "clo
                 <p>{{ L("按 TCP RTT 升序选取进入追踪的 IP 数；0 不限制。", "Number of lowest-RTT IPs entering trace; 0 for unlimited.") }}</p>
               </details></span
             >
-            <UiInput :model-value="settings.probeStageLimitStage2" min="0" type="number" :unit="settings.probeStageLimitStage2 === 0 ? L('不限制', 'Unlimited') : ''" @update:model-value="settings.probeStageLimitStage2 = Number($event)" />
+            <UiInput :model-value="settings.probeStageLimitStage2" min="0" type="number" :unit="settings.probeStageLimitStage2 === 0 ? L('不限制', 'Unlimited') : ''" @input="onStage2LimitInput" />
           </div>
         </div>
       </section>
@@ -114,7 +127,7 @@ const probeTraceHostCannotSee1034 = computed(() => probeTraceHost.value === "clo
           </label>
           <label>
             <span class="ui-label">{{ L("追踪超时", "Trace Timeout") }}</span>
-            <UiInput :model-value="settings.probeTimeoutStage2Ms" min="1" type="number" unit="ms" @update:model-value="settings.probeTimeoutStage2Ms = Number($event)" />
+            <UiInput :model-value="settings.probeTimeoutStage2Ms" min="1" type="number" unit="ms" @input="settings.probeTimeoutStage2Ms = readNumberInput($event, settings.probeTimeoutStage2Ms)" @blur="onStage2TimeoutBlur" />
           </label>
           <div>
             <span class="ui-label"

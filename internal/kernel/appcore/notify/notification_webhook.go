@@ -98,9 +98,10 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 	ctx, cancel := contextWithTelegramNotificationTimeout(ctx)
 	defer cancel()
 	client = notificationHTTPClient(client, false)
+	failures := make([]string, 0)
 	if cfg.WeComCorpID != "" && cfg.WeComAgentID != "" && cfg.WeComSecret != "" && len(cfg.WeComMobiles) > 0 {
 		if err := sendWeComMobileMessage(ctx, cfg, text, client); err != nil {
-			return err
+			failures = append(failures, fmt.Sprintf("%s: %v", i18n.Text("企业微信应用消息", "WeCom mobile"), err))
 		}
 	}
 	type target struct {
@@ -135,7 +136,6 @@ func sendWebhookPayload(ctx context.Context, cfg WebhookNotificationConfig, payl
 		}
 		targets = append(targets, target{"dingtalk", i18n.Text("钉钉", "DingTalk"), endpoint, map[string]any{"msgtype": "text", "text": map[string]string{"content": text}}})
 	}
-	failures := make([]string, 0)
 	for index, item := range targets {
 		parsed, err := httpclient.ValidateEndpointURL(item.endpoint, true)
 		if err != nil {
@@ -184,20 +184,23 @@ func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, 
 	}
 	tokenReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid="+url.QueryEscape(cfg.WeComCorpID)+"&corpsecret="+url.QueryEscape(cfg.WeComSecret), nil)
 	if err != nil {
-		return err
+		return redactWeComError(err, cfg, "")
 	}
 	tokenRes, err := client.Do(tokenReq)
 	if err != nil {
-		return err
+		return redactWeComError(err, cfg, "")
 	}
 	defer tokenRes.Body.Close()
+	if tokenRes.StatusCode < 200 || tokenRes.StatusCode >= 300 {
+		return errors.New(i18n.Textf("企业微信 token 失败：HTTP %d", "WeCom token request failed: HTTP %d", tokenRes.StatusCode))
+	}
 	var token struct {
 		AccessToken string `json:"access_token"`
 		ErrCode     int    `json:"errcode"`
 		ErrMsg      string `json:"errmsg"`
 	}
 	if err := json.NewDecoder(io.LimitReader(tokenRes.Body, 4096)).Decode(&token); err != nil {
-		return err
+		return redactWeComError(err, cfg, "")
 	}
 	if token.ErrCode != 0 || token.AccessToken == "" {
 		return errors.New(i18n.Textf("企业微信 token 失败：%d", "WeCom token request failed: %d", token.ErrCode))
@@ -205,48 +208,74 @@ func sendWeComMobileMessage(ctx context.Context, cfg WebhookNotificationConfig, 
 	for _, mobile := range cfg.WeComMobiles {
 		mobileBody, err := json.Marshal(map[string]string{"mobile": mobile})
 		if err != nil {
-			return err
+			return redactWeComError(err, cfg, token.AccessToken)
 		}
 		lookup, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://qyapi.weixin.qq.com/cgi-bin/user/getuserid?access_token="+url.QueryEscape(token.AccessToken), bytes.NewReader(mobileBody))
 		if err != nil {
-			return err
+			return redactWeComError(err, cfg, token.AccessToken)
 		}
 		lookup.Header.Set("Content-Type", "application/json")
 		lookupRes, err := client.Do(lookup)
 		if err != nil {
-			return err
+			return redactWeComError(err, cfg, token.AccessToken)
 		}
 		var user struct {
 			UserID  string `json:"userid"`
 			ErrCode int    `json:"errcode"`
 		}
+		lookupStatus := lookupRes.StatusCode
 		decodeErr := json.NewDecoder(io.LimitReader(lookupRes.Body, 4096)).Decode(&user)
 		lookupRes.Body.Close()
+		if lookupStatus < 200 || lookupStatus >= 300 {
+			return errors.New(i18n.Textf("企业微信成员查询失败：HTTP %d", "WeCom user lookup failed: HTTP %d", lookupStatus))
+		}
 		if decodeErr != nil {
-			return decodeErr
+			return redactWeComError(decodeErr, cfg, token.AccessToken)
 		}
 		if user.ErrCode != 0 || user.UserID == "" {
 			return errors.New(i18n.Textf("企业微信手机号无对应成员：%s", "No WeCom member found for mobile: %s", mobile))
 		}
 		body, err := json.Marshal(map[string]any{"touser": user.UserID, "msgtype": "text", "agentid": cfg.WeComAgentID, "text": map[string]string{"content": text}})
 		if err != nil {
-			return err
+			return redactWeComError(err, cfg, token.AccessToken)
 		}
 		send, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token="+url.QueryEscape(token.AccessToken), bytes.NewReader(body))
 		if err != nil {
-			return err
+			return redactWeComError(err, cfg, token.AccessToken)
 		}
 		send.Header.Set("Content-Type", "application/json")
 		sendRes, err := client.Do(send)
 		if err != nil {
-			return err
+			return redactWeComError(err, cfg, token.AccessToken)
 		}
+		var sendResp struct {
+			ErrCode int    `json:"errcode"`
+			ErrMsg  string `json:"errmsg"`
+		}
+		sendStatus := sendRes.StatusCode
+		sendDecodeErr := json.NewDecoder(io.LimitReader(sendRes.Body, 4096)).Decode(&sendResp)
 		sendRes.Body.Close()
-		if sendRes.StatusCode < 200 || sendRes.StatusCode >= 300 {
-			return errors.New(i18n.Textf("企业微信消息发送失败：HTTP %d", "Failed to send WeCom message: HTTP %d", sendRes.StatusCode))
+		if sendStatus < 200 || sendStatus >= 300 {
+			return errors.New(i18n.Textf("企业微信消息发送失败：HTTP %d", "Failed to send WeCom message: HTTP %d", sendStatus))
+		}
+		if sendDecodeErr == nil && sendResp.ErrCode != 0 {
+			if msg := strings.TrimSpace(sendResp.ErrMsg); msg != "" {
+				return redactWeComError(errors.New(i18n.Textf("企业微信消息发送失败：errcode %d (%s)", "Failed to send WeCom message: errcode %d (%s)", sendResp.ErrCode, msg)), cfg, token.AccessToken)
+			}
+			return errors.New(i18n.Textf("企业微信消息发送失败：errcode %d", "Failed to send WeCom message: errcode %d", sendResp.ErrCode))
 		}
 	}
 	return nil
+}
+
+func redactWeComError(err error, cfg WebhookNotificationConfig, accessToken string) error {
+	msg := err.Error()
+	for _, secret := range []string{cfg.WeComSecret, url.QueryEscape(cfg.WeComSecret), accessToken, url.QueryEscape(accessToken)} {
+		if secret != "" {
+			msg = strings.ReplaceAll(msg, secret, "<redacted>")
+		}
+	}
+	return errors.New(utils.RedactSensitiveText(msg))
 }
 
 func redactWebhookError(err error, endpoint string) error {

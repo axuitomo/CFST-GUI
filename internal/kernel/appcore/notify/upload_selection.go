@@ -201,9 +201,10 @@ func filterUploadRowsForCloudflareRoute(rows []probecore.ProbeRow, rule UploadCl
 		warnings = append(warnings, uploadRouteWarning(rule, routeWarning))
 	}
 	mode := normalizeUploadRouteFilterMode(rule.FilterMode)
+	lookup := colodict.NewColoLookup(entries)
 	filtered := make([]probecore.ProbeRow, 0, len(rows))
 	for _, row := range rows {
-		matched := uploadRouteRowMatchesColos(row, entries, colos)
+		matched := uploadRouteRowMatchesColos(row, lookup, colos)
 		if (mode == "deny" && !matched) || (mode == "allow" && matched) {
 			filtered = append(filtered, row)
 		}
@@ -225,8 +226,8 @@ func loadOptionalUploadColoEntries(paths colodict.Paths) ([]colodict.ColoEntry, 
 	return nil, "", err
 }
 
-func uploadRouteRowMatchesColos(row probecore.ProbeRow, entries []colodict.ColoEntry, colos map[string]struct{}) bool {
-	for _, colo := range uploadRouteRowColos(row, entries) {
+func uploadRouteRowMatchesColos(row probecore.ProbeRow, lookup *colodict.ColoLookup, colos map[string]struct{}) bool {
+	for _, colo := range uploadRouteRowColos(row, lookup) {
 		if _, matched := colos[colo]; matched {
 			return true
 		}
@@ -234,7 +235,7 @@ func uploadRouteRowMatchesColos(row probecore.ProbeRow, entries []colodict.ColoE
 	return false
 }
 
-func uploadRouteRowColos(row probecore.ProbeRow, entries []colodict.ColoEntry) []string {
+func uploadRouteRowColos(row probecore.ProbeRow, lookup *colodict.ColoLookup) []string {
 	result := make([]string, 0, 2)
 	seen := make(map[string]struct{}, 2)
 	add := func(raw string) {
@@ -250,7 +251,9 @@ func uploadRouteRowColos(row probecore.ProbeRow, entries []colodict.ColoEntry) [
 	}
 	colo := strings.ToUpper(strings.TrimSpace(row.Colo))
 	add(colo)
-	add(colodict.LookupColo(entries, row.IP))
+	if lookup != nil {
+		add(lookup.Lookup(row.IP))
+	}
 	return result
 }
 

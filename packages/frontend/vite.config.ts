@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
+import Icons from "unplugin-icons/vite";
 
 function readRepoFile(relativePath: string): string {
   const url = new URL(relativePath, import.meta.url);
@@ -48,14 +49,14 @@ function readTechStackInfo() {
     go: matchVersion(goMod, /^go\s+([0-9.]+)/m),
     kotlin: matchVersion(androidGradle, /org\.jetbrains\.kotlin:kotlin-gradle-plugin:([^\s'"]+)/),
     mobileShellLabel: "Capacitor",
-    phosphorIcons: readPackageVersion("@phosphor-icons/vue", deps["@phosphor-icons/vue"] || ""),
+    phosphorIcons: readPackageVersion("@iconify-json/ph", deps["@iconify-json/ph"] || ""),
     quicGo: matchVersion(goMod, /github\.com\/quic-go\/quic-go\s+(\S+)/),
     sqlite: matchVersion(goMod, /modernc\.org\/sqlite\s+(\S+)/),
     tailwindcss: readPackageVersion("tailwindcss", deps.tailwindcss || ""),
     typescript: readPackageVersion("typescript", deps.typescript || ""),
     vite: readPackageVersion("vite", deps.vite || ""),
     vue: readPackageVersion("vue", deps.vue || ""),
-    vueTsc: readPackageVersion("vue-tsc", deps["vue-tsc"] || ""),
+    vueContentMapper: readPackageVersion("@vue/content-mapper", deps["@vue/content-mapper"] || ""),
     wails: matchVersion(goMod, /github\.com\/wailsapp\/wails\/v3\s+(\S+)/),
   };
 }
@@ -75,6 +76,11 @@ export default defineConfig(() => ({
   // features.vapor：强制所有 <script setup> SFC 以 Vapor 模式编译
   plugins: [
     vue({ features: { vapor: true, optionsAPI: false } }),
+    Icons({
+      compiler: "vue-vapor",
+      collectionsNodeResolvePath: fileURLToPath(new URL(".", import.meta.url)),
+      scale: 1,
+    }),
     tailwindcss(),
     {
       name: "distribution-legal-files",

@@ -1,6 +1,10 @@
 <script setup vapor lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { PhArrowsClockwise, PhCaretDown, PhCloud, PhEye, PhEyeSlash } from "@phosphor-icons/vue";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhCloudFill from "~icons/ph/cloud-fill";
+import IconPhEye from "~icons/ph/eye";
+import IconPhEyeSlash from "~icons/ph/eye-slash";
 import { registerAndroidSubLayer } from "../../composables/useAndroidBackHandler";
 import { closePopover, getActivePopoverId, nextPopoverId, openPopover } from "../../composables/usePopoverLayer";
 import type { DNSSubdomainSnapshot, ProbeResult } from "../../lib/bridge";
@@ -9,7 +13,9 @@ import { evaluateRoutingRuleHits } from "../../lib/dns/pushPreview";
 import { dnsProviderFormComplete } from "../../lib/dns/providerForm";
 import { DNS_PROVIDER_KINDS, dnsProviderCredentialLabels, dnsProviderDefaultTTL, dnsProviderPlatformLabel, dnsProviderRecordNameHint, dnsProviderSpec } from "../../lib/dns/providerRegistry";
 import { isComposingInputEvent, isImeComposing } from "../../lib/app/ime";
+import { readNumberInput } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
+import AppDialog from "../ui/AppDialog.vue";
 import RegionTokenInput from "../ui/RegionTokenInput.vue";
 import UiPopover from "../ui/UiPopover.vue";
 import UiSegmented, { type UiSegmentedOption } from "../ui/UiSegmented.vue";
@@ -39,6 +45,15 @@ defineEmits<{
 const collapsedCloudflareRoutingRuleIds = ref(new Set<string>());
 const expandedRoutingPreviewRuleIds = ref(new Set<string>());
 const expandedDnsProviderIds = ref(new Set<string>());
+const detailsRef = ref<HTMLDetailsElement | null>(null);
+const pendingDeleteProviderId = ref<string | null>(null);
+const pendingDeleteProvider = computed(() => (pendingDeleteProviderId.value ? (props.settings.dnsProviders.find((entry) => entry.id === pendingDeleteProviderId.value) ?? null) : null));
+const pendingDeleteMessage = computed(() => {
+  const provider = pendingDeleteProvider.value;
+  if (!provider) return "";
+  const name = dnsProviderTitle(provider, props.settings.dnsProviders.indexOf(provider));
+  return L("确定删除「{name}」吗？删除后将立即保存配置，且不再向该平台推送 DNS 记录。", 'Delete "{name}"? This will save immediately and stop pushing DNS records to this provider.', { name });
+});
 
 function ruleHitPreview(rule: CloudflareRoutingRuleForm) {
   return evaluateRoutingRuleHits(props.resultRows ?? [], rule);
@@ -145,13 +160,27 @@ function addDnsProvider(provider: DNSProviderKind) {
   expandedDnsProviderIds.value.add(form.id);
 }
 
-function removeDnsProvider(index: number) {
+function requestRemoveDnsProvider(id: string) {
+  pendingDeleteProviderId.value = id;
+}
+
+function cancelRemoveDnsProvider() {
+  pendingDeleteProviderId.value = null;
+}
+
+function confirmRemoveDnsProvider() {
+  const id = pendingDeleteProviderId.value;
+  pendingDeleteProviderId.value = null;
+  if (!id) return;
+  const index = props.settings.dnsProviders.findIndex((entry) => entry.id === id);
+  if (index < 0) return;
   const [removed] = props.settings.dnsProviders.splice(index, 1);
   if (removed) {
     expandedDnsProviderIds.value.delete(removed.id);
     if (removed.id === activeSubdomainProviderId.value) {
       closeSubdomainSuggestions();
     }
+    detailsRef.value?.dispatchEvent(new Event("change", { bubbles: true }));
   }
 }
 
@@ -378,15 +407,15 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
 </script>
 
 <template>
-  <details id="settings-section-cloudflare" :open="sections.isOpen('cloudflare')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('cloudflare', $event)">
+  <details id="settings-section-cloudflare" ref="detailsRef" :open="sections.isOpen('cloudflare')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('cloudflare', $event)">
     <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
       <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-        <PhCloud class="mr-2 shrink-0 text-cf" size="20" weight="fill" />
+        <IconPhCloudFill class="mr-2 shrink-0 text-cf" width="20" height="20" aria-hidden="true" />
         {{ L("域名解析平台配置", "DNS Providers") }}
       </h3>
       <div class="flex shrink-0 items-center gap-3">
         <UiBadge tone="info">{{ cloudflareConfigLabel }}</UiBadge>
-        <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('cloudflare') ? 'rotate-180' : ''" size="18" />
+        <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('cloudflare') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
       </div>
     </summary>
     <div v-if="sections.isMounted('cloudflare')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -416,14 +445,14 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
               </span>
               <span class="block truncate text-xs text-ink-muted">{{ dnsProviderPlatformLabel(entry.provider) }} · {{ dnsProviderTargetSummary(entry) }}</span>
             </span>
-            <PhCaretDown class="shrink-0 text-ink-faint transition" :class="dnsProviderCardExpanded(entry.id) ? 'rotate-180' : ''" size="16" />
+            <IconPhCaretDown class="shrink-0 text-ink-faint transition" :class="dnsProviderCardExpanded(entry.id) ? 'rotate-180' : ''" width="16" height="16" aria-hidden="true" />
           </button>
           <div class="flex shrink-0 items-center gap-4">
             <label class="flex items-center gap-2 text-sm text-ink-secondary">
               <input v-model="entry.enabled" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
               {{ L("启用", "Enabled") }}
             </label>
-            <button type="button" class="text-sm font-semibold text-danger hover:text-danger" @click="removeDnsProvider(providerIndex)">{{ L("删除", "Delete") }}</button>
+            <button type="button" class="text-sm font-semibold text-danger hover:text-danger" @click.stop="requestRemoveDnsProvider(entry.id)">{{ L("删除", "Delete") }}</button>
           </div>
         </div>
 
@@ -450,7 +479,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
               </label>
               <div class="flex justify-end md:col-span-2">
                 <UiButton variant="ghost" class="px-4" @click="toggleDnsProviderSecrets(entry.id)">
-                  <component :is="dnsProviderSecretsVisible(entry.id) ? PhEyeSlash : PhEye" :size="18" />
+                  <component :is="dnsProviderSecretsVisible(entry.id) ? IconPhEyeSlash : IconPhEye" width="18" height="18" aria-hidden="true" />
                   {{ dnsProviderSecretsVisible(entry.id) ? L("隐藏凭据", "Hide Credentials") : L("显示凭据", "Show Credentials") }}
                 </UiButton>
               </div>
@@ -475,7 +504,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                     @keydown="handleSubdomainKeydown(entry, $event)"
                   />
                   <UiButton variant="secondary" class="px-4" :disabled="props.dnsSubdomainsLoading[entry.id]" @click="$emit('load-dns-subdomains', entry.id)">
-                    <PhArrowsClockwise :class="{ 'animate-spin': props.dnsSubdomainsLoading[entry.id] }" size="16" />
+                    <IconPhArrowsClockwise :class="{ 'animate-spin': props.dnsSubdomainsLoading[entry.id] }" width="16" height="16" aria-hidden="true" />
                     {{ props.dnsSubdomainsLoading[entry.id] ? L("读取中", "Loading") : L("读取子域名", "Load Subdomains") }}
                   </UiButton>
                 </div>
@@ -498,7 +527,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                 <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3">
                   <input :id="`dns-provider-token-${entry.id}`" v-model="entry.apiToken" :placeholder="entry.maskedToken || L('重新输入完整 Token 以保存', 'Enter full Token to save')" :type="dnsProviderSecretsVisible(entry.id) ? 'text' : 'password'" class="ui-field font-mono" autocomplete="off" />
                   <UiButton variant="ghost" class="px-4" @click="toggleDnsProviderSecrets(entry.id)">
-                    <component :is="dnsProviderSecretsVisible(entry.id) ? PhEyeSlash : PhEye" :size="18" />
+                    <component :is="dnsProviderSecretsVisible(entry.id) ? IconPhEyeSlash : IconPhEye" width="18" height="18" aria-hidden="true" />
                     {{ dnsProviderSecretsVisible(entry.id) ? L("隐藏 Token", "Hide Token") : L("显示 Token", "Show Token") }}
                   </UiButton>
                 </div>
@@ -527,11 +556,11 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
               </label>
               <label v-else>
                 <span class="ui-label">{{ L("TTL（秒）", "TTL (s)") }}</span>
-                <input v-model.number="entry.ttl" min="60" type="number" class="ui-field" />
+                <input :value="entry.ttl" min="60" type="number" class="ui-field" @input="entry.ttl = readNumberInput($event, entry.ttl)" />
               </label>
               <label>
                 <span class="ui-label">Top N</span>
-                <input v-model.number="entry.topN" min="0" type="number" class="ui-field" />
+                <input :value="entry.topN" min="0" type="number" class="ui-field" @input="entry.topN = readNumberInput($event, entry.topN)" />
                 <p class="mt-2 text-xs text-ink-muted">{{ L("0 表示不限数量；仅推送阶段测试通过的结果。", "0 means unlimited; pushes only stage-passed results.") }}</p>
               </label>
             </div>
@@ -578,7 +607,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                       :aria-label="collapsedCloudflareRoutingRuleIds.has(rule.id) ? L('展开规则', 'Expand rule') : L('折叠规则', 'Collapse rule')"
                       @click="toggleCloudflareRoutingRule(rule.id)"
                     >
-                      <PhCaretDown class="transition" :class="collapsedCloudflareRoutingRuleIds.has(rule.id) ? '' : 'rotate-180'" size="16" />
+                      <IconPhCaretDown class="transition" :class="collapsedCloudflareRoutingRuleIds.has(rule.id) ? '' : 'rotate-180'" width="16" height="16" aria-hidden="true" />
                       {{ collapsedCloudflareRoutingRuleIds.has(rule.id) ? L("展开", "Expand") : L("折叠", "Collapse") }}
                     </button>
                     <button type="button" class="text-sm font-semibold text-danger hover:text-danger" @click="removeCloudflareRoutingRule(entry, ruleIndex)">{{ L("删除", "Delete") }}</button>
@@ -619,7 +648,7 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
                   </div>
                   <label>
                     <span class="ui-label">{{ L("规则 Top N", "Rule Top N") }}</span>
-                    <input v-model.number="rule.topN" min="0" type="number" class="ui-field" />
+                    <input :value="rule.topN" min="0" type="number" class="ui-field" @input="rule.topN = readNumberInput($event, rule.topN)" />
                     <p class="mt-2 text-xs text-ink-muted">{{ L("0 表示该规则不限数量。", "0 means unlimited for this rule.") }}</p>
                   </label>
                 </div>
@@ -658,4 +687,6 @@ function dnsProviderTitle(entry: DnsProviderForm, index: number) {
       </button>
     </div>
   </UiPopover>
+
+  <AppDialog controlled :open="Boolean(pendingDeleteProvider)" tone="danger" :title="L('删除 DNS 平台', 'Delete DNS Provider')" :message="pendingDeleteMessage" :confirm-text="L('删除', 'Delete')" :cancel-text="L('取消', 'Cancel')" @confirm="confirmRemoveDnsProvider" @cancel="cancelRemoveDnsProvider" />
 </template>

@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhCaretRight, PhGearSix } from "@phosphor-icons/vue";
+import IconPhCaretRight from "~icons/ph/caret-right";
+import IconPhGearSix from "~icons/ph/gear-six";
 import type { TaskTone } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import { L } from "../../lib/i18n";
@@ -221,7 +222,7 @@ function stageTooltip(entry: StageFunnelEntry): string {
             <span class="font-mono text-[13px] tabular-nums text-ink-muted">{{ stageMeta[key].index }}</span>
             <span class="truncate text-[15px] font-semibold text-ink">{{ stageMeta[key].short }}</span>
             <span v-if="isStagePulsing(funnel[key])" class="ui-dot ui-pulse-dot text-primary" aria-hidden="true"></span>
-            <PhGearSix class="console-gear-hint console-t-smooth h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+            <IconPhGearSix class="console-gear-hint console-t-smooth h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
           </div>
           <span class="shrink-0 text-[13px] font-medium tabular-nums" :class="rateTextClass(funnel[key])">{{ stageRateLabel(funnel[key]) }}</span>
         </div>
@@ -260,7 +261,7 @@ function stageTooltip(entry: StageFunnelEntry): string {
           </div>
           <div class="mt-0.5 flex items-center gap-0.5 text-[13px] tabular-nums">
             <span :class="rateTextClass(funnel[key])">{{ stageRateLabel(funnel[key]) }}</span>
-            <PhCaretRight size="12" class="text-ink-muted" aria-hidden="true" />
+            <IconPhCaretRight width="12" height="12" class="text-ink-muted" aria-hidden="true" />
           </div>
         </div>
       </div>

@@ -29,7 +29,7 @@ export function pruneDownloadSpeedRows(rows: DownloadSpeedRow[], now: number, tt
 
 export function upsertDownloadSpeedRow(rows: DownloadSpeedRow[], row: DownloadSpeedRow, options: { limit?: number; now: number; ttlMs: number }) {
   pruneDownloadSpeedRows(rows, options.now, options.ttlMs);
-  const existing = rows.find((item) => item.ip === row.ip);
+  const existing = rows.find((item) => item.ip === row.ip && (item.port ?? 0) === (row.port ?? 0));
   if (existing) {
     Object.assign(existing, row);
     return;

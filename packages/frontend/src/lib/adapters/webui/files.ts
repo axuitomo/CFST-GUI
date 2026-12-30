@@ -6,7 +6,7 @@ import { isObject, toStringValue } from "../../bridge/values";
 import { L } from "../../i18n";
 import { browseWebUIPath, browseWebUIDirectory as pickWebUIDirectory, type WebUIFileList, type WebUIPickerResult } from "./directoryPicker";
 import { sha256Hex } from "./sha256";
-import { ensureWebUIToken, webUIFetch, webUIJSON, WebUIRequestError } from "./transport";
+import { webUIFetch, webUIJSON, WebUIRequestError } from "./transport";
 
 function arrayBufferToBase64(buffer: ArrayBuffer) {
   const bytes = new Uint8Array(buffer);
@@ -265,6 +265,34 @@ export async function selectWebUIPath(payload: Record<string, unknown>) {
   );
 }
 
+function fileNameFromContentDisposition(header: string | null): string {
+  if (!header) {
+    return "";
+  }
+  const utf8Match = header.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const quotedMatch = header.match(/filename="([^"]+)"/i);
+  if (quotedMatch?.[1]) {
+    return quotedMatch[1].trim();
+  }
+  const bareMatch = header.match(/filename=([^;]+)/i);
+  return bareMatch?.[1]?.trim() || "";
+}
+
+function leafNameOfPath(path: string): string {
+  const parts = path
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .filter(Boolean);
+  return parts[parts.length - 1] || "download";
+}
+
 export async function openWebUIPath(targetPath: string) {
   if (/^https?:\/\//i.test(targetPath)) {
     window.open(targetPath, "_blank", "noopener,noreferrer");
@@ -278,7 +306,9 @@ export async function openWebUIPath(targetPath: string) {
     if (!(error instanceof WebUIRequestError) || error.status !== 400) {
       throw error;
     }
-    const token = await ensureWebUIToken();
-    window.open(`/api/files/download?path=${encodeURIComponent(targetPath)}${token ? `&token=${encodeURIComponent(token)}` : ""}`, "_blank", "noopener,noreferrer");
+    const response = await webUIFetch(`/api/files/download?path=${encodeURIComponent(targetPath)}`, { method: "GET" });
+    const blob = await response.blob();
+    const fileName = fileNameFromContentDisposition(response.headers.get("content-disposition")) || leafNameOfPath(targetPath);
+    triggerBlobDownload(fileName, blob);
   }
 }

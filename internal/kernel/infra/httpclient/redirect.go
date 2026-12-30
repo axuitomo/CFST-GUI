@@ -20,5 +20,8 @@ func SameHostRedirect(req *http.Request, via []*http.Request) error {
 	if !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
 		return http.ErrUseLastResponse
 	}
+	if strings.EqualFold(via[0].URL.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {
+		return http.ErrUseLastResponse
+	}
 	return nil
 }

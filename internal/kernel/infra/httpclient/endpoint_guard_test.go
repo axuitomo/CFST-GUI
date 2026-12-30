@@ -85,8 +85,8 @@ func TestBlockLinkLocalRejectsDisallowedTargetBeforeDial(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "拒绝访问") {
 		t.Fatalf("IPv6 zone literal Do() error = %v, want link-local block error", err)
 	}
-	if err := blockDisallowedEndpointControl("tcp6", "[fe80::1%eth0]:8080", nil); err == nil {
-		t.Fatal("blockDisallowedEndpointControl should reject IPv6 link-local with zone ID")
+	if err := BlockDisallowedEndpointControl("tcp6", "[fe80::1%eth0]:8080", nil); err == nil {
+		t.Fatal("BlockDisallowedEndpointControl should reject IPv6 link-local with zone ID")
 	}
 	if dialCalled {
 		t.Fatal("DialContext should not be called for disallowed targets")

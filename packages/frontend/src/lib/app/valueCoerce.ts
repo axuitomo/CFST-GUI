@@ -41,6 +41,14 @@ export function asNumber(value: unknown, fallback = 0) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/** 从 `<input type="number">` 读取有限数值；退格清空或非法内容时保持 fallback，避免写入空串。 */
+export function readNumberInput(event: Event, fallback: number): number {
+  const raw = (event.currentTarget as HTMLInputElement | null)?.value.trim() ?? "";
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export function positiveCount(value: unknown, fallback: number, max?: number) {
   const parsed = asCount(value, fallback);
   const normalized = parsed > 0 ? parsed : fallback;

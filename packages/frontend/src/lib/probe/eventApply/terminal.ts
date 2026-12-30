@@ -22,8 +22,9 @@ export function handleCompleted(ctx: ProbeEventContext, deps: ProbeEventApplyDep
   if (event.payload.processed !== undefined && event.payload.processed !== null) {
     summary.processed = asCount(event.payload.processed, summary.processed);
   }
-  const resultCount = Math.max(asCount(event.payload.result_count, 0), asCount(event.payload.passed, 0), summary.passed, summary.exported, resultRows.value.length);
-  summary.passed = Math.max(summary.passed, resultCount);
+  const hasAuthoritativeResultCount = event.payload.result_count !== undefined && event.payload.result_count !== null;
+  const resultCount = hasAuthoritativeResultCount ? asCount(event.payload.result_count, 0) : Math.max(asCount(event.payload.passed, 0), summary.passed, summary.exported, resultRows.value.length);
+  summary.passed = hasAuthoritativeResultCount ? resultCount : Math.max(summary.passed, resultCount);
   taskResultCSVPath.value = asString(event.payload.source_path || taskResultCSVPath.value).trim();
   task.exportPath = asString(event.payload.target_path || task.exportPath).trim();
   const completedWarnings = Array.isArray(event.payload.warnings) ? event.payload.warnings.map((entry) => asString(entry)).filter(Boolean) : [];

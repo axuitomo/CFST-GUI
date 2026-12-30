@@ -56,6 +56,7 @@ export interface PlatformAdapter {
   resetEventCursor?(): void;
   downloadExportedFile?(fileName: string, content: string, encoding: "utf8" | "base64", mimeType: string): void;
   setSessionRefreshHandler?(handler: (() => Promise<void>) | null): void;
+  setTokenPromptHandler?(handler: (() => Promise<string | null>) | null): void;
   getSystemDarkMode?(): Promise<boolean | null>;
   subscribeSystemTheme?(handler: (dark: boolean) => void): () => void;
   readonly desktop?: DesktopPlatformCapabilities;

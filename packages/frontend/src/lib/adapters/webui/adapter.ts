@@ -3,7 +3,7 @@ import { normalizeProbeEvent } from "../../bridge/normalize";
 import { isObject, toStringValue } from "../../bridge/values";
 import type { PlatformAdapter, PlatformMethodName, ProbeEventSubscriptionOptions } from "../types";
 import { downloadBase64File, downloadBlobFile, openWebUIPath, selectWebUIPath } from "./files";
-import { ensureWebUIToken, setWebUIAuthRefreshedHandler, webUIApp, webUIFetch, webUIJSON } from "./transport";
+import { ensureWebUIToken, setWebUIAuthRefreshedHandler, setWebUITokenPromptHandler, webUIApp, webUIFetch, webUIJSON } from "./transport";
 
 let lastWebUIEventId = "";
 let lastWebUIEventToken = "";
@@ -41,6 +41,10 @@ export const webUIAdapter: PlatformAdapter = {
 
   setSessionRefreshHandler(handler: (() => Promise<void>) | null) {
     setWebUIAuthRefreshedHandler(handler);
+  },
+
+  setTokenPromptHandler(handler: (() => Promise<string | null>) | null) {
+    setWebUITokenPromptHandler(handler);
   },
 
   async subscribeProbeEvents({ onEvent, onTransportDrift, onTransportOpen }: ProbeEventSubscriptionOptions) {

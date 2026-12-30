@@ -1,6 +1,15 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { PhCaretDown, PhCaretUp, PhDatabase, PhDotsThreeVertical, PhDownloadSimple, PhEye, PhFloppyDisk, PhFolderOpen, PhShareNetwork, PhTrash } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhCaretUp from "~icons/ph/caret-up";
+import IconPhDatabase from "~icons/ph/database";
+import IconPhDotsThreeVertical from "~icons/ph/dots-three-vertical";
+import IconPhDownloadSimple from "~icons/ph/download-simple";
+import IconPhEye from "~icons/ph/eye";
+import IconPhFloppyDiskFill from "~icons/ph/floppy-disk-fill";
+import IconPhFolderOpen from "~icons/ph/folder-open";
+import IconPhShareNetwork from "~icons/ph/share-network";
+import IconPhTrash from "~icons/ph/trash";
 import { registerAndroidBackHandler } from "../composables/useAndroidBackHandler";
 import { requestPrompt } from "../composables/useAppDialog";
 import { closePopover, getActivePopoverId, nextPopoverId, openPopover } from "../composables/usePopoverLayer";
@@ -118,12 +127,46 @@ const visiblePreviewSourceIds = ref(new Set<string>());
 const touchedSourceIds = ref(new Set<string>());
 const openMenuId = ref<string | null>(null);
 const openMenuAnchor = ref<HTMLElement | null>(null);
+const cardMenuRef = ref<HTMLElement | null>(null);
 const cardMenuPopoverId = nextPopoverId("source-card-menu");
 const activePopoverId = getActivePopoverId();
 const dragOverSourceId = ref<string | null>(null);
+const inlineDropErrors = ref<Record<string, string>>({});
+const MAX_INLINE_DROP_BYTES = 4 * 1024 * 1024;
+type InlineInspectionResult = ReturnType<typeof inspectInlineSource>;
+const inlineInspectionCache = new Map<string, { content: string; info: InlineInspectionResult; poolLimit: number }>();
 
-function inlineInspection(source: SourceEntry) {
-  return inspectInlineSource(source.content || "", props.poolLimit ?? 65536);
+const inlineInspectionMap = computed(() => {
+  const poolLimit = props.poolLimit ?? 65536;
+  const map = new Map<string, InlineInspectionResult>();
+  for (const source of props.sources) {
+    if (source.kind !== "inline") continue;
+    const content = source.content || "";
+    const cached = inlineInspectionCache.get(source.id);
+    if (cached && cached.content === content && cached.poolLimit === poolLimit) {
+      map.set(source.id, cached.info);
+    } else {
+      const info = inspectInlineSource(content, poolLimit);
+      inlineInspectionCache.set(source.id, { content, info, poolLimit });
+      map.set(source.id, info);
+    }
+  }
+  return map;
+});
+
+function inlineInspection(source: SourceEntry): InlineInspectionResult {
+  return inlineInspectionMap.value.get(source.id) ?? inspectInlineSource(source.content || "", props.poolLimit ?? 65536);
+}
+
+function clearInlineDropError(sourceId: string) {
+  if (!(sourceId in inlineDropErrors.value)) return;
+  const next = { ...inlineDropErrors.value };
+  delete next[sourceId];
+  inlineDropErrors.value = next;
+}
+
+function setInlineDropError(sourceId: string, message: string) {
+  inlineDropErrors.value = { ...inlineDropErrors.value, [sourceId]: message };
 }
 
 function inlinePoolPercent(source: SourceEntry): number {
@@ -148,8 +191,17 @@ async function onInlineDrop(source: SourceEntry, event: DragEvent) {
   dragOverSourceId.value = null;
   const file = event.dataTransfer?.files?.[0];
   if (!file) return;
+  if (file.size > MAX_INLINE_DROP_BYTES) {
+    setInlineDropError(source.id, L("文件过大（超过 4 MiB），请拆分后导入或改用「本地文件」来源。", "File exceeds 4 MiB. Split it or use a Local File source instead."));
+    return;
+  }
   try {
     const text = await file.text();
+    if (text.includes("\0")) {
+      setInlineDropError(source.id, L("检测到二进制文件，请拖入纯文本 .txt 或 .csv 列表。", "Binary file detected. Drop a plain-text .txt or .csv list."));
+      return;
+    }
+    clearInlineDropError(source.id);
     source.content = text;
     markSourceTouched(source.id);
     if (!source.name.trim()) {
@@ -158,7 +210,7 @@ async function onInlineDrop(source: SourceEntry, event: DragEvent) {
     emit("auto-save-pending");
     handleSourceFieldBlur(source);
   } catch {
-    // 浏览器或 WebView 拒绝读取拖入文件时忽略，不破坏当前内容。
+    setInlineDropError(source.id, L("无法读取拖入的文件，请检查权限或重试。", "Failed to read the dropped file."));
   }
 }
 const pendingScrollSourceId = ref<string | null>(null);
@@ -183,6 +235,28 @@ watch(activePopoverId, (id) => {
     openMenuAnchor.value = null;
   }
 });
+
+watch(
+  () => Boolean(openMenuSource.value),
+  async (open) => {
+    if (!open) return;
+    await nextTick();
+    cardMenuRef.value?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+  },
+);
+
+function handleCardMenuKeydown(event: KeyboardEvent) {
+  if (!cardMenuRef.value) return;
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+  const items = Array.from(cardMenuRef.value.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
+  if (items.length === 0) return;
+  event.preventDefault();
+  const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (event.key === "Home") items[0].focus();
+  else if (event.key === "End") items[items.length - 1].focus();
+  else if (event.key === "ArrowDown") items[idx < 0 ? 0 : (idx + 1) % items.length].focus();
+  else items[idx <= 0 ? items.length - 1 : idx - 1].focus();
+}
 
 function isActiveSourceProfile(profile: SourceProfileItem) {
   return profile.id === props.sourceProfiles.active_profile_id;
@@ -285,6 +359,9 @@ function markSourceTouched(sourceId: string) {
 
 function handleSourceTextInput(source: SourceEntry, event?: Event) {
   if (event && isComposingInputEvent(event)) return;
+  if (source.kind === "inline") {
+    clearInlineDropError(source.id);
+  }
   const hasText = source.kind === "inline" ? Boolean(source.content.trim()) : source.kind === "file" ? Boolean(source.path.trim()) : Boolean(source.url.trim());
   if (hasText) {
     markSourceTouched(source.id);
@@ -806,6 +883,13 @@ watch([() => props.sourceProfiles.active_profile_id, () => props.sources.map((so
     }
   }
 
+  for (const cachedId of inlineInspectionCache.keys()) {
+    if (!nextKnownSourceIds.has(cachedId)) {
+      inlineInspectionCache.delete(cachedId);
+      clearInlineDropError(cachedId);
+    }
+  }
+
   if (openMenuId.value && !nextKnownSourceIds.has(openMenuId.value)) {
     closeAllSourceMenus();
   }
@@ -927,7 +1011,7 @@ function updateActiveSourceProfile() {
             :title="sourceProfilesExpanded ? L('收起输入组管理', 'Collapse group management') : L('展开输入组管理', 'Expand group management')"
             @click.stop="toggleSourceProfilesExpanded"
           >
-            <PhFolderOpen size="16" />
+            <IconPhFolderOpen width="16" height="16" aria-hidden="true" />
           </UiButton>
           <UiButton
             variant="ghost"
@@ -939,7 +1023,7 @@ function updateActiveSourceProfile() {
             :title="sourceGroupExpanded ? L('折叠输入组设置', 'Collapse group settings') : L('展开输入组设置', 'Expand group settings')"
             @click.stop="toggleSourceGroupExpanded"
           >
-            <PhCaretUp v-if="sourceGroupExpanded" size="15" /><PhCaretDown v-else size="15" />
+            <IconPhCaretUp v-if="sourceGroupExpanded" width="15" height="15" aria-hidden="true" /><IconPhCaretDown v-else width="15" height="15" aria-hidden="true" />
           </UiButton>
         </div>
       </div>
@@ -968,7 +1052,7 @@ function updateActiveSourceProfile() {
                 <input v-model="sourceProfileNameDraft" class="ui-field" :placeholder="L('例如：VPS789 组合 / 自建源', 'e.g. VPS789 Combo / Custom List')" type="text" />
               </label>
               <UiButton variant="primary" @click.stop="createBlankSourceProfile">
-                <PhFloppyDisk size="18" weight="fill" />
+                <IconPhFloppyDiskFill width="18" height="18" aria-hidden="true" />
                 {{ L("新建空白输入组", "New Blank Group") }}
               </UiButton>
             </div>
@@ -976,11 +1060,11 @@ function updateActiveSourceProfile() {
               <UiButton variant="secondary" @click.stop="updateActiveSourceProfile">{{ L("更新并保存当前输入组", "Update & Save Current Group") }}</UiButton>
               <div class="flex flex-wrap items-center gap-2">
                 <UiButton variant="secondary" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
-                  <PhShareNetwork size="16" />
+                  <IconPhShareNetwork width="16" height="16" aria-hidden="true" />
                   {{ L("分享当前组", "Share Group") }}
                 </UiButton>
                 <UiButton variant="secondary" @click.stop="promptImportSourceShare">
-                  <PhDownloadSimple size="16" />
+                  <IconPhDownloadSimple width="16" height="16" aria-hidden="true" />
                   {{ L("导入口令", "Import Token") }}
                 </UiButton>
               </div>
@@ -1013,7 +1097,7 @@ function updateActiveSourceProfile() {
     </UiCard>
 
     <UiCard v-if="sources.length === 0" padding="none" class="flex flex-col items-center gap-3 border-dashed px-5 py-8 text-center">
-      <PhDatabase class="text-ink-faint" size="40" />
+      <IconPhDatabase class="text-ink-faint" width="40" height="40" aria-hidden="true" />
       <p class="text-sm text-ink-muted">{{ L("添加链接、文件或手动名单后即可开始测速。IP 模式在输入组中统一设置。", "Add a URL, file, or inline list to begin probing. IP mode is configured for the entire source group.") }}</p>
       <SourceAddMenu @add="emit('add', $event)" />
     </UiCard>
@@ -1028,11 +1112,11 @@ function updateActiveSourceProfile() {
         <div class="flex shrink-0 items-center gap-2">
           <UiSwitch :model-value="source.enabled" :aria-label="source.enabled ? L('停用输入源', 'Disable source') : L('启用输入源', 'Enable source')" @update:model-value="toggleSourceEnabled(source)" />
           <UiButton variant="ghost" class="h-9 w-9 p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" :title="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" @click.stop="toggleSourceExpanded(source.id)">
-            <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
-            <PhCaretDown v-else size="16" />
+            <IconPhCaretUp v-if="isSourceExpanded(source.id)" width="16" height="16" aria-hidden="true" />
+            <IconPhCaretDown v-else width="16" height="16" aria-hidden="true" />
           </UiButton>
           <UiButton variant="ghost" class="h-9 w-9 p-0" :aria-label="L('{name} 更多操作', 'More actions for {name}', { name: source.name || L('输入源', 'Source') })" :aria-expanded="openMenuId === source.id" :title="L('更多操作', 'More actions')" @click.stop="toggleSourceMenu(source.id, $event)">
-            <PhDotsThreeVertical size="20" />
+            <IconPhDotsThreeVertical width="20" height="20" aria-hidden="true" />
           </UiButton>
         </div>
       </div>
@@ -1073,6 +1157,7 @@ function updateActiveSourceProfile() {
                   @dragleave="onInlineDragLeave(source.id)"
                   @drop="onInlineDrop(source, $event)"
                 />
+                <p v-if="inlineDropErrors[source.id]" role="alert" class="text-xs text-danger">{{ inlineDropErrors[source.id] }}</p>
                 <div v-if="source.content.trim()" class="space-y-1.5 rounded-lg border border-line-subtle bg-surface-soft px-2.5 py-2 text-[11px]">
                   <div class="flex flex-wrap items-center justify-between gap-2 text-ink-secondary">
                     <span class="tabular-nums">
@@ -1106,7 +1191,7 @@ function updateActiveSourceProfile() {
                 <div class="flex flex-col gap-3 sm:flex-row">
                   <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-10 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
                   <UiButton variant="ghost" class="px-4" @click="$emit('select-file', source.id)">
-                    <PhFolderOpen size="18" />
+                    <IconPhFolderOpen width="18" height="18" aria-hidden="true" />
                     {{ L("选择文件", "Choose File") }}
                   </UiButton>
                 </div>
@@ -1142,11 +1227,11 @@ function updateActiveSourceProfile() {
 
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
               <UiButton variant="ghost" class="px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
-                <PhEye size="16" />
+                <IconPhEye width="16" height="16" aria-hidden="true" />
                 {{ previewButtonLabel(source.id) }}
               </UiButton>
               <UiButton :aria-label="L('删除输入源', 'Delete source')" :title="L('删除输入源', 'Delete source')" variant="ghost" class="px-3" @click.stop="removeSource(source.id)">
-                <PhTrash size="18" />
+                <IconPhTrash width="18" height="18" aria-hidden="true" />
               </UiButton>
             </div>
 
@@ -1203,7 +1288,7 @@ function updateActiveSourceProfile() {
             :title="sourceProfilesExpanded ? L('收起输入组管理', 'Collapse group management') : L('展开输入组管理', 'Expand group management')"
             @click.stop="toggleSourceProfilesExpanded"
           >
-            <PhFolderOpen size="16" />
+            <IconPhFolderOpen width="16" height="16" aria-hidden="true" />
           </UiButton>
           <UiButton
             variant="ghost"
@@ -1215,7 +1300,7 @@ function updateActiveSourceProfile() {
             :title="sourceGroupExpanded ? L('折叠输入组设置', 'Collapse group settings') : L('展开输入组设置', 'Expand group settings')"
             @click.stop="toggleSourceGroupExpanded"
           >
-            <PhCaretUp v-if="sourceGroupExpanded" size="14" /><PhCaretDown v-else size="14" />
+            <IconPhCaretUp v-if="sourceGroupExpanded" width="14" height="14" aria-hidden="true" /><IconPhCaretDown v-else width="14" height="14" aria-hidden="true" />
           </UiButton>
         </div>
       </div>
@@ -1244,11 +1329,11 @@ function updateActiveSourceProfile() {
           <UiButton variant="secondary" block class="h-10" @click.stop="updateActiveSourceProfile">{{ L("更新并保存当前输入组", "Update & Save Current Group") }}</UiButton>
           <div class="grid grid-cols-2 gap-2">
             <UiButton variant="secondary" size="sm" class="h-10 px-2.5" :disabled="sources.length === 0" @click.stop="emit('share-source-profile')">
-              <PhShareNetwork size="15" />
+              <IconPhShareNetwork width="15" height="15" aria-hidden="true" />
               {{ L("分享当前组", "Share Group") }}
             </UiButton>
             <UiButton variant="secondary" size="sm" class="h-10 px-2.5" @click.stop="promptImportSourceShare">
-              <PhDownloadSimple size="15" />
+              <IconPhDownloadSimple width="15" height="15" aria-hidden="true" />
               {{ L("导入口令", "Import Token") }}
             </UiButton>
           </div>
@@ -1296,11 +1381,11 @@ function updateActiveSourceProfile() {
             <UiSwitch :model-value="source.enabled" :aria-label="source.enabled ? L('停用输入源', 'Disable source') : L('启用输入源', 'Enable source')" @click.stop @update:model-value="toggleSourceEnabled(source)" />
           </span>
           <UiButton variant="ghost" class="h-10 w-10 p-0" :aria-expanded="isSourceExpanded(source.id)" :aria-label="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" :title="isSourceExpanded(source.id) ? L('收起', 'Collapse') : L('展开', 'Expand')" @click.stop="toggleSourceExpanded(source.id)">
-            <PhCaretUp v-if="isSourceExpanded(source.id)" size="16" />
-            <PhCaretDown v-else size="16" />
+            <IconPhCaretUp v-if="isSourceExpanded(source.id)" width="16" height="16" aria-hidden="true" />
+            <IconPhCaretDown v-else width="16" height="16" aria-hidden="true" />
           </UiButton>
           <UiButton variant="ghost" class="h-10 w-10 p-0" :aria-label="L('{name} 更多操作', 'More actions for {name}', { name: source.name || L('输入源', 'Source') })" :aria-expanded="openMenuId === source.id" :title="L('更多操作', 'More actions')" @click.stop="toggleSourceMenu(source.id, $event)">
-            <PhDotsThreeVertical size="20" />
+            <IconPhDotsThreeVertical width="20" height="20" aria-hidden="true" />
           </UiButton>
         </div>
       </div>
@@ -1337,6 +1422,7 @@ function updateActiveSourceProfile() {
                   @input="handleSourceTextInput(source, $event)"
                   @blur="handleSourceFieldBlur(source)"
                 />
+                <p v-if="inlineDropErrors[source.id]" role="alert" class="text-xs text-danger">{{ inlineDropErrors[source.id] }}</p>
                 <div v-if="source.content.trim()" class="space-y-1 rounded-lg border border-line-subtle bg-surface-soft px-2.5 py-1.5 text-[11px]">
                   <div class="flex flex-wrap items-center justify-between gap-1 text-ink-secondary">
                     <span class="tabular-nums">{{ L("IP {ip} · CIDR {cidr} · 域名 {domain}", "IP {ip} · CIDR {cidr} · Domain {domain}", { cidr: inlineInspection(source).cidrCount, domain: inlineInspection(source).domainCount, ip: inlineInspection(source).ipCount }) }}</span>
@@ -1351,7 +1437,7 @@ function updateActiveSourceProfile() {
                 <div class="flex gap-2">
                   <input v-model="source.path" type="text" placeholder="/data/cfips/ip.txt" class="ui-field h-11 min-w-0 flex-1 font-mono" @input="handleSourceTextInput(source, $event)" @blur="handleSourceFieldBlur(source)" />
                   <UiButton variant="ghost" class="h-11 px-3" @click="$emit('select-file', source.id)">
-                    <PhFolderOpen size="18" />
+                    <IconPhFolderOpen width="18" height="18" aria-hidden="true" />
                     {{ L("选择", "Choose") }}
                   </UiButton>
                 </div>
@@ -1387,11 +1473,11 @@ function updateActiveSourceProfile() {
 
             <div class="mt-4 flex items-center justify-between gap-2">
               <UiButton variant="ghost" class="flex-1 px-3" :disabled="Boolean(sourceRequestState(source.id)) || Boolean(sourceInputIssue(source)) || duplicateSourceIds.has(source.id)" @click="toggleSourcePreview(source.id)">
-                <PhEye size="16" />
+                <IconPhEye width="16" height="16" aria-hidden="true" />
                 {{ previewButtonLabel(source.id) }}
               </UiButton>
               <UiButton :aria-label="L('删除输入源', 'Delete source')" :title="L('删除输入源', 'Delete source')" variant="ghost" class="h-11 w-11 shrink-0 p-0" @click.stop="removeSource(source.id)">
-                <PhTrash size="18" />
+                <IconPhTrash width="18" height="18" aria-hidden="true" />
               </UiButton>
             </div>
 
@@ -1419,7 +1505,7 @@ function updateActiveSourceProfile() {
   </section>
 
   <UiPopover :open="Boolean(openMenuSource)" :anchor-el="openMenuAnchor" :popover-id="cardMenuPopoverId" :aria-label="L('{name} 更多操作', 'More actions for {name}', { name: openMenuSource?.name || L('输入源', 'Source') })" align="end" :min-width="160" role="menu" @close="closeAllSourceMenus">
-    <div v-if="openMenuSource" class="flex flex-col gap-0.5">
+    <div v-if="openMenuSource" ref="cardMenuRef" class="flex flex-col gap-0.5" @keydown="handleCardMenuKeydown">
       <button
         type="button"
         role="menuitem"

@@ -38,7 +38,7 @@ func ResolveWithHeaders(userAgent, hostHeader, sni, captureAddress string, insec
 	hostHeader = strings.TrimSpace(hostHeader)
 	sni = strings.TrimSpace(sni)
 	if sni == "" && hostHeader != "" {
-		sni = hostHeader
+		sni = StripHostPort(hostHeader)
 	}
 
 	return Profile{
@@ -65,6 +65,17 @@ func URLHostHeader(rawURL string) string {
 		return ""
 	}
 	return strings.TrimSpace(parsed.Host)
+}
+
+func StripHostPort(value string) string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return ""
+	}
+	if host, _, err := net.SplitHostPort(trimmed); err == nil {
+		return host
+	}
+	return strings.Trim(trimmed, "[]")
 }
 
 func (p Profile) Apply(req *http.Request) {

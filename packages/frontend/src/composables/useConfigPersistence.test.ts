@@ -123,11 +123,50 @@ describe("persistConfigNow", () => {
     const { deps, settings } = makeDeps({
       buildConfigSnapshot: () => ({ dns_providers: [{ id: "cf-1", provider: "cloudflare", allow_cname: true }], cloudflare: { comment: "" }, export: { csv_encoding: "utf-8", format: "csv" } }) as never,
     });
-    settings.webhookHeadersJSON = '{"X-Test":';
+    settings.webhookHeadersJSON = '{"X-Test":"1"}';
     bridge.saveConfig.mockResolvedValue({ ok: true, data: { config_snapshot: { dns_providers: [{ id: "cf-1", provider: "cloudflare", allow_cname: true }], cloudflare: { api_token: "", comment: "" }, export: { csv_encoding: "utf-8", format: "csv", file_name: "" } } }, message: "" });
     const api = useConfigPersistence(deps);
     expect(await api.persistConfig({})).toBe(true);
-    expect(settings.webhookHeadersJSON).toBe('{"X-Test":');
+    expect(settings.webhookHeadersJSON).toBe('{"X-Test":"1"}');
+  });
+
+  it("blocks invalid webhookHeadersJSON and allows empty or plain object JSON", async () => {
+    bridge.saveConfig.mockResolvedValue({ ok: true, data: { config_snapshot: {} }, message: "" });
+    const { deps, settings, toasts } = makeDeps();
+    const api = useConfigPersistence(deps);
+    for (const bad of ['{"X-Test":', "[1,2]", "null", '"str"']) {
+      settings.webhookHeadersJSON = bad;
+      expect(await api.persistConfig({})).toBe(false);
+      expect(bridge.saveConfig).not.toHaveBeenCalled();
+    }
+    expect(toasts.at(-1)?.tone).toBe("error");
+    settings.webhookHeadersJSON = "   ";
+    expect(api.validateCanSave({})).toBe(true);
+    settings.webhookHeadersJSON = '{"X-Ok":"1"}';
+    expect(await api.persistConfig({})).toBe(true);
+    expect(bridge.saveConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps lastSavedSnapshotSignature in buildConfigSnapshot shape when modified mid-save", async () => {
+    let comment = "v1";
+    let resolveSave!: (value: unknown) => void;
+    bridge.saveConfig.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const { deps } = makeDeps({
+      buildConfigSnapshot: () => ({ cloudflare: { comment } }) as never,
+    });
+    const api = useConfigPersistence(deps);
+    const saving = api.persistConfig({});
+    comment = "v2";
+    resolveSave({ ok: true, data: { config_snapshot: { cloudflare: { comment: "v1" }, scheduler: { enabled: true }, extra_normalized: 1 } }, message: "" });
+    expect(await saving).toBe(true);
+    expect(api.lastSavedSnapshotSignature()).toBe('{"cloudflare":{"comment":"v1"}}');
+    comment = "v1";
+    expect(api.currentSnapshotSignature()).toBe(api.lastSavedSnapshotSignature());
   });
 
   it("failure surfaces status and keeps saveState error", async () => {
@@ -284,5 +323,19 @@ describe("autoSaveSettings", () => {
     expect(bridge.saveConfig).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1000);
     await vi.waitFor(() => expect(bridge.saveConfig).toHaveBeenCalled());
+  });
+
+  it("cancelPersistenceTimers cancels pending auto-save, draft, and saveState timers", () => {
+    const { deps } = makeDeps();
+    const api = useConfigPersistence(deps);
+    api.markConfigHydrated();
+    void api.autoSaveSettings("interaction");
+    api.scheduleDraftSave();
+    api.markSaveState("saved");
+    api.cancelPersistenceTimers();
+    vi.advanceTimersByTime(5000);
+    expect(bridge.saveConfig).not.toHaveBeenCalled();
+    expect(bridge.saveDraft).not.toHaveBeenCalled();
+    expect(api.saveState.value).toBe("saved");
   });
 });

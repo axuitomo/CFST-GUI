@@ -181,6 +181,14 @@ describe("switch / remove guards", () => {
     expect(syncSavedSnapshotSignature).toHaveBeenCalledTimes(1);
   });
 
+  it("switch falls back to activeProfile.sources when response omits data.sources", async () => {
+    bridge.switchSourceProfile.mockResolvedValue({ ok: true, data: { source_profiles: STORE }, message: "" });
+    const { deps, sources } = makeDeps();
+    const api = useSourceProfiles(deps);
+    await api.switchToSourceProfile("p1");
+    expect(sources.value.map((s) => s.id)).toEqual(["s1"]);
+  });
+
   it("respects confirm callback before deleting", async () => {
     const confirm = vi.fn(async () => false);
     const { deps } = makeDeps({ confirm });

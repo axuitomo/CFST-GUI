@@ -5,6 +5,7 @@ import { importResultHistory } from "../bridge";
 import type { CommandResult, ProbeResult, ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, ResultHistoryMergeResult, ResultHistoryRecord } from "../bridge";
 import { L } from "../i18n";
 import { coloCountryCode, countryName } from "./coloCountry";
+import { formatAddressWithPort } from "./copy";
 
 export type { ResultHistoryRecord };
 
@@ -264,7 +265,7 @@ function dedupeKey(row: ResultDisplayRow, withPort: boolean): string {
     return row.address;
   }
   const port = effectivePort(row);
-  return port === null ? row.address : `${row.address}:${port}`;
+  return port === null ? row.address : formatAddressWithPort(row.address, port);
 }
 
 function dedupeLatest(rows: ResultDisplayRow[], keyOf: (row: ResultDisplayRow) => string): ResultDisplayRow[] {

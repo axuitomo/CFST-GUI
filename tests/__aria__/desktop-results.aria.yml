@@ -1,39 +1,29 @@
 - main:
   - complementary:
     - text: CFST-GUI
-    - button "折叠侧边栏":
-      - img
+    - button "折叠侧边栏"
     - navigation "桌面导航":
       - button "任务看板":
-        - img
         - paragraph: 任务看板
         - paragraph: 运行状态、进度条与测试进程
       - button "当前结果":
-        - img
         - paragraph: 当前结果
         - paragraph: 本次测速结果、排序与导出位置
       - button "输入源":
-        - img
         - paragraph: 输入源
         - paragraph: 本次任务要读的输入源、启用状态与 IP 模式
       - button "系统配置":
-        - img
         - paragraph: 系统配置
         - paragraph: Cloudflare、导出与探测参数
       - button "DNS 读取":
-        - img
         - paragraph: DNS 读取
         - paragraph: 读取当前域名与子域名记录
     - text: 服务已连接 桌面版 Vtest
   - heading "当前测速结果" [level=1]
   - article:
-    - heading "当前测速结果" [level=3]:
-      - img
-      - text: ""
+    - heading "当前测速结果" [level=3]
     - paragraph: 新任务或单条重测会清空这里，仅展示当前任务结果。
-    - button "刷新结果列表":
-      - img
-      - text: ""
+    - button "刷新结果列表": 刷新
     - combobox "时间范围":
       - option "本次结果" [selected]
       - option "近 1 天"
@@ -54,46 +44,39 @@
       - option "追踪延迟"
       - option "平均速率" [selected]
       - option "最高速率"
-    - button "降序（点击切到升序）":
-      - img
-    - img
-    - button "列表显示":
-      - img
-      - text: 列表显示 8/9
-      - img
+    - button "降序（点击切到升序）"
+    - button "列表显示": 列表显示 8/9
     - combobox "复制数量":
       - option "不限" [selected]
       - option "Top 5"
       - option /Top \d+/
       - option /Top \d+/
       - option "自定义"
-    - button "复制 IP (0)" [disabled]:
-      - img
-      - text: ""
-    - button "复制选项":
-      - img
-      - text: 复制选项 1
-      - img
-    - button "导出 CSV" [disabled]:
-      - img
-      - text: ""
+    - button "复制 IP (0)" [disabled]
+    - button "复制选项": 复制选项 1
+    - button "导出 CSV" [disabled]
     - text: 状态：就绪 阶段：idle 更新：-
     - group: 任务详情
     - table:
       - rowgroup:
-        - row "IP 地址 输入源端口 实际测速端口 地区 国家/地区 TCP 追踪 平均速率 最高速率 操作":
+        - row "全选当前结果 IP 地址 输入源端口 实际测速端口 地区 国家/地区 TCP 追踪 平均速率 最高速率 操作":
+          - columnheader "全选当前结果":
+            - button "全选当前结果"
           - columnheader "IP 地址"
           - columnheader "输入源端口"
           - columnheader "实际测速端口"
           - columnheader "地区"
           - columnheader "国家/地区":
-            - text: ""
-            - button "切换国家/地区显示格式（当前：国家名称）":
-              - img
-          - columnheader "TCP"
-          - columnheader "追踪"
-          - columnheader "平均速率"
-          - columnheader "最高速率"
+            - text: 国家/地区
+            - button "切换国家/地区显示格式（当前：国家名称）"
+          - columnheader "TCP":
+            - button "TCP"
+          - columnheader "追踪":
+            - button "追踪"
+          - columnheader "平均速率":
+            - button "平均速率"
+          - columnheader "最高速率":
+            - button "最高速率"
           - columnheader "操作"
       - rowgroup:
         - row "还没有测速结果。 先添加输入源，再回到任务看板点击“启动任务”。 去添加输入源":

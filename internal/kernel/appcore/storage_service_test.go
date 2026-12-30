@@ -330,3 +330,59 @@ func TestStorageHealthCachesSeparatelyByRetentionPolicyAndParsesReport(t *testin
 		t.Fatalf("expected positive reclaimable with backup_max_files=1, got %d", keepOne["estimated_reclaimable_bytes"])
 	}
 }
+
+func TestStorageCleanupSkipsTOCTOUChangedConfigAndDraft(t *testing.T) {
+	now := time.Date(2026, time.December, 22, 12, 0, 0, 0, time.UTC)
+	root := t.TempDir()
+	layout := StorageLayout{Root: root, ConfigFileName: "config.json", DraftFileName: "draft.json", SourceProfilesFile: "source-profiles.json"}
+	service := NewService(ServiceOptions{
+		Clock:   func() time.Time { return now },
+		Storage: layout,
+		ConfigPolicy: ConfigPolicy{
+			DefaultSnapshot:  func() map[string]any { return map[string]any{} },
+			SanitizeSnapshot: func(s map[string]any) map[string]any { return s },
+		},
+	})
+	if _, err := service.SaveConfig(map[string]any{"marker": "old"}); err != nil {
+		t.Fatal(err)
+	}
+	// Inflate config.json with whitespace so planner schedules compaction.
+	raw, err := os.ReadFile(layout.ConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(layout.ConfigPath(), append(raw, []byte("   \n")...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Write a stale draft older than saved config.
+	if err := os.WriteFile(layout.DraftPath(), []byte(`{"config_snapshot":{"marker":"stale"},"saved_at":"2026-12-21T12:00:00Z","schema_version":"v2"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plan, errs := service.planStorageCleanup(CleanupPolicy{}, now)
+	if len(errs) != 0 || plan.compactConfig == nil || plan.staleDraft == nil {
+		t.Fatalf("expected compactConfig and staleDraft in plan, got errs=%v compact=%v draft=%v", errs, plan.compactConfig, plan.staleDraft)
+	}
+	// Simulate concurrent save of config and newer draft after planning.
+	if _, err := service.SaveConfig(map[string]any{"marker": "new"}); err != nil {
+		t.Fatal(err)
+	}
+	newerDraft := []byte(`{"config_snapshot":{"marker":"fresh"},"saved_at":"2026-12-22T12:05:00Z","schema_version":"v2"}`)
+	if err := os.WriteFile(layout.DraftPath(), newerDraft, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	applied, err := service.applyCompactConfig(layout.ConfigPath(), plan.compactConfig)
+	if err != nil || applied {
+		t.Fatalf("applyCompactConfig = (%v, %v), want (false, nil)", applied, err)
+	}
+	loaded, err := service.LoadConfig()
+	if err != nil || loaded.Snapshot["marker"] != "new" {
+		t.Fatalf("config was overwritten: loaded=%#v err=%v", loaded.Snapshot, err)
+	}
+	removed, err := service.removeStaleDraft(plan.staleDraft)
+	if err != nil || removed {
+		t.Fatalf("removeStaleDraft = (%v, %v), want (false, nil)", removed, err)
+	}
+	if _, err := os.Stat(layout.DraftPath()); err != nil {
+		t.Fatalf("fresh draft was deleted: %v", err)
+	}
+}

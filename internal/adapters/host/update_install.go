@@ -38,39 +38,39 @@ func startWindowsInstaller(downloadedPath string) (string, error) {
 	if runtime.GOOS != "windows" {
 		return "manual", OpenPathDetached(downloadedPath)
 	}
-	if err := exec.Command(
-		"powershell",
-		"-NoProfile",
-		"-ExecutionPolicy",
-		"Bypass",
-		"-Command",
-		buildWindowsInstallerCleanupCommand(downloadedPath, os.Getpid()),
-	).Start(); err != nil {
+	if err := buildWindowsInstallerCommand(downloadedPath, os.Getpid()).Start(); err != nil {
 		return "", err
 	}
 	return "windows_package_opened", nil
 }
 
-func buildWindowsInstallerCleanupCommand(downloadedPath string, ownerPID int) string {
-	quotedPath := powerShellSingleQuote(downloadedPath)
-	return fmt.Sprintf("$ErrorActionPreference = 'SilentlyContinue'; "+
-		"$installer = Start-Process -FilePath %s -PassThru; "+
-		"if ($installer) { Wait-Process -Id $installer.Id -ErrorAction SilentlyContinue }; "+
-		"Wait-Process -Id %d -ErrorAction SilentlyContinue; "+
-		"for ($i = 0; $i -lt 30; $i++) { "+
-		"Remove-Item -LiteralPath %s -Force -ErrorAction SilentlyContinue; "+
-		"if (-not (Test-Path -LiteralPath %s)) { break }; "+
-		"Start-Sleep -Seconds 2 "+
-		"}",
-		quotedPath,
-		ownerPID,
-		quotedPath,
-		quotedPath,
-	)
-}
+const windowsInstallerCleanupScript = "$ErrorActionPreference = 'SilentlyContinue'; " +
+	"$updatePath = $env:CFST_UPDATE_PATH; " +
+	"$ownerPid = [int]$env:CFST_OWNER_PID; " +
+	"if (-not $updatePath) { exit 0 }; " +
+	"$installer = Start-Process -FilePath $updatePath -PassThru; " +
+	"if ($installer) { Wait-Process -Id $installer.Id -ErrorAction SilentlyContinue }; " +
+	"if ($ownerPid -gt 0) { Wait-Process -Id $ownerPid -ErrorAction SilentlyContinue }; " +
+	"for ($i = 0; $i -lt 30; $i++) { " +
+	"Remove-Item -LiteralPath $updatePath -Force -ErrorAction SilentlyContinue; " +
+	"if (-not (Test-Path -LiteralPath $updatePath)) { break }; " +
+	"Start-Sleep -Seconds 2 " +
+	"}"
 
-func powerShellSingleQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
+func buildWindowsInstallerCommand(downloadedPath string, ownerPID int) *exec.Cmd {
+	cmd := exec.Command(
+		"powershell",
+		"-NoProfile",
+		"-ExecutionPolicy",
+		"Bypass",
+		"-Command",
+		windowsInstallerCleanupScript,
+	)
+	cmd.Env = append(os.Environ(),
+		"CFST_UPDATE_PATH="+downloadedPath,
+		"CFST_OWNER_PID="+strconv.Itoa(ownerPID),
+	)
+	return cmd
 }
 
 func startLinuxReplacement(downloadedPath string) (string, error) {

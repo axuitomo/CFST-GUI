@@ -432,3 +432,37 @@ func TestEncodeProbeRowsCSVWithSameColumnPortPolicy(t *testing.T) {
 		t.Fatalf("encoded CSV missing IP:port values:\n%s", encodedText)
 	}
 }
+
+func TestGitHubValidationAndSinglePassTemplateAndCompactCopy(t *testing.T) {
+	for _, bad := range []string{".", "..", "a/b"} {
+		if _, _, err := ParseConfigFromSnapshot(map[string]any{
+			"github": map[string]any{"owner": bad, "repo": "demo", "token": "pat"},
+		}, ConfigDefaults{}); err == nil {
+			t.Fatalf("expected owner %q rejected", bad)
+		}
+		if _, _, err := ParseConfigFromSnapshot(map[string]any{
+			"github": map[string]any{"owner": "octo", "repo": bad, "token": "pat"},
+		}, ConfigDefaults{}); err == nil {
+			t.Fatalf("expected repo %q rejected", bad)
+		}
+	}
+	if isContentsEndpoint("https://api.github.com/repos/octo/contents") {
+		t.Fatal("repo named 'contents' must not be treated as contents endpoint")
+	}
+	if !isContentsEndpoint("https://api.github.com/api/v3/repos/octo/demo/contents/dir/file.csv?ref=main") {
+		t.Fatal("expected valid contents endpoint match")
+	}
+	now := time.Date(2026, 5, 9, 12, 3, 4, 0, time.UTC)
+	if got := RenderTemplate("dir/{task_id}-{date}.csv", "{date}", now); got != "dir/{date}-2026-05-09.csv" {
+		t.Fatalf("RenderTemplate was not single-pass: %q", got)
+	}
+	row := probecore.ProbeRow{IP: "{colo}", Colo: "HKG"}
+	if got := renderProbeRowTemplate("{ip},{colo}", row, 1); got != "{colo},HKG" {
+		t.Fatalf("renderProbeRowTemplate was not single-pass: %q", got)
+	}
+	orig := []probecore.ProbeRow{{IP: ""}, {IP: "1.1.1.1"}, {IP: "2.2.2.2"}}
+	compacted := CompactProbeRows(orig)
+	if len(compacted) != 2 || orig[0].IP != "" || orig[1].IP != "1.1.1.1" || orig[2].IP != "2.2.2.2" {
+		t.Fatalf("CompactProbeRows mutated caller slice: orig=%#v compacted=%#v", orig, compacted)
+	}
+}

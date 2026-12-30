@@ -259,7 +259,10 @@ func WebDAVHTTPErrorMessage(prefix string, status int, body []byte) string {
 		return fmt.Sprintf("%s：HTTP %d", prefix, status)
 	}
 	if len(detail) > 240 {
-		detail = detail[:240] + "..."
+		runes := []rune(detail)
+		if len(runes) > 240 {
+			detail = string(runes[:240]) + "..."
+		}
 	}
 	return fmt.Sprintf("%s：HTTP %d，%s", prefix, status, detail)
 }

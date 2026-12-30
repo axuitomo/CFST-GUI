@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -12,11 +13,10 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
-const defaultInputFile = "ip.txt"
-
-func isIPv4(ip string) bool {
-	return strings.Contains(ip, ".")
-}
+const (
+	defaultInputFile  = "ip.txt"
+	maxIPRangeEntries = 1000000
+)
 
 func randIPEndWith(num byte) byte {
 	if num == 0 { // 对于 /32 这种单独的 IP
@@ -40,28 +40,40 @@ func newIPRanges(testAll bool) *IPRanges {
 	}
 }
 
-// 如果是单独 IP 则加上子网掩码，反之则获取子网掩码(r.mask)
-func (r *IPRanges) fixIP(ip string) string {
-	// 如果不含有 '/' 则代表不是 IP 段，而是一个单独的 IP，因此需要加上 /32 /128 子网掩码
-	if i := strings.IndexByte(ip, '/'); i < 0 {
-		if isIPv4(ip) {
-			r.mask = "/32"
-		} else {
-			r.mask = "/128"
-		}
-		ip += r.mask
-	} else {
-		r.mask = ip[i:]
-	}
-	return ip
-}
-
 // 解析 IP 段，获得 IP、IP 范围、子网掩码
 func (r *IPRanges) parseCIDR(ip string) error {
-	var err error
-	if r.firstIP, r.ipNet, err = net.ParseCIDR(r.fixIP(ip)); err != nil {
-		return fmt.Errorf("ParseCIDR err: %w", err)
+	raw := strings.TrimSpace(ip)
+	var prefix netip.Prefix
+	if strings.ContainsRune(raw, '/') {
+		parsed, err := netip.ParsePrefix(raw)
+		if err != nil {
+			return fmt.Errorf("ParseCIDR err: %w", err)
+		}
+		if parsed.Addr().Is4In6() && parsed.Bits() >= 96 {
+			parsed = netip.PrefixFrom(parsed.Addr().Unmap(), parsed.Bits()-96)
+		}
+		prefix = parsed.Masked()
+	} else {
+		addr, err := netip.ParseAddr(raw)
+		if err != nil {
+			return fmt.Errorf("ParseCIDR err: %w", err)
+		}
+		addr = addr.Unmap()
+		prefix = netip.PrefixFrom(addr, addr.BitLen())
 	}
+	if prefix.Bits() == 0 {
+		return fmt.Errorf("ParseCIDR err: prefix /0 is not supported: %s", raw)
+	}
+	r.mask = "/" + strconv.Itoa(prefix.Bits())
+	if prefix.Addr().Is4() {
+		a4 := prefix.Addr().As4()
+		r.firstIP = net.IPv4(a4[0], a4[1], a4[2], a4[3])
+		r.ipNet = &net.IPNet{IP: append(net.IP(nil), a4[:]...), Mask: net.CIDRMask(prefix.Bits(), 32)}
+		return nil
+	}
+	a16 := prefix.Addr().As16()
+	r.firstIP = append(net.IP(nil), a16[:]...)
+	r.ipNet = &net.IPNet{IP: append(net.IP(nil), a16[:]...), Mask: net.CIDRMask(prefix.Bits(), 128)}
 	return nil
 }
 
@@ -91,56 +103,90 @@ func (r *IPRanges) getIPRange() (minIP, hosts byte) {
 	return
 }
 
-func (r *IPRanges) chooseIPv4() {
+func (r *IPRanges) chooseIPv4() error {
 	if r.mask == "/32" { // 单个 IP 则无需随机，直接加入自身即可
-		r.appendIP(r.firstIP)
-	} else {
-		minIP, hosts := r.getIPRange()    // 返回第四段 IP 的最小值及可用数目
-		for r.ipNet.Contains(r.firstIP) { // 只要该 IP 没有超出 IP 网段范围，就继续循环随机
-			if r.testAll { // 如果是测速全部 IP
-				for i := 0; i <= int(hosts); i++ { // 遍历 IP 最后一段最小值到最大值
-					r.appendIPv4(byte(i) + minIP)
-				}
-			} else { // 随机 IP 的最后一段 0.0.0.X
-				r.appendIPv4(minIP + randIPEndWith(hosts))
-			}
-			r.firstIP[14]++ // 0.0.(X+1).X
-			if r.firstIP[14] == 0 {
-				r.firstIP[13]++ // 0.(X+1).X.X
-				if r.firstIP[13] == 0 {
-					r.firstIP[12]++ // (X+1).X.X.X
-				}
-			}
+		if len(r.ips) >= maxIPRangeEntries {
+			return fmt.Errorf("ParseCIDR err: IP range exceeds %d entries", maxIPRangeEntries)
 		}
+		r.appendIP(r.firstIP)
+		return nil
 	}
-}
-
-func (r *IPRanges) chooseIPv6() {
-	if r.mask == "/128" { // 单个 IP 则无需随机，直接加入自身即可
-		r.appendIP(r.firstIP)
-	} else {
-		for i := 8; i < net.IPv6len; i++ {
-			randomHost := randIPEndWith(255)
-			r.firstIP[i] = (r.firstIP[i] & r.ipNet.Mask[i]) | (randomHost &^ r.ipNet.Mask[i])
+	minIP, hosts := r.getIPRange()    // 返回第四段 IP 的最小值及可用数目
+	for r.ipNet.Contains(r.firstIP) { // 只要该 IP 没有超出 IP 网段范围，就继续循环随机
+		if r.testAll { // 如果是测速全部 IP
+			for i := 0; i <= int(hosts); i++ { // 遍历 IP 最后一段最小值到最大值
+				if len(r.ips) >= maxIPRangeEntries {
+					return fmt.Errorf("ParseCIDR err: IP range exceeds %d entries", maxIPRangeEntries)
+				}
+				r.appendIPv4(byte(i) + minIP)
+			}
+		} else { // 随机 IP 的最后一段 0.0.0.X
+			if len(r.ips) >= maxIPRangeEntries {
+				return fmt.Errorf("ParseCIDR err: IP range exceeds %d entries", maxIPRangeEntries)
+			}
+			r.appendIPv4(minIP + randIPEndWith(hosts))
 		}
-
-		for r.ipNet.Contains(r.firstIP) {
-			targetIP := append(net.IP(nil), r.firstIP...)
-			r.appendIP(targetIP)
-
-			for i := 7; i >= 0; i-- {
-				previous := r.firstIP[i]
-				r.firstIP[i] += byte(rand.Intn(255) + 1)
-				if r.firstIP[i] >= previous {
+		r.firstIP[14]++ // 0.0.(X+1).X
+		if r.firstIP[14] == 0 {
+			r.firstIP[13]++ // 0.(X+1).X.X
+			if r.firstIP[13] == 0 {
+				r.firstIP[12]++ // (X+1).X.X.X
+				if r.firstIP[12] == 0 {
 					break
 				}
 			}
 		}
 	}
+	return nil
+}
+
+func (r *IPRanges) chooseIPv6() error {
+	if r.mask == "/128" { // 单个 IP 则无需随机，直接加入自身即可
+		if len(r.ips) >= maxIPRangeEntries {
+			return fmt.Errorf("ParseCIDR err: IP range exceeds %d entries", maxIPRangeEntries)
+		}
+		r.appendIP(r.firstIP)
+		return nil
+	}
+	for i := 8; i < net.IPv6len; i++ {
+		randomHost := randIPEndWith(255)
+		r.firstIP[i] = (r.firstIP[i] & r.ipNet.Mask[i]) | (randomHost &^ r.ipNet.Mask[i])
+	}
+
+	for r.ipNet.Contains(r.firstIP) {
+		if len(r.ips) >= maxIPRangeEntries {
+			return fmt.Errorf("ParseCIDR err: IP range exceeds %d entries", maxIPRangeEntries)
+		}
+		targetIP := append(net.IP(nil), r.firstIP...)
+		r.appendIP(targetIP)
+
+		wrapped := true
+		for i := 7; i >= 0; i-- {
+			previous := r.firstIP[i]
+			r.firstIP[i] += byte(rand.Intn(255) + 1)
+			if r.firstIP[i] >= previous {
+				wrapped = false
+				break
+			}
+		}
+		if wrapped {
+			break
+		}
+	}
+	return nil
 }
 
 func loadIPRangesConfig(config Config) ([]*net.IPAddr, error) {
 	ranges := newIPRanges(config.TestAll)
+	appendRange := func(raw string) error {
+		if err := ranges.parseCIDR(raw); err != nil { // 解析 IP 段，获得 IP、IP 范围、子网掩码
+			return err
+		}
+		if ranges.ipNet.IP.To4() != nil { // 生成要测速的所有 IPv4 / IPv6 地址（单个/随机/全部）
+			return ranges.chooseIPv4()
+		}
+		return ranges.chooseIPv6()
+	}
 	if config.IPText != "" { // 从参数中获取 IP 段数据
 		IPs := strings.SplitSeq(config.IPText, ",") // 以逗号分隔为数组并循环遍历
 		for IP := range IPs {
@@ -148,13 +194,8 @@ func loadIPRangesConfig(config Config) ([]*net.IPAddr, error) {
 			if IP == "" {              // 跳过空的（即开头、结尾或连续多个 ,, 的情况）
 				continue
 			}
-			if err := ranges.parseCIDR(IP); err != nil { // 解析 IP 段，获得 IP、IP 范围、子网掩码
+			if err := appendRange(IP); err != nil {
 				return nil, err
-			}
-			if isIPv4(IP) { // 生成要测速的所有 IPv4 / IPv6 地址（单个/随机/全部）
-				ranges.chooseIPv4()
-			} else {
-				ranges.chooseIPv6()
 			}
 		}
 	} else { // 从文件中获取 IP 段数据
@@ -172,13 +213,8 @@ func loadIPRangesConfig(config Config) ([]*net.IPAddr, error) {
 			if line == "" {                           // 跳过空行
 				continue
 			}
-			if err := ranges.parseCIDR(line); err != nil { // 解析 IP 段，获得 IP、IP 范围、子网掩码
+			if err := appendRange(line); err != nil {
 				return nil, err
-			}
-			if isIPv4(line) { // 生成要测速的所有 IPv4 / IPv6 地址（单个/随机/全部）
-				ranges.chooseIPv4()
-			} else {
-				ranges.chooseIPv6()
 			}
 		}
 		if err := scanner.Err(); err != nil {

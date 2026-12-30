@@ -7,9 +7,9 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/fileio"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
@@ -91,7 +91,7 @@ func alignCSVCountryColumnWithPortPolicy(path string, portPolicy string) (string
 	if err := csv.NewWriter(&buffer).WriteAll(records); err != nil {
 		return normalizedPolicy, err
 	}
-	return normalizedPolicy, replaceFileAtomically(path, buffer.Bytes(), info.Mode())
+	return normalizedPolicy, fileio.WriteFileAtomic(path, buffer.Bytes(), info.Mode())
 }
 
 func readCSVHeaderLine(path string) ([]string, error) {
@@ -162,25 +162,4 @@ func insertCSVCell(record []string, index int, value string) []string {
 	result = append(result, record[:index]...)
 	result = append(result, value)
 	return append(result, record[index:]...)
-}
-
-func replaceFileAtomically(path string, raw []byte, mode os.FileMode) error {
-	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	tempPath := temp.Name()
-	defer func() { _ = os.Remove(tempPath) }()
-	if _, err := temp.Write(raw); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Chmod(mode.Perm()); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tempPath, path)
 }

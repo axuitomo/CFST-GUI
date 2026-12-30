@@ -59,3 +59,11 @@ func TestSameHostRedirectStopsCrossHostBeforeAuthLeak(t *testing.T) {
 		t.Fatal("credentials reached the cross-host target")
 	}
 }
+
+func TestSameHostRedirectRejectsHTTPSDowngrade(t *testing.T) {
+	orig, _ := http.NewRequest(http.MethodGet, "https://example.com/start", nil)
+	next, _ := http.NewRequest(http.MethodGet, "http://example.com/downgrade", nil)
+	if err := SameHostRedirect(next, []*http.Request{orig}); err != http.ErrUseLastResponse {
+		t.Fatalf("err = %v, want http.ErrUseLastResponse", err)
+	}
+}

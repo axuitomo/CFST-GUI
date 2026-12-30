@@ -192,7 +192,7 @@ func (e *Engine) TestTraceAvailability(ipSet utils.PingDelaySet) (traceSet utils
 					})
 				}
 			}
-			if ok && e.config.TraceCFColo != "" {
+			if ok && e.hasConfiguredColoFilter() {
 				originalColo := colo
 				colo, ok = e.configuredColoAllowed(colo)
 				if !ok {
@@ -332,7 +332,7 @@ func (e *Engine) runTraceProbeWithRetry(ip *net.IPAddr) traceProbeResult {
 }
 
 func (e *Engine) traceSoftPassAllowedFor(result traceProbeResult) bool {
-	if e.config.HeadMaxDelay > 0 || e.config.TraceCFColo != "" || len(e.config.SourceColoFilters) > 0 {
+	if e.config.HeadMaxDelay > 0 || e.hasConfiguredColoFilter() || len(e.config.SourceColoFilters) > 0 {
 		return false
 	}
 	switch result.reason {

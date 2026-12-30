@@ -1,4 +1,6 @@
 // 纯前端 inline 输入源实时解析估算：无网络请求，边输入边反馈 IP / CIDR / 域名 / 非法行与池上限占比。
+import { IPV4_PATTERN, isValidIPv6 } from "../app/ip";
+
 export interface InlineInvalidLine {
   line: number;
   text: string;
@@ -16,25 +18,26 @@ export interface InlineSourceInspection {
   validLines: number;
 }
 
-const IPV4_PATTERN = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
-
-function isValidIPv6(value: string): boolean {
-  if (!value.includes(":")) return false;
-  if (!/^[0-9a-fA-F:]+$/.test(value)) return false;
-  const doubleColons = value.match(/::/g);
-  if (doubleColons && doubleColons.length > 1) return false;
-  const groups = value.split(":").filter((part) => part.length > 0);
-  if (groups.some((part) => part.length > 4)) return false;
-  if (value.includes("::")) return groups.length < 8;
-  return groups.length === 8;
-}
+const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+(?:[a-zA-Z]{2,63}|xn--[a-zA-Z0-9-]{1,58}[a-zA-Z0-9])$/i;
 
 function stripHostAndPort(token: string): string {
   if (token.startsWith("[")) {
     const end = token.indexOf("]");
-    if (end > 1) {
+    if (end <= 1) {
+      return "";
+    }
+    const suffix = token.slice(end + 1);
+    if (suffix === "") {
       return token.slice(1, end);
+    }
+    if (suffix.startsWith(":")) {
+      const port = suffix.slice(1);
+      if (/^\d{1,5}$/.test(port)) {
+        const portNum = Number(port);
+        if (portNum >= 1 && portNum <= 65535) {
+          return token.slice(1, end);
+        }
+      }
     }
     return "";
   }

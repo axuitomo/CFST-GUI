@@ -1,6 +1,17 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { PhArrowDown, PhArrowUp, PhArrowsClockwise, PhCheckSquare, PhCloud, PhCopy, PhFileCsv, PhGlobeHemisphereWest, PhRocketLaunch, PhSquare, PhTable, PhX } from "@phosphor-icons/vue";
+import IconPhArrowDownBold from "~icons/ph/arrow-down-bold";
+import IconPhArrowUpBold from "~icons/ph/arrow-up-bold";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhCheckSquareFill from "~icons/ph/check-square-fill";
+import IconPhCloudFill from "~icons/ph/cloud-fill";
+import IconPhCopy from "~icons/ph/copy";
+import IconPhFileCsv from "~icons/ph/file-csv";
+import IconPhGlobeHemisphereWest from "~icons/ph/globe-hemisphere-west";
+import IconPhRocketLaunch from "~icons/ph/rocket-launch";
+import IconPhSquare from "~icons/ph/square";
+import IconPhTable from "~icons/ph/table";
+import IconPhX from "~icons/ph/x";
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy, TaskSnapshot } from "../lib/bridge";
 import { coloCountryCode, formatColoCountry, readColoCountryFormat, saveColoCountryFormat, type ColoCountryFormat } from "../lib/results/coloCountry";
 import ResultToolbar from "../components/ResultToolbar.vue";
@@ -56,14 +67,13 @@ const props = defineProps<{
   cloudflarePushing: boolean;
   cloudflarePushSettings: CloudflarePushSettings;
   cloudflareRoutingActive: boolean;
-  cloudflareRoutingRuleCount: number;
   csvExporting: boolean;
   dnsPushTargets: DnsPushTarget[];
   formatTimestamp: (value: string, options?: TimestampFormatOptions) => string;
   githubExporting: boolean;
-  githubTopN: number;
   hasActiveTask: boolean;
   loading: boolean;
+  loadedResultsCount?: number;
   mergeDuplicateIps: boolean;
   platform: "desktop" | "mobile";
   resultCountryFilter: string;
@@ -88,13 +98,11 @@ const startActionLabel = computed(() => (props.platform === "mobile" ? taskActio
 const emit = defineEmits<{
   (event: "copy-address", address: string): void;
   (event: "export-current-results-csv"): void;
-  (event: "export-github"): void;
   (event: "go-sources"): void;
   (event: "push-cloudflare"): void;
   (event: "refresh-results"): void;
   (event: "load-more-results"): void;
   (event: "rerun-address", address: string): void;
-  (event: "update-github-top-n", value: number): void;
   (event: "update-ip-filter", filter: ProbeResultIPFilter): void;
   (event: "update-order", order: ProbeResultOrder): void;
   (event: "update-sort", sortBy: ProbeResultSortBy): void;
@@ -105,10 +113,32 @@ const emit = defineEmits<{
 
 const selectedRowKeys = ref(new Set<string>());
 const displayRows = computed<ResultDisplayRow[]>(() => props.resultRows);
+const effectiveLoadedCount = computed(() => props.loadedResultsCount ?? props.resultRows.length);
 
 function rowSelectionKey(row: ResultDisplayRow): string {
   return `${row.address}|${row.source_port ?? ""}|${row.test_port ?? ""}`;
 }
+
+watch(
+  () => [props.task.taskId, props.resultTimeRange] as const,
+  () => {
+    if (selectedRowKeys.value.size > 0) {
+      selectedRowKeys.value = new Set();
+    }
+  },
+);
+
+watch(displayRows, (rows) => {
+  if (selectedRowKeys.value.size === 0) return;
+  const validKeys = new Set(rows.map(rowSelectionKey));
+  let changed = false;
+  const next = new Set<string>();
+  for (const key of selectedRowKeys.value) {
+    if (validKeys.has(key)) next.add(key);
+    else changed = true;
+  }
+  if (changed) selectedRowKeys.value = next;
+});
 
 const selectedRows = computed(() => displayRows.value.filter((row) => selectedRowKeys.value.has(rowSelectionKey(row))));
 const allVisibleSelected = computed(() => displayRows.value.length > 0 && displayRows.value.every((row) => selectedRowKeys.value.has(rowSelectionKey(row))));
@@ -620,7 +650,7 @@ watch(
       <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface-soft px-5 py-3">
         <div class="min-w-0">
           <h3 class="flex items-center text-base font-semibold text-ink">
-            <PhTable class="mr-2 text-primary" size="20" />
+            <IconPhTable class="mr-2 text-primary" width="20" height="20" aria-hidden="true" />
             {{ L("当前测速结果", "Current Probe Results") }}
           </h3>
           <p class="mt-1 text-sm text-ink-muted">
@@ -629,7 +659,7 @@ watch(
         </div>
         <div v-if="dnsPushTargets.length > 0" class="flex shrink-0 flex-wrap items-center gap-2">
           <UiButton size="sm" class="h-8 gap-1.5" variant="primary" :disabled="cloudflarePushDisabled" :title="selectedPushTargetLabel" @click="$emit('push-cloudflare')">
-            <PhCloud size="14" weight="fill" />
+            <IconPhCloudFill width="14" height="14" aria-hidden="true" />
             <span>{{ cloudflarePushing ? L("推送中", "Pushing") : L("推送 DNS", "Push DNS") }}</span>
           </UiButton>
         </div>
@@ -689,13 +719,13 @@ watch(
           <UiButton v-if="displayRows.length > 0" variant="ghost" size="sm" class="h-7" @click="selectTopOnePerRegion">{{ L("每地区留 Top 1", "Top 1 / Region") }}</UiButton>
           <UiChip v-if="resultCountryFilter" active class="gap-1" @click="emit('update-country-filter', '')">
             <span>{{ L("地区：", "Region: ") }}{{ resultCountryFilter }}</span>
-            <PhX size="11" />
+            <IconPhX width="11" height="11" aria-hidden="true" />
           </UiChip>
         </div>
         <div v-if="selectedRows.length > 0" class="flex flex-wrap items-center gap-2">
           <span class="font-semibold text-primary">{{ L("已选 {count} 条", "{count} selected", { count: selectedRows.length }) }}</span>
           <UiButton variant="primary" size="sm" class="h-7 gap-1" @click="copySelectedRows">
-            <PhCopy size="13" />
+            <IconPhCopy width="13" height="13" aria-hidden="true" />
             {{ L("复制所选", "Copy Selected") }}
           </UiButton>
           <UiButton variant="ghost" size="sm" class="h-7 px-2" @click="clearRowSelection">{{ L("取消", "Clear") }}</UiButton>
@@ -708,8 +738,8 @@ watch(
             <tr>
               <th class="w-10 px-3 py-2.5 text-center">
                 <button type="button" class="inline-flex items-center justify-center rounded text-ink-faint transition hover:text-primary" :aria-label="allVisibleSelected ? L('取消全选', 'Deselect all') : L('全选当前结果', 'Select all')" @click="toggleSelectAllVisible">
-                  <PhCheckSquare v-if="allVisibleSelected" size="16" class="text-primary" weight="fill" />
-                  <PhSquare v-else size="16" />
+                  <IconPhCheckSquareFill v-if="allVisibleSelected" width="16" height="16" class="text-primary" aria-hidden="true" />
+                  <IconPhSquare v-else width="16" height="16" aria-hidden="true" />
                 </button>
               </th>
               <th v-if="displayColumns.sourceDomain" class="whitespace-nowrap px-4 py-2.5 font-semibold">{{ L("域名来源", "Domain Source") }}</th>
@@ -723,7 +753,7 @@ watch(
                 <span class="inline-flex items-center gap-1">
                   {{ L("国家/地区", "Country/Region") }}
                   <button type="button" class="rounded text-ink-faint transition-colors hover:text-primary focus-visible:text-primary focus-visible:outline-none" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
-                    <PhGlobeHemisphereWest size="15" />
+                    <IconPhGlobeHemisphereWest width="15" height="15" aria-hidden="true" />
                   </button>
                 </span>
               </th>
@@ -731,8 +761,8 @@ watch(
                 <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'tcp' ? 'text-primary' : ''" @click="toggleColumnSort('tcp')">
                   <span>TCP</span>
                   <template v-if="resultSortBy === 'tcp'">
-                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
-                    <PhArrowDown v-else size="12" weight="bold" />
+                    <IconPhArrowUpBold v-if="resultOrder === 'asc'" width="12" height="12" aria-hidden="true" />
+                    <IconPhArrowDownBold v-else width="12" height="12" aria-hidden="true" />
                   </template>
                 </button>
               </th>
@@ -740,8 +770,8 @@ watch(
                 <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'trace' ? 'text-primary' : ''" @click="toggleColumnSort('trace')">
                   <span>{{ L("追踪", "Trace") }}</span>
                   <template v-if="resultSortBy === 'trace'">
-                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
-                    <PhArrowDown v-else size="12" weight="bold" />
+                    <IconPhArrowUpBold v-if="resultOrder === 'asc'" width="12" height="12" aria-hidden="true" />
+                    <IconPhArrowDownBold v-else width="12" height="12" aria-hidden="true" />
                   </template>
                 </button>
               </th>
@@ -749,8 +779,8 @@ watch(
                 <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'download' ? 'text-primary' : ''" @click="toggleColumnSort('download')">
                   <span>{{ L("平均速率", "Avg Speed") }}</span>
                   <template v-if="resultSortBy === 'download'">
-                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
-                    <PhArrowDown v-else size="12" weight="bold" />
+                    <IconPhArrowUpBold v-if="resultOrder === 'asc'" width="12" height="12" aria-hidden="true" />
+                    <IconPhArrowDownBold v-else width="12" height="12" aria-hidden="true" />
                   </template>
                 </button>
               </th>
@@ -758,8 +788,8 @@ watch(
                 <button type="button" class="inline-flex items-center gap-1 transition hover:text-primary" :class="resultSortBy === 'max_download' ? 'text-primary' : ''" @click="toggleColumnSort('max_download')">
                   <span>{{ L("最高速率", "Max Speed") }}</span>
                   <template v-if="resultSortBy === 'max_download'">
-                    <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
-                    <PhArrowDown v-else size="12" weight="bold" />
+                    <IconPhArrowUpBold v-if="resultOrder === 'asc'" width="12" height="12" aria-hidden="true" />
+                    <IconPhArrowDownBold v-else width="12" height="12" aria-hidden="true" />
                   </template>
                 </button>
               </th>
@@ -778,8 +808,8 @@ watch(
                   :aria-label="selectedRowKeys.has(rowSelectionKey(row)) ? L('取消选择 {ip}', 'Deselect {ip}', { ip: row.address }) : L('选择 {ip}', 'Select {ip}', { ip: row.address })"
                   @click="toggleRowSelection(row)"
                 >
-                  <PhCheckSquare v-if="selectedRowKeys.has(rowSelectionKey(row))" size="16" class="text-primary" weight="fill" />
-                  <PhSquare v-else size="16" />
+                  <IconPhCheckSquareFill v-if="selectedRowKeys.has(rowSelectionKey(row))" width="16" height="16" class="text-primary" aria-hidden="true" />
+                  <IconPhSquare v-else width="16" height="16" aria-hidden="true" />
                 </button>
               </td>
               <td v-if="displayColumns.sourceDomain" class="max-w-[12rem] px-4 py-3 font-mono text-sm text-ink-secondary">
@@ -813,11 +843,11 @@ watch(
               <td class="px-4 py-3">
                 <div class="flex items-center gap-1.5 whitespace-nowrap">
                   <UiButton variant="ghost" size="sm" @click="$emit('copy-address', formatResultCopyTarget(row, copyFormat))">
-                    <PhCopy size="14" />
+                    <IconPhCopy width="14" height="14" aria-hidden="true" />
                     {{ L("复制", "Copy") }}
                   </UiButton>
                   <UiButton variant="secondary" size="sm" :disabled="loading || !canRerunTask" @click="$emit('rerun-address', row.address)">
-                    <PhRocketLaunch size="14" />
+                    <IconPhRocketLaunch width="14" height="14" aria-hidden="true" />
                     {{ L("重测", "Rerun") }}
                   </UiButton>
                 </div>
@@ -837,10 +867,10 @@ watch(
         </table>
       </div>
 
-      <div v-if="(resultsTotalCount || 0) > resultRows.length" class="border-t border-line px-5 py-2.5">
+      <div v-if="(resultsTotalCount || 0) > effectiveLoadedCount" class="border-t border-line px-5 py-2.5">
         <UiButton variant="ghost" block class="px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
-          <PhArrowsClockwise :size="14" />
-          {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: resultRows.length, total: resultsTotalCount || 0 }) }}
+          <IconPhArrowsClockwise width="14" height="14" aria-hidden="true" />
+          {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: effectiveLoadedCount, total: resultsTotalCount || 0 }) }}
         </UiButton>
       </div>
     </UiCard>
@@ -850,21 +880,21 @@ watch(
     <UiCard as="article" padding="none" class="p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex min-w-0 items-center">
-          <PhFileCsv class="mr-2 text-primary" size="18" />
+          <IconPhFileCsv class="mr-2 text-primary" width="18" height="18" aria-hidden="true" />
           <h3 class="text-sm font-semibold text-ink">{{ L("当前测速结果", "Current Probe Results") }}</h3>
           <button type="button" class="ml-1 rounded text-ink-faint transition-colors hover:text-primary" :title="countryFormatHint" :aria-label="countryFormatHint" @click="cycleCountryFormat">
-            <PhGlobeHemisphereWest size="16" />
+            <IconPhGlobeHemisphereWest width="16" height="16" aria-hidden="true" />
           </button>
         </div>
         <div v-if="dnsPushTargets.length > 0" class="flex shrink-0 items-center gap-1.5">
           <UiButton size="sm" class="h-7 gap-1 px-2" variant="primary" :disabled="cloudflarePushDisabled" :title="selectedPushTargetLabel" @click="$emit('push-cloudflare')">
-            <PhCloud size="13" weight="fill" />
+            <IconPhCloudFill width="13" height="13" aria-hidden="true" />
             <span>{{ cloudflarePushing ? L("推送中", "Pushing") : L("推送 DNS", "Push DNS") }}</span>
           </UiButton>
         </div>
       </div>
 
-      <div class="mt-4 grid grid-cols-3 gap-3 text-center">
+      <div v-if="resultTimeRange === 'current'" class="mt-4 grid grid-cols-3 gap-3 text-center">
         <div class="min-w-0 rounded-card border border-line bg-surface-soft p-3">
           <p class="text-xs text-ink-muted">{{ L("结果", "Results") }}</p>
           <strong class="mt-1 block text-xl text-ink">{{ resultRows.length }}</strong>
@@ -876,6 +906,16 @@ watch(
         <div class="min-w-0 rounded-card border border-line bg-surface-soft p-3">
           <p class="text-xs text-ink-muted">{{ L("失败", "Failed") }}</p>
           <strong class="mt-1 block text-xl text-danger">{{ summary.failed }}</strong>
+        </div>
+      </div>
+      <div v-else class="mt-4 grid grid-cols-2 gap-3 text-center">
+        <div class="min-w-0 rounded-card border border-line bg-surface-soft p-3">
+          <p class="text-xs text-ink-muted">{{ L("已加载", "Loaded") }}</p>
+          <strong class="mt-1 block text-xl tabular-nums text-ink">{{ effectiveLoadedCount }}</strong>
+        </div>
+        <div class="min-w-0 rounded-card border border-line bg-surface-soft p-3">
+          <p class="text-xs text-ink-muted">{{ L("总记录", "Total") }}</p>
+          <strong class="mt-1 block text-xl tabular-nums text-ink">{{ resultsTotalCount ?? effectiveLoadedCount }}</strong>
         </div>
       </div>
     </UiCard>
@@ -914,7 +954,7 @@ watch(
       <span class="font-semibold text-primary">{{ L("已选 {count} 条", "{count} selected", { count: selectedRows.length }) }}</span>
       <div class="flex items-center gap-1.5">
         <UiButton variant="primary" size="sm" class="h-7 gap-1" @click="copySelectedRows">
-          <PhCopy size="12" />
+          <IconPhCopy width="12" height="12" aria-hidden="true" />
           {{ L("复制所选", "Copy") }}
         </UiButton>
         <UiButton variant="ghost" size="sm" class="h-7 px-2" @click="clearRowSelection">{{ L("取消", "Clear") }}</UiButton>
@@ -938,8 +978,8 @@ watch(
               <div class="flex items-start justify-between gap-3">
                 <div class="flex min-w-0 flex-1 items-start gap-2.5">
                   <button type="button" class="mt-0.5 shrink-0 text-ink-faint transition hover:text-primary" :aria-label="selectedRowKeys.has(rowSelectionKey(item.row)) ? L('取消选择', 'Deselect') : L('选择', 'Select')" @click="toggleRowSelection(item.row)">
-                    <PhCheckSquare v-if="selectedRowKeys.has(rowSelectionKey(item.row))" size="18" class="text-primary" weight="fill" />
-                    <PhSquare v-else size="18" />
+                    <IconPhCheckSquareFill v-if="selectedRowKeys.has(rowSelectionKey(item.row))" width="18" height="18" class="text-primary" aria-hidden="true" />
+                    <IconPhSquare v-else width="18" height="18" aria-hidden="true" />
                   </button>
                   <div class="min-w-0 flex-1">
                     <p class="truncate font-mono text-base font-semibold tracking-tight tabular-nums text-ink">{{ item.row.address }}</p>
@@ -959,7 +999,7 @@ watch(
                     :aria-label="L('复制', 'Copy')"
                     @click="$emit('copy-address', formatResultCopyTarget(item.row, copyFormat))"
                   >
-                    <PhCopy size="15" />
+                    <IconPhCopy width="15" height="15" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -969,7 +1009,7 @@ watch(
                     :aria-label="L('单条重测', 'Rerun Single IP')"
                     @click="$emit('rerun-address', item.row.address)"
                   >
-                    <PhRocketLaunch size="15" />
+                    <IconPhRocketLaunch width="15" height="15" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -1009,9 +1049,9 @@ watch(
         </div>
       </div>
 
-      <UiButton v-if="(resultsTotalCount || 0) > resultRows.length" variant="ghost" block class="px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
-        <PhArrowsClockwise size="14" />
-        {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: resultRows.length, total: resultsTotalCount || 0 }) }}
+      <UiButton v-if="(resultsTotalCount || 0) > effectiveLoadedCount" variant="ghost" block class="px-3 py-2 text-sm" :disabled="resultsLoading" @click="$emit('load-more-results')">
+        <IconPhArrowsClockwise width="14" height="14" aria-hidden="true" />
+        {{ resultsLoading ? L("加载中", "Loading") : L("继续加载 ({loaded}/{total})", "Load More ({loaded}/{total})", { loaded: effectiveLoadedCount, total: resultsTotalCount || 0 }) }}
       </UiButton>
     </div>
   </section>

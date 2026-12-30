@@ -2,7 +2,7 @@ package taskstate
 
 import (
 	"encoding/json"
-	"path/filepath"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -327,13 +327,19 @@ func exportRecordSnapshotFromEvent(taskID, event string, payload map[string]any,
 }
 
 func splitTaskExportPath(targetPath string) (string, string) {
-	normalized := strings.ReplaceAll(targetPath, "\\", "/")
-	fileName := filepath.Base(normalized)
+	normalized := strings.ReplaceAll(strings.TrimSpace(targetPath), "\\", "/")
+	if normalized == "" {
+		return "", ""
+	}
+	fileName := path.Base(normalized)
 	if fileName == "." || fileName == "/" {
 		fileName = ""
 	}
-	targetDir := strings.TrimSuffix(normalized, "/"+fileName)
-	if strings.Contains(targetPath, "\\") {
+	targetDir := path.Dir(normalized)
+	if targetDir == "." {
+		targetDir = ""
+	}
+	if targetDir != "" && strings.Contains(targetPath, "\\") {
 		targetDir = strings.ReplaceAll(targetDir, "/", "\\")
 	}
 	return fileName, targetDir

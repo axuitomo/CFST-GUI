@@ -1,8 +1,13 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhCaretDown, PhDownload, PhFolderOpen, PhQuestion, PhShieldCheck } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhDownload from "~icons/ph/download";
+import IconPhFolderOpen from "~icons/ph/folder-open";
+import IconPhQuestion from "~icons/ph/question";
+import IconPhShieldCheckFill from "~icons/ph/shield-check-fill";
 import type { AndroidBatteryStatus, AndroidKeepAliveStatus, AndroidNotificationPermissionStatus } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
+import { readNumberInput } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import { REQUEST_HEADERS_TEMPLATE, type SettingsSectionController } from "./types";
 import UiSwitch from "../ui/UiSwitch.vue";
@@ -59,22 +64,22 @@ const notificationPermissionNeedsSettings = computed(() => props.androidNotifica
         <h3 class="settings-domain-title flex items-center">
           {{ L("安全与诊断", "Security & Diagnostics") }}
           <button type="button" class="settings-help-btn" :aria-label="L('查看说明', 'Show description')" @click="sections.toggleHelp('security')">
-            <PhQuestion size="13" />
+            <IconPhQuestion width="13" height="13" aria-hidden="true" />
           </button>
         </h3>
         <p class="settings-domain-copy">{{ L("管理异常冷却与重试、Android 通知和后台权限、请求身份及调试日志。", "Manage failure cooldown & retries, Android background permissions, request identity, and debug logs.") }}</p>
       </div>
     </div>
     <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-      <details :open="sections.isOpen('protection')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('protection', $event)">
+      <details id="settings-section-protection" :open="sections.isOpen('protection')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('protection', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhShieldCheck class="mr-2 shrink-0 text-success" size="20" weight="fill" />
+            <IconPhShieldCheckFill class="mr-2 shrink-0 text-success" width="20" height="20" aria-hidden="true" />
             {{ L("异常保护", "Protection & Permissions") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ L("事件节流 {ms}ms", "Throttle {ms}ms", { ms: settings.probeEventThrottleMs }) }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('protection') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('protection') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('protection')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">
@@ -135,24 +140,24 @@ const notificationPermissionNeedsSettings = computed(() => props.androidNotifica
 
           <label>
             <span class="ui-label">{{ L("连续失败冷却阈值", "Cooldown Failure Threshold") }}</span>
-            <input v-model.number="settings.probeCooldownFailures" min="0" type="number" class="ui-field" />
+            <input :value="settings.probeCooldownFailures" min="0" type="number" class="ui-field" @input="settings.probeCooldownFailures = readNumberInput($event, settings.probeCooldownFailures)" />
           </label>
           <label>
             <span class="ui-label">{{ L("冷却时长 (ms)", "Cooldown Duration (ms)") }}</span>
-            <input v-model.number="settings.probeCooldownMs" min="0" type="number" class="ui-field" />
+            <input :value="settings.probeCooldownMs" min="0" type="number" class="ui-field" @input="settings.probeCooldownMs = readNumberInput($event, settings.probeCooldownMs)" />
           </label>
           <label>
             <span class="ui-label">{{ L("重试最大次数", "Max Retries") }}</span>
-            <input v-model.number="settings.probeRetryMaxAttempts" min="0" type="number" class="ui-field" />
+            <input :value="settings.probeRetryMaxAttempts" min="0" type="number" class="ui-field" @input="settings.probeRetryMaxAttempts = readNumberInput($event, settings.probeRetryMaxAttempts)" />
             <span class="mt-1 block text-xs text-ink-muted">{{ L("仅控制同地址失败后的额外重试次数；开启 429 轮换时，遇到 429 会直接切换下一测速地址重测，无需调大此项。", "Controls retries on the same URL; with 429 rotation enabled, HTTP 429 switches URLs immediately.") }}</span>
           </label>
           <label>
             <span class="ui-label">{{ L("重试退避 (ms)", "Retry Backoff (ms)") }}</span>
-            <input v-model.number="settings.probeRetryBackoffMs" min="0" type="number" class="ui-field" />
+            <input :value="settings.probeRetryBackoffMs" min="0" type="number" class="ui-field" @input="settings.probeRetryBackoffMs = readNumberInput($event, settings.probeRetryBackoffMs)" />
           </label>
           <label class="md:col-span-2">
             <span class="ui-label">{{ L("事件节流 (ms)", "Event Throttle (ms)") }}</span>
-            <input v-model.number="settings.probeEventThrottleMs" min="1" type="number" class="ui-field" />
+            <input :value="settings.probeEventThrottleMs" min="1" type="number" class="ui-field" @input="settings.probeEventThrottleMs = readNumberInput($event, settings.probeEventThrottleMs)" />
           </label>
 
           <div class="md:col-span-2 rounded-card border border-line bg-surface-soft p-4 text-sm text-ink-muted">
@@ -173,15 +178,15 @@ const notificationPermissionNeedsSettings = computed(() => props.androidNotifica
         </div>
       </details>
 
-      <details :open="sections.isOpen('debug')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('debug', $event)">
+      <details id="settings-section-debug" :open="sections.isOpen('debug')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('debug', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhShieldCheck class="mr-2 shrink-0 text-warning" size="20" weight="fill" />
+            <IconPhShieldCheckFill class="mr-2 shrink-0 text-warning" width="20" height="20" aria-hidden="true" />
             {{ L("请求身份与调试", "Request Identity & Debug") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ settings.probeDebug ? L("调试日志开启", "Debug On") : L("调试日志关闭", "Debug Off") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('debug') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('debug') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('debug')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">
@@ -263,15 +268,15 @@ const notificationPermissionNeedsSettings = computed(() => props.androidNotifica
 
           <div class="md:col-span-2 grid gap-2 sm:grid-cols-3">
             <UiButton variant="primary" :disabled="loading" @click="$emit('export-diagnostic-package')">
-              <PhDownload size="18" />
+              <IconPhDownload width="18" height="18" aria-hidden="true" />
               {{ L("导出诊断包", "Export Diagnostics") }}
             </UiButton>
             <UiButton variant="secondary" :disabled="loading" @click="$emit('export-debug-log')">
-              <PhDownload size="18" />
+              <IconPhDownload width="18" height="18" aria-hidden="true" />
               {{ L("导出调试日志", "Export Debug Log") }}
             </UiButton>
             <UiButton variant="secondary" :disabled="loading" @click="$emit('open-log-directory')">
-              <PhFolderOpen size="18" />
+              <IconPhFolderOpen width="18" height="18" aria-hidden="true" />
               {{ L("打开日志目录", "Open Log Folder") }}
             </UiButton>
           </div>

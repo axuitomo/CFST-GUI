@@ -6,6 +6,7 @@ package task
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"sort"
 	"strconv"
@@ -52,7 +53,6 @@ type Ping struct {
 	ips      []*net.IPAddr
 	csv      utils.PingDelaySet
 	control  chan bool
-	bar      *utils.Bar
 	tcpProbe func(*net.IPAddr) (bool, time.Duration)
 	passed   atomic.Int32
 	total    int
@@ -77,7 +77,6 @@ func (e *Engine) NewPing() (*Ping, error) {
 		ips:     ips,
 		csv:     make(utils.PingDelaySet, 0),
 		control: makeBoundedChan[bool](e.config.Routines, defaultRoutines, MaxRoutines),
-		bar:     utils.NewBar(len(ips), i18n.Text("可用:", "Available:"), ""),
 		total:   len(ips),
 	}, nil
 }
@@ -87,7 +86,7 @@ func (p *Ping) Run() utils.PingDelaySet {
 		return p.csv
 	}
 	config := p.probeEngine().config
-	utils.Cyan.Printf(i18n.Text("开始延迟测速（模式：TCP, 端口：%d, 范围：%v ~ %v ms, 丢包：%.2f)\n", "Starting latency test (mode: TCP, port: %d, range: %v ~ %v ms, loss: %.2f)\n"), config.TCPPort, config.InputMinDelay.Milliseconds(), config.InputMaxDelay.Milliseconds(), config.InputMaxLossRate)
+	fmt.Printf(i18n.Text("开始延迟测速（模式：TCP, 端口：%d, 范围：%v ~ %v ms, 丢包：%.2f)\n", "Starting latency test (mode: TCP, port: %d, range: %v ~ %v ms, loss: %.2f)\n"), config.TCPPort, config.InputMinDelay.Milliseconds(), config.InputMaxDelay.Milliseconds(), config.InputMaxLossRate)
 	results := make(utils.PingDelaySet, len(p.ips))
 	passed := make([]bool, len(p.ips))
 	for index, ip := range p.ips {
@@ -100,7 +99,6 @@ func (p *Ping) Run() utils.PingDelaySet {
 		go p.start(index, ip, results, passed)
 	}
 	p.wg.Wait()
-	p.bar.Done()
 	kept := 0
 	for index, ok := range passed {
 		if ok {
@@ -252,7 +250,6 @@ func (p *Ping) tcpingHandler(index int, ip *net.IPAddr, results utils.PingDelayS
 	}
 	processed := int(p.done.Add(1))
 	nowAble := int(p.passed.Load())
-	p.bar.Grow(1, strconv.Itoa(nowAble))
 	if p.probeEngine().hooks.LatencyProgress != nil {
 		p.probeEngine().hooks.LatencyProgress(processed, nowAble, processed-nowAble, p.total)
 	}

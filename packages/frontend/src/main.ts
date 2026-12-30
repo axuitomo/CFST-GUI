@@ -1,14 +1,12 @@
-import { createVaporApp, vaporInteropPlugin } from "vue";
+import { createVaporApp } from "vue";
 import App from "./App.vue";
 import { resolveBridgeMode } from "./lib/bridge";
 import { initI18n } from "./lib/i18n";
 import "./styles.css";
 
 // 全树 Vapor：根组件经 @vitejs/plugin-vue 的 features.vapor 编译为 Vapor 组件，
-// 运行时来自裸 `vue` 的默认入口（runtime.esm-bundler，Vue 3.6.0-rc.13 起同时导出
-// VDOM 与 Vapor 运行时，由打包器按引用裁剪）。
-// vaporInteropPlugin 让 Vapor 组件树能够渲染仍基于 VDOM 的第三方组件
-// （如 @phosphor-icons/vue 图标）。
+// 图标经 unplugin-icons（compiler: 'vue-vapor'）在编译期生成原生 Vapor 组件，
+// 无需 VDOM 互操作插件或兼容层。
 // 先定通道再挂载：Wails 宿主的运行时是导航完成后才注入的，若在就绪前挂载，首批调用会
 // 误判成没有宿主（历史上表现为桌面端右下角弹出「WebUI 请求失败 (404)」，版本号停在占位
 // 值）。通道判定只在 Wails 宿主页面上等一次运行时注入，其余页面立即挂载且不发起网络请求。
@@ -36,6 +34,6 @@ initI18n();
 void resolveBridgeMode()
   .catch(() => undefined)
   .then(() => {
-    createVaporApp(App).use(vaporInteropPlugin).mount("#app");
+    createVaporApp(App).mount("#app");
     dismissBootScreen();
   });

@@ -16,7 +16,6 @@ Android graph regeneration (from `apps/android`): `./gradlew -I ../../scripts/bu
 | @babel/types | 7.29.14 | MIT | Frontend runtime | The Babel Team (<https://babel.dev/team>) |
 | @capacitor/core | 9.2.1 | MIT | Frontend runtime | Ionic Team <hi@ionic.io> (<https://ionic.io>) |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | Frontend runtime | Justin Ridgewell <justin@ridgewell.name> |
-| @phosphor-icons/vue | 2.2.1 | MIT | Frontend runtime | Not specified |
 | @vue/compiler-core | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 | @vue/compiler-dom | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
 | @vue/compiler-sfc | 3.6.0-rc.17 | MIT | Frontend runtime | Evan You |
@@ -144,15 +143,8 @@ Go module license files were collected with google/go-licenses for Windows deskt
 | Module | Version | Targets | License files |
 | --- | --- | --- | --- |
 | git.sr.ht/~jackmordaunt/go-toast/v2 | v2.0.3 | Windows desktop/installer | git.sr.ht/~jackmordaunt/go-toast/v2/LICENSE |
-| github.com/VividCortex/ewma | v1.2.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/VividCortex/ewma/LICENSE |
-| github.com/cheggaaa/pb/v3 | v3.3.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/cheggaaa/pb/v3/LICENSE |
-| github.com/clipperhouse/uax29/v2 | v2.7.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/clipperhouse/uax29/v2/LICENSE, github.com/clipperhouse/uax29/v2/graphemes/LICENSE |
 | github.com/ebitengine/purego | v0.11.3 | macOS desktop, macOS desktop arm64 | github.com/ebitengine/purego/LICENSE |
-| github.com/fatih/color | v1.19.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/fatih/color/LICENSE.md |
 | github.com/go-ole/go-ole | v1.3.0 | Windows desktop/installer | github.com/go-ole/go-ole/LICENSE |
-| github.com/mattn/go-colorable | v0.1.16 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/mattn/go-colorable/LICENSE |
-| github.com/mattn/go-isatty | v0.0.24 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/mattn/go-isatty/LICENSE |
-| github.com/mattn/go-runewidth | v0.0.31 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/mattn/go-runewidth/LICENSE |
 | github.com/quic-go/qpack | v0.6.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/quic-go/qpack/LICENSE.md |
 | github.com/quic-go/quic-go | v0.67.0 | Android gomobile AAR, Linux WebUI, Linux WebUI arm64, Windows desktop/installer, iOS gomobile XCFramework, macOS desktop, macOS desktop arm64 | github.com/quic-go/quic-go/LICENSE, github.com/quic-go/quic-go/assets/LICENSE.md |
 | github.com/wailsapp/wails/v3 | v3.2.0 | Windows desktop/installer, macOS desktop, macOS desktop arm64 | github.com/wailsapp/wails/v3/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/gpu/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/gpu/NOTICE.md, github.com/wailsapp/wails/v3/internal/fluidui/gpu/testdata/LICENSE.md, github.com/wailsapp/wails/v3/internal/fluidui/gpu/text/testdata/LICENSE.md, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/NOTICE, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jpx/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/pdf/jpx/NOTICE, github.com/wailsapp/wails/v3/internal/fluidui/reference/upstream/LICENSE.md, github.com/wailsapp/wails/v3/internal/fluidui/third_party/videojs/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/typesetting/LICENSE, github.com/wailsapp/wails/v3/internal/fluidui/typesetting/harfbuzz/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/LICENSE, github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd/LICENSE, github.com/wailsapp/wails/v3/internal/templates/ios/frontend/public/puppertino/LICENSE, github.com/wailsapp/wails/v3/internal/webview2/webviewloader/LICENSE, github.com/wailsapp/wails/v3/pkg/fluidui/lucide/LICENSE |
@@ -270,34 +262,6 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in
 all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-````
-
-### MIT
-
-Source files: `@phosphor-icons/vue@2.2.1 (LICENSE)`
-
-````text
-MIT License
-
-Copyright (c) 2020 Phosphor Icons
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -672,81 +636,6 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <https://unlicense.org/>
 ---
-````
-
-### Go module license, Go module supplemental license/notice
-
-Source files: `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Android gomobile AAR)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Linux WebUI arm64)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Linux WebUI)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; Windows desktop/installer)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; iOS gomobile XCFramework)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; macOS desktop arm64)`, `github.com/VividCortex/ewma@v1.2.0 (github.com/VividCortex/ewma/LICENSE; macOS desktop)`
-
-````text
-The MIT License
-
-Copyright (c) 2013 VividCortex
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-````
-
-### Go module license, Go module supplemental license/notice
-
-Source files: `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Android gomobile AAR)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Linux WebUI arm64)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Linux WebUI)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; Windows desktop/installer)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; iOS gomobile XCFramework)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; macOS desktop arm64)`, `github.com/cheggaaa/pb/v3@v3.3.0 (github.com/cheggaaa/pb/v3/LICENSE; macOS desktop)`
-
-````text
-Copyright (c) 2012-2024, Sergey Cherepanov
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
-
-* Neither the name of the author nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-````
-
-### Go module license, Go module supplemental license/notice
-
-Source files: `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/LICENSE)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Android gomobile AAR)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Linux WebUI arm64)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Linux WebUI)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; Windows desktop/installer)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; iOS gomobile XCFramework)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; macOS desktop arm64)`, `github.com/clipperhouse/uax29/v2@v2.7.0 (github.com/clipperhouse/uax29/v2/graphemes/LICENSE; macOS desktop)`
-
-````text
-MIT License
-
-Copyright (c) 2020 Matt Sherman
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ````
 
 ### Go module license, Go module supplemental license/notice
@@ -1481,33 +1370,6 @@ Source files: `github.com/ebitengine/purego@v0.11.3/syscall_unix.go`
 
 ### Go module license, Go module supplemental license/notice
 
-Source files: `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Android gomobile AAR)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Linux WebUI arm64)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Linux WebUI)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; Windows desktop/installer)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; iOS gomobile XCFramework)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; macOS desktop arm64)`, `github.com/fatih/color@v1.19.0 (github.com/fatih/color/LICENSE.md; macOS desktop)`
-
-````text
-The MIT License (MIT)
-
-Copyright (c) 2013 Fatih Arslan
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-````
-
-### Go module license, Go module supplemental license/notice
-
 Source files: `github.com/go-ole/go-ole@v1.3.0 (github.com/go-ole/go-ole/LICENSE)`, `github.com/go-ole/go-ole@v1.3.0 (github.com/go-ole/go-ole/LICENSE; Windows desktop/installer)`
 
 ````text
@@ -1572,50 +1434,6 @@ Source files: `github.com/go-ole/go-ole@v1.3.0/_example/libreoffice/libreoffice.
 	TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 	OR OTHER DEALINGS IN THE SOFTWARE.
 */
-````
-
-### Go module license, Go module supplemental license/notice
-
-Source files: `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Linux WebUI)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; iOS gomobile XCFramework)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-colorable@v0.1.16 (github.com/mattn/go-colorable/LICENSE; macOS desktop)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Linux WebUI)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; iOS gomobile XCFramework)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-runewidth@v0.0.31 (github.com/mattn/go-runewidth/LICENSE; macOS desktop)`
-
-````text
-The MIT License (MIT)
-
-Copyright (c) 2016 Yasuhiro Matsumoto
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-````
-
-### Go module license, Go module supplemental license/notice
-
-Source files: `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Android gomobile AAR)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Linux WebUI arm64)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Linux WebUI)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; Windows desktop/installer)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; iOS gomobile XCFramework)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; macOS desktop arm64)`, `github.com/mattn/go-isatty@v0.0.24 (github.com/mattn/go-isatty/LICENSE; macOS desktop)`
-
-````text
-Copyright (c) Yasuhiro MATSUMOTO <mattn.jp@gmail.com>
-
-MIT License (Expat)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
 ### Go module license, Go module supplemental license/notice

@@ -379,7 +379,7 @@ func NextSchedulerRun(now, lastRun time.Time, cfg SchedulerTimingConfig) time.Ti
 		}
 		candidate := time.Date(now.Year(), now.Month(), now.Day(), hour, minute, second, 0, now.Location())
 		if !candidate.After(now) {
-			candidate = candidate.Add(24 * time.Hour)
+			candidate = time.Date(now.Year(), now.Month(), now.Day()+1, hour, minute, second, 0, now.Location())
 		}
 		next = earlierSchedulerTime(next, candidate)
 	}

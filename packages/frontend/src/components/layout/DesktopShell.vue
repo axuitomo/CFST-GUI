@@ -1,7 +1,21 @@
 <script setup vapor lang="ts">
 import type { Component } from "vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { PhCaretLeft, PhCaretRight, PhDatabase, PhGear, PhGlobeHemisphereWest, PhMinus, PhSquaresFour, PhSquare, PhTable, PhX } from "@phosphor-icons/vue";
+import IconPhCaretLeftBold from "~icons/ph/caret-left-bold";
+import IconPhCaretRightBold from "~icons/ph/caret-right-bold";
+import IconPhDatabase from "~icons/ph/database";
+import IconPhDatabaseFill from "~icons/ph/database-fill";
+import IconPhGear from "~icons/ph/gear";
+import IconPhGearFill from "~icons/ph/gear-fill";
+import IconPhGlobeHemisphereWest from "~icons/ph/globe-hemisphere-west";
+import IconPhGlobeHemisphereWestFill from "~icons/ph/globe-hemisphere-west-fill";
+import IconPhMinusBold from "~icons/ph/minus-bold";
+import IconPhSquaresFour from "~icons/ph/squares-four";
+import IconPhSquaresFourFill from "~icons/ph/squares-four-fill";
+import IconPhSquareBold from "~icons/ph/square-bold";
+import IconPhTable from "~icons/ph/table";
+import IconPhTableFill from "~icons/ph/table-fill";
+import IconPhXBold from "~icons/ph/x-bold";
 import { getDesktopWindowControls, onBridgeRuntimeReady } from "../../lib/bridge";
 import { L } from "../../lib/i18n";
 import SaveStatus from "../ui/SaveStatus.vue";
@@ -28,12 +42,12 @@ const emit = defineEmits<{
   (event: "change-view", view: ViewName): void;
 }>();
 
-const iconMap: Record<ViewName, Component> = {
-  dashboard: PhSquaresFour,
-  dns: PhGlobeHemisphereWest,
-  results: PhTable,
-  settings: PhGear,
-  sources: PhDatabase,
+const iconMap: Record<ViewName, { fill: Component; regular: Component }> = {
+  dashboard: { fill: IconPhSquaresFourFill, regular: IconPhSquaresFour },
+  dns: { fill: IconPhGlobeHemisphereWestFill, regular: IconPhGlobeHemisphereWest },
+  results: { fill: IconPhTableFill, regular: IconPhTable },
+  settings: { fill: IconPhGearFill, regular: IconPhGear },
+  sources: { fill: IconPhDatabaseFill, regular: IconPhDatabase },
 };
 
 const desktopContentScroll = ref<HTMLElement | null>(null);
@@ -147,8 +161,8 @@ function closeWindow() {
           :title="sidebarCollapsed ? L('展开侧边栏', 'Expand sidebar') : L('折叠侧边栏', 'Collapse sidebar')"
           @click="toggleSidebarCollapsed"
         >
-          <PhCaretRight v-if="sidebarCollapsed" size="17" weight="bold" />
-          <PhCaretLeft v-else size="17" weight="bold" />
+          <IconPhCaretRightBold v-if="sidebarCollapsed" width="17" height="17" aria-hidden="true" />
+          <IconPhCaretLeftBold v-else width="17" height="17" aria-hidden="true" />
         </button>
       </div>
 
@@ -158,11 +172,12 @@ function closeWindow() {
           :key="view.id"
           :class="['flex w-full items-center rounded-control text-left', selectedView === view.id ? 'bg-primary text-ink-inverse' : 'text-sidebar-ink hover:bg-sidebar-hover hover:text-ink-inverse', sidebarCollapsed ? 'h-14 justify-center px-0' : 'px-3 py-2.5']"
           type="button"
+          :aria-current="selectedView === view.id ? 'page' : undefined"
           :aria-label="view.title"
           :title="sidebarCollapsed ? view.title : undefined"
           @click="emit('change-view', view.id)"
         >
-          <component :is="iconMap[view.id]" class="shrink-0" :class="sidebarCollapsed ? '' : 'mr-2.5'" size="19" :weight="selectedView === view.id ? 'fill' : 'regular'" />
+          <component :is="selectedView === view.id ? iconMap[view.id].fill : iconMap[view.id].regular" class="shrink-0" :class="sidebarCollapsed ? '' : 'mr-2.5'" width="19" height="19" aria-hidden="true" />
           <div v-if="!sidebarCollapsed" class="min-w-0">
             <p class="truncate text-sm font-medium">{{ view.title }}</p>
             <p class="mt-0.5 text-xs text-sidebar-muted">{{ view.copy }}</p>
@@ -196,13 +211,13 @@ function closeWindow() {
           </div>
           <div v-if="showWindowControls" class="desktop-no-drag flex items-center gap-1.5">
             <button type="button" class="desktop-window-control" :aria-label="L('最小化', 'Minimize')" :title="L('最小化', 'Minimize')" @click="minimiseWindow">
-              <PhMinus size="22" weight="bold" />
+              <IconPhMinusBold width="22" height="22" aria-hidden="true" />
             </button>
             <button type="button" class="desktop-window-control" :aria-label="L('切换窗口大小', 'Maximize / Restore')" :title="L('切换窗口大小', 'Maximize / Restore')" @click="toggleMaximiseWindow">
-              <PhSquare size="19" weight="bold" />
+              <IconPhSquareBold width="19" height="19" aria-hidden="true" />
             </button>
             <button type="button" class="desktop-window-control" :aria-label="L('关闭', 'Close')" :title="L('关闭', 'Close')" @click="closeWindow">
-              <PhX size="22" weight="bold" />
+              <IconPhXBold width="22" height="22" aria-hidden="true" />
             </button>
           </div>
         </div>

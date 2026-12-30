@@ -235,3 +235,44 @@ func TestLateFailedScheduledRunDoesNotClobberReloadedStatus(t *testing.T) {
 		t.Fatalf("stale failed run clobbered disabled status: %#v", st)
 	}
 }
+
+func TestSchedulerLoopBacksOffOnSkippedRun(t *testing.T) {
+	_ = isolateStorageForTest(t)
+	oldBackoff := schedulerSkippedBackoff
+	schedulerSkippedBackoff = 80 * time.Millisecond
+	defer func() { schedulerSkippedBackoff = oldBackoff }()
+
+	application := NewHost(Options{})
+	t.Cleanup(application.Shutdown)
+
+	var runs atomic.Int32
+	application.schedulerMu.Lock()
+	application.scheduledProbeRunner = func(context.Context) appcore.CommandResult {
+		runs.Add(1)
+		return appcore.NewCommandResult("SCHEDULER_RUN_SKIPPED", nil, "skipped", true, nil, nil)
+	}
+	application.schedulerMu.Unlock()
+
+	triggerAt := time.Now().Truncate(time.Second).Add(1 * time.Second).Format("15:04:05")
+	application.ReloadSchedulerFromSnapshot(map[string]any{
+		"scheduler": map[string]any{
+			"enabled":     true,
+			"daily_times": []string{triggerAt},
+		},
+	})
+
+	deadline := time.Now().Add(3 * time.Second)
+	for runs.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if runs.Load() == 0 {
+		t.Fatal("expected at least one skipped scheduler run")
+	}
+	startCount := runs.Load()
+	time.Sleep(110 * time.Millisecond)
+	delta := runs.Load() - startCount
+	application.StopScheduler()
+	if delta > 3 {
+		t.Fatalf("scheduler spun without backoff on SCHEDULER_RUN_SKIPPED: delta=%d in 110ms", delta)
+	}
+}

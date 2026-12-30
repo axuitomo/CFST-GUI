@@ -56,7 +56,7 @@ try {
         }
     }
     else {
-        # pnpm build already executes vue-tsc --noEmit && vite build; avoid duplicate typecheck pass.
+        # pnpm build already executes tsc --runExternalCode --noEmit && vite build; avoid duplicate typecheck pass.
         Write-CfstStep "Running frontend typecheck and production build"
         pnpm run build
         Assert-CfstLastExit "pnpm build"

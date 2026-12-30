@@ -134,7 +134,7 @@ Linux WebUI 通过独立入口 `./apps/webui`（`go build ./apps/webui`）或 `s
 | `/api/platform/{command}` | `POST` | 需要 | 分发 WebUI 平台能力，例如应用信息、更新和打开日志目录 |
 | `/api/events/probe` | `GET` | 需要 | SSE 流，逐条发送 `probe:event` envelope JSON |
 | `/api/files/list?path=...` | `GET` | 需要 | 列出允许根目录内的文件，返回 `entries`、`path`、`roots` |
-| `/api/files/download?path=...` | `GET` | 需要 | 下载允许根目录内的单个文件 |
+| `/api/files/download?path=...` | `GET` | 需要 | 下载允许根目录内的单个文件（拒绝 `<storageRoot>/` 或 `<storageRoot>/config/` 下的敏感配置文件及 `backups/` 目录，返回 HTTP 403） |
 | `/api/files/upload?name=...` | `POST` | 需要 | 将浏览器本地输入源文件流式写入 `<storageRoot>/imports/` 并对比 `X-Content-SHA256` 校验落盘（上限 32 MiB，相同内容自动去重复用），返回宿主机磁盘路径 `path`、`sha256`、`size`、`verified`、`deduplicated` |
 | `/` | `GET`/`HEAD` | 不需要 | 返回嵌入的 `packages/frontend/dist` SPA；找不到静态文件时回退到首页 |
 

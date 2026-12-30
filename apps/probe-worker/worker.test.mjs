@@ -84,3 +84,19 @@ test("unknown paths and write methods are rejected", async () => {
   assert.equal((await worker.fetch(fakeRequest("/", { method: "POST" }))).status, 405);
   assert.equal((await worker.fetch(fakeRequest("/", { method: "OPTIONS" }))).status, 204);
 });
+
+test("renderTrace strips CR/LF from cf metadata to prevent line injection", () => {
+  const data = probeData(fakeRequest("/trace", {
+    cf: {
+      colo: "LAX\ncolo=BAD",
+      city: "Foo\r\ncolo=EVIL",
+      asOrganization: "Org\nprobe=fake",
+    },
+  }));
+  const body = renderTrace(data);
+  const coloLines = body.trim().split("\n").filter((line) => line.startsWith("colo="));
+  assert.equal(coloLines.length, 1);
+  assert.equal(coloLines[0], "colo=LAXCOLO=BAD");
+  assert.match(body, /^city=Foocolo=EVIL$/m);
+  assert.match(body, /^as_org=Orgprobe=fake$/m);
+});

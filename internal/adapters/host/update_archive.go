@@ -76,6 +76,11 @@ func extractLinuxBinary(downloadedPath string) (string, func(), error) {
 		return "", nil, errors.New(i18n.Text("Linux 更新包中没有可执行文件", "No executable found in Linux update package"))
 	}
 	slices.Sort(entries)
+	for _, entry := range entries {
+		if filepath.Base(entry) == "cfst-gui" {
+			return entry, cleanup, nil
+		}
+	}
 	return entries[0], cleanup, nil
 }
 
@@ -178,6 +183,12 @@ func unzip(sourcePath, targetDir string) error {
 		return err
 	}
 	defer reader.Close()
+	cleanTargetDir := filepath.Clean(targetDir)
+	type pendingSymlink struct {
+		targetPath string
+		linkTarget string
+	}
+	var pendingSymlinks []pendingSymlink
 	var totalBytes int64
 	for _, file := range reader.File {
 		// #nosec G115 -- maxArchiveEntryBytes 恒为正且远小于 uint64 上限，转换无溢出风险
@@ -192,7 +203,33 @@ func unzip(sourcePath, targetDir string) error {
 		// 它是 Go 官方的逃逸检查，也是安全扫描（CodeQL go/zipslip）识别为净化的形式，
 		// 改成 `if !filepath.IsLocal(name) { continue }` 会让告警重新出现。
 		if filepath.IsLocal(name) {
-			targetPath := filepath.Join(targetDir, name)
+			targetPath := filepath.Join(cleanTargetDir, name)
+			if file.Mode()&os.ModeSymlink != 0 {
+				input, err := file.Open()
+				if err != nil {
+					return err
+				}
+				rawTarget, readErr := io.ReadAll(io.LimitReader(input, 4096+1))
+				closeErr := input.Close()
+				if readErr != nil {
+					return readErr
+				}
+				if closeErr != nil {
+					return closeErr
+				}
+				if len(rawTarget) > 4096 {
+					return errors.New(i18n.Textf("更新包符号链接目标过长: %s", "Update archive symlink target too long: %s", file.Name))
+				}
+				linkTarget := string(rawTarget)
+				if !isSafeArchiveSymlinkTarget(cleanTargetDir, targetPath, linkTarget) {
+					return errors.New(i18n.Textf("更新包符号链接目标越界: %s -> %s", "Update archive symlink target escapes directory: %s -> %s", file.Name, linkTarget))
+				}
+				pendingSymlinks = append(pendingSymlinks, pendingSymlink{
+					targetPath: targetPath,
+					linkTarget: linkTarget,
+				})
+				continue
+			}
 			if file.FileInfo().IsDir() {
 				if err := os.MkdirAll(targetPath, file.FileInfo().Mode()); err != nil {
 					return err
@@ -232,7 +269,29 @@ func unzip(sourcePath, targetDir string) error {
 			}
 		}
 	}
+	for _, entry := range pendingSymlinks {
+		if err := os.MkdirAll(filepath.Dir(entry.targetPath), 0o755); err != nil {
+			return err
+		}
+		_ = os.Remove(entry.targetPath)
+		if err := os.Symlink(entry.linkTarget, entry.targetPath); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func isSafeArchiveSymlinkTarget(cleanTargetDir, targetPath, linkTarget string) bool {
+	if linkTarget == "" || strings.ContainsRune(linkTarget, '\x00') {
+		return false
+	}
+	if strings.HasPrefix(linkTarget, "/") || strings.HasPrefix(linkTarget, "\\") || filepath.IsAbs(linkTarget) || filepath.VolumeName(linkTarget) != "" {
+		return false
+	}
+	normalized := filepath.FromSlash(strings.ReplaceAll(linkTarget, "\\", "/"))
+	resolved := filepath.Clean(filepath.Join(filepath.Dir(targetPath), normalized))
+	rel, err := filepath.Rel(cleanTargetDir, resolved)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 func findFirstAppBundle(root string) (string, error) {

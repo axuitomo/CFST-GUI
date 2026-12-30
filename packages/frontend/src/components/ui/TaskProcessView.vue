@@ -2,7 +2,12 @@
 import { computed } from "vue";
 import UiButton from "./UiButton.vue";
 import UiCard from "./UiCard.vue";
-import { PhCheckCircle, PhClockCounterClockwise, PhListChecks, PhSpinnerGap, PhWarningCircle, PhXCircle } from "@phosphor-icons/vue";
+import IconPhCheckCircle from "~icons/ph/check-circle";
+import IconPhClockCounterClockwise from "~icons/ph/clock-counter-clockwise";
+import IconPhListChecks from "~icons/ph/list-checks";
+import IconPhSpinnerGap from "~icons/ph/spinner-gap";
+import IconPhWarningCircle from "~icons/ph/warning-circle";
+import IconPhXCircle from "~icons/ph/x-circle";
 import { L } from "../../lib/i18n";
 
 type ProcessTone = "success" | "error" | "running" | "info" | "warning";
@@ -111,18 +116,18 @@ function formatTimestampLabel(ts: string) {
 
 function toneIcon(tone: ProcessTone) {
   if (tone === "success") {
-    return PhCheckCircle;
+    return IconPhCheckCircle;
   }
   if (tone === "error") {
-    return PhXCircle;
+    return IconPhXCircle;
   }
   if (tone === "warning") {
-    return PhWarningCircle;
+    return IconPhWarningCircle;
   }
   if (tone === "running") {
-    return PhSpinnerGap;
+    return IconPhSpinnerGap;
   }
-  return PhClockCounterClockwise;
+  return IconPhClockCounterClockwise;
 }
 </script>
 
@@ -130,7 +135,7 @@ function toneIcon(tone: ProcessTone) {
   <UiCard :class="shellClass" padding="none" class="overflow-hidden shadow-panel">
     <div class="task-process-header flex items-center justify-between gap-3 px-4 py-3">
       <div class="min-w-0 flex items-center gap-2 text-sm font-semibold">
-        <PhListChecks :size="mobile ? 16 : 18" />
+        <IconPhListChecks :width="mobile ? 16 : 18" :height="mobile ? 16 : 18" aria-hidden="true" />
         <span class="truncate">{{ resolvedTitle }}</span>
       </div>
 
@@ -147,7 +152,7 @@ function toneIcon(tone: ProcessTone) {
           <div class="flex items-start justify-between gap-4">
             <div class="overflow-safe">
               <div class="flex flex-wrap items-center gap-2">
-                <component :is="toneIcon(entry.tone)" :class="toneTextClass(entry.tone)" :size="18" />
+                <component :is="toneIcon(entry.tone)" :class="toneTextClass(entry.tone)" width="18" height="18" aria-hidden="true" />
                 <p :class="toneTextClass(entry.tone)" class="min-w-0 font-semibold">{{ entry.title }}</p>
                 <span class="task-process-stage rounded-full px-2 py-0.5 text-xs">
                   {{ stageLabel(entry.stage) }}

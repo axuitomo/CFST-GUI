@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed, ref } from "vue";
-import { PhArrowsLeftRight, PhCaretDown } from "@phosphor-icons/vue";
+import IconPhArrowsLeftRight from "~icons/ph/arrows-left-right";
+import IconPhCaretDown from "~icons/ph/caret-down";
 import type { DnsRecordSnapshot, ProbeResult } from "../../lib/bridge";
 import type { DnsProviderForm } from "../../lib/config/settingsForm";
 import { buildDnsPushDiff, type DnsPushDiffKind } from "../../lib/dns/pushPreview";
@@ -48,7 +49,7 @@ const actionMeta: Record<DnsPushDiffKind, { badge: string; label: string; symbol
     <button type="button" class="flex w-full items-center justify-between gap-3 bg-surface-soft px-5 py-3 text-left transition hover:bg-surface-hover" :aria-expanded="open" @click="open = !open">
       <div class="min-w-0">
         <h3 class="flex items-center gap-2 text-sm font-semibold text-ink sm:text-base">
-          <PhArrowsLeftRight class="shrink-0 text-primary" size="18" />
+          <IconPhArrowsLeftRight class="shrink-0 text-primary" width="18" height="18" aria-hidden="true" />
           <span>{{ L("演练推送 Diff（只读）", "Push Diff Dry-run (Read-only)") }}</span>
         </h3>
         <p class="mt-0.5 text-xs text-ink-muted">{{ L("基于当前线上快照与最新测速结果本地推演，不会改动线上 DNS。", "Computed locally from live snapshot and current results; never modifies live DNS.") }}</p>
@@ -58,7 +59,7 @@ const actionMeta: Record<DnsPushDiffKind, { badge: string; label: string; symbol
         <UiBadge v-if="diff.update > 0" tone="info">~{{ diff.update }}</UiBadge>
         <UiBadge v-if="diff.delete > 0" tone="danger">-{{ diff.delete }}</UiBadge>
         <UiBadge v-if="diff.blockedCname > 0" tone="warning">!{{ diff.blockedCname }}</UiBadge>
-        <PhCaretDown class="text-ink-faint transition" :class="open ? 'rotate-180' : ''" size="16" />
+        <IconPhCaretDown class="text-ink-faint transition" :class="open ? 'rotate-180' : ''" width="16" height="16" aria-hidden="true" />
       </div>
     </button>
 

@@ -11,9 +11,7 @@ const harness = vi.hoisted(() => ({
   waitResult: false,
 }));
 
-vi.mock("./adapters/desktop/runtime", () => ({
-  EventsOn: () => () => {},
-  desktopWindowControls: {},
+vi.mock("./adapters/desktop/detect", () => ({
   isWailsDesktopHost: () => harness.desktopHost,
   isWailsRuntimeAvailable: () => harness.ready,
   // 等待期间宿主完成注入：waitResult 决定这次等待的结论。
@@ -22,6 +20,11 @@ vi.mock("./adapters/desktop/runtime", () => ({
     harness.ready = harness.waitResult;
     return harness.waitResult;
   },
+}));
+
+vi.mock("./adapters/desktop/runtime", () => ({
+  EventsOn: () => () => {},
+  desktopWindowControls: {},
 }));
 
 vi.mock("@capacitor/core", () => ({
@@ -43,6 +46,9 @@ beforeEach(() => {
   harness.ready = false;
   harness.waitCalls = 0;
   harness.waitResult = false;
+  vi.stubGlobal("window", {
+    Capacitor: { getPlatform: () => harness.platform },
+  });
   // 判定阶段不该用到它；留一个「像 WebUI 服务」的响应，万一被调用也能被断言抓住。
   vi.stubGlobal(
     "fetch",

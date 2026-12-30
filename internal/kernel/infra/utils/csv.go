@@ -295,15 +295,14 @@ func (writer CSVWriter) ExportContext(ctx context.Context, data []CloudflareIPDa
 	if err != nil {
 		return fmt.Errorf("%s: %w", i18n.Textf("创建文件[%s]失败", "Failed to create file [%s]", writer.Path), err)
 	}
-	defer fp.Close()
 	if _, err := fp.Write(raw); err != nil {
+		_ = fp.Close()
 		return fmt.Errorf("%s: %w", i18n.Text("写入 CSV 失败", "Failed to write CSV"), err)
 	}
+	if err := fp.Close(); err != nil {
+		return fmt.Errorf("%s: %w", i18n.Text("关闭 CSV 失败", "Failed to close CSV"), err)
+	}
 	return nil
-}
-
-func encodeCSVContextWithEncoding(ctx context.Context, data []CloudflareIPData, writeHeader bool, encoding string, checkpoints []func()) ([]byte, error) {
-	return encodeCSVContextWithOptions(ctx, data, writeHeader, encoding, CSVPortPolicySeparateColumn, checkpoints)
 }
 
 // CSVHeaders returns localized CSV column headers for the given port policy.
@@ -352,14 +351,6 @@ func encodeCSVContextWithOptions(ctx context.Context, data []CloudflareIPData, w
 		return nil, err
 	}
 	return buffer.Bytes(), nil
-}
-
-func convertToCSVString(data []CloudflareIPData) [][]string {
-	result := make([][]string, 0)
-	for _, v := range data {
-		result = append(result, v.toCSVString())
-	}
-	return result
 }
 
 func convertToString(data []CloudflareIPData) [][]string {
@@ -586,7 +577,7 @@ func (s DownloadSpeedSet) PrintLimit(limit int, outputPath string) {
 			break
 		}
 	}
-	Cyan.Printf(
+	fmt.Printf(
 		headFormat,
 		i18n.Text("IP 地址", "IP Address"),
 		i18n.Text("已发送", "Sent"),

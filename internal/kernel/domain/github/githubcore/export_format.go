@@ -61,7 +61,7 @@ func ProbeRowsFromAny(value any) []probecore.ProbeRow {
 }
 
 func CompactProbeRows(rows []probecore.ProbeRow) []probecore.ProbeRow {
-	result := rows[:0]
+	result := make([]probecore.ProbeRow, 0, len(rows))
 	for _, row := range rows {
 		if strings.TrimSpace(row.IP) != "" {
 			result = append(result, row)
@@ -189,25 +189,22 @@ func encodeProbeRowsTXTWithTemplate(rows []probecore.ProbeRow, rowTemplate strin
 }
 
 func renderProbeRowTemplate(template string, row probecore.ProbeRow, index int) string {
-	replacements := map[string]string{
-		"{index}":             strconv.Itoa(index),
-		"{ip}":                row.IP,
-		"{colo}":              rowColo(row),
-		"{sended}":            strconv.Itoa(row.Sended),
-		"{received}":          strconv.Itoa(row.Received),
-		"{loss_rate}":         formatMetric(row.LossRate),
-		"{tcp_latency_ms}":    formatMetric(row.DelayMS),
-		"{trace_latency_ms}":  formatMetric(row.TraceDelayMS),
-		"{download_mbps}":     formatMetric(row.DownloadSpeedMB),
-		"{max_download_mbps}": formatMetric(probeRowMaxDownloadSpeedMB(row)),
-		"{source_port}":       formatOptionalInt(row.SourcePort),
-		"{test_port}":         formatOptionalInt(row.TestPort),
-		"{note}":              strings.TrimSpace(row.Note),
-	}
-	for key, value := range replacements {
-		template = strings.ReplaceAll(template, key, value)
-	}
-	return template
+	replacer := strings.NewReplacer(
+		"{index}", strconv.Itoa(index),
+		"{ip}", row.IP,
+		"{colo}", rowColo(row),
+		"{sended}", strconv.Itoa(row.Sended),
+		"{received}", strconv.Itoa(row.Received),
+		"{loss_rate}", formatMetric(row.LossRate),
+		"{tcp_latency_ms}", formatMetric(row.DelayMS),
+		"{trace_latency_ms}", formatMetric(row.TraceDelayMS),
+		"{download_mbps}", formatMetric(row.DownloadSpeedMB),
+		"{max_download_mbps}", formatMetric(probeRowMaxDownloadSpeedMB(row)),
+		"{source_port}", formatOptionalInt(row.SourcePort),
+		"{test_port}", formatOptionalInt(row.TestPort),
+		"{note}", strings.TrimSpace(row.Note),
+	)
+	return replacer.Replace(template)
 }
 
 func CountCSVDataRows(raw []byte) int {
@@ -272,17 +269,15 @@ func RenderTemplate(template string, taskID string, now time.Time) string {
 	if template == "" {
 		template = DefaultPathTemplate
 	}
-	values := map[string]string{
-		"{date}":      now.Format("2006-01-02"),
-		"{time}":      now.Format("150405"),
-		"{task_id}":   sanitizePathPart(taskID),
-		"{taskId}":    sanitizePathPart(taskID),
-		"{timestamp}": now.Format("20060102-150405"),
-	}
-	result := template
-	for key, value := range values {
-		result = strings.ReplaceAll(result, key, value)
-	}
+	sanitizedTaskID := sanitizePathPart(taskID)
+	replacer := strings.NewReplacer(
+		"{date}", now.Format("2006-01-02"),
+		"{time}", now.Format("150405"),
+		"{task_id}", sanitizedTaskID,
+		"{taskId}", sanitizedTaskID,
+		"{timestamp}", now.Format("20060102-150405"),
+	)
+	result := replacer.Replace(template)
 	result = strings.ReplaceAll(result, "\\", "/")
 	result = path.Clean(strings.TrimLeft(result, "/"))
 	if result == "." || strings.HasPrefix(result, "../") || result == ".." {

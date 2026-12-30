@@ -24,9 +24,10 @@ import (
 var APIBaseURL = "https://api005.dnshe.com/index.php"
 
 const (
-	RecordTypeA    = "A"
-	RecordTypeAAAA = "AAAA"
-	DefaultTTL     = 600
+	RecordTypeA         = "A"
+	RecordTypeAAAA      = "AAAA"
+	DefaultTTL          = 600
+	maxAPIResponseBytes = 4 << 20
 
 	moduleName = "domain_hub"
 )
@@ -282,10 +283,13 @@ func (c *Client) do(ctx context.Context, method string, query url.Values, body a
 		if err != nil {
 			return err
 		}
-		raw, readErr := io.ReadAll(res.Body)
+		raw, readErr := io.ReadAll(io.LimitReader(res.Body, maxAPIResponseBytes+1))
 		res.Body.Close()
 		if readErr != nil {
 			return readErr
+		}
+		if len(raw) > maxAPIResponseBytes {
+			return errors.New(i18n.Textf("DNSHE API 响应超过 %d MiB 上限", "DNSHE API response exceeded %d MiB limit", maxAPIResponseBytes>>20))
 		}
 		if res.StatusCode == http.StatusTooManyRequests {
 			if attempt >= c.maxRetries {
@@ -354,7 +358,7 @@ func responseError(response any) error {
 
 func apiFailureMessage(raw []byte) string {
 	var failure apiError
-	if err := json.Unmarshal(raw, &failure); err == nil && failure.Error() != "" {
+	if err := json.Unmarshal(raw, &failure); err == nil && (strings.TrimSpace(failure.Message) != "" || strings.TrimSpace(failure.ErrorCode) != "") {
 		return failure.Error()
 	}
 	return strings.TrimSpace(string(raw))

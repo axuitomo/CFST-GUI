@@ -31,6 +31,10 @@ const (
 	updatePackageMaxAge    = 24 * time.Hour
 )
 
+// maxUpdateDownloadBytes caps downloaded update packages (matches archive per-file limit).
+// Kept as a var so tests can override it.
+var maxUpdateDownloadBytes int64 = 512 << 20
+
 // cleanupStaleUpdateFiles removes orphaned temp/staging artifacts (>1h) and expired packages (>24h)
 // from the app-managed updates directory. Never pass a user-selected directory.
 func cleanupStaleUpdateFiles(updatesDir string, now time.Time) {
@@ -135,12 +139,13 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 	results := make(chan updateDownloadResult, len(candidates))
 	var claimMu sync.Mutex
 	won := false
-	for index, candidate := range candidates {
-		tempPath := fmt.Sprintf("%s.%d.part", targetPath, index)
-		go func(candidate, tempPath string) {
-			err := downloadCandidateFile(raceCtx, candidate, tempPath, expectedSHA256, tracker)
+	for _, candidate := range candidates {
+		go func(candidate string) {
+			tempPath, err := downloadCandidateFile(raceCtx, candidate, targetPath, expectedSHA256, tracker)
 			if err != nil {
-				_ = os.Remove(tempPath)
+				if tempPath != "" {
+					_ = os.Remove(tempPath)
+				}
 				results <- updateDownloadResult{candidate: candidate, err: err}
 				return
 			}
@@ -159,7 +164,7 @@ func downloadFileWithProgress(ctx context.Context, sourceURL, targetPath, expect
 			cancel()
 			claimMu.Unlock()
 			results <- updateDownloadResult{candidate: candidate, tempPath: tempPath}
-		}(candidate, tempPath)
+		}(candidate)
 	}
 
 	var errs []error
@@ -267,44 +272,53 @@ type updateDownloadResult struct {
 	err       error
 }
 
-func downloadCandidateFile(ctx context.Context, candidate, tempPath, expectedSHA256 string, tracker *updateProgressTracker) error {
+func downloadCandidateFile(ctx context.Context, candidate, targetPath, expectedSHA256 string, tracker *updateProgressTracker) (string, error) {
 	requestCtx, cancel := context.WithTimeout(ctx, updateDownloadTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, candidate, nil)
 	if err != nil {
-		return err
+		return "", err
 	}
 	req.Header.Set("User-Agent", "CFST-GUI/"+appVersion())
 	res, err := httpClientForUpdates.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s: %w", candidate, err)
+		return "", fmt.Errorf("%s: %w", candidate, err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return errors.New(i18n.Textf("%s: 下载更新包返回状态 %s", "%s: update package download returned status %s", candidate, res.Status))
+		return "", errors.New(i18n.Textf("%s: 下载更新包返回状态 %s", "%s: update package download returned status %s", candidate, res.Status))
 	}
-	output, err := os.Create(tempPath)
+	if res.ContentLength > maxUpdateDownloadBytes {
+		return "", errors.New(i18n.Textf("%s: 更新包超过大小上限 %d MiB", "%s: update package exceeds size limit of %d MiB", candidate, maxUpdateDownloadBytes>>20))
+	}
+	// os.CreateTemp uses O_CREATE|O_EXCL|O_WRONLY (0600) so pre-existing symlinks cannot be overwritten.
+	output, err := os.CreateTemp(filepath.Dir(targetPath), filepath.Base(targetPath)+".*.part")
 	if err != nil {
-		return err
+		return "", err
 	}
-	copyErr := copyWithProgress(output, res.Body, res.ContentLength, tracker)
+	tempPath := output.Name()
+	written, copyErr := copyWithProgress(output, io.LimitReader(res.Body, maxUpdateDownloadBytes+1), res.ContentLength, tracker)
 	closeErr := output.Close()
 	if copyErr != nil {
 		_ = os.Remove(tempPath)
-		return fmt.Errorf("%s: %w", candidate, copyErr)
+		return "", fmt.Errorf("%s: %w", candidate, copyErr)
 	}
 	if closeErr != nil {
 		_ = os.Remove(tempPath)
-		return fmt.Errorf("%s: %w", candidate, closeErr)
+		return "", fmt.Errorf("%s: %w", candidate, closeErr)
+	}
+	if written > maxUpdateDownloadBytes {
+		_ = os.Remove(tempPath)
+		return "", errors.New(i18n.Textf("%s: 更新包超过大小上限 %d MiB", "%s: update package exceeds size limit of %d MiB", candidate, maxUpdateDownloadBytes>>20))
 	}
 	if err := verifySHA256(tempPath, expectedSHA256); err != nil {
 		_ = os.Remove(tempPath)
-		return fmt.Errorf("%s: %w", candidate, err)
+		return "", fmt.Errorf("%s: %w", candidate, err)
 	}
-	return nil
+	return tempPath, nil
 }
 
-func copyWithProgress(dst io.Writer, src io.Reader, totalBytes int64, tracker *updateProgressTracker) error {
+func copyWithProgress(dst io.Writer, src io.Reader, totalBytes int64, tracker *updateProgressTracker) (int64, error) {
 	buf := make([]byte, 32*1024)
 	var written int64
 	if totalBytes > 0 {
@@ -319,18 +333,18 @@ func copyWithProgress(dst io.Writer, src io.Reader, totalBytes int64, tracker *u
 				tracker.emit(written, totalBytes, false)
 			}
 			if ew != nil {
-				return ew
+				return written, ew
 			}
 			if nr != nw {
-				return io.ErrShortWrite
+				return written, io.ErrShortWrite
 			}
 		}
 		if er != nil {
 			if errors.Is(er, io.EOF) {
 				tracker.emit(written, totalBytes, true)
-				return nil
+				return written, nil
 			}
-			return er
+			return written, er
 		}
 	}
 }

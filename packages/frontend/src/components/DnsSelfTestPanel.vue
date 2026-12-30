@@ -1,6 +1,10 @@
 <script setup vapor lang="ts">
 import { computed, ref, watch } from "vue";
-import { PhArrowsClockwise, PhCheckCircle, PhFlask, PhMinusCircle, PhXCircle } from "@phosphor-icons/vue";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhCheckCircle from "~icons/ph/check-circle";
+import IconPhFlask from "~icons/ph/flask";
+import IconPhMinusCircle from "~icons/ph/minus-circle";
+import IconPhXCircle from "~icons/ph/x-circle";
 import type { DnsSelfTestProviderOption, DnsSelfTestResult, DnsSelfTestStage } from "../lib/bridge";
 import { L } from "../lib/i18n";
 import UiBadge from "./ui/UiBadge.vue";
@@ -132,7 +136,7 @@ function statusLabel(stage: DnsSelfTestStage) {
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="min-w-0">
           <h3 class="flex items-center text-base font-semibold text-ink">
-            <PhFlask class="mr-2 text-primary" size="20" />
+            <IconPhFlask class="mr-2 text-primary" width="20" height="20" aria-hidden="true" />
             {{ L("DNS 平台自检", "DNS Provider Self-Test") }}
           </h3>
           <p class="mt-1 text-sm text-ink-muted">{{ L("读取、上传、幂等、换血、属性更新与 CNAME 拦截/替换，全部只落在测试记录名上，跑完自动清理。", "Read, upload, idempotency, replacement, attribute update, and CNAME handling run strictly on the test record and clean up afterward.") }}</p>
@@ -175,8 +179,8 @@ function statusLabel(stage: DnsSelfTestStage) {
           {{ L("我确认在测试记录名上执行真实写入", "I confirm running live writes on the test record") }}
         </label>
         <UiButton variant="primary" :disabled="!canRun" @click="runSelfTest">
-          <PhArrowsClockwise v-if="running" class="animate-spin" size="16" />
-          <PhFlask v-else size="16" />
+          <IconPhArrowsClockwise v-if="running" class="animate-spin" width="16" height="16" aria-hidden="true" />
+          <IconPhFlask v-else width="16" height="16" aria-hidden="true" />
           {{ running ? L("自检执行中", "Running Self-Test") : L("开始自检", "Start Self-Test") }}
         </UiButton>
       </div>
@@ -195,9 +199,9 @@ function statusLabel(stage: DnsSelfTestStage) {
         <div class="space-y-2">
           <div v-for="stage in result.stages" :key="stage.id" class="rounded-card border px-3 py-2.5" :class="stageClass(stage)">
             <div class="flex items-start gap-2.5">
-              <PhCheckCircle v-if="stage.status === 'passed'" class="mt-0.5 shrink-0" :class="stageIconClass(stage)" size="18" />
-              <PhXCircle v-else-if="stage.status === 'failed'" class="mt-0.5 shrink-0" :class="stageIconClass(stage)" size="18" />
-              <PhMinusCircle v-else class="mt-0.5 shrink-0" :class="stageIconClass(stage)" size="18" />
+              <IconPhCheckCircle v-if="stage.status === 'passed'" class="mt-0.5 shrink-0" :class="stageIconClass(stage)" width="18" height="18" aria-hidden="true" />
+              <IconPhXCircle v-else-if="stage.status === 'failed'" class="mt-0.5 shrink-0" :class="stageIconClass(stage)" width="18" height="18" aria-hidden="true" />
+              <IconPhMinusCircle v-else class="mt-0.5 shrink-0" :class="stageIconClass(stage)" width="18" height="18" aria-hidden="true" />
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm font-semibold text-ink">{{ stage.title }}</span>

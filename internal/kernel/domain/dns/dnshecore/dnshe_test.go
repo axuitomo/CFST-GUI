@@ -399,3 +399,48 @@ func TestSetRequestIntervalSpacesCalls(t *testing.T) {
 		t.Fatalf("second call returned after %v, want ~20ms", elapsed)
 	}
 }
+
+func TestPushDefaultsTTLAndHandlesMultiLabelRelativeRecord(t *testing.T) {
+	records := []apiRecord{
+		{ID: 21, Name: "a.b", Type: "A", Content: "1.1.1.1", TTL: 600},
+	}
+	var createdTTL int
+	var deletedID int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("endpoint") + "." + r.URL.Query().Get("action") {
+		case "subdomains.list":
+			writeJSON(t, w, map[string]any{"success": true, "subdomains": []map[string]any{
+				{"id": 8, "subdomain": "edge", "rootdomain": "example.com", "full_domain": "edge.example.com"},
+			}})
+		case "dns_records.list":
+			writeJSON(t, w, map[string]any{"success": true, "records": records})
+		case "dns_records.create":
+			body := decodeBody(t, r)
+			createdTTL = int(body["ttl"].(float64))
+			writeJSON(t, w, map[string]any{"success": true, "id": 22})
+		case "dns_records.delete":
+			body := decodeBody(t, r)
+			deletedID = int(body["id"].(float64))
+			writeJSON(t, w, map[string]any{"success": true})
+		default:
+			t.Fatalf("unexpected request %s", r.URL.RawQuery)
+		}
+	}))
+	defer server.Close()
+
+	client := NewClientWithOptions(ClientOptions{APIKey: "k", APISecret: "s", BaseURL: server.URL})
+	res, err := Push(context.Background(), client, Config{RecordName: "a.b.edge.example.com", TTL: 0}, "2.2.2.2")
+	if err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+	if res.Summary.Created != 1 || res.Summary.Deleted != 1 || deletedID != 21 || createdTTL != DefaultTTL {
+		t.Fatalf("summary=%#v deletedID=%d createdTTL=%d", res.Summary, deletedID, createdTTL)
+	}
+}
+
+func TestAPIFailureMessagePreservesRawBodyForEmptyJSONError(t *testing.T) {
+	raw := []byte(`{"status":"failed"}`)
+	if got := apiFailureMessage(raw); got != string(raw) {
+		t.Fatalf("apiFailureMessage = %q, want %q", got, string(raw))
+	}
+}

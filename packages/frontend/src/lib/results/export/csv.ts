@@ -29,6 +29,9 @@ export function defaultResultsCSVFileName(options: CsvExportOptions) {
 
 export async function exportCurrentResultsCSV(options: CsvExportOptions) {
   const { settings, task, isAndroidApp, buildConfigSnapshot, currentVisibleResultRows, navigateTo, appendLog, showToast, setStatus, pushActivity, csvExporting } = options;
+  if (csvExporting.value) {
+    return;
+  }
   const visibleRows = currentVisibleResultRows();
   if (visibleRows.length === 0) {
     void navigateTo("results");

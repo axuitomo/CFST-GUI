@@ -5,7 +5,8 @@ import { normalizeCommandResult } from "../../bridge/command";
 import { normalizeNativePayload, normalizeProbeEvent } from "../../bridge/normalize";
 import type { PathSelectionPayload } from "../../bridge/types";
 import type { PlatformAdapter, PlatformMethodName, ProbeEventSubscriptionOptions } from "../types";
-import { desktopWindowControls, EventsOn, isWailsDesktopHost, isWailsRuntimeAvailable } from "./runtime";
+import { isWailsDesktopHost, isWailsRuntimeAvailable } from "./detect";
+import { desktopWindowControls, EventsOn } from "./runtime";
 
 function parseDesktopThemeDarkMode(payload: unknown): boolean | null {
   if (typeof payload === "boolean") {

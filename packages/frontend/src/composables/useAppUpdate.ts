@@ -145,6 +145,9 @@ export function useAppUpdate(deps: AppUpdateDeps) {
   }
 
   async function installOnlineUpdate() {
+    if (updateState.installing) {
+      return;
+    }
     updateState.status = "installing";
     updateState.installing = true;
     updateState.bytesDownloaded = 0;

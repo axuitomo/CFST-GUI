@@ -220,6 +220,7 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 			integrity := newDownloadIntegrity(response, contentEnd-contentStart+1)
 			measurement.setColoFromHeader(response.Header)
 			measurement.markTransferStarted(onTransferStart)
+			prevOffset := offset
 			nextOffset, reason := e.readDownloadBody(ctx, response.Body, buffer, measurement, offset, rangeEnd, integrity)
 			_ = response.Body.Close()
 			offset = nextOffset
@@ -239,7 +240,7 @@ func (e *Engine) downloadRangeWorker(ctx context.Context, client *http.Client, p
 				return
 			}
 			e.logDownloadReconnect(ip, targetURL, segmentID, measurement.elapsed(), measurement.bytesReadSnapshot(), measurement.measuredReadSnapshot(), reason, offset, rangeEnd)
-			if offset <= rangeStart {
+			if offset <= prevOffset {
 				return
 			}
 		}

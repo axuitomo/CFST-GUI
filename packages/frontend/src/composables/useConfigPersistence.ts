@@ -5,7 +5,7 @@ import { discardDraft, normalizeConfigSnapshot, saveConfig, saveDraft, type Conf
 import { dnsProviderSpec } from "../lib/dns/providerRegistry";
 import { createSettingsAutoSaver } from "../lib/config/settingsAutoSave";
 import { applyConfigSnapshotFrom } from "../lib/config/snapshotApply";
-import { buildConfigSnapshot as buildConfigSnapshotFrom, snapshotSignature } from "../lib/config/snapshotBuild";
+import { buildConfigSnapshot as buildConfigSnapshotFrom, isValidWebhookHeadersJSON, snapshotSignature } from "../lib/config/snapshotBuild";
 import type { SettingsForm } from "../lib/config/settingsForm";
 import type { SourceDraft } from "./useSources";
 import { duplicateSourceUrlIds, duplicateSourceUrlIssueText, type SourceGroupIPMode } from "../lib/sources/groups";
@@ -296,6 +296,24 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
       showToast(duplicateSourceUrlIssueText(), "error");
       return false;
     }
+
+    if (!isValidWebhookHeadersJSON(settings.webhookHeadersJSON)) {
+      markSaveState("error");
+      if (options.silentMaskedToken) {
+        return false;
+      }
+      setStatus({
+        detail: L('Webhook 自定义请求头必须是合法的 JSON 对象（例如 {"Authorization":"Bearer ..."}）。', 'Webhook headers must be a valid JSON object (e.g. {"Authorization":"Bearer ..."}).'),
+        title: L("Webhook 请求头格式错误", "Invalid Webhook Headers JSON"),
+        tone: "failed",
+      });
+      pushActivity(L("保存被阻止", "Save Blocked"), L("Webhook 请求头不是合法的 JSON 对象。", "Webhook headers is not a valid JSON object."));
+      if (options.redirectOnMaskedToken !== false) {
+        applyNavigation("settings");
+      }
+      showToast(L("Webhook 请求头必须是合法的 JSON 对象", "Webhook headers must be a valid JSON object"), "error");
+      return false;
+    }
     return true;
   }
 
@@ -363,9 +381,7 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
         window.clearTimeout(draftSaveTimer);
         draftSaveTimer = undefined;
       }
-      const normalizedWithoutScheduler = { ...normalizedSnapshot };
-      delete (normalizedWithoutScheduler as Record<string, unknown>).scheduler;
-      lastSavedSnapshotSignature = currentStillMatchesRequest ? currentSnapshotSignature() : snapshotSignature(normalizedWithoutScheduler);
+      lastSavedSnapshotSignature = currentStillMatchesRequest ? currentSnapshotSignature() : requestedSignature;
       lastDraftSnapshotSignature = "";
       if (currentStillMatchesRequest) {
         markSourceSaveBaselines();
@@ -463,11 +479,14 @@ export function useConfigPersistence(deps: ConfigPersistenceDeps) {
   }
 
   function cancelPersistenceTimers() {
+    settingsAutoSaver.takePending();
     if (saveStateTimer !== undefined) {
       window.clearTimeout(saveStateTimer);
+      saveStateTimer = undefined;
     }
     if (draftSaveTimer !== undefined) {
       window.clearTimeout(draftSaveTimer);
+      draftSaveTimer = undefined;
     }
   }
 

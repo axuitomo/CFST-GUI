@@ -331,8 +331,9 @@ func BuildTraverseEntries(tokens []string, limit int) ([]string, bool) {
 }
 
 func buildTraverseEntriesContext(ctx context.Context, tokens []string, limit int) ([]string, int, bool, error) {
-	entries := make([]string, 0, limit)
-	seen := make(map[string]struct{}, limit)
+	initialCap := min(max(limit, 0), 4096)
+	entries := make([]string, 0, initialCap)
+	seen := make(map[string]struct{}, initialCap)
 	duplicates := 0
 
 	for _, token := range tokens {
@@ -438,9 +439,18 @@ func enumerateCIDRIPsContext(ctx context.Context, ipNet *net.IPNet, limit int) (
 	if limit <= 0 {
 		return nil, true, nil
 	}
-	_, bits := ipNet.Mask.Size()
+	ones, bits := ipNet.Mask.Size()
 	current := cloneIPForBits(ipNet.IP, bits)
-	entries := make([]string, 0, limit)
+	hostBits := bits - ones
+	if bits == 128 {
+		// IPv6 按 /64 步进枚举。
+		hostBits = max(64-ones, 0)
+	}
+	initialCap := min(limit, 256)
+	if hostBits >= 0 && hostBits < 8 {
+		initialCap = min(initialCap, 1<<hostBits)
+	}
+	entries := make([]string, 0, initialCap)
 
 	for len(entries) < limit && ipNet.Contains(current) {
 		if err := ctx.Err(); err != nil {

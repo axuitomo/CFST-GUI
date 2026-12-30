@@ -133,7 +133,7 @@ func (e *Engine) traceProbeIP(ip *net.IPAddr) traceProbeResult {
 			})
 			return traceProbeResult{reason: traceFailureSourceColoFilter, statusCode: firstOK.statusCode, url: firstOK.url}
 		}
-		if e.config.TraceCFColo != "" {
+		if e.hasConfiguredColoFilter() {
 			if _, allowed := e.configuredColoAllowed(""); allowed {
 				return traceProbeResult{delay: firstOK.delay, ok: true, statusCode: firstOK.statusCode, url: firstOK.url}
 			}

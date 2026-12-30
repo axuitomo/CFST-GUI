@@ -292,7 +292,7 @@ func BuildMCISProbeConfig(cfg probecore.ProbeConfig) (mcisprobe.Config, []string
 		if sni != "" {
 			probeCfg.SNI = sni
 		} else if probeCfg.HostHeader != "" {
-			probeCfg.SNI = probeCfg.HostHeader
+			probeCfg.SNI = httpcfg.StripHostPort(probeCfg.HostHeader)
 		}
 		if path := strings.TrimSpace(parsed.EscapedPath()); path == "/cdn-cgi/trace" {
 			probeCfg.Path = path

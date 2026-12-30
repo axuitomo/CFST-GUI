@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { PhCaretDown, PhSlidersHorizontal } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhSlidersHorizontal from "~icons/ph/sliders-horizontal";
 import { closePopover, getActivePopoverId, nextPopoverId, togglePopover } from "../composables/usePopoverLayer";
 import { L } from "../lib/i18n";
 import { formatResultCopyTarget, type ResultCopyFormatOptions, type ResultCopyRow, type ResultCopySpeedSource } from "../lib/results/copy";
@@ -77,10 +78,10 @@ function onToggleChineseCountry(event: Event) {
     :aria-expanded="isOpen()"
     @click.stop="toggleMenu"
   >
-    <PhSlidersHorizontal size="14" />
+    <IconPhSlidersHorizontal width="14" height="14" aria-hidden="true" />
     <span>{{ L("复制选项", "Options") }}</span>
     <span v-if="activeOptionCount > 0" class="rounded bg-primary/12 px-1 py-0 text-[11px] leading-4 font-bold text-primary tabular-nums">{{ activeOptionCount }}</span>
-    <PhCaretDown size="12" class="opacity-70" />
+    <IconPhCaretDown width="12" height="12" class="opacity-70" aria-hidden="true" />
   </button>
 
   <UiPopover :open="isOpen()" :anchor-el="triggerRef" :popover-id="popoverId" :aria-label="L('复制选项', 'Copy options')" align="end" :min-width="264" role="dialog" @close="closeMenu">

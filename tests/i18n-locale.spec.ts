@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { normalizeConfigSnapshot } from "../packages/frontend/src/lib/bridge/config";
+import { normalizeConfigSnapshot, normalizeSourceConfig } from "../packages/frontend/src/lib/bridge/config";
 import { sourceBackend } from "./helpers/source-backend";
 
 test.describe("system locale detection and manual language switching", () => {
@@ -11,7 +11,9 @@ test.describe("system locale detection and manual language switching", () => {
   test("auto-detects en-US from browser locale, switches to zh-CN and back, and persists across reload", async ({
     page,
   }) => {
-    const backend = await sourceBackend(page);
+    const backend = await sourceBackend(page, [
+      normalizeSourceConfig({ id: "url-1", name: "i18n source", kind: "url", url: "https://example.com/ips.txt", enabled: true }, 0),
+    ]);
     await page.goto("/");
     await expect(page.locator("#cfst-boot")).toHaveCount(0);
 

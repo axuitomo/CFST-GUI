@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { PhCaretDown, PhColumns } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhColumns from "~icons/ph/columns";
 import { closePopover, getActivePopoverId, nextPopoverId, togglePopover } from "../composables/usePopoverLayer";
 import { L } from "../lib/i18n";
 import { defaultResultDisplayColumns, isDefaultResultDisplayColumns, resultDisplayColumnOptions, visibleResultDisplayColumnCount, type ResultDisplayColumnKey, type ResultDisplayColumns } from "../lib/results/columns";
@@ -61,10 +62,10 @@ function resetColumns() {
     :aria-expanded="isOpen()"
     @click.stop="toggleMenu"
   >
-    <PhColumns size="14" />
+    <IconPhColumns width="14" height="14" aria-hidden="true" />
     <span>{{ L("列表显示", "Columns") }}</span>
     <span class="rounded bg-primary/12 px-1 py-0 text-[11px] leading-4 font-bold text-primary tabular-nums">{{ visibleCount }}/{{ totalCount }}</span>
-    <PhCaretDown size="12" class="opacity-70" />
+    <IconPhCaretDown width="12" height="12" class="opacity-70" aria-hidden="true" />
   </button>
 
   <UiPopover :open="isOpen()" :anchor-el="triggerRef" :popover-id="popoverId" :aria-label="L('列表显示', 'Columns')" align="start" :min-width="236" role="dialog" @close="closeMenu">

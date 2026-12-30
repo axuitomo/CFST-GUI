@@ -5,6 +5,7 @@ import type { SourceGroupIPMode } from "./groups";
 
 const SHARE_PREFIX = "CFST1:";
 const SHARE_VERSION = 1;
+const MAX_DECOMPRESSED_BYTES = 4 * 1024 * 1024;
 
 export interface SourceSharePayload {
   coloFilter: string;
@@ -93,12 +94,46 @@ async function decompressDeflateRaw(compressed: Uint8Array): Promise<Uint8Array>
     throw new Error(L("当前运行环境不支持解压压缩口令。", "Current runtime does not support decompressing compressed share tokens."));
   }
   const stream = new DecompressionStream("deflate-raw");
-  const readPromise = new Response(stream.readable).arrayBuffer();
   const writer = stream.writable.getWriter();
-  await writer.write(new Uint8Array(compressed));
-  await writer.close();
-  const buffer = await readPromise;
-  return new Uint8Array(buffer);
+  const reader = stream.readable.getReader();
+  const writePromise = writer
+    .write(new Uint8Array(compressed))
+    .then(() => writer.close())
+    .catch((err) => err);
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (!value || value.byteLength === 0) {
+        continue;
+      }
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_DECOMPRESSED_BYTES) {
+        const error = new Error(L("分享口令解压后超过 4 MiB 安全上限。", "Share token exceeds 4 MiB decompressed size limit."));
+        await reader.cancel(error).catch(() => undefined);
+        await writer.abort(error).catch(() => undefined);
+        throw error;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const writeErr = await writePromise;
+  if (writeErr) {
+    throw writeErr;
+  }
+  const result = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
 }
 
 export async function encodeSourceShareToken(payload: SourceSharePayload): Promise<string> {

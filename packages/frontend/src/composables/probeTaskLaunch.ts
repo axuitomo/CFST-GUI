@@ -146,6 +146,7 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
       pushWarningTrace(probeWarnings.value);
       if (!result.ok) {
         finishTaskAction("start");
+        taskSessionState.value = "idle";
         task.active = false;
         task.completedAt = new Date().toISOString();
         pushProcessTrace({
@@ -260,6 +261,7 @@ export function createProbeTaskLaunch(options: ProbeTaskLaunchOptions) {
 
       if (!result.ok) {
         finishTaskAction("rerun");
+        taskSessionState.value = "idle";
         task.active = false;
         task.completedAt = new Date().toISOString();
         pushProcessTrace({

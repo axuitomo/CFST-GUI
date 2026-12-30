@@ -1,15 +1,13 @@
 - banner: DNS 记录读取
 - main:
   - article:
-    - heading "DNS 记录读取" [level=3]:
-      - img
-      - text: ""
+    - heading "DNS 记录读取" [level=3]
     - paragraph: 读取所选平台当前域名或指定子域名的 DNS 记录。
     - button "读取"
     - text: 读取平台
     - combobox "读取平台":
       - option "Cloudflare" [selected]
-    - button "当前域名全部记录 读取当前域名的全部 DNS 记录"
+    - button "当前域名全部记录 读取当前域名的全部 DNS 记录" [pressed]
     - button "当前配置记录 读取所选平台配置里的记录名"
     - group "当前配置记录的读取来源":
       - button "主记录名" [pressed]
@@ -27,9 +25,11 @@
     - paragraph: 先选择平台并补齐凭据，再点击“读取”。
     - button "去系统配置"
   - article:
-    - heading "DNS 平台自检" [level=3]:
-      - img
-      - text: ""
+    - button "演练推送 Diff（只读） 基于当前线上快照与最新测速结果本地推演，不会改动线上 DNS。":
+      - heading "演练推送 Diff（只读）" [level=3]
+      - paragraph: 基于当前线上快照与最新测速结果本地推演，不会改动线上 DNS。
+  - article:
+    - heading "DNS 平台自检" [level=3]
     - paragraph: 读取、上传、幂等、换血、属性更新与 CNAME 拦截/替换，全部只落在测试记录名上，跑完自动清理。
     - text: 不会触碰推送记录名 测试平台
     - combobox "测试平台" [disabled]
@@ -40,22 +40,10 @@
     - text: 自检会真实调用平台 API，并临时写入、更新、删除上述测试记录名下的记录。若中途失败，会在阶段详情里列出残留记录，按 id 手动清理即可。
     - checkbox "我确认在测试记录名上执行真实写入"
     - text: 我确认在测试记录名上执行真实写入
-    - button "开始自检" [disabled]:
-      - img
-      - text: ""
-- navigation:
-  - button "看板":
-    - img
-    - text: ""
-  - button "结果":
-    - img
-    - text: ""
-  - button "来源":
-    - img
-    - text: ""
-  - button "配置":
-    - img
-    - text: ""
-  - button "DNS":
-    - img
-    - text: ""
+    - button "开始自检" [disabled]
+- navigation "底部导航":
+  - button "看板"
+  - button "结果"
+  - button "来源"
+  - button "配置"
+  - button "DNS"

@@ -65,7 +65,31 @@ const emit = defineEmits<{
 }>();
 
 const savedFlash = ref(false);
+const tablistRef = ref<HTMLElement | null>(null);
+const stagePanelId = "pipeline-stage-drawer-panel";
 let savedTimer: ReturnType<typeof setTimeout> | null = null;
+
+function stageTabId(key: FunnelStageKey): string {
+  return `pipeline-stage-tab-${key}`;
+}
+
+function handleStageTabKeydown(event: KeyboardEvent, currentKey: FunnelStageKey) {
+  const currentIndex = FUNNEL_STAGE_ORDER.indexOf(currentKey);
+  if (currentIndex < 0) return;
+  let nextIndex = -1;
+  if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % FUNNEL_STAGE_ORDER.length;
+  else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + FUNNEL_STAGE_ORDER.length) % FUNNEL_STAGE_ORDER.length;
+  else if (event.key === "Home") nextIndex = 0;
+  else if (event.key === "End") nextIndex = FUNNEL_STAGE_ORDER.length - 1;
+  if (nextIndex < 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const nextKey = FUNNEL_STAGE_ORDER[nextIndex];
+  if (!isExpanded.value || props.stageKey !== nextKey) {
+    emit("select-stage", nextKey);
+  }
+  tablistRef.value?.querySelector<HTMLButtonElement>(`#${stageTabId(nextKey)}`)?.focus();
+}
 
 const stageLabels: Record<FunnelStageKey, { index: string; name: string }> = {
   get stage0_pool() {
@@ -273,8 +297,20 @@ function setStrategy(value: string) {
           </svg>
         </button>
 
-        <div class="no-scrollbar flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto sm:gap-1" role="tablist" :aria-label="L('阶段诊断与参数切换', 'Stage diagnostics and parameters')">
-          <button v-for="key in FUNNEL_STAGE_ORDER" :key="key" type="button" role="tab" :aria-selected="isExpanded && stageKey === key" class="console-drawer-tab console-t-smooth" :class="isExpanded && stageKey === key ? 'is-active' : ''" @click.stop="emit('select-stage', key)">
+        <div ref="tablistRef" class="no-scrollbar flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto sm:gap-1" role="tablist" :aria-label="L('阶段诊断与参数切换', 'Stage diagnostics and parameters')">
+          <button
+            v-for="key in FUNNEL_STAGE_ORDER"
+            :id="stageTabId(key)"
+            :key="key"
+            type="button"
+            role="tab"
+            :aria-selected="isExpanded && stageKey === key"
+            :aria-controls="stagePanelId"
+            class="console-drawer-tab console-t-smooth"
+            :class="isExpanded && stageKey === key ? 'is-active' : ''"
+            @click.stop="emit('select-stage', key)"
+            @keydown="handleStageTabKeydown($event, key)"
+          >
             <span class="font-mono text-[11px] tabular-nums text-ink-muted sm:text-[12px]">{{ stageLabels[key].index }}</span>
             <span>{{ stageLabels[key].name }}</span>
           </button>
@@ -288,7 +324,7 @@ function setStrategy(value: string) {
     </div>
 
     <!-- 紧凑非对称双栏：复用测速端口与策略的 ui-collapse 高度过渡，关闭时保留上次阶段内容避免闪切 -->
-    <div class="ui-collapse-panel" :class="isExpanded ? 'is-open' : ''" :aria-hidden="!isExpanded" :inert="!isExpanded">
+    <div :id="stagePanelId" role="tabpanel" :aria-labelledby="stageTabId(displayedStageKey)" class="ui-collapse-panel" :class="isExpanded ? 'is-open' : ''" :aria-hidden="!isExpanded" :inert="!isExpanded">
       <div class="grid grid-cols-1 border-t border-line" :class="settings ? 'lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]' : ''">
         <!-- 左：阶段淘汰明细 -->
         <div class="p-4" :class="settings ? 'border-b border-line lg:border-r lg:border-b-0' : ''">

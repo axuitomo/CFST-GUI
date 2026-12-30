@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"runtime"
 	"syscall"
 	"unsafe"
 )
@@ -22,15 +23,17 @@ var (
 	procCoTaskMemFree     = ole32.NewProc("CoTaskMemFree")
 )
 
-// BROWSEINFO 在 x64 上是 64 字节：hwndOwner/pidlRoot/pszDisplayName/lpszTitle/
-// ulFlags(+padding)/lpfn/lParam/iImage(+padding)。这里按偏移直接填，
-// 避免为一个对话框定义一整套 COM 结构。
-const (
-	biDisplayName = 16
-	biTitle       = 24
-	biFlags       = 32
-	biSize        = 64
-)
+// browseInfo matches the Windows BROWSEINFOW struct layout across 32-bit and 64-bit targets.
+type browseInfo struct {
+	hwndOwner      uintptr
+	pidlRoot       uintptr
+	pszDisplayName uintptr
+	lpszTitle      uintptr
+	ulFlags        uint32
+	lpfn           uintptr
+	lParam         uintptr
+	iImage         int32
+}
 
 // pickFolder 返回用户选择的目录；取消时返回空串且无错误。
 func pickFolder(string) (string, error) {
@@ -40,12 +43,15 @@ func pickFolder(string) (string, error) {
 	}
 	display := make([]uint16, syscall.MAX_PATH)
 
-	buf := make([]byte, biSize)
-	*(*uintptr)(unsafe.Pointer(&buf[biDisplayName])) = uintptr(unsafe.Pointer(&display[0]))
-	*(*uintptr)(unsafe.Pointer(&buf[biTitle])) = uintptr(unsafe.Pointer(title))
-	*(*uint32)(unsafe.Pointer(&buf[biFlags])) = bifReturnOnlyFSDirs | bifEditBox | bifNewDialogStyle
+	bi := browseInfo{
+		pszDisplayName: uintptr(unsafe.Pointer(&display[0])),
+		lpszTitle:      uintptr(unsafe.Pointer(title)),
+		ulFlags:        bifReturnOnlyFSDirs | bifEditBox | bifNewDialogStyle,
+	}
 
-	pidl, _, _ := procBrowseForFolder.Call(uintptr(unsafe.Pointer(&buf[0])))
+	pidl, _, _ := procBrowseForFolder.Call(uintptr(unsafe.Pointer(&bi)))
+	runtime.KeepAlive(title)
+	runtime.KeepAlive(display)
 	if pidl == 0 {
 		return "", nil
 	}

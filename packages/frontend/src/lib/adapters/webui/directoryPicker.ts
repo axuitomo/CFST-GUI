@@ -40,11 +40,15 @@ function parentPathOf(path: string): string {
   if (!trimmed) {
     return "";
   }
-  const next = trimmed.replace(/[\\/][^\\/]*$/, "");
-  if (!next || next === trimmed) {
+  const match = trimmed.match(/^(.+)([\\/])[^\\/]*$/);
+  if (!match) {
     return "";
   }
-  return next;
+  const [, prefix, sep] = match;
+  if (/^[A-Za-z]:$/.test(prefix)) {
+    return `${prefix}${sep}`;
+  }
+  return prefix;
 }
 
 // WebUI 服务端文件/目录选择器：DOM 用标准 createElement 组装，样式全部走
@@ -125,6 +129,7 @@ export async function browseWebUIPath(options: WebUIBrowseOptions): Promise<WebU
   let currentPath = startPath || "";
   let selectedEntry: WebUIFileEntry | null = null;
   let busy = false;
+  let renderRequestSeq = 0;
   let uploadAbortController: AbortController | null = null;
   let rootButtons: HTMLButtonElement[] = [];
   let entryButtons: Array<{ button: HTMLButtonElement; selectable: boolean }> = [];
@@ -192,6 +197,7 @@ export async function browseWebUIPath(options: WebUIBrowseOptions): Promise<WebU
   };
 
   const render = async (path: string, allowFallback = false) => {
+    const requestSeq = ++renderRequestSeq;
     const hadEntries = list.children.length > 0;
     const prevPath = currentPath;
     if (!hadEntries) {
@@ -210,6 +216,9 @@ export async function browseWebUIPath(options: WebUIBrowseOptions): Promise<WebU
         data = await fetchList(path);
       }
     } catch (error) {
+      if (requestSeq !== renderRequestSeq) {
+        return;
+      }
       const message = error instanceof Error ? error.message : L("读取目录失败。", "Failed to read directory.");
       if (hadEntries && prevPath) {
         input.value = prevPath;
@@ -218,6 +227,9 @@ export async function browseWebUIPath(options: WebUIBrowseOptions): Promise<WebU
       }
       list.textContent = message;
       setStatus(message, true);
+      return;
+    }
+    if (requestSeq !== renderRequestSeq) {
       return;
     }
     selectedEntry = null;
@@ -309,6 +321,7 @@ export async function browseWebUIPath(options: WebUIBrowseOptions): Promise<WebU
     }
   };
   const close = (value: WebUIPickerResult | null) => {
+    renderRequestSeq += 1;
     uploadAbortController?.abort();
     uploadAbortController = null;
     if (typeof window !== "undefined") {

@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed, ref } from "vue";
-import { PhPlus, PhX } from "@phosphor-icons/vue";
+import IconPhPlus from "~icons/ph/plus";
+import IconPhX from "~icons/ph/x";
 import { schedulerDailyTimesFromText } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import UiButton from "../ui/UiButton.vue";
@@ -57,7 +58,7 @@ function removeTime(value: string) {
       <span v-for="time in times" :key="time" class="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-surface-muted px-2 py-0.5 font-mono text-xs font-semibold text-ink-secondary">
         {{ time }}
         <button type="button" class="shrink-0 text-ink-faint transition hover:text-danger" :aria-label="L('移除 {time}', 'Remove {time}', { time })" @click="removeTime(time)">
-          <PhX size="12" />
+          <IconPhX width="12" height="12" aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -67,7 +68,7 @@ function removeTime(value: string) {
       </span>
       <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
         <UiButton variant="ghost" size="sm" :disabled="!draft" @click="addDraft">
-          <PhPlus size="14" />
+          <IconPhPlus width="14" height="14" aria-hidden="true" />
           {{ L("添加", "Add") }}
         </UiButton>
         <UiChip v-for="suggestion in unusedSuggestions" :key="suggestion" class="whitespace-nowrap font-mono" @click="addTime(suggestion)">+ {{ suggestion }}</UiChip>

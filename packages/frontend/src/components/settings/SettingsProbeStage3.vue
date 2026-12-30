@@ -1,9 +1,10 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhCaretDown } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
 import type { AppInfo } from "../../lib/bridge";
 import { parseClampedInt, parseNonNegativeInt, PROBE_STAGE3_CONCURRENCY_MAX, PROBE_STAGE3_CONCURRENCY_MIN } from "../../lib/config/probeFieldLimits";
 import type { SettingsForm } from "../../lib/config/settingsForm";
+import { readNumberInput } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import Stage3SpeedAxis from "./Stage3SpeedAxis.vue";
 import Stage3WindowAxis from "./Stage3WindowAxis.vue";
@@ -29,6 +30,25 @@ function onStage3SuccessLimitInput(event: Event) {
 function onStage3ConcurrencyInput(event: Event) {
   const next = parseClampedInt((event.currentTarget as HTMLInputElement).value, PROBE_STAGE3_CONCURRENCY_MIN, PROBE_STAGE3_CONCURRENCY_MAX);
   if (next !== null) props.settings.probeConcurrencyStage3 = next;
+}
+
+function onStage3BufferBlur(event: Event) {
+  const clamped = parseClampedInt(String(props.settings.probeDownloadBufferKB), 64, 4096) ?? 64;
+  props.settings.probeDownloadBufferKB = clamped;
+  const target = event.currentTarget as HTMLInputElement | null;
+  if (target && target.value !== String(clamped)) target.value = String(clamped);
+}
+
+function onStage3SampleIntervalBlur(event: Event) {
+  const clamped = Math.max(1, Math.round(Number.isFinite(props.settings.probeDownloadSpeedSampleIntervalMs) ? props.settings.probeDownloadSpeedSampleIntervalMs : 1));
+  props.settings.probeDownloadSpeedSampleIntervalMs = clamped;
+  const target = event.currentTarget as HTMLInputElement | null;
+  if (target && target.value !== String(clamped)) target.value = String(clamped);
+}
+
+function onStage3PrintNumInput(event: Event) {
+  const next = parseNonNegativeInt((event.currentTarget as HTMLInputElement).value);
+  if (next !== null) props.settings.probePrintNum = next;
 }
 
 const isAndroidApp = computed(() => props.appInfo.platform === "android");
@@ -79,7 +99,7 @@ const stage3Summary = computed(() => {
         <span v-if="settings.probeStrategy === 'fast'" class="mt-0.5 block text-xs text-ink-muted">{{ L("极速模式已跳过", "Skipped in Fast Mode") }}</span>
         <span v-else class="mt-0.5 block truncate text-xs text-ink-muted">{{ stage3Summary }}</span>
       </span>
-      <PhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" size="16" />
+      <IconPhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" width="16" height="16" aria-hidden="true" />
     </summary>
     <div v-if="settings.probeStrategy === 'full'" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
       <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -112,7 +132,7 @@ const stage3Summary = computed(() => {
               <p>{{ L("按 TCP RTT 升序选取进入文件测速的 IP 数。", "Number of lowest-RTT IPs entering download speedtest.") }}</p>
             </details></span
           >
-          <input v-model.number="settings.probeStageLimitStage3" min="1" type="number" class="ui-field" />
+          <input :value="settings.probeStageLimitStage3" min="1" type="number" class="ui-field" @input="settings.probeStageLimitStage3 = readNumberInput($event, settings.probeStageLimitStage3)" />
         </div>
       </div>
 
@@ -130,17 +150,17 @@ const stage3Summary = computed(() => {
 
         <label class="min-w-0">
           <span class="ui-label">{{ L("单 IP GET 分片并发", "Per-IP GET Streams") }}</span>
-          <input v-model.number="settings.probeDownloadGetConcurrency" min="1" max="32" type="number" class="ui-field" />
+          <input :value="settings.probeDownloadGetConcurrency" min="1" max="32" type="number" class="ui-field" @input="settings.probeDownloadGetConcurrency = readNumberInput($event, settings.probeDownloadGetConcurrency)" />
         </label>
 
         <label class="min-w-0">
           <span class="ui-label">{{ L("下载缓冲", "Download Buffer") }}</span>
-          <UiInput :model-value="settings.probeDownloadBufferKB" min="64" max="4096" step="64" type="number" unit="KiB" @update:model-value="settings.probeDownloadBufferKB = Number($event)" />
+          <UiInput :model-value="settings.probeDownloadBufferKB" min="64" max="4096" step="64" type="number" unit="KiB" @input="settings.probeDownloadBufferKB = readNumberInput($event, settings.probeDownloadBufferKB)" @blur="onStage3BufferBlur" />
         </label>
 
         <label class="min-w-0">
           <span class="ui-label">{{ L("下载测速刷新间隔", "Speed Sample Interval") }}</span>
-          <UiInput :model-value="settings.probeDownloadSpeedSampleIntervalMs" min="1" step="100" type="number" unit="ms" @update:model-value="settings.probeDownloadSpeedSampleIntervalMs = Number($event)" />
+          <UiInput :model-value="settings.probeDownloadSpeedSampleIntervalMs" min="1" step="100" type="number" unit="ms" @input="settings.probeDownloadSpeedSampleIntervalMs = readNumberInput($event, settings.probeDownloadSpeedSampleIntervalMs)" @blur="onStage3SampleIntervalBlur" />
         </label>
       </div>
 
@@ -157,7 +177,7 @@ const stage3Summary = computed(() => {
 
         <div class="min-w-0">
           <span class="ui-label">{{ L("结果展示数量", "Displayed Results") }}</span>
-          <UiInput :model-value="settings.probePrintNum" min="0" type="number" :unit="settings.probePrintNum === 0 ? L('不限制', 'Unlimited') : ''" @update:model-value="settings.probePrintNum = Number($event)" />
+          <UiInput :model-value="settings.probePrintNum" min="0" type="number" :unit="settings.probePrintNum === 0 ? L('不限制', 'Unlimited') : ''" @input="onStage3PrintNumInput" />
         </div>
       </div>
 

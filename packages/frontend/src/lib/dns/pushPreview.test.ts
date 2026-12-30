@@ -75,4 +75,36 @@ describe("pushPreview", () => {
     expect(diff.blockedCname).toBe(1);
     expect(diff.items[0].action).toBe("blocked_cname");
   });
+
+  it("deduplicates CNAME block/delete entries across ALL (A + AAAA) plans", () => {
+    const liveRecords: DnsRecordSnapshot[] = [{ comment: "", content: "alias.example.net", id: "c1", name: "edge.example.com", proxied: false, ttl: 60, type: "CNAME" }];
+    const blocked = buildDnsPushDiff({ liveRecords, provider: makeProvider({ allowCNAME: false, recordType: "ALL", topN: 0 }), rows });
+    expect(blocked.blockedCname).toBe(1);
+    expect(new Set(blocked.items.map((item) => item.key)).size).toBe(blocked.items.length);
+
+    const allowed = buildDnsPushDiff({ liveRecords, provider: makeProvider({ allowCNAME: true, recordType: "ALL", topN: 0 }), rows });
+    expect(allowed.delete).toBe(1);
+    expect(new Set(allowed.items.map((item) => item.key)).size).toBe(allowed.items.length);
+  });
+
+  it("composes DNSHE subdomain + recordName, merges overlapping rules, and rejects invalid IPv6", () => {
+    const dnshe = makeProvider({ provider: "dnshe", recordName: "example.com", subdomain: "sub", recordType: "A", topN: 1 });
+    const diff = buildDnsPushDiff({ liveRecords: [], provider: dnshe, rows });
+    expect(diff.items[0].recordName).toBe("sub.example.com");
+
+    const overlapping = makeProvider({
+      recordName: "edge.example.com",
+      recordType: "A",
+      topN: 0,
+      routingEnabled: true,
+      routingRules: [
+        { enabled: true, filterMode: "allow", filterTokens: "HKG", id: "r1", name: "HK", recordName: "edge.example.com", recordType: "A", topN: 1 },
+        { enabled: true, filterMode: "allow", filterTokens: "NRT", id: "r2", name: "JP", recordName: "edge.example.com", recordType: "A", topN: 1 },
+      ],
+    });
+    const merged = buildDnsPushDiff({ liveRecords: [], provider: overlapping, rows: [makeRow("1.1.1.1", "HKG"), makeRow("1.1.1.2", "NRT")] });
+    expect(merged.add).toBe(2);
+
+    expect(evaluateRoutingRuleHits([makeRow("not:ipv6", "HKG"), makeRow("::ffff:192.0.2.1", "HKG")], { filterMode: "allow", filterTokens: "", recordType: "AAAA", topN: 0 }).selected.map((r) => r.address)).toEqual(["::ffff:192.0.2.1"]);
+  });
 });

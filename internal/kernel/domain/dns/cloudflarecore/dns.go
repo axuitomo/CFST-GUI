@@ -24,10 +24,11 @@ import (
 var APIBaseURL = "https://api.cloudflare.com/client/v4"
 
 const (
-	RecordTypeA     = "A"
-	RecordTypeAAAA  = "AAAA"
-	RecordTypeCNAME = "CNAME"
-	DefaultTTL      = 300
+	RecordTypeA         = "A"
+	RecordTypeAAAA      = "AAAA"
+	RecordTypeCNAME     = "CNAME"
+	DefaultTTL          = 300
+	maxAPIResponseBytes = 4 << 20
 
 	OperationList   = "list"
 	OperationCreate = "create"
@@ -163,6 +164,9 @@ func parseConfigFromPayload(payload map[string]any, requireRecordName bool) (Con
 	if cfg.ZoneID == "" {
 		return cfg, warnings, errors.New(i18n.Text("缺少 Cloudflare Zone ID", "Missing Cloudflare Zone ID"))
 	}
+	if err := validatePathSegment("Cloudflare Zone ID", cfg.ZoneID); err != nil {
+		return cfg, warnings, err
+	}
 	if requireRecordName && cfg.RecordName == "" {
 		return cfg, warnings, errors.New(i18n.Text("缺少 Cloudflare DNS 记录名称", "Missing Cloudflare DNS record name"))
 	}
@@ -228,6 +232,9 @@ func (c *Client) ListRecordsByNameAndType(ctx context.Context, cfg Config, name 
 }
 
 func (c *Client) listRecords(ctx context.Context, cfg Config, name string, recordType string) ([]Record, error) {
+	if err := validatePathSegment("Cloudflare Zone ID", cfg.ZoneID); err != nil {
+		return nil, err
+	}
 	records := make([]Record, 0)
 	for pageNum := 1; ; pageNum++ {
 		endpoint, err := c.endpoint("/zones/" + url.PathEscape(cfg.ZoneID) + "/dns_records")
@@ -269,6 +276,9 @@ func normalizeListRecordType(raw string) string {
 }
 
 func (c *Client) CreateRecord(ctx context.Context, cfg Config, record Record) (Record, error) {
+	if err := validatePathSegment("Cloudflare Zone ID", cfg.ZoneID); err != nil {
+		return Record{}, err
+	}
 	var response recordResponse
 	endpoint, err := c.endpoint("/zones/" + url.PathEscape(cfg.ZoneID) + "/dns_records")
 	if err != nil {
@@ -281,6 +291,12 @@ func (c *Client) CreateRecord(ctx context.Context, cfg Config, record Record) (R
 }
 
 func (c *Client) UpdateRecord(ctx context.Context, cfg Config, recordID string, record Record) (Record, error) {
+	if err := validatePathSegment("Cloudflare Zone ID", cfg.ZoneID); err != nil {
+		return Record{}, err
+	}
+	if err := validatePathSegment("Cloudflare record ID", recordID); err != nil {
+		return Record{}, err
+	}
 	var response recordResponse
 	endpoint, err := c.endpoint("/zones/" + url.PathEscape(cfg.ZoneID) + "/dns_records/" + url.PathEscape(recordID))
 	if err != nil {
@@ -293,6 +309,12 @@ func (c *Client) UpdateRecord(ctx context.Context, cfg Config, recordID string, 
 }
 
 func (c *Client) DeleteRecord(ctx context.Context, cfg Config, recordID string) error {
+	if err := validatePathSegment("Cloudflare Zone ID", cfg.ZoneID); err != nil {
+		return err
+	}
+	if err := validatePathSegment("Cloudflare record ID", recordID); err != nil {
+		return err
+	}
 	endpoint, err := c.endpoint("/zones/" + url.PathEscape(cfg.ZoneID) + "/dns_records/" + url.PathEscape(recordID))
 	if err != nil {
 		return err
@@ -426,7 +448,20 @@ func desiredRecord(cfg Config, recordType, content string) Record {
 }
 
 func sameManagedRecord(existing, desired Record) bool {
-	return existing.Comment == desired.Comment && existing.Content == desired.Content && existing.Name == desired.Name && existing.Proxied == desired.Proxied && existing.TTL == desired.TTL && strings.EqualFold(existing.Type, desired.Type)
+	return existing.Comment == desired.Comment &&
+		dnspush.CanonicalIP(existing.Content) == dnspush.CanonicalIP(desired.Content) &&
+		strings.EqualFold(strings.TrimSuffix(strings.TrimSpace(existing.Name), "."), strings.TrimSuffix(strings.TrimSpace(desired.Name), ".")) &&
+		existing.Proxied == desired.Proxied &&
+		existing.TTL == desired.TTL &&
+		strings.EqualFold(strings.TrimSpace(existing.Type), strings.TrimSpace(desired.Type))
+}
+
+func validatePathSegment(label, value string) error {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" || trimmed == "." || trimmed == ".." || strings.ContainsAny(trimmed, "/\\\x00") {
+		return errors.New(i18n.Textf("%s 无效：%q", "Invalid %s: %q", label, value))
+	}
+	return nil
 }
 
 func SummaryMap(summary PushSummary) map[string]any {
@@ -475,9 +510,12 @@ func (c *Client) do(ctx context.Context, method, endpoint string, body any, targ
 		return err
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(res.Body)
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxAPIResponseBytes+1))
 	if err != nil {
 		return err
+	}
+	if len(raw) > maxAPIResponseBytes {
+		return errors.New(i18n.Textf("Cloudflare API 响应超过 %d MiB 上限", "Cloudflare API response exceeded %d MiB limit", maxAPIResponseBytes>>20))
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return errors.New(i18n.Textf("Cloudflare API 返回状态 %s：%s", "Cloudflare API returned status %s: %s", res.Status, strings.TrimSpace(string(raw))))

@@ -261,6 +261,10 @@ func parseLine(line string, state *parseState, result Result) ([]string, []strin
 	validIPCount := 0
 	invalidIPLike := make(map[string]struct{}, len(ipCandidates))
 	for _, candidate := range ipCandidates {
+		if state.limitReachedWith(result, len(valid)) {
+			state.truncated = true
+			break
+		}
 		candidateCount++
 		normalized, ok := NormalizeIPToken(candidate)
 		if !ok {

@@ -1,6 +1,10 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhArrowSquareOut, PhCaretDown, PhDownload, PhFolderOpen, PhQuestion } from "@phosphor-icons/vue";
+import IconPhArrowSquareOutFill from "~icons/ph/arrow-square-out-fill";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhDownload from "~icons/ph/download";
+import IconPhFolderOpen from "~icons/ph/folder-open";
+import IconPhQuestion from "~icons/ph/question";
 import type { AppInfo, SchedulerStatus } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import { L } from "../../lib/i18n";
@@ -60,7 +64,7 @@ const exportTargetDisplay = computed(() => {
         <h3 class="settings-domain-title flex items-center">
           {{ L("自动化与导出", "Automation & Export") }}
           <button type="button" class="settings-help-btn" :aria-label="L('查看说明', 'Show description')" @click="sections.toggleHelp('automation')">
-            <PhQuestion size="13" />
+            <IconPhQuestion width="13" height="13" aria-hidden="true" />
           </button>
         </h3>
         <p class="settings-domain-copy">{{ L("配置自动运维、结果导出与 DNS 自动推送。", "Configure automation, result export, and automatic DNS push.") }}</p>
@@ -77,15 +81,15 @@ const exportTargetDisplay = computed(() => {
         @run-scheduler-level="$emit('run-scheduler-level', $event)"
         @scheduler-daily-times-blur="$emit('scheduler-daily-times-blur', $event)"
       />
-      <details :open="sections.isOpen('export')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('export', $event)">
+      <details id="settings-section-export" :open="sections.isOpen('export')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('export', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhDownload class="mr-2 shrink-0 text-ink-muted" size="20" />
+            <IconPhDownload class="mr-2 shrink-0 text-ink-muted" width="20" height="20" aria-hidden="true" />
             {{ L("导出设置", "Export Settings") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ settings.exportOverwrite === "append" ? L("追加写入", "Append") : L("覆盖写出", "Overwrite") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('export') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('export') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('export')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">
@@ -94,7 +98,7 @@ const exportTargetDisplay = computed(() => {
             <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-3">
               <input v-model="settings.exportTargetDir" :placeholder="exportTargetPlaceholder" type="text" class="ui-field" />
               <UiButton variant="ghost" class="px-4" @click.stop="$emit('select-export-target')">
-                <PhFolderOpen size="18" />
+                <IconPhFolderOpen width="18" height="18" aria-hidden="true" />
                 {{ L("选择目录", "Browse") }}
               </UiButton>
               <UiButton
@@ -147,15 +151,15 @@ const exportTargetDisplay = computed(() => {
         </div>
       </details>
 
-      <details :open="sections.isOpen('postPush')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('postPush', $event)">
+      <details id="settings-section-postPush" :open="sections.isOpen('postPush')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('postPush', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhArrowSquareOut class="mr-2 shrink-0 text-success" size="20" weight="fill" />
+            <IconPhArrowSquareOutFill class="mr-2 shrink-0 text-success" width="20" height="20" aria-hidden="true" />
             {{ L("手动测速后推送", "Push After Manual Probe") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ postPushSummaryLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('postPush') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('postPush') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('postPush')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">

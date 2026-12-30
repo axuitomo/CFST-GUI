@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { createVaporApp, nextTick, reactive, vaporInteropPlugin } from "vue";
+import { createVaporApp, nextTick, reactive } from "vue";
 import SourceAddMenu from "./SourceAddMenu.vue";
 import SourceFeedback from "./SourceFeedback.vue";
 import SourceGroupControls from "./SourceGroupControls.vue";
@@ -38,7 +38,7 @@ test("reactively replaces source feedback without leaving stale live regions", a
     error: "",
     preview: undefined as { totalCount: number; invalidCount: number } | undefined,
   });
-  const app = createVaporApp(SourceFeedback, { $: [() => props] }).use(vaporInteropPlugin);
+  const app = createVaporApp(SourceFeedback, { $: [() => props] });
   app.mount(host);
   unmount = () => app.unmount();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
@@ -67,7 +67,7 @@ test("hides empty issue when untouched or collapsed while still showing format e
     error: "",
     preview: undefined as { totalCount: number; invalidCount: number } | undefined,
   });
-  const app = createVaporApp(SourceFeedback, { $: [() => props] }).use(vaporInteropPlugin);
+  const app = createVaporApp(SourceFeedback, { $: [() => props] });
   app.mount(host);
   unmount = () => app.unmount();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
@@ -84,7 +84,7 @@ test("hides empty issue when untouched or collapsed while still showing format e
 
 test("opens the add menu popover so the same source type can be added twice", async () => {
   const onAdd = vi.fn();
-  const app = createVaporApp(SourceAddMenu, { compact: true, onAdd: () => onAdd }).use(vaporInteropPlugin);
+  const app = createVaporApp(SourceAddMenu, { compact: true, onAdd: () => onAdd });
   app.mount(host);
   unmount = () => app.unmount();
   const trigger = page.getByRole("button", { name: "添加输入源" });
@@ -167,14 +167,14 @@ test("SourceGroupControls aligns IP mode select and colo filter input horizontal
 
   await nextTick();
   const selectEl = host.querySelector<HTMLSelectElement>("#source-group-ip-mode")!;
-  const inputEl = host.querySelector<HTMLInputElement>("#source-group-colo-filter")!;
+  const tagsEl = host.querySelector<HTMLElement>(".ui-tags")!;
   expect(selectEl).not.toBeNull();
-  expect(inputEl).not.toBeNull();
+  expect(tagsEl).not.toBeNull();
 
   const selectRect = selectEl.getBoundingClientRect();
-  const inputRect = inputEl.getBoundingClientRect();
-  expect(Math.abs(selectRect.top - inputRect.top)).toBeLessThanOrEqual(1);
-  expect(Math.abs(selectRect.height - inputRect.height)).toBeLessThanOrEqual(1);
+  const tagsRect = tagsEl.getBoundingClientRect();
+  expect(Math.abs(selectRect.top - tagsRect.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(selectRect.height - tagsRect.height)).toBeLessThanOrEqual(1);
 });
 
 test("ResultToolbar collapses copy options into a popover and emits format updates", async () => {
@@ -196,7 +196,7 @@ test("ResultToolbar collapses copy options into a popover and emits format updat
     resultTimeRange: "current",
     resultsLoading: false,
     "onUpdate-copy-format": () => onUpdateCopyFormat,
-  }).use(vaporInteropPlugin);
+  });
   app.mount(host);
   unmount = () => app.unmount();
 
@@ -259,7 +259,7 @@ test("ResultToolbar collapses display columns into a popover with sourceDomain h
     resultTimeRange: "current",
     resultsLoading: false,
     "onUpdate-display-columns": () => onUpdateDisplayColumns,
-  }).use(vaporInteropPlugin);
+  });
   app.mount(host);
   unmount = () => app.unmount();
 
@@ -332,8 +332,8 @@ test("keeps active segmented capsules and chips high-contrast across light and d
       { value: "fast", label: "极速模式" },
       { value: "full", label: "完整模式" },
     ],
-  }).use(vaporInteropPlugin);
-  const chipApp = createVaporApp(UiChip, { active: true }).use(vaporInteropPlugin);
+  });
+  const chipApp = createVaporApp(UiChip, { active: true });
   const toolbarApp = createVaporApp(ResultToolbar, {
     csvExporting: false,
     exportDisabled: true,
@@ -348,7 +348,7 @@ test("keeps active segmented capsules and chips high-contrast across light and d
     resultSortOptions: [{ label: "平均速率", value: "download" }],
     resultTimeRange: "current",
     resultsLoading: false,
-  }).use(vaporInteropPlugin);
+  });
   segApp.mount(segHost);
   chipApp.mount(chipHost);
   toolbarApp.mount(toolbarHost);

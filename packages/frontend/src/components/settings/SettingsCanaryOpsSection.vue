@@ -1,11 +1,13 @@
 <script setup vapor lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
-import { PhCaretDown, PhGauge, PhLightning } from "@phosphor-icons/vue";
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhGauge from "~icons/ph/gauge";
+import IconPhLightning from "~icons/ph/lightning";
 import type { AppInfo, SchedulerStatus } from "../../lib/bridge";
 import { isGitHubConfigured, type CanaryLevel1TriggerMode, type CanaryLevel2TriggerMode, type SchedulerTriggerMode, type SettingsForm } from "../../lib/config/settingsForm";
 import { applyCanaryOpsPreset, CANARY_PEAK_HOURS_LABEL, canaryOpsPresetLabel, canaryOpsPresetOptions, detectCanaryOpsPreset, formatCanaryInterval, isCanaryPeakHours, type CanaryOpsBuiltinPresetId } from "../../lib/config/canaryOpsPresets";
 import { currentLocalMinutes, formatLocalTimeZoneLabel } from "../../lib/app/time";
-import { schedulerDailyTimesFromText } from "../../lib/app/valueCoerce";
+import { readNumberInput, schedulerDailyTimesFromText } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import CanaryTimeListInput from "./CanaryTimeListInput.vue";
 import UiSegmented, { type UiSegmentedOption } from "../ui/UiSegmented.vue";
@@ -88,9 +90,32 @@ function handleTrialDocumentPointerDown(event: PointerEvent) {
   }
 }
 
+function getTrialMenuItems(): HTMLButtonElement[] {
+  if (!trialMenuRef.value) return [];
+  return Array.from(trialMenuRef.value.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'));
+}
+
 function handleTrialDocumentKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") {
+    event.preventDefault();
     closeTrialMenu();
+    trialMenuRef.value?.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")?.focus();
+    return;
+  }
+  if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
+    const items = getTrialMenuItems();
+    if (items.length === 0) return;
+    event.preventDefault();
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Home") {
+      items[0].focus();
+    } else if (event.key === "End") {
+      items[items.length - 1].focus();
+    } else if (event.key === "ArrowDown") {
+      items[currentIndex < 0 ? 0 : (currentIndex + 1) % items.length].focus();
+    } else {
+      items[currentIndex <= 0 ? items.length - 1 : currentIndex - 1].focus();
+    }
   }
 }
 
@@ -100,11 +125,13 @@ function detachTrialMenuListeners() {
   document.removeEventListener("keydown", handleTrialDocumentKeydown);
 }
 
-watch(trialMenuOpen, (open) => {
+watch(trialMenuOpen, async (open) => {
   if (typeof document === "undefined") return;
   if (open) {
     document.addEventListener("pointerdown", handleTrialDocumentPointerDown);
     document.addEventListener("keydown", handleTrialDocumentKeydown);
+    await nextTick();
+    getTrialMenuItems()[0]?.focus();
   } else {
     detachTrialMenuListeners();
   }
@@ -388,6 +415,11 @@ function openDnsProviders() {
   document.getElementById("settings-section-cloudflare")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function syncIntervalBlur(event: Event, value: number) {
+  const target = event.currentTarget as HTMLInputElement | null;
+  if (target && target.value !== String(value)) target.value = String(value);
+}
+
 function toggleSchedulerEnabled() {
   const next = !props.settings.schedulerEnabled;
   props.settings.schedulerEnabled = next;
@@ -415,15 +447,15 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
 </script>
 
 <template>
-  <details v-if="schedulerAvailable" :open="sections.isOpen('canaryOps')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('canaryOps', $event)">
+  <details v-if="schedulerAvailable" id="settings-section-canaryOps" :open="sections.isOpen('canaryOps')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('canaryOps', $event)">
     <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
       <h3 class="flex shrink-0 items-center whitespace-nowrap text-sm font-semibold text-ink sm:text-lg">
-        <PhGauge class="mr-2 shrink-0 text-cf" size="20" />
+        <IconPhGauge class="mr-2 shrink-0 text-cf" width="20" height="20" aria-hidden="true" />
         {{ L("自动运维", "Automation") }}
       </h3>
       <div class="flex min-w-0 items-center gap-2 sm:gap-3">
         <UiBadge :tone="statusPillTone" class="font-mono tabular-nums">{{ statusPill }}</UiBadge>
-        <PhCaretDown class="shrink-0 text-ink-faint transition" :class="sections.isOpen('canaryOps') ? 'rotate-180' : ''" size="18" />
+        <IconPhCaretDown class="shrink-0 text-ink-faint transition" :class="sections.isOpen('canaryOps') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
       </div>
     </summary>
     <div v-if="sections.isMounted('canaryOps')" class="space-y-6 border-t border-line-subtle p-4 sm:p-5 lg:p-6">
@@ -450,9 +482,9 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
             </div>
             <div ref="trialMenuRef" class="relative shrink-0">
               <UiButton variant="ghost" size="sm" class="h-8 gap-1.5 font-medium" :disabled="!!runningLevel" :aria-expanded="trialMenuOpen" aria-haspopup="menu" @click="toggleTrialMenu">
-                <PhLightning size="13" class="shrink-0" />
+                <IconPhLightning width="13" height="13" class="shrink-0" aria-hidden="true" />
                 <span>{{ runningLevel ? L("执行中…", "Running…") : L("手动试跑", "Run Now") }}</span>
-                <PhCaretDown size="12" class="shrink-0 transition" :class="trialMenuOpen ? 'rotate-180' : ''" />
+                <IconPhCaretDown width="12" height="12" class="shrink-0 transition" :class="trialMenuOpen ? 'rotate-180' : ''" aria-hidden="true" />
               </UiButton>
               <div v-if="trialMenuOpen" role="menu" class="absolute right-0 top-[calc(100%+6px)] z-30 w-40 rounded-card border border-line bg-surface p-1 shadow-lg">
                 <button v-for="option in trialOptions" :key="option.key" type="button" role="menuitem" class="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-ink-secondary transition hover:bg-surface-hover hover:text-ink" @click="runTrialLevel(option.key)">
@@ -571,8 +603,11 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
                   input-class="font-mono tabular-nums"
                   class="w-32 shrink-0 text-sm"
                   :aria-label="L('快速巡检间隔（分钟）', 'Fast Check interval (min)')"
-                  @update:model-value="settings.canaryLevel1IntervalMinutes = Number($event)"
-                  @blur="settings.canaryLevel1IntervalMinutes = clampMinInt(settings.canaryLevel1IntervalMinutes, 1, intervalDrafts.level1 || 5)"
+                  @input="settings.canaryLevel1IntervalMinutes = readNumberInput($event, settings.canaryLevel1IntervalMinutes)"
+                  @blur="
+                    settings.canaryLevel1IntervalMinutes = clampMinInt(settings.canaryLevel1IntervalMinutes, 1, intervalDrafts.level1 || 5);
+                    syncIntervalBlur($event, settings.canaryLevel1IntervalMinutes);
+                  "
                 />
                 <div class="grid w-full grid-cols-3 gap-1 rounded-card border border-line bg-surface-muted p-1 text-xs font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap" role="group" :aria-label="L('快速巡检间隔预设', 'Fast check interval presets')">
                   <button
@@ -618,8 +653,11 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
                   input-class="font-mono tabular-nums"
                   class="w-32 shrink-0 text-sm"
                   :aria-label="L('线上测速间隔（分钟）', 'Live Speed Test interval (min)')"
-                  @update:model-value="settings.canaryLevel2IntervalMinutes = Number($event)"
-                  @blur="settings.canaryLevel2IntervalMinutes = clampMinInt(settings.canaryLevel2IntervalMinutes, 1, intervalDrafts.level2 || 60)"
+                  @input="settings.canaryLevel2IntervalMinutes = readNumberInput($event, settings.canaryLevel2IntervalMinutes)"
+                  @blur="
+                    settings.canaryLevel2IntervalMinutes = clampMinInt(settings.canaryLevel2IntervalMinutes, 1, intervalDrafts.level2 || 60);
+                    syncIntervalBlur($event, settings.canaryLevel2IntervalMinutes);
+                  "
                 />
                 <div class="grid w-full grid-cols-3 gap-1 rounded-card border border-line bg-surface-muted p-1 text-xs font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap" role="group" :aria-label="L('线上测速间隔预设', 'Live speed test interval presets')">
                   <button
@@ -668,8 +706,11 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
                   input-class="font-mono tabular-nums"
                   class="w-32 shrink-0 text-sm"
                   :aria-label="L('全量补货间隔（分钟）', 'Full Replenish interval (min)')"
-                  @update:model-value="settings.schedulerIntervalMinutes = Number($event)"
-                  @blur="settings.schedulerIntervalMinutes = clampMinInt(settings.schedulerIntervalMinutes, 1, intervalDrafts.level3 || 60)"
+                  @input="settings.schedulerIntervalMinutes = readNumberInput($event, settings.schedulerIntervalMinutes)"
+                  @blur="
+                    settings.schedulerIntervalMinutes = clampMinInt(settings.schedulerIntervalMinutes, 1, intervalDrafts.level3 || 60);
+                    syncIntervalBlur($event, settings.schedulerIntervalMinutes);
+                  "
                 />
                 <span v-if="settings.schedulerIntervalMinutes >= 60" class="font-mono text-xs tabular-nums text-ink-muted">= {{ formatCanaryInterval(settings.schedulerIntervalMinutes) }}</span>
                 <div class="grid w-full grid-cols-3 gap-1 rounded-card border border-line bg-surface-muted p-1 text-xs font-semibold sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap" role="group" :aria-label="L('全量补货间隔预设', 'Full replenish interval presets')">
@@ -699,7 +740,7 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
               <span class="min-w-0 text-sm font-semibold text-ink">{{ L("高级保护与输出设置", "Advanced Protection & Output") }}</span>
               <span class="flex shrink-0 items-center gap-2 sm:gap-3">
                 <span class="font-mono text-xs tabular-nums text-ink-muted">{{ advancedSummary }}</span>
-                <PhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" size="16" />
+                <IconPhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" width="16" height="16" aria-hidden="true" />
               </span>
             </summary>
             <div class="space-y-5 border-t border-line-subtle p-4 sm:p-5">
@@ -712,7 +753,15 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
                       <span role="tooltip" class="ui-tip-body">{{ L("默认 3 次，避免单次网络抖动误删记录。", "Default 3 to avoid pruning on transient glitches.") }}</span>
                     </span>
                   </div>
-                  <input id="canary-fail-threshold" v-model.number="settings.canaryLevel1FailThreshold" min="1" type="number" class="ui-field font-mono tabular-nums" @blur="settings.canaryLevel1FailThreshold = clampMinInt(settings.canaryLevel1FailThreshold, 1, 3)" />
+                  <input
+                    id="canary-fail-threshold"
+                    :value="settings.canaryLevel1FailThreshold"
+                    min="1"
+                    type="number"
+                    class="ui-field font-mono tabular-nums"
+                    @input="settings.canaryLevel1FailThreshold = readNumberInput($event, settings.canaryLevel1FailThreshold)"
+                    @blur="settings.canaryLevel1FailThreshold = clampMinInt(settings.canaryLevel1FailThreshold, 1, 3)"
+                  />
                 </div>
 
                 <div class="min-w-0 space-y-1.5" :class="{ 'opacity-50': !liveSpeedEnabled }">
@@ -730,12 +779,13 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
                   </div>
                   <input
                     id="canary-live-speed-floor"
-                    v-model.number="settings.canaryLevel2MinDownloadMBs"
+                    :value="settings.canaryLevel2MinDownloadMBs"
                     min="0"
                     step="0.5"
                     type="number"
                     class="ui-field font-mono tabular-nums disabled:cursor-not-allowed disabled:bg-disabled"
                     :disabled="!liveSpeedEnabled"
+                    @input="settings.canaryLevel2MinDownloadMBs = readNumberInput($event, settings.canaryLevel2MinDownloadMBs)"
                     @blur="settings.canaryLevel2MinDownloadMBs = clampMinNumber(settings.canaryLevel2MinDownloadMBs, 0)"
                   />
                   <p v-if="!liveSpeedEnabled" class="text-xs text-ink-muted">{{ L("未启用线上测速", "Live Speed Test disabled") }}</p>
@@ -754,7 +804,7 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
                       <span role="tooltip" class="ui-tip-body">{{ L("单域名有效 A/AAAA 数量低于此阈值时自动唤醒全量补货（默认 1）。", "Triggers Full Replenish when a domain's valid A/AAAA count drops below this threshold (default 1).") }}</span>
                     </span>
                   </div>
-                  <input id="canary-min-keep-ips" v-model.number="settings.canaryMinKeepIPs" min="1" type="number" class="ui-field font-mono tabular-nums" @blur="settings.canaryMinKeepIPs = clampMinInt(settings.canaryMinKeepIPs, 1, 1)" />
+                  <input id="canary-min-keep-ips" :value="settings.canaryMinKeepIPs" min="1" type="number" class="ui-field font-mono tabular-nums" @input="settings.canaryMinKeepIPs = readNumberInput($event, settings.canaryMinKeepIPs)" @blur="settings.canaryMinKeepIPs = clampMinInt(settings.canaryMinKeepIPs, 1, 1)" />
                 </div>
 
                 <div class="min-w-0 space-y-1.5">
@@ -765,7 +815,15 @@ function setIntervalMinutes(target: "level1" | "level2" | "level3", minutes: num
                       <span role="tooltip" class="ui-tip-body">{{ L("补货完成或全量不合格后进入冷却期，防止反复唤醒死循环。", "Cooldown after replenish or zero-pass run to prevent rapid retry loops.") }}</span>
                     </span>
                   </div>
-                  <input id="canary-cooldown-minutes" v-model.number="settings.canaryCooldownMinutes" min="0" type="number" class="ui-field font-mono tabular-nums" @blur="settings.canaryCooldownMinutes = clampMinInt(settings.canaryCooldownMinutes, 0, 30)" />
+                  <input
+                    id="canary-cooldown-minutes"
+                    :value="settings.canaryCooldownMinutes"
+                    min="0"
+                    type="number"
+                    class="ui-field font-mono tabular-nums"
+                    @input="settings.canaryCooldownMinutes = readNumberInput($event, settings.canaryCooldownMinutes)"
+                    @blur="settings.canaryCooldownMinutes = clampMinInt(settings.canaryCooldownMinutes, 0, 30)"
+                  />
                 </div>
               </div>
 

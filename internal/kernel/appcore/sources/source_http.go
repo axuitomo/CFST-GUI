@@ -33,9 +33,10 @@ func NewSourceHTTPClient(cfg probecore.ProbeConfig, opts SourceHTTPClientOptions
 	// 使 TCP 回退拿到的 context 已经过期；来源抓取固定走 TCP。
 	// IP 池阶段是唯一允许跟随系统代理的阶段，其余阶段一律直连。
 	options := httpclient.Options{
-		Protocol: httpclient.ProtocolTCP,
-		Profile:  profile,
-		Timeout:  opts.Timeout,
+		BlockLinkLocal: true,
+		Protocol:       httpclient.ProtocolTCP,
+		Profile:        profile,
+		Timeout:        opts.Timeout,
 	}
 	var resolver *doh.Resolver
 	if endpoint := strings.TrimSpace(cfg.DoHURL); endpoint != "" {
@@ -102,13 +103,18 @@ func FetchSourceURLContext(ctx context.Context, targetURL string, cfg probecore.
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
+	parsed, err := httpclient.ValidateEndpointURL(targetURL, true)
+	if err != nil {
+		return "", 0, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		return "", 0, err
 	}
 	httpcfg.Resolve(cfg.UserAgent, "", "", "", false).Apply(req)
 	if client == nil {
 		client = NewSourceHTTPClient(cfg, SourceHTTPClientOptions{})
+		defer httpclient.Close(client)
 	}
 	res, err := client.Do(req)
 	if err != nil {

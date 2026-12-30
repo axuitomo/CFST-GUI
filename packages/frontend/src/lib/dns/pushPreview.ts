@@ -1,8 +1,10 @@
 // 只读 DNS 分流命中与推送 Diff 演练计算：不触发任何网络请求，仅基于当前测速结果与线上快照推演。
+import { isValidIPv6 } from "../app/ip";
 import { nonNegativeCount } from "../app/valueCoerce";
 import type { DnsRecordSnapshot, ProbeResult } from "../bridge";
 import type { CloudflareRoutingRuleForm, DnsProviderForm } from "../config/settingsForm";
 import { matchesRegionTokens } from "../results/regionTokens";
+import { resolveDnsProviderRecordName } from "./providerForm";
 
 export type DnsPushDiffKind = "add" | "update" | "delete" | "blocked_cname" | "unchanged";
 
@@ -33,7 +35,7 @@ export interface DnsPushDiffSummary {
 }
 
 function isIPv6Address(address: string): boolean {
-  return address.includes(":");
+  return isValidIPv6(address.trim());
 }
 
 function recordTypeMatches(address: string, targetType: "A" | "AAAA" | "ALL"): boolean {
@@ -48,7 +50,7 @@ function normalizeDomainName(name: string): string {
 }
 
 function effectiveProviderRecordName(provider: DnsProviderForm): string {
-  return (provider.recordName.trim() || (provider.provider === "dnshe" ? provider.subdomain.trim() : "")).trim();
+  return resolveDnsProviderRecordName(provider);
 }
 
 export function evaluateRoutingRuleHits(rows: ProbeResult[], rule: Pick<CloudflareRoutingRuleForm, "filterMode" | "filterTokens" | "recordType" | "topN">): RoutingRuleHitPreview {
@@ -82,6 +84,14 @@ function appendTargetPlan(plans: Map<string, PlannedTargetRecord>, recordName: s
     const addresses = [...new Set(rows.map((row) => row.address.trim()).filter((addr) => addr && recordTypeMatches(addr, type)))];
     if (addresses.length === 0) continue;
     const key = `${normalizeDomainName(cleanName)}|${type}`;
+    const existing = plans.get(key);
+    if (existing) {
+      existing.addresses = [...new Set([...existing.addresses, ...addresses])];
+      if (ruleName && existing.ruleName !== ruleName) {
+        existing.ruleName = existing.ruleName ? `${existing.ruleName}, ${ruleName}` : ruleName;
+      }
+      continue;
+    }
     plans.set(key, {
       addresses,
       recordName: cleanName,
@@ -122,25 +132,35 @@ export function buildDnsPushDiff(options: { liveRecords: DnsRecordSnapshot[]; pr
   }
 
   const items: DnsPushDiffItem[] = [];
+  const handledCnameBlock = new Set<string>();
+  const handledCnameDelete = new Set<string>();
   for (const plan of plans.values()) {
     const nameKey = normalizeDomainName(plan.recordName);
     const sameNameLive = liveByName.get(nameKey) ?? [];
     const cnameRecord = sameNameLive.find((rec) => rec.type.toUpperCase() === "CNAME");
     if (cnameRecord && !provider.allowCNAME) {
-      items.push({
-        action: "blocked_cname",
-        currentContent: `CNAME → ${cnameRecord.content}`,
-        key: `${nameKey}|CNAME|blocked|${plan.recordType}`,
-        nextContent: `${plan.recordType} (${plan.addresses.join(", ")})`,
-        recordName: plan.recordName,
-        recordType: plan.recordType,
-        ruleName: plan.ruleName,
-        ttl: plan.ttl,
-      });
+      if (!handledCnameBlock.has(nameKey)) {
+        handledCnameBlock.add(nameKey);
+        const plannedSummary = [...plans.values()]
+          .filter((entry) => normalizeDomainName(entry.recordName) === nameKey)
+          .map((entry) => `${entry.recordType} (${entry.addresses.join(", ")})`)
+          .join(" / ");
+        items.push({
+          action: "blocked_cname",
+          currentContent: `CNAME → ${cnameRecord.content}`,
+          key: `${nameKey}|CNAME|blocked`,
+          nextContent: plannedSummary,
+          recordName: plan.recordName,
+          recordType: plan.recordType,
+          ruleName: plan.ruleName,
+          ttl: plan.ttl,
+        });
+      }
       continue;
     }
 
-    if (cnameRecord && provider.allowCNAME) {
+    if (cnameRecord && provider.allowCNAME && !handledCnameDelete.has(nameKey)) {
+      handledCnameDelete.add(nameKey);
       items.push({
         action: "delete",
         currentContent: cnameRecord.content,

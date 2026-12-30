@@ -26,6 +26,7 @@ const (
 	DefaultOwner                 = "axuitomo"
 	DefaultPathTemplate          = "cfst-results/{date}/{time}-{task_id}.csv"
 	DefaultRepo                  = "CFST-GUI"
+	maxAPIResponseBytes          = 4 << 20
 )
 
 var APIBaseURL = "https://api.github.com"
@@ -154,8 +155,14 @@ func ParseConfigFromSnapshot(config map[string]any, defaults ConfigDefaults) (Co
 	if cfg.Owner == "" {
 		return cfg, warnings, errors.New(i18n.Text("缺少 GitHub owner", "Missing GitHub owner"))
 	}
+	if err := validatePathSegment("GitHub owner", cfg.Owner); err != nil {
+		return cfg, warnings, err
+	}
 	if cfg.Repo == "" {
 		return cfg, warnings, errors.New(i18n.Text("缺少 GitHub repo", "Missing GitHub repo"))
+	}
+	if err := validatePathSegment("GitHub repo", cfg.Repo); err != nil {
+		return cfg, warnings, err
 	}
 	if cfg.Token == "" || utils.IsMaskedSecret(cfg.Token) {
 		return cfg, warnings, errors.New(i18n.Text("缺少完整 GitHub PAT", "Missing full GitHub PAT"))
@@ -208,6 +215,9 @@ func NewClientWithOptions(options ClientOptions) *Client {
 }
 
 func (c *Client) CheckRepository(ctx context.Context, cfg Config) error {
+	if err := validateRepoConfig(cfg); err != nil {
+		return err
+	}
 	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo))
 	if err != nil {
 		return err
@@ -226,6 +236,9 @@ func (c *Client) CheckExportAccess(ctx context.Context, cfg Config) error {
 }
 
 func (c *Client) CheckBranch(ctx context.Context, cfg Config) error {
+	if err := validateRepoConfig(cfg); err != nil {
+		return err
+	}
 	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo) + "/branches/" + url.PathEscape(cfg.Branch))
 	if err != nil {
 		return err
@@ -234,6 +247,9 @@ func (c *Client) CheckBranch(ctx context.Context, cfg Config) error {
 }
 
 func (c *Client) CheckContentsRead(ctx context.Context, cfg Config, targetPath string) error {
+	if err := validateRepoConfig(cfg); err != nil {
+		return err
+	}
 	contentPath := path.Dir(strings.Trim(targetPath, "/"))
 	if contentPath == "." {
 		contentPath = ""
@@ -255,6 +271,9 @@ func (c *Client) CheckContentsRead(ctx context.Context, cfg Config, targetPath s
 }
 
 func (c *Client) GetContentSHA(ctx context.Context, cfg Config, targetPath string) (string, error) {
+	if err := validateRepoConfig(cfg); err != nil {
+		return "", err
+	}
 	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo) + "/contents/" + EscapeContentPath(targetPath))
 	if err != nil {
 		return "", err
@@ -276,6 +295,9 @@ func (c *Client) GetContentSHA(ctx context.Context, cfg Config, targetPath strin
 }
 
 func (c *Client) PutContent(ctx context.Context, cfg Config, targetPath string, message string, body []byte, sha string) (PutContentsResponse, error) {
+	if err := validateRepoConfig(cfg); err != nil {
+		return PutContentsResponse{}, err
+	}
 	endpoint, err := c.endpoint("/repos/" + url.PathEscape(cfg.Owner) + "/" + url.PathEscape(cfg.Repo) + "/contents/" + EscapeContentPath(targetPath))
 	if err != nil {
 		return PutContentsResponse{}, err
@@ -363,11 +385,14 @@ func (c *Client) do(ctx context.Context, method, endpoint string, body any, targ
 		return err
 	}
 	defer res.Body.Close()
-	raw, err := io.ReadAll(res.Body)
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxAPIResponseBytes+1))
 	if err != nil {
 		return err
 	}
-	if res.StatusCode == http.StatusNotFound && method == http.MethodGet && strings.Contains(endpoint, "/contents") {
+	if len(raw) > maxAPIResponseBytes {
+		return errors.New(i18n.Textf("GitHub API 响应超过 %d MiB 上限", "GitHub API response exceeded %d MiB limit", maxAPIResponseBytes>>20))
+	}
+	if res.StatusCode == http.StatusNotFound && method == http.MethodGet && isContentsEndpoint(endpoint) {
 		return ErrContentNotFound
 	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
@@ -377,6 +402,35 @@ func (c *Client) do(ctx context.Context, method, endpoint string, body any, targ
 		return nil
 	}
 	return json.Unmarshal(raw, target)
+}
+
+func validateRepoConfig(cfg Config) error {
+	if err := validatePathSegment("GitHub owner", cfg.Owner); err != nil {
+		return err
+	}
+	return validatePathSegment("GitHub repo", cfg.Repo)
+}
+
+func validatePathSegment(label, value string) error {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" || trimmed == "." || trimmed == ".." || strings.ContainsAny(trimmed, "/\\\x00") {
+		return errors.New(i18n.Textf("%s 无效：%q", "Invalid %s: %q", label, value))
+	}
+	return nil
+}
+
+func isContentsEndpoint(rawEndpoint string) bool {
+	parsed, err := url.Parse(rawEndpoint)
+	if err != nil {
+		return false
+	}
+	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+	for i := 0; i+3 < len(parts); i++ {
+		if parts[i] == "repos" && parts[i+3] == "contents" {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizeConfigDefaults(defaults ConfigDefaults) ConfigDefaults {

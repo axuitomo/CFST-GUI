@@ -41,7 +41,7 @@ CFST1:ztZFPS8MwGIe_Sum5S7qtdOhxE2HiYCf_bJSRtmmb2aa1Sbq2pwmCevOwg3gTPPgFPCn4ZTbmv
 ## 当前状态
 
 - 桌面端 Wails v3.2.0 + Go 1.27.5，默认原生桌面 GUI
-- 前端 Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript（`vue-tsc` + 独立 `tsc`）+ Phosphor Icons
+- 前端 Vue 3 + Vite 8 + Tailwind CSS 4 + TypeScript 7.1（`@vue/content-mapper`）+ Phosphor Icons
 - Android Capacitor 9.2.1 WebView + Kotlin Plugin（前台服务、WorkManager、SAF、权限、安装更新）+ gomobile AAR；发布基线 JDK 25、AGP 9.5.3、Gradle 9.9.4、SDK/target 37、Build Tools 37.0.0、NDK 30.0.16248370
 - iOS Capacitor 9.2.1 WKWebView + Swift Plugin（`apps/ios`、`CfstPlugin.swift`）+ `Mobileapi.xcframework`（gomobile bind `-target=ios`），CI 输出 ad-hoc 签名 `cfst-gui-ios-arm64.ipa` 与 AltStore / SideStore 官方 Source JSON `cfst-gui-ios-source.json`
 - GitHub Release 发布 Windows、macOS（`darwin-amd64` / `darwin-arm64`）、Android 和 iOS（ad-hoc 签名 `.ipa` 与 `cfst-gui-ios-source.json`）资产及 `cfst-gui-update-manifest.json`，统一输出到 `build/artifacts/release/`；Linux / Docker 镜像通过 GHCR 发布

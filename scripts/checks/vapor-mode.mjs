@@ -10,8 +10,9 @@
 //     v-memo, getCurrentInstance, globalProperties, VDOM render APIs);
 //   - the Vite config keeps `features.vapor`, and the bare `vue` entry that the
 //     Vapor compiler emits imports from still exports the Vapor APIs;
-//   - main.ts bootstraps createVaporApp with vaporInteropPlugin;
-//   - vue / @vitejs/plugin-vue / vue-tsc are pinned to exact versions, and the
+//   - main.ts bootstraps createVaporApp without vaporInteropPlugin (pure Vapor);
+//   - vue / @vitejs/plugin-vue / @vue/content-mapper / unplugin-icons /
+//     @iconify-json/ph / @vue/compiler-vapor are pinned to exact versions, and the
 //     redundant Tailwind-v3-era PostCSS/autoprefixer setup stays removed.
 //
 // Invoked by .githooks/pre-commit, scripts/checks/check.{sh,ps1}, the
@@ -113,9 +114,9 @@ const forbidden = [
     message: 'String-form <component :is="\'X\'"> is not supported in Vapor; bind an imported component object.',
   },
   {
-    re: /import\s*\{[^}]*\b(h|createVNode|createBlock|render)\b[^}]*\}\s*from\s*["']vue["']/,
+    re: /import\s*\{[^}]*\b(h|createVNode|createBlock|render|defineAsyncComponent)\b[^}]*\}\s*from\s*["']vue["']/,
     exts: [".vue", ".ts"],
-    message: 'VDOM render APIs (h/createVNode/createBlock/render) imported from "vue" are not supported in Vapor; use templates.',
+    message: 'VDOM APIs (h/createVNode/createBlock/render/defineAsyncComponent) imported from "vue" are not supported in pure Vapor; use templates and defineVaporAsyncComponent.',
   },
 ];
 
@@ -177,13 +178,10 @@ if (existsSync(vueEntryPath)) {
 
 const mainPath = join(srcDir, "main.ts");
 requirePattern(mainPath, /createVaporApp/, "main.ts must bootstrap the app with createVaporApp().");
-requirePattern(
-  mainPath,
-  /vaporInteropPlugin/,
-  "main.ts must install vaporInteropPlugin so third-party VDOM components (e.g. Phosphor icons) render.",
-);
 if (existsSync(mainPath)) {
   const main = readFileSync(mainPath, "utf8");
+  const interop = /\bvaporInteropPlugin\b/.exec(main);
+  if (interop) add(rel(mainPath), lineAt(main, interop.index), "main.ts must not use vaporInteropPlugin in pure Vapor mode; compile icons/components for Vapor.");
   const vdom = /(^|[^A-Za-z])createApp\s*\(/.exec(main);
   if (vdom) add(rel(mainPath), lineAt(main, vdom.index), "main.ts must not use createApp() in full-tree Vapor; use createVaporApp().");
 }
@@ -208,7 +206,7 @@ if (existsSync(pkgPath)) {
     }
   }
 
-  for (const tool of ["@vitejs/plugin-vue", "vue-tsc"]) {
+  for (const tool of ["@vitejs/plugin-vue", "@vue/content-mapper", "unplugin-icons", "@iconify-json/ph", "@vue/compiler-vapor"]) {
     const spec = pkg.devDependencies?.[tool];
     if (spec && !exact(spec)) {
       add("packages/frontend/package.json", 1, `${tool} must be pinned to an exact version for reproducible Vapor builds (got "${spec}").`);

@@ -411,18 +411,6 @@ html[data-theme="dark"] .task-process-ts {
     background: oklab(0.6758521 0.1163589 0.1332133);
   }
 
-  .ui-surface {
-    color: var(--text-primary);
-    border: 1px solid var(--border-default);
-    background: var(--app-elevated-bg);
-  }
-
-  .ui-surface-muted {
-    color: var(--text-secondary);
-    border: 1px solid var(--border-subtle);
-    background: var(--muted-surface-80);
-  }
-
   .ui-card {
     @apply rounded-card;
     color: var(--text-primary);
@@ -554,34 +542,6 @@ html[data-theme="dark"] .task-process-ts {
     color: var(--text-muted);
   }
 
-  .cf-push-panel {
-    color: var(--text-secondary);
-    border-color: var(--border-default);
-    background: var(--app-panel-bg);
-  }
-
-  .cf-push-routing {
-    color: var(--text-secondary);
-    border-color: var(--info-border);
-    background: var(--info-bg);
-  }
-
-  .cf-push-title {
-    color: var(--text-primary);
-  }
-
-  .cf-push-copy {
-    color: var(--text-muted);
-  }
-
-  .ui-text-muted {
-    color: var(--text-muted);
-  }
-
-  .ui-divider {
-    border-color: var(--border-subtle);
-  }
-
   .ui-pill {
     @apply inline-flex min-w-0 items-center justify-center rounded-full px-3 py-1 text-xs font-semibold;
     color: var(--text-secondary);
@@ -589,7 +549,6 @@ html[data-theme="dark"] .task-process-ts {
     background: var(--app-muted-bg);
   }
 
-  .ui-pill-subtle,
   .ui-pill-info {
     color: var(--info-text);
     border-color: var(--info-border);
@@ -969,11 +928,6 @@ html[data-theme="dark"] .task-process-ts {
   .theme-header {
     border-color: var(--border-default);
     background: var(--header-bg);
-  }
-
-  .theme-subheader {
-    border-color: var(--border-default);
-    background: var(--surface-translucent-80);
   }
 
   .theme-nav {
@@ -1389,23 +1343,6 @@ details.ui-collapse[open]::details-content,
   color: var(--primary);
   font-size: 1rem;
   font-weight: 700;
-}
-
-.terminal-scroll::-webkit-scrollbar {
-  width: 8px;
-}
-
-.terminal-scroll::-webkit-scrollbar-track {
-  background: var(--terminal-track);
-}
-
-.terminal-scroll::-webkit-scrollbar-thumb {
-  background: var(--terminal-thumb);
-  border-radius: 999px;
-}
-
-.terminal-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--terminal-thumb-hover);
 }
 
 .pb-safe {

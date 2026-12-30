@@ -1,6 +1,7 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { PhMagnifyingGlass, PhX } from "@phosphor-icons/vue";
+import IconPhMagnifyingGlass from "~icons/ph/magnifying-glass";
+import IconPhX from "~icons/ph/x";
 import "../components/settings/settings-layout.css";
 import type { AndroidBatteryStatus, AndroidKeepAliveStatus, AndroidNotificationPermissionStatus, AppInfo, ColoDictionaryStatus, DNSSubdomainSnapshot, ProbeResult, SchedulerStatus, StorageStatus } from "../lib/bridge";
 import type { SettingsForm } from "../lib/config/settingsForm";
@@ -42,7 +43,6 @@ const props = defineProps<{
   androidKeepAliveStatus?: AndroidKeepAliveStatus | null;
   androidNotificationStatus?: AndroidNotificationPermissionStatus | null;
   settings: SettingsForm;
-  showToken: boolean;
   schedulerStatus: SchedulerStatus | null;
   storage: StorageStatus | null;
   updateState: SettingsUpdateState;
@@ -82,7 +82,6 @@ defineEmits<{
   (event: "test-doh"): void;
   (event: "test-github-export"): void;
   (event: "test-telegram-notification"): void;
-  (event: "toggle-token"): void;
   (event: "install-update"): void;
   (event: "process-colo-dictionary"): void;
   (event: "refresh-colo-dictionary"): void;
@@ -231,7 +230,7 @@ onBeforeUnmount(() => {
   <section ref="settingsRootRef" class="settings-view-root" :class="platform === 'desktop' ? 'space-y-4' : 'space-y-3'" @change="$emit('auto-save')" @click="$emit('auto-save')" @focusout="$emit('auto-save')">
     <div class="rounded-card border border-line bg-surface p-2.5 shadow-sm transition focus-within:border-primary focus-within:ring-2 focus-within:ring-focus" @click.stop>
       <div class="relative flex items-center">
-        <PhMagnifyingGlass size="15" class="pointer-events-none absolute left-3 text-ink-muted" />
+        <IconPhMagnifyingGlass width="15" height="15" class="pointer-events-none absolute left-3 text-ink-muted" aria-hidden="true" />
         <input
           v-model="searchQuery"
           type="search"
@@ -240,7 +239,7 @@ onBeforeUnmount(() => {
           :aria-label="L('搜索设置项', 'Search settings')"
         />
         <button v-if="searchQuery" type="button" class="absolute right-2 rounded p-1 text-ink-muted hover:text-ink" :aria-label="L('清空搜索', 'Clear search')" @click="searchQuery = ''">
-          <PhX size="13" />
+          <IconPhX width="13" height="13" aria-hidden="true" />
         </button>
       </div>
       <div v-if="searchQuery.trim()" class="mt-2 flex flex-wrap gap-1.5">
@@ -322,7 +321,7 @@ onBeforeUnmount(() => {
       @select-export-target="$emit('select-export-target')"
     />
 
-    <SettingsNotifyDomain :loading="loading" :sections="sections" :settings="settings" :show-token="showToken" :telegram-testing="telegramTesting" @test-telegram-notification="$emit('test-telegram-notification')" />
+    <SettingsNotifyDomain :loading="loading" :sections="sections" :settings="settings" :telegram-testing="telegramTesting" @test-telegram-notification="$emit('test-telegram-notification')" />
 
     <SettingsSecurityDomain
       :android-battery-status="androidBatteryStatus"

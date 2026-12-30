@@ -310,6 +310,18 @@ describe("resultHistory", () => {
     expect(display.rows).toHaveLength(2);
   });
 
+  it("多端口场景对 IPv6 使用带方括号的去重键避免端口拼接冲突", () => {
+    const display = buildResultDisplay(
+      displayOptions({
+        historyRecords: [record("2606:4700::1", { test_port: 443, timestamp: NOW - 2 * DAY_MS }), record("2606:4700::1", { test_port: 8443, timestamp: NOW - DAY_MS }), record("2606:4700::1", { test_port: 443, timestamp: NOW - HOUR })],
+        range: "7d",
+      }),
+    );
+    expect(display.rows).toHaveLength(2);
+    expect(display.rows.find((r) => r.test_port === 443)?.batch_count).toBe(2);
+    expect(display.rows.find((r) => r.test_port === 8443)?.batch_count).toBe(1);
+  });
+
   it("保留域名来源 source_domain 通过历史与迁移管道", () => {
     seedLegacy([{ address: "203.0.113.10", source_domain: " edge.example.com " }, { address: "1.1.1.1" }]);
     const migrated = readLegacyResultHistory();

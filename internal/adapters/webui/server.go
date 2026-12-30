@@ -85,7 +85,7 @@ func runWebUI() error {
 	server := &http.Server{
 		Addr:              addr,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
-		Handler:           webUIRequestLog(mux),
+		Handler:           webUIRequestLog(withWebUISecurityHeaders(mux)),
 		IdleTimeout:       60 * time.Second,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -224,6 +224,36 @@ func webUIWriteRequestAllowed(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+const webUIContentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+func withWebUISecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		headers := w.Header()
+		headers.Set("X-Content-Type-Options", "nosniff")
+		headers.Set("X-Frame-Options", "DENY")
+		headers.Set("Content-Security-Policy", webUIContentSecurityPolicy)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (a *App) acquireWebUIRequestSlot(w http.ResponseWriter) (func(), bool) {
+	if a.requestSem == nil {
+		return func() {}, true
+	}
+	select {
+	case a.requestSem <- struct{}{}:
+		return func() { <-a.requestSem }, true
+	default:
+		w.Header().Set("Retry-After", "1")
+		writeWebUIJSON(w, http.StatusTooManyRequests, map[string]any{
+			"ok":      false,
+			"code":    "WEBUI_BUSY",
+			"message": i18n.Text("WebUI 当前并发请求过多，请稍后重试。", "Too many concurrent WebUI requests; please retry shortly."),
+		})
+		return nil, false
+	}
+}
+
 func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -232,6 +262,11 @@ func (a *App) handleWebUICommand(w http.ResponseWriter, r *http.Request) {
 	if !webUIWriteRequestAllowed(w, r) {
 		return
 	}
+	release, ok := a.acquireWebUIRequestSlot(w)
+	if !ok {
+		return
+	}
+	defer release()
 	command := strings.ToLower(strings.TrimSpace(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/command/"), "/")))
 	if command == "" {
 		writeWebUIError(w, http.StatusBadRequest, errors.New("missing command"))
@@ -365,6 +400,11 @@ func webUIRequestFromLoopback(r *http.Request) bool {
 	if r == nil {
 		return false
 	}
+	for _, header := range []string{"Forwarded", "X-Forwarded-For", "X-Real-IP"} {
+		if len(r.Header.Values(header)) > 0 {
+			return false
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
@@ -388,8 +428,13 @@ func (a *App) handleWebUIPlatformCommand(w http.ResponseWriter, r *http.Request)
 	if !webUIWriteRequestAllowed(w, r) {
 		return
 	}
+	release, ok := a.acquireWebUIRequestSlot(w)
+	if !ok {
+		return
+	}
+	defer release()
 	command := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/platform/"), "/")
-	payload, _, err := readWebUIPayload(r)
+	payload, _, err := readWebUIPayload(w, r)
 	if err != nil {
 		if errors.Is(err, errWebUIPayloadTooLarge) {
 			writeWebUIError(w, http.StatusRequestEntityTooLarge, err)
@@ -425,8 +470,10 @@ const webUIPlatformBodyLimit = int64(20 << 20)
 
 var errWebUIPayloadTooLarge = errors.New("request body too large")
 
-func readWebUIPayload(r *http.Request) (map[string]any, []byte, error) {
+func readWebUIPayload(w http.ResponseWriter, r *http.Request) (map[string]any, []byte, error) {
 	defer r.Body.Close()
+	setWebUIReadDeadline(w, webUICommandReadTimeout)
+	defer clearWebUIReadDeadline(w)
 	raw, err := io.ReadAll(io.LimitReader(r.Body, webUIPlatformBodyLimit+1))
 	if err != nil {
 		return nil, nil, err
@@ -454,16 +501,19 @@ func (a *App) handleWebUIProbeEvents(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-
 	lastEventID := strings.TrimSpace(r.Header.Get("Last-Event-ID"))
 	if lastEventID == "" {
 		lastEventID = strings.TrimSpace(r.URL.Query().Get("last_event_id"))
 	}
-	ch, replay, unsubscribe := a.eventHub.subscribeAfter(lastEventID)
+	ch, replay, unsubscribe, subscribed := a.eventHub.trySubscribeAfter(lastEventID)
+	if !subscribed {
+		http.Error(w, "too many event subscribers", http.StatusServiceUnavailable)
+		return
+	}
 	defer unsubscribe()
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
 	if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
 		return
 	}
@@ -554,6 +604,57 @@ func (a *App) handleWebUIFileList(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+var sensitiveWebUIConfigFiles = map[string]struct{}{
+	"desktop-config.json":  {},
+	"mobile-config.json":   {},
+	"config.json":          {},
+	"desktop-draft.json":   {},
+	"config-draft.json":    {},
+	"source-profiles.json": {},
+	"storage.json":         {},
+	"portable.json":        {},
+}
+
+func isSensitiveWebUIDownload(target string) bool {
+	storageRoot := strings.TrimSpace(host.StorageRoot())
+	if storageRoot == "" {
+		return false
+	}
+	absRoot, err := filepath.Abs(filepath.Clean(storageRoot))
+	if err != nil {
+		return false
+	}
+	resolvedRoot, err := resolvePathThroughExistingAncestor(absRoot)
+	if err != nil {
+		resolvedRoot = absRoot
+	}
+	absTarget, err := filepath.Abs(filepath.Clean(target))
+	if err != nil {
+		return false
+	}
+	resolvedTarget, err := resolvePathThroughExistingAncestor(absTarget)
+	if err != nil {
+		resolvedTarget = absTarget
+	}
+	for _, pair := range [][2]string{{resolvedRoot, resolvedTarget}, {absRoot, absTarget}} {
+		rel, relErr := filepath.Rel(pair[0], pair[1])
+		if relErr != nil || !filepath.IsLocal(rel) {
+			continue
+		}
+		lowerRel := strings.ToLower(filepath.ToSlash(rel))
+		if lowerRel == "backups" || strings.HasPrefix(lowerRel, "backups/") {
+			return true
+		}
+		dir, base := path.Split(lowerRel)
+		if dir == "" || dir == "config/" {
+			if _, blocked := sensitiveWebUIConfigFiles[base]; blocked {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (a *App) handleWebUIFileDownload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -565,6 +666,10 @@ func (a *App) handleWebUIFileDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
+	if isSensitiveWebUIDownload(target) {
+		writeWebUIError(w, http.StatusForbidden, newWebUIPathForbiddenError(i18n.Text("禁止直接下载敏感配置或备份文件", "Direct download of sensitive configuration or backup files is forbidden")))
+		return
+	}
 	info, err := file.Stat()
 	if err != nil {
 		writeWebUIError(w, http.StatusBadRequest, err)

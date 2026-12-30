@@ -127,11 +127,22 @@ export function useTaskSync(deps: TaskSyncDeps) {
       try {
         do {
           const currentTaskId = snapshotRefreshQueuedTaskId || normalizedTaskId;
+          const startTaskId = task.taskId.trim();
+          const isSuperseded = () => {
+            if (snapshotRefreshPending) {
+              return true;
+            }
+            const activeTaskId = task.taskId.trim();
+            return Boolean(activeTaskId && activeTaskId !== startTaskId && activeTaskId !== currentTaskId);
+          };
           snapshotRefreshPending = false;
           snapshotRefreshQueuedTaskId = "";
           const snapshotResult = await getTaskSnapshot(currentTaskId);
 
           deps.appendLog("bridge.get_task_snapshot", snapshotResult);
+          if (isSuperseded()) {
+            continue;
+          }
 
           let snapshotForResults: TaskSnapshot | null = null;
           if (snapshotResult.ok && snapshotResult.data) {
@@ -149,6 +160,9 @@ export function useTaskSync(deps: TaskSyncDeps) {
             offset: 0,
           });
           deps.appendLog("bridge.list_task_results", resultsResult);
+          if (isSuperseded()) {
+            continue;
+          }
 
           if (resultsResult.ok && resultsResult.data) {
             const nextRows = Array.isArray(resultsResult.data.results) ? resultsResult.data.results : [];

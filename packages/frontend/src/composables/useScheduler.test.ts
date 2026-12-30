@@ -85,11 +85,14 @@ describe("useScheduler", () => {
     expect(loadSchedulerStatus).toHaveBeenCalled();
   });
 
-  it("立即试跑：Android 异步接收 PROBE_ACCEPTED 时不提前刷新状态", async () => {
-    runScheduler.mockResolvedValue({ ok: true, code: "PROBE_ACCEPTED", message: "已提交前台服务", warnings: [], data: null });
+  it("立即试跑：Android 异步接收 PROBE_ACCEPTED 时不提前刷新状态并通知 onTaskAccepted", async () => {
+    const onTaskAccepted = vi.fn();
+    runScheduler.mockResolvedValue({ ok: true, code: "PROBE_ACCEPTED", task_id: "canary-9", message: "已提交前台服务", warnings: [], data: null });
     const { deps } = makeDeps();
+    deps.onTaskAccepted = onTaskAccepted;
     const api = useScheduler(deps);
     await api.runCanaryLevel("level1");
+    expect(onTaskAccepted).toHaveBeenCalledWith("canary-9");
     expect(deps.showToast).toHaveBeenCalledWith("已提交前台服务");
     expect(loadSchedulerStatus).not.toHaveBeenCalled();
   });

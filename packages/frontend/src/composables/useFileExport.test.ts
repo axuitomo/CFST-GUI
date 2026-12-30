@@ -97,6 +97,8 @@ describe("useFileExport", () => {
       },
     });
     const { deps, sources } = makeDeps();
+    const onSourceMutated = vi.fn();
+    deps.onSourceMutated = onSourceMutated;
     sources.value[0].content = "stale-inline";
     sources.value[0].url = "https://stale.example/ips.txt";
     const api = useFileExport(deps);
@@ -108,7 +110,12 @@ describe("useFileExport", () => {
       url: "",
     });
     expect(sources.value[0].status_text).toContain("a1b2c3d4e5f6");
+    expect(onSourceMutated).toHaveBeenCalledWith("select_source_file");
     expect(deps.showToast).toHaveBeenCalledWith("已上传并校验到宿主机磁盘", "success");
+
+    mocks.selectPath.mockResolvedValueOnce({ ok: true, message: "", warnings: [], data: { canceled: false, path: "/data/plain.txt", display_name: "plain.txt" } });
+    await api.selectSourceFile("s1");
+    expect(onSourceMutated).toHaveBeenCalledTimes(2);
   });
 
   it("selectExportTarget：SAF uri 与桌面目录分别落位并触发保存回调", async () => {

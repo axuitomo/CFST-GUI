@@ -1,8 +1,14 @@
 <script setup vapor lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { PhArrowDown, PhArrowUp, PhArrowsClockwise, PhCaretDown, PhCopy, PhFileCsv } from "@phosphor-icons/vue";
+import IconPhArrowDownBold from "~icons/ph/arrow-down-bold";
+import IconPhArrowUpBold from "~icons/ph/arrow-up-bold";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhCopy from "~icons/ph/copy";
+import IconPhFileCsv from "~icons/ph/file-csv";
 import type { ProbeResultIPFilter, ProbeResultOrder, ProbeResultSortBy } from "../lib/bridge";
 import { copyTextToClipboard } from "../lib/app/clipboard";
+import { readNumberInput } from "../lib/app/valueCoerce";
 import { L } from "../lib/i18n";
 import UiButton from "./ui/UiButton.vue";
 import { buildCopyQueue, normalizeCopyCount, normalizeCopyFormatOptions, readResultCopySettings, RESULT_COPY_CUSTOM_MAX, resultCopyTopOptions, saveResultCopySettings, type ResultCopyFormatOptions, type ResultCopyRow, type ResultCopySettings, type ResultCopyTopMode } from "../lib/results/copy";
@@ -236,7 +242,7 @@ function toggleOrder() {
           :aria-label="resultsLoading ? L('刷新中', 'Refreshing') : L('刷新结果列表', 'Refresh results')"
           @click="emit('refresh')"
         >
-          <PhArrowsClockwise :class="{ 'animate-spin': resultsLoading }" size="15" />
+          <IconPhArrowsClockwise :class="{ 'animate-spin': resultsLoading }" width="15" height="15" aria-hidden="true" />
           <span class="hidden lg:inline">{{ resultsLoading ? L("刷新中", "Refreshing") : L("刷新", "Refresh") }}</span>
         </UiButton>
         <select class="ui-field h-9 w-full min-w-0 flex-1 rounded-lg px-2 py-0 lg:h-8 lg:w-32 lg:flex-none" :aria-label="L('时间范围', 'Time range')" :title="L('时间范围', 'Time range')" :value="resultTimeRange" @change="onTimeRangeChange">
@@ -277,14 +283,14 @@ function toggleOrder() {
             <option v-for="option in resultSortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
           <button type="button" class="absolute top-1/2 right-4.5 -translate-y-1/2 rounded px-0.5 text-ink-secondary transition-colors hover:text-primary" :aria-label="orderLabel" :title="orderLabel" @click="toggleOrder">
-            <PhArrowUp v-if="resultOrder === 'asc'" size="12" weight="bold" />
-            <PhArrowDown v-else size="12" weight="bold" />
+            <IconPhArrowUpBold v-if="resultOrder === 'asc'" width="12" height="12" aria-hidden="true" />
+            <IconPhArrowDownBold v-else width="12" height="12" aria-hidden="true" />
           </button>
-          <PhCaretDown class="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 text-ink-secondary" size="12" />
+          <IconPhCaretDown class="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 text-ink-secondary" width="12" height="12" aria-hidden="true" />
         </div>
         <ResultColumnsMenu :display-columns="displayColumnsState" @update:display-columns="updateDisplayColumns" />
         <UiButton variant="secondary" class="h-9 shrink-0 justify-center gap-1.5 overflow-hidden px-2.5 py-0 whitespace-nowrap lg:hidden" :disabled="exportDisabled" @click="emit('export-csv')">
-          <PhFileCsv size="14" />
+          <IconPhFileCsv width="14" height="14" aria-hidden="true" />
           {{ csvExporting ? L("导出中", "Exporting") : L("导出 CSV", "Export CSV") }}
         </UiButton>
       </div>
@@ -296,17 +302,18 @@ function toggleOrder() {
           </select>
           <input
             v-if="copyTopMode === 'custom'"
-            v-model.number="copyCustomCount"
+            :value="copyCustomCount"
             type="number"
             min="1"
             :max="RESULT_COPY_CUSTOM_MAX"
             class="ui-field h-9 w-11 min-w-0 shrink-0 rounded-none border-x-0 [appearance:textfield] px-0.5 py-0 text-center lg:h-8"
             :aria-label="L('自定义复制条数', 'Custom copy count')"
             :title="L('自定义复制条数', 'Custom copy count')"
+            @input="copyCustomCount = readNumberInput($event, copyCustomCount)"
             @change="normalizeCopyCountInput"
           />
           <UiButton variant="primary" class="h-9 min-w-[5.25rem] flex-1 justify-center gap-1 overflow-hidden rounded-l-none rounded-r-control px-2 py-0 whitespace-nowrap tabular-nums lg:h-8 lg:w-36 lg:flex-none lg:gap-1.5 lg:px-2.5" :disabled="copyDisabled" @click="copyAllAddresses">
-            <PhCopy class="hidden lg:inline" size="14" />
+            <IconPhCopy class="hidden lg:inline" width="14" height="14" aria-hidden="true" />
             {{ copyButtonLabel }}
           </UiButton>
         </div>
@@ -315,7 +322,7 @@ function toggleOrder() {
 
       <div class="hidden lg:flex lg:items-center lg:border-l lg:border-line lg:pl-2.5">
         <UiButton variant="secondary" class="h-8 min-w-24 shrink-0 justify-center gap-1.5 overflow-hidden px-2.5 py-0 whitespace-nowrap" :disabled="exportDisabled" @click="emit('export-csv')">
-          <PhFileCsv size="14" />
+          <IconPhFileCsv width="14" height="14" aria-hidden="true" />
           {{ csvExporting ? L("导出中", "Exporting") : L("导出 CSV", "Export CSV") }}
         </UiButton>
       </div>

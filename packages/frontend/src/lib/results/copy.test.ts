@@ -22,6 +22,7 @@ describe("resultCopy", () => {
     expect(formatResultCopyTarget({ address: "2606:4700::1", test_port: 8443 }, true)).toBe("[2606:4700::1]:8443");
     expect(formatResultCopyTarget({ address: "1.1.1.1:443", test_port: 8443 }, true)).toBe("1.1.1.1:443");
     expect(formatResultCopyTarget({ address: "[2606:4700::1]:443", test_port: 8443 }, true)).toBe("[2606:4700::1]:443");
+    expect(formatResultCopyTarget({ address: "[2606:4700::1", test_port: 443 }, true)).toBe("[2606:4700::1]:443");
   });
 
   it("支持端口、速度（最高/平均）、地区码与中文国家备注组合，并按目标地址去重", () => {

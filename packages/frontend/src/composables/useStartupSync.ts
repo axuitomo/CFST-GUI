@@ -297,21 +297,33 @@ export function useStartupSync(deps: StartupSyncDeps) {
     document.addEventListener("visibilitychange", handleAndroidRuntimeVisibilityChange);
     installThemeTracking();
     await runStartupStep("viewport.startup", ensureAdaptiveViewportOnStartup);
+    if (unmounted) {
+      return;
+    }
     if (startupSyncing.value) {
       armStartupFallback();
     }
     appendLog("system.boot", { message: L("桌面端调用链已初始化。", "Bridge runtime initialized.") });
     pushActivity(L("应用已启动", "App Started"), L("正在读取配置与任务状态。", "Loading configuration and task status."));
     const subscribeProbeEvents = async () => {
-      removeProbeListener = await listenToProbeEvents(applyProbeEvent, {
+      const dispose = await listenToProbeEvents(applyProbeEvent, {
         onTransportRecovery: () => {
           if (task.taskId.trim()) {
             void reconcileTaskData(task.taskId);
           }
         },
       });
+      if (unmounted) {
+        dispose();
+        return;
+      }
+      removeProbeListener?.();
+      removeProbeListener = dispose;
     };
     await runStartupStep("probe.listen", subscribeProbeEvents);
+    if (unmounted) {
+      return;
+    }
     removeDroppedSourcesListener = subscribeDroppedSources(() => {
       void refreshDroppedSources();
     });
@@ -329,8 +341,14 @@ export function useStartupSync(deps: StartupSyncDeps) {
     }
     prefetchViews();
     await Promise.all([runStartupStep("app_info.refresh", refreshAppInfo), runStartupStep("config.refresh", refreshConfig)]);
+    if (unmounted) {
+      return;
+    }
     if (!removeProbeListener) {
       await runStartupStep("probe.listen.retry", subscribeProbeEvents);
+      if (unmounted) {
+        return;
+      }
     }
     hydrateResultPushSettings();
     // 上面几步决定桥通道与配置，必须先落地。其余启动步骤互不依赖，并行推进：每个结果一到
@@ -358,14 +376,14 @@ export function useStartupSync(deps: StartupSyncDeps) {
       runStartupStep("scheduler.refresh", refreshSchedulerStatus),
       runStartupStep("result_history.migrate", migrateResultHistory),
     ]);
+    if (unmounted) {
+      return;
+    }
     if (!restoredTask && deferredConfigStatus) {
       setStatus(deferredConfigStatus);
     }
     deferredConfigStatus = null;
     finishStartupSync();
-    if (unmounted) {
-      return;
-    }
     void deps.autoCheckForUpdatesOnStartup?.();
   });
 
@@ -390,7 +408,9 @@ export function useStartupSync(deps: StartupSyncDeps) {
     uninstallAndroidViewportTracking();
     void flushDraftSave();
     removeProbeListener?.();
+    removeProbeListener = null;
     removeDroppedSourcesListener?.();
+    removeDroppedSourcesListener = null;
   });
   return {
     cachedSourceProfileChips,

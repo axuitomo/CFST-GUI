@@ -156,20 +156,27 @@ func isSensitiveDebugKey(key string) bool {
 	}
 	normalized = strings.ReplaceAll(normalized, "-", "_")
 	compact := strings.ReplaceAll(normalized, "_", "")
-	for _, part := range []string{"apikey", "apitoken", "apisecret", "accesstoken", "refreshtoken", "authtoken", "clientsecret", "bottoken", "webhooksecret", "chatid"} {
+	for _, part := range []string{"accesskeyid", "apikey", "apitoken", "apisecret", "accesstoken", "refreshtoken", "authtoken", "clientsecret", "bottoken", "webhooksecret", "chatid", "privatekey", "smtppass", "dingtalkurl"} {
 		if strings.Contains(compact, part) {
 			return true
 		}
 	}
 	sensitiveParts := []string{
+		"access_key_id",
 		"api_key",
 		"api_token",
 		"authorization",
 		"chat_id",
 		"cookie",
+		"credential",
+		"dingtalk_url",
+		"passwd",
 		"password",
+		"private_key",
+		"pwd",
 		"secret",
 		"set_cookie",
+		"smtp_pass",
 	}
 	for _, part := range sensitiveParts {
 		if strings.Contains(normalized, part) {

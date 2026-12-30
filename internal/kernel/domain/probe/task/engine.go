@@ -389,7 +389,7 @@ func normalizeConfig(config Config) Config {
 	} else if config.Routines > MaxRoutines {
 		config.Routines = MaxRoutines
 	}
-	if config.TCPPort <= 0 || config.TCPPort >= 65535 {
+	if config.TCPPort <= 0 || config.TCPPort > 65535 {
 		config.TCPPort = defaults.TCPPort
 	}
 	if config.PingTimes <= 0 {

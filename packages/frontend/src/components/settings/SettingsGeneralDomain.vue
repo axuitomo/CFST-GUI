@@ -1,6 +1,16 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhArrowSquareOut, PhArrowsClockwise, PhCaretDown, PhDownload, PhEyeSlash, PhGauge, PhGlobeHemisphereWest, PhMoon, PhQuestion, PhSlidersHorizontal } from "@phosphor-icons/vue";
+import IconPhArrowSquareOut from "~icons/ph/arrow-square-out";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhArrowsClockwiseBold from "~icons/ph/arrows-clockwise-bold";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhDownload from "~icons/ph/download";
+import IconPhEyeSlash from "~icons/ph/eye-slash";
+import IconPhGaugeFill from "~icons/ph/gauge-fill";
+import IconPhGlobeHemisphereWest from "~icons/ph/globe-hemisphere-west";
+import IconPhMoonFill from "~icons/ph/moon-fill";
+import IconPhQuestion from "~icons/ph/question";
+import IconPhSlidersHorizontal from "~icons/ph/sliders-horizontal";
 import type { AppInfo, ColoDictionaryStatus } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import type { ViewportPreset, ViewportSize } from "../../lib/app/types";
@@ -135,25 +145,25 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         <h3 class="settings-domain-title flex items-center">
           {{ L("通用设置", "General") }}
           <button type="button" class="settings-help-btn" :aria-label="L('查看说明', 'Show description')" @click="sections.toggleHelp('general')">
-            <PhQuestion size="13" />
+            <IconPhQuestion width="13" height="13" aria-hidden="true" />
           </button>
         </h3>
         <p class="settings-domain-copy">{{ L("检查在线更新，调整窗口尺寸、语言与显示主题，管理 COLO 词典与时间显示。", "Check for updates, adjust window size, language and theme, and manage COLO dictionary and time display.") }}</p>
       </div>
     </div>
     <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-      <details :open="sections.isOpen('updates')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('updates', $event)">
+      <details id="settings-section-updates" :open="sections.isOpen('updates')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('updates', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <div class="min-w-0">
             <h3 class="flex items-center text-sm font-semibold text-ink sm:text-lg">
-              <PhArrowsClockwise class="mr-2 shrink-0 text-primary" size="20" weight="bold" />
+              <IconPhArrowsClockwiseBold class="mr-2 shrink-0 text-primary" width="20" height="20" aria-hidden="true" />
               {{ L("在线更新", "Updates") }}
             </h3>
             <p class="mt-1 hidden truncate text-xs text-ink-muted sm:block">{{ L("当前版本 {version}", "Current version {version}", { version: appInfo.current_version || "1.0" }) }} · {{ appInfo.platform || "desktop" }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ updateStatusLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('updates') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('updates') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('updates')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 lg:grid-cols-[1fr_auto] lg:items-center lg:p-4">
@@ -187,15 +197,15 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
           </div>
           <div class="grid gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3">
             <UiButton variant="ghost" :disabled="loading || updateState.status === 'checking'" @click="$emit('check-update')">
-              <PhArrowsClockwise size="18" />
+              <IconPhArrowsClockwise width="18" height="18" aria-hidden="true" />
               {{ L("检查更新", "Check Updates") }}
             </UiButton>
             <UiButton variant="primary" :disabled="loading || !updateState.updateAvailable || !updateState.platformSupported || updateState.installing" @click="$emit('install-update')">
-              <PhDownload size="18" />
+              <IconPhDownload width="18" height="18" aria-hidden="true" />
               {{ updatePlatformUnsupported ? L("当前平台暂不支持直装", "Unsupported Platform") : updateRequiresManualInstall ? L("下载更新包", "Download Package") : L("下载并安装", "Download & Install") }}
             </UiButton>
             <UiButton variant="ghost" :disabled="loading" @click="$emit('open-release-page')">
-              <PhArrowSquareOut size="18" />
+              <IconPhArrowSquareOut width="18" height="18" aria-hidden="true" />
               {{ L("发行页", "Releases") }}
             </UiButton>
           </div>
@@ -215,17 +225,17 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details v-if="!isMobileNativeApp" :open="sections.isOpen('viewport')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
+      <details v-if="!isMobileNativeApp" id="settings-section-viewport" :open="sections.isOpen('viewport')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('viewport', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <div class="min-w-0">
             <h3 class="flex items-center text-sm font-semibold text-ink sm:text-lg">
-              <PhGauge class="mr-2 shrink-0 text-primary" size="20" weight="fill" />
+              <IconPhGaugeFill class="mr-2 shrink-0 text-primary" width="20" height="20" aria-hidden="true" />
               {{ L("UI尺寸设置", "UI Viewport") }}
             </h3>
           </div>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ viewportSummaryLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('viewport') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('viewport') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('viewport')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -249,15 +259,15 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details :open="sections.isOpen('appearance')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('appearance', $event)">
+      <details id="settings-section-appearance" :open="sections.isOpen('appearance')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('appearance', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhMoon class="mr-2 shrink-0 text-ink-secondary" size="20" weight="fill" />
+            <IconPhMoonFill class="mr-2 shrink-0 text-ink-secondary" width="20" height="20" aria-hidden="true" />
             {{ L("外观与自动主题", "Language & Appearance") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ themeSummaryLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('appearance') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('appearance') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('appearance')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -302,15 +312,15 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details :open="sections.isOpen('visualGuides')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('visualGuides', $event)">
+      <details id="settings-section-visualGuides" :open="sections.isOpen('visualGuides')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('visualGuides', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhSlidersHorizontal class="mr-2 shrink-0 text-ink-secondary" size="20" />
+            <IconPhSlidersHorizontal class="mr-2 shrink-0 text-ink-secondary" width="20" height="20" aria-hidden="true" />
             {{ L("可视图样", "Visual Guides") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ visualGuidesEnabled ? L("已开启", "Enabled") : L("已关闭", "Off") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('visualGuides') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('visualGuides') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('visualGuides')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -328,29 +338,29 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details :open="sections.isOpen('colo')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('colo', $event)">
+      <details id="settings-section-colo" :open="sections.isOpen('colo')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('colo', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhGlobeHemisphereWest class="mr-2 shrink-0 text-ink-secondary" size="20" />
+            <IconPhGlobeHemisphereWest class="mr-2 shrink-0 text-ink-secondary" width="20" height="20" aria-hidden="true" />
             {{ L("COLO 词典", "COLO Dictionary") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ coloDictionaryUpdating ? L("拉取中", "Fetching") : coloDictionaryProcessing ? L("处理中", "Processing") : L("综合 {rows} 行", "Combined {rows} rows", { rows: coloDictionaryStatus?.colo_rows || 0 }) }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('colo') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('colo') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('colo')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
           <div class="grid gap-2 sm:flex sm:flex-wrap sm:gap-3">
             <UiButton variant="secondary" :disabled="coloDictionaryUpdating" @click="$emit('refresh-colo-dictionary')">
-              <PhArrowsClockwise size="18" />
+              <IconPhArrowsClockwise width="18" height="18" aria-hidden="true" />
               {{ coloDictionaryUpdating ? L("拉取中", "Fetching") : L("更新词典", "Update Dictionary") }}
             </UiButton>
             <UiButton variant="primary" :disabled="coloDictionaryProcessing" @click="$emit('process-colo-dictionary')">
-              <PhArrowsClockwise size="18" />
+              <IconPhArrowsClockwise width="18" height="18" aria-hidden="true" />
               {{ coloDictionaryProcessing ? L("处理中", "Processing") : L("处理词典", "Process Dictionary") }}
             </UiButton>
           </div>
-          <p class="text-xs text-ink-muted">{{ L("可选功能：更新 Cloudflare 节点名称，用于输入源 COLO 预筛、国家/COLO 筛选和 MICS 抽样。普通测速不需要设置这里。", "Optional: updates Cloudflare colo names for source COLO precheck, region/COLO filtering, and MICS sampling. Not required for normal probing.") }}</p>
+          <p class="text-xs text-ink-muted">{{ L("可选功能：更新 Cloudflare 节点名称，用于输入源 COLO 预筛、国家/COLO 筛选和 MICS 抽样。普通测速不需要设置这里。", "Optional: updates Cloudflare colo names for source COLO precheck, region/COLO filtering, and MCIS sampling. Not required for normal probing.") }}</p>
           <div class="grid gap-3 rounded-card border border-line bg-surface p-4 text-sm text-ink-secondary sm:grid-cols-3 xl:grid-cols-6">
             <div>
               <p class="text-xs font-semibold text-ink-muted">GEOFEED</p>
@@ -387,15 +397,15 @@ function isViewportPresetDisabled(preset: ViewportPreset) {
         </div>
       </details>
 
-      <details :open="sections.isOpen('hideUi')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('hideUi', $event)">
+      <details id="settings-section-hideUi" :open="sections.isOpen('hideUi')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('hideUi', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhEyeSlash class="mr-2 shrink-0 text-ink-secondary" size="20" />
+            <IconPhEyeSlash class="mr-2 shrink-0 text-ink-secondary" width="20" height="20" aria-hidden="true" />
             {{ L("隐藏界面", "Visibility") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ settings.hideDnsView ? L("已隐藏 DNS", "DNS Hidden") : L("全部显示", "All Visible") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('hideUi') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('hideUi') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('hideUi')" class="border-t border-line-subtle p-3 sm:p-4 lg:p-4">

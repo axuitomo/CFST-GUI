@@ -1,6 +1,9 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from "vue";
-import { PhArrowsClockwise, PhDotsSixVertical, PhPlus, PhTrash } from "@phosphor-icons/vue";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhDotsSixVertical from "~icons/ph/dots-six-vertical";
+import IconPhPlus from "~icons/ph/plus";
+import IconPhTrash from "~icons/ph/trash";
 import { DEFAULT_BACKUP_FILE_TEST_URL, DEFAULT_FILE_TEST_URL, DEFAULT_FILE_TEST_URLS, DEFAULT_SECONDARY_BACKUP_FILE_TEST_URL, reorderFileTestURLs, type SettingsForm } from "../../lib/config/settingsForm";
 import { isImeComposing } from "../../lib/app/ime";
 import { L } from "../../lib/i18n";
@@ -264,10 +267,19 @@ function resolveDropTargetIndex(clientY: number, currentIndex: number): number {
   return currentIndex;
 }
 
-function stopPointerDrag() {
+function handlePointerUp() {
+  stopPointerDrag({ commit: true });
+}
+
+function handlePointerCancel() {
+  stopPointerDrag({ commit: false });
+}
+
+function stopPointerDrag(options: { commit?: boolean } = {}) {
+  const { commit = true } = options;
   window.removeEventListener("pointermove", handlePointerMove);
-  window.removeEventListener("pointerup", stopPointerDrag);
-  window.removeEventListener("pointercancel", stopPointerDrag);
+  window.removeEventListener("pointerup", handlePointerUp);
+  window.removeEventListener("pointercancel", handlePointerCancel);
   if (activePointerTarget && activePointerId !== null) {
     try {
       if (activePointerTarget.hasPointerCapture?.(activePointerId)) {
@@ -287,7 +299,7 @@ function stopPointerDrag() {
   draggedURL.value = "";
   dragGhostRect.value = null;
   activePointerId = null;
-  if (reordered && finalPreview && finalPreview.length > 0) {
+  if (commit && reordered && finalPreview && finalPreview.length > 0) {
     props.settings.probeDownloadURLs = finalPreview;
     if (finalPreview[0] && finalPreview[0] !== props.settings.probeURL.trim()) {
       props.settings.probeURL = finalPreview[0];
@@ -340,7 +352,7 @@ function startPointerDrag(url: string, event: PointerEvent, fromHandle: boolean)
     const target = event.target as HTMLElement | null;
     if (target?.closest("button, input, a, select, textarea")) return;
   }
-  stopPointerDrag();
+  stopPointerDrag({ commit: false });
   draggingIndex.value = index;
   isDraggingActive.value = false;
   didReorderDuringDrag = false;
@@ -353,12 +365,12 @@ function startPointerDrag(url: string, event: PointerEvent, fromHandle: boolean)
     // Ignore pointer capture failures on synthetic or unsupported pointer events.
   }
   window.addEventListener("pointermove", handlePointerMove, { passive: false });
-  window.addEventListener("pointerup", stopPointerDrag);
-  window.addEventListener("pointercancel", stopPointerDrag);
+  window.addEventListener("pointerup", handlePointerUp);
+  window.addEventListener("pointercancel", handlePointerCancel);
 }
 
 onBeforeUnmount(() => {
-  stopPointerDrag();
+  stopPointerDrag({ commit: false });
   if (reorderUnlockTimer !== undefined) {
     window.clearTimeout(reorderUnlockTimer);
     reorderUnlockTimer = undefined;
@@ -373,7 +385,7 @@ onBeforeUnmount(() => {
       <div class="flex flex-wrap items-center gap-2">
         <UiChip :active="settings.probeDownloadURLRotationOn429" class="rounded-full px-2.5 py-1 font-medium" @click="settings.probeDownloadURLRotationOn429 = !settings.probeDownloadURLRotationOn429">
           <span class="ui-dot" :class="settings.probeDownloadURLRotationOn429 ? 'text-ink-inverse' : 'text-ink-faint'"></span>
-          <PhArrowsClockwise size="13" :class="settings.probeDownloadURLRotationOn429 ? 'text-ink-inverse/90' : 'text-ink-faint'" />
+          <IconPhArrowsClockwise width="13" height="13" :class="settings.probeDownloadURLRotationOn429 ? 'text-ink-inverse/90' : 'text-ink-faint'" aria-hidden="true" />
           {{ L("429 轮换模式：", "429 Rotation: ") }}{{ settings.probeDownloadURLRotationOn429 ? L("已开启", "On") : L("已关闭", "Off") }}
         </UiChip>
         <UiButton v-if="hasMissingDefaultDownloadURL" variant="ghost" size="sm" @click="restoreDefaultDownloadURLs">
@@ -413,7 +425,7 @@ onBeforeUnmount(() => {
               @keydown.up.prevent="reorderDownloadURLByOffset(urlItem, -1, true)"
               @keydown.down.prevent="reorderDownloadURLByOffset(urlItem, 1, true)"
             >
-              <PhDotsSixVertical size="16" />
+              <IconPhDotsSixVertical width="16" height="16" aria-hidden="true" />
             </button>
             <span class="w-6 shrink-0 font-mono text-xs tabular-nums text-ink-faint">#{{ idx + 1 }}</span>
             <div class="min-w-0 flex-1">
@@ -436,7 +448,7 @@ onBeforeUnmount(() => {
               :aria-label="L('移除测速地址', 'Remove URL')"
               @click="removeDownloadURL(urlItem)"
             >
-              <PhTrash size="15" />
+              <IconPhTrash width="15" height="15" aria-hidden="true" />
             </button>
           </div>
         </li>
@@ -450,7 +462,7 @@ onBeforeUnmount(() => {
       >
         <div class="flex min-w-0 flex-1 items-center gap-2.5">
           <span class="shrink-0 rounded-control p-1 text-ink-secondary">
-            <PhDotsSixVertical size="16" />
+            <IconPhDotsSixVertical width="16" height="16" aria-hidden="true" />
           </span>
           <span class="w-6 shrink-0 font-mono text-xs tabular-nums text-ink-faint">#{{ (draggingIndex ?? 0) + 1 }}</span>
           <div class="min-w-0 flex-1">
@@ -471,7 +483,7 @@ onBeforeUnmount(() => {
             {{ L("设为当前", "Set Active") }}
           </span>
           <span class="rounded-control p-1.5 text-ink-faint">
-            <PhTrash size="15" />
+            <IconPhTrash width="15" height="15" aria-hidden="true" />
           </span>
         </div>
       </div>
@@ -480,7 +492,7 @@ onBeforeUnmount(() => {
         <div class="flex flex-wrap items-center gap-2">
           <input v-model="newDownloadURLDraft" type="url" :placeholder="L('添加新的测速地址，例如 https://example.com/512m', 'Add new speedtest URL, e.g. https://example.com/512m')" class="ui-field min-w-0 flex-1 py-2 font-mono text-xs" @keydown.enter="handleNewDownloadURLEnter($event)" />
           <UiButton variant="primary" class="shrink-0" @click="addDownloadURL">
-            <PhPlus size="14" />
+            <IconPhPlus width="14" height="14" aria-hidden="true" />
             {{ L("添加地址", "Add URL") }}
           </UiButton>
         </div>

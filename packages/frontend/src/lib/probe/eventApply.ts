@@ -12,6 +12,8 @@ import type { ProbeEventApplyDeps, ProbeEventContext } from "./eventApply/types"
 
 export type { ProbeEventApplyDeps } from "./eventApply/types";
 
+const EXTERNAL_TASK_START_EVENTS = new Set(["probe.accepted", "probe.mcis.progress", "probe.preprocessed"]);
+
 export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventApplyDeps) {
   if (event.event === "update.progress") {
     deps.onUpdateProgress?.(event.payload);
@@ -37,10 +39,21 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
   const { task, mcisProgress, shouldRefreshProgressUI, notifyUploadResult, eventDebugLogDisplayPath, eventDebugLogOpenTarget, eventTraceFailureSummary, reconcileTaskData, appendLog, setStatus, pushActivity } = deps;
   const incomingTaskId = asString(event.task_id).trim();
   const currentTaskId = task.taskId.trim();
-  const sequenceDecision = classifyProbeEventSequence(currentTaskId, task.lastSeq, event);
+  const incomingMs = Date.parse(event.ts || "");
+  const completedMs = Date.parse(task.completedAt || "");
+  const isStaleCompletedReplay = Number.isFinite(incomingMs) && Number.isFinite(completedMs) && incomingMs < completedMs;
+  if (!task.active && incomingTaskId && currentTaskId && incomingTaskId !== currentTaskId && EXTERNAL_TASK_START_EVENTS.has(event.event) && !isStaleCompletedReplay) {
+    task.taskId = incomingTaskId;
+    task.lastSeq = 0;
+    task.completedAt = "";
+    task.exportPath = "";
+    task.stage = "accepted";
+  }
+  const effectiveCurrentTaskId = task.taskId.trim();
+  const sequenceDecision = classifyProbeEventSequence(effectiveCurrentTaskId, task.lastSeq, event);
   if (sequenceDecision === "foreign") {
     appendLog(`${event.event}.ignored`, {
-      current_task_id: currentTaskId,
+      current_task_id: effectiveCurrentTaskId,
       event_task_id: incomingTaskId,
       payload: event.payload,
     });
@@ -50,7 +63,7 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
     appendLog(`${event.event}.duplicate`, {
       event_seq: event.seq,
       last_seq: task.lastSeq,
-      task_id: incomingTaskId || currentTaskId,
+      task_id: incomingTaskId || effectiveCurrentTaskId,
     });
     return;
   }
@@ -58,9 +71,9 @@ export function applyProbeEventFrom(event: ProbeEventEnvelope, deps: ProbeEventA
     appendLog(`${event.event}.sequence_gap`, {
       event_seq: event.seq,
       last_seq: task.lastSeq,
-      task_id: incomingTaskId || currentTaskId,
+      task_id: incomingTaskId || effectiveCurrentTaskId,
     });
-    void reconcileTaskData(incomingTaskId || currentTaskId);
+    void reconcileTaskData(incomingTaskId || effectiveCurrentTaskId);
   }
 
   appendLog(event.event, event.payload);

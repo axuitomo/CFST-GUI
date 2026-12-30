@@ -125,7 +125,8 @@ describe("useResults", () => {
   });
 
   it("历史写入失败只留日志,不打断结果页", async () => {
-    const { deps } = makeDeps();
+    const { deps, taskSnapshot } = makeDeps();
+    taskSnapshot.value = { task_id: "task-1", status: "completed", updated_at: "2026-01-20T12:00:00Z" } as TaskSnapshot;
     mergeResultHistoryBatch.mockResolvedValue({ ok: false, code: "RESULT_HISTORY_WRITE_FAILED", message: "disk full", warnings: [] });
     const api = useResults(deps);
 
@@ -134,6 +135,40 @@ describe("useResults", () => {
 
     expect(deps.refreshResultHistory).not.toHaveBeenCalled();
     expect(api.resultRows.value.map((entry) => entry.address)).toEqual(["1.1.1.1"]);
+  });
+
+  it("快照时间戳缺失或非法时跳过历史写入", () => {
+    const { deps, taskSnapshot } = makeDeps();
+    const api = useResults(deps);
+
+    taskSnapshot.value = { task_id: "task-1", status: "completed" } as TaskSnapshot;
+    api.applyCurrentTaskResultWorkspace("task-1", [row("1.1.1.1")], 1);
+    expect(mergeResultHistoryBatch).not.toHaveBeenCalled();
+
+    taskSnapshot.value = { task_id: "task-1", status: "completed", updated_at: "not-a-date" } as TaskSnapshot;
+    api.applyCurrentTaskResultWorkspace("task-1", [row("1.1.1.1")], 1);
+    expect(mergeResultHistoryBatch).not.toHaveBeenCalled();
+  });
+
+  it("loadMoreResults 按 address|source_port|test_port 去重追加", async () => {
+    const { deps } = makeDeps();
+    const api = useResults(deps);
+    api.applyCurrentTaskResultWorkspace("task-1", [{ ...row("1.1.1.1"), source_port: 80, test_port: 443 }], 3);
+    listTaskResults.mockResolvedValueOnce({
+      ok: true,
+      message: "",
+      warnings: [],
+      data: {
+        results: [
+          { ...row("1.1.1.1"), source_port: 80, test_port: 443 },
+          { ...row("1.1.1.1"), source_port: 80, test_port: 8443 },
+          { ...row("2.2.2.2"), source_port: 80, test_port: 443 },
+        ],
+        total_count: 3,
+      },
+    });
+    await api.loadMoreResults();
+    expect(api.resultRows.value.map((r) => `${r.address}:${r.test_port}`)).toEqual(["1.1.1.1:443", "1.1.1.1:8443", "2.2.2.2:443"]);
   });
 
   it("空结果集不触发后端历史合并请求", () => {

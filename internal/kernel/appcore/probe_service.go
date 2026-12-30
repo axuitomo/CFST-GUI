@@ -111,7 +111,7 @@ func (s *Service) executeProbe(ctx context.Context, payload contracts.ProbePaylo
 	if err != nil {
 		return contracts.ProbeRunResult{}, err
 	}
-	taskContext, portWarnings := probecore.TaskContextForPorts(cfg.TCPPort, prepared.SourcePorts, cfg.PortPolicy)
+	taskContext, portWarnings := probecore.TaskContextForPortsWithEntries(summary.Valid, cfg.TCPPort, prepared.SourcePorts, cfg.PortPolicy)
 	taskContext.ConfigSource = strings.TrimSpace(payload.ConfigSource)
 	prepared.Warnings = append(prepared.Warnings, portWarnings...)
 	groups := probecore.PortGroups(summary.Valid, prepared.SourcePorts, cfg.TCPPort, cfg.PortPolicy)

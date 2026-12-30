@@ -7,11 +7,14 @@ const harness = vi.hoisted(() => ({
   subscriptions: [] as Array<{ name: string; callback: (payload: unknown) => void }>,
 }));
 
-vi.mock("../adapters/desktop/runtime", () => ({
-  desktopWindowControls: {},
+vi.mock("../adapters/desktop/detect", () => ({
   isWailsRuntimeAvailable: () => harness.ready,
   isWailsDesktopHost: () => false,
   waitForWailsRuntime: async () => harness.ready,
+}));
+
+vi.mock("../adapters/desktop/runtime", () => ({
+  desktopWindowControls: {},
   EventsOn: (name: string, callback: (payload: unknown) => void) => {
     const entry = { name, callback };
     harness.subscriptions.push(entry);
@@ -131,10 +134,11 @@ describe("probe event transport rebinding", () => {
 
     harness.ready = true;
     sources[0].onerror?.();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.waitFor(() => {
+      expect(harness.subscriptions).toHaveLength(1);
+    });
 
     expect(sources[0].close).toHaveBeenCalledTimes(1);
-    expect(harness.subscriptions).toHaveLength(1);
     expect(harness.subscriptions[0].name).toBe("probe:event");
   });
 });

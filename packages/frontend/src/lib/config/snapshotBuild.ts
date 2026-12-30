@@ -22,6 +22,19 @@ import {
 } from "./settingsForm";
 import { boundedCount, clampedNumber, minimumCount, nonNegativeCount, nonNegativeNumber, normalizeDownloadHTTPProtocol, optionalNumberForPayload, positiveCount, schedulerDailyTimesFromText } from "../app/valueCoerce";
 
+export function isValidWebhookHeadersJSON(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return true;
+  }
+  try {
+    const parsed = JSON.parse(trimmed);
+    return Boolean(parsed) && typeof parsed === "object" && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
+}
+
 export function parseWebhookHeaders(value: string) {
   try {
     const parsed = JSON.parse(value);

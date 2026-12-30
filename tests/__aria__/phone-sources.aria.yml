@@ -4,35 +4,18 @@
     - heading "输入组" [level=3]
     - text: 原输入组 1 组
     - paragraph: 逐个检查 · 不限节点 · 1 个源
-    - button "展开输入组管理":
-      - img
-    - button "展开输入组设置":
-      - img
+    - button "展开输入组管理"
+    - button "展开输入组设置"
   - article:
     - heading "回归测试远程源" [level=3]
     - text: URL 列表
     - switch "停用输入源" [checked]
-    - button "展开":
-      - img
-    - button "回归测试远程源 更多操作":
-      - img
-  - button "添加输入源":
-    - img
-    - text: 添加输入源
-    - img
-- navigation:
-  - button "看板":
-    - img
-    - text: 看板
-  - button "结果":
-    - img
-    - text: 结果
-  - button "来源":
-    - img
-    - text: 来源
-  - button "配置":
-    - img
-    - text: 配置
-  - button "DNS":
-    - img
-    - text: DNS
+    - button "展开"
+    - button "回归测试远程源 更多操作"
+  - button "添加输入源"
+- navigation "底部导航":
+  - button "看板"
+  - button "结果"
+  - button "来源"
+  - button "配置"
+  - button "DNS"

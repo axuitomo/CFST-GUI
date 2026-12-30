@@ -155,6 +155,42 @@ describe("useProbeTask", () => {
     expect(deps.setStatus).toHaveBeenCalledWith(expect.objectContaining({ tone: "failed" }));
     expect(deps.showToast).toHaveBeenCalledWith("启动探测失败", "error");
     expect(state.taskActionInFlight.value).toBe(false);
+    expect(state.taskSessionState.value).toBe("idle");
+  });
+
+  it("resets taskSessionState to idle when rerunSingleAddress fails", async () => {
+    startProbe.mockResolvedValueOnce({ ok: false, message: "拒绝重测", warnings: [] });
+    const deps = makeDeps();
+    const state = useProbeTask(deps);
+    await state.rerunSingleAddress("1.1.1.1");
+    expect(state.task.active).toBe(false);
+    expect(state.taskSessionState.value).toBe("idle");
+    expect(state.taskActionInFlight.value).toBe(false);
+  });
+
+  it("releases locks and surfaces errors when pause/continue/stopPausedTaskForRestart reject", async () => {
+    const deps = makeDeps();
+    const state = useProbeTask(deps);
+    state.task.taskId = "task-a";
+
+    stopProbe.mockRejectedValueOnce(new Error("pause boom"));
+    await state.pauseProbe();
+    expect(state.taskActionInFlight.value).toBe(false);
+    expect(deps.loading.value).toBe(false);
+    expect(deps.showToast).toHaveBeenCalledWith("pause boom", "error");
+
+    resumeProbe.mockRejectedValueOnce(new Error("resume boom"));
+    await state.continueProbe();
+    expect(state.taskActionInFlight.value).toBe(false);
+    expect(deps.loading.value).toBe(false);
+    expect(deps.showToast).toHaveBeenCalledWith("resume boom", "error");
+
+    state.taskSessionState.value = "paused_runtime";
+    stopProbe.mockRejectedValueOnce(new Error("stop boom"));
+    expect(await state.stopPausedTaskForRestart("restart")).toBe(false);
+    expect(state.taskActionInFlight.value).toBe(false);
+    expect(deps.loading.value).toBe(false);
+    expect(deps.showToast).toHaveBeenCalledWith("stop boom", "error");
   });
 
   it("reports a failed pause request and releases the action lock", async () => {

@@ -199,4 +199,30 @@ describe("useAppTrace", () => {
     expect(payload.data.source_profiles).toBe("[omitted]");
     expect((payload.data.nested as { deep: unknown }).deep).toBe("[object]");
   });
+
+  it("redacts secret token and password fields in appendLog", () => {
+    const trace = useAppTrace(makeDeps());
+    trace.appendLog("config.saved", {
+      api_token: "tok",
+      api_key: "key",
+      api_secret: "sec",
+      bot_token: "bot",
+      token: "raw",
+      password: "pw",
+      dingtalk_secret: "dt",
+      wecom_secret: "wc",
+      safe: "visible",
+    });
+    expect(trace.logs[0].payload).toEqual({
+      api_token: "[omitted:3]",
+      api_key: "[omitted:3]",
+      api_secret: "[omitted:3]",
+      bot_token: "[omitted:3]",
+      token: "[omitted:3]",
+      password: "[omitted:2]",
+      dingtalk_secret: "[omitted:2]",
+      wecom_secret: "[omitted:2]",
+      safe: "visible",
+    });
+  });
 });

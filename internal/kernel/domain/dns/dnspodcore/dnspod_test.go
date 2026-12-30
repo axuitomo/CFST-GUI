@@ -179,6 +179,45 @@ func TestListRecordsReportsAPIError(t *testing.T) {
 	}
 }
 
+func TestPushPreservesNonDefaultLinesAndSetsRequestHost(t *testing.T) {
+	records := []apiRecord{
+		{RecordID: 11, Name: "api", Type: "A", Value: "1.1.1.1", TTL: 600, Line: DefaultLine},
+		{RecordID: 12, Name: "api", Type: "A", Value: "8.8.8.8", TTL: 600, Line: "电信"},
+	}
+	var deletedIDs []int64
+	var seenHost string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenHost = r.Host
+		body := decodeBody(t, r)
+		switch r.Header.Get("X-TC-Action") {
+		case "DescribeDomainList":
+			writeResponse(t, w, map[string]any{"DomainCountInfo": map[string]any{"AllTotal": 1}, "DomainList": []map[string]any{{"Domain": "example.com"}}})
+		case "DescribeRecordList":
+			writeResponse(t, w, map[string]any{"RecordCountInfo": map[string]any{"TotalCount": len(records)}, "RecordList": records})
+		case "CreateRecord":
+			writeResponse(t, w, map[string]any{"RecordId": 101})
+		case "DeleteRecord":
+			deletedIDs = append(deletedIDs, int64(body["RecordId"].(float64)))
+			writeResponse(t, w, map[string]any{})
+		default:
+			t.Fatalf("unexpected action %q", r.Header.Get("X-TC-Action"))
+		}
+	}))
+	defer server.Close()
+
+	client := NewClientWithOptions(ClientOptions{SecretID: "id", SecretKey: "key", BaseURL: server.URL})
+	res, err := Push(context.Background(), client, Config{RecordName: "api.example.com", TTL: 600}, "2.2.2.2")
+	if err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+	if res.Summary.Created != 1 || res.Summary.Deleted != 1 || !slices.Equal(deletedIDs, []int64{11}) {
+		t.Fatalf("summary=%#v deletedIDs=%v", res.Summary, deletedIDs)
+	}
+	if seenHost != client.host || seenHost == "" {
+		t.Fatalf("request.Host = %q, want %q", seenHost, client.host)
+	}
+}
+
 func writeResponse(t *testing.T, w http.ResponseWriter, payload map[string]any) {
 	t.Helper()
 	writeJSON(t, w, map[string]any{"Response": payload})

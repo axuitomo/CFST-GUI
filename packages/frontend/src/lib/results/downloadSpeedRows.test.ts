@@ -14,11 +14,14 @@ function makeRow(ip: string, updatedAt = 0): DownloadSpeedRow {
 }
 
 describe("downloadSpeedRows", () => {
-  it("同一颗 IP 原位更新，不会新增重复行", () => {
-    const rows = [makeRow("1.1.1.1", 1000)];
-    upsertDownloadSpeedRow(rows, { ...makeRow("1.1.1.1", 2000), currentSpeedMbS: 20 }, { now: 2000, ttlMs: 6000 });
+  it("同一颗 IP 原位更新，不同端口分别保留", () => {
+    const rows = [{ ...makeRow("1.1.1.1", 1000), port: 443 }];
+    upsertDownloadSpeedRow(rows, { ...makeRow("1.1.1.1", 2000), port: 443, currentSpeedMbS: 20 }, { now: 2000, ttlMs: 6000 });
     expect(rows).toHaveLength(1);
     expect(rows[0].currentSpeedMbS).toBe(20);
+    upsertDownloadSpeedRow(rows, { ...makeRow("1.1.1.1", 2100), port: 8443, currentSpeedMbS: 30 }, { now: 2100, ttlMs: 6000 });
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => `${r.ip}:${r.port}`)).toEqual(["1.1.1.1:443", "1.1.1.1:8443"]);
   });
 
   it("同一次 tick 写入四颗 IP 时四行都保留", () => {

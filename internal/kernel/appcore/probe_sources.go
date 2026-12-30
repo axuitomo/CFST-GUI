@@ -18,13 +18,15 @@ import (
 	mcisengine "github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/mcis/engine"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/probe/probecore"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/domain/sourceparse"
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
 func (s *Service) prepareProbeSources(ctx context.Context, payload contracts.ProbePayload, cfg probecore.ProbeConfig, taskID string) (sources.PreparedSources, probecore.SourceSummary, int, error) {
 	started := s.now()
 	s.waitProbePaused(taskID, "stage0_pool", "")
-	client := s.sourceHTTPClient(cfg)
+	client, closeClient := s.ownedSourceHTTPClient(cfg)
+	defer closeClient()
 	// 阶段 0 读源期间没有其它事件，每读完一个源发一次进度，避免界面长时间无反馈。
 	// 输入源并行读取，计数必须是原子的；进度值表示"已完成数"，不再表示"正在读第几个"。
 	usableSources := make([]contracts.Source, 0, len(payload.Sources))
@@ -231,16 +233,22 @@ func sourceSnapshotItems(value any) []map[string]any {
 }
 
 func (s *Service) sourceHTTPClient(cfg probecore.ProbeConfig) *http.Client {
+	client, _ := s.ownedSourceHTTPClient(cfg)
+	return client
+}
+
+func (s *Service) ownedSourceHTTPClient(cfg probecore.ProbeConfig) (*http.Client, func()) {
 	s.mu.RLock()
 	client, timeout := s.options.HTTPClient, s.options.SourceHTTPTimeout
 	s.mu.RUnlock()
 	if client != nil && client != http.DefaultClient {
-		return client
+		return client, func() {}
 	}
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	return sources.NewSourceHTTPClient(cfg, sources.SourceHTTPClientOptions{Timeout: timeout})
+	owned := sources.NewSourceHTTPClient(cfg, sources.SourceHTTPClientOptions{Timeout: timeout})
+	return owned, func() { httpclient.Close(owned) }
 }
 
 func resolveServiceProbeSource(cfg probecore.ProbeConfig, raw string, resolver sourceparse.Resolver) (string, probecore.SourceSummary, error) {

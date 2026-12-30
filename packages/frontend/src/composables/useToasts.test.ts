@@ -39,4 +39,12 @@ describe("useToasts", () => {
     expect(b.toasts.value[0].id).toBe(0);
     expect(a.toasts.value).toHaveLength(1);
   });
+
+  it("clearToastTimers 取消待触发的自动关闭定时器", () => {
+    const { clearToastTimers, showToast, toasts } = useToasts();
+    showToast("保持显示");
+    clearToastTimers();
+    vi.advanceTimersByTime(5000);
+    expect(toasts.value).toHaveLength(1);
+  });
 });

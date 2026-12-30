@@ -129,7 +129,6 @@ func TestTCPingHandlerEliminatesJitteryIP(t *testing.T) {
 	var index atomic.Int32
 	ping := &Ping{
 		engine: NewEngine(config, Hooks{}),
-		bar:    utils.NewBar(1, "", ""),
 		total:  1,
 		tcpProbe: func(ip *net.IPAddr) (bool, time.Duration) {
 			return true, delays[index.Add(1)-1]

@@ -27,8 +27,12 @@ func (e *Engine) isAcceptedTraceStatusCode(statusCode int) bool {
 	return statusCode == e.expectedTraceStatusCode()
 }
 
+func (e *Engine) hasConfiguredColoFilter() bool {
+	return strings.TrimSpace(e.config.TraceCFColo) != "" || len(e.config.TraceCFColos) > 0
+}
+
 func (e *Engine) configuredColoAllowed(colo string) (string, bool) {
-	if strings.TrimSpace(e.config.TraceCFColo) == "" && len(e.config.TraceCFColos) == 0 {
+	if !e.hasConfiguredColoFilter() {
 		return colo, true
 	}
 	mode := NormalizeColoFilterMode(e.config.TraceCFColoMode)

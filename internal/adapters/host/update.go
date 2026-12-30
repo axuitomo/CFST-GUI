@@ -33,6 +33,15 @@ var httpClientForUpdates = httpclient.NewClient(httpclient.Options{
 	Protocol:     httpclient.ProtocolTCP,
 	Profile:      httpcfg.Resolve("", "", "", "", false),
 	Timeout:      0,
+	CheckRedirect: func(nextReq *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New(i18n.Text("更新包下载重定向次数过多", "Too many update package download redirects"))
+		}
+		if nextReq.URL == nil || !strings.EqualFold(nextReq.URL.Scheme, "https") || nextReq.URL.User != nil {
+			return errors.New(i18n.Textf("拒绝不安全的更新包下载重定向: %s", "Rejected unsafe update package download redirect: %s", nextReq.URL))
+		}
+		return nil
+	},
 })
 
 func closeUpdateIdleConnections() {

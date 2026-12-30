@@ -1,6 +1,17 @@
 <script setup vapor lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { PhArrowSquareOut, PhCaretDown, PhChatCircleDots, PhCheck, PhCopy, PhFileText, PhInfo, PhQuestion, PhScales, PhStack, PhTelegramLogo } from "@phosphor-icons/vue";
+import IconPhArrowSquareOut from "~icons/ph/arrow-square-out";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhChatCircleDotsFill from "~icons/ph/chat-circle-dots-fill";
+import IconPhCheck from "~icons/ph/check";
+import IconPhCopy from "~icons/ph/copy";
+import IconPhFileText from "~icons/ph/file-text";
+import IconPhFileTextFill from "~icons/ph/file-text-fill";
+import IconPhInfoFill from "~icons/ph/info-fill";
+import IconPhQuestion from "~icons/ph/question";
+import IconPhScalesFill from "~icons/ph/scales-fill";
+import IconPhStackFill from "~icons/ph/stack-fill";
+import IconPhTelegramLogoFill from "~icons/ph/telegram-logo-fill";
 import { openPath, type AppInfo } from "../../lib/bridge";
 import { copyTextToClipboard } from "../../lib/app/clipboard";
 import { L } from "../../lib/i18n";
@@ -65,7 +76,7 @@ onBeforeUnmount(() => {
         <h3 class="settings-domain-title flex items-center">
           {{ L("关于", "About") }}
           <button type="button" class="settings-help-btn" :aria-label="L('查看说明', 'Show description')" @click="sections.toggleHelp('about')">
-            <PhQuestion size="13" />
+            <IconPhQuestion width="13" height="13" aria-hidden="true" />
           </button>
         </h3>
         <p class="settings-domain-copy">{{ L("查看社区联系入口、项目与第三方开源许可证，以及当前版本所使用的技术栈。", "View community contact channels, project and third-party licenses, and the tech stack used in this release.") }}</p>
@@ -73,18 +84,18 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-      <details :open="sections.isOpen('about')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('about', $event)">
+      <details id="settings-section-about" :open="sections.isOpen('about')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('about', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <div class="min-w-0">
             <h3 class="flex items-center text-sm font-semibold text-ink sm:text-lg">
-              <PhInfo class="mr-2 shrink-0 text-primary" size="20" weight="fill" />
+              <IconPhInfoFill class="mr-2 shrink-0 text-primary" width="20" height="20" aria-hidden="true" />
               {{ L("关于 CFST-GUI", "About CFST-GUI") }}
             </h3>
             <p class="mt-1 hidden truncate text-xs text-ink-muted sm:block">{{ L("版本 {version}", "Version {version}", { version: appInfo.current_version || "1.0" }) }} · {{ LICENSE_METADATA.spdxId }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ LICENSE_METADATA.spdxId }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('about') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('about') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
 
@@ -94,7 +105,7 @@ onBeforeUnmount(() => {
               <div class="min-w-0">
                 <div class="flex items-center justify-between gap-2">
                   <p class="flex items-center text-sm font-semibold text-ink">
-                    <PhTelegramLogo class="mr-2 shrink-0 text-primary" size="18" weight="fill" />
+                    <IconPhTelegramLogoFill class="mr-2 shrink-0 text-primary" width="18" height="18" aria-hidden="true" />
                     {{ L("私信方式", "Direct Message") }}
                   </p>
                   <UiBadge tone="info">{{ L("Telegram 频道私信", "Channel DM") }}</UiBadge>
@@ -104,12 +115,12 @@ onBeforeUnmount(() => {
               </div>
               <div class="flex flex-wrap gap-2">
                 <UiButton variant="primary" size="sm" @click="openExternalUrl(COMMUNITY_LINKS.directMessageUrl)">
-                  <PhArrowSquareOut size="15" />
+                  <IconPhArrowSquareOut width="15" height="15" aria-hidden="true" />
                   {{ L("打开私信", "Open DM") }}
                 </UiButton>
                 <UiButton variant="ghost" size="sm" @click="copyContactLink('dm', COMMUNITY_LINKS.directMessageUrl)">
-                  <PhCheck v-if="copiedKey === 'dm'" size="15" />
-                  <PhCopy v-else size="15" />
+                  <IconPhCheck v-if="copiedKey === 'dm'" width="15" height="15" aria-hidden="true" />
+                  <IconPhCopy v-else width="15" height="15" aria-hidden="true" />
                   {{ copiedKey === "dm" ? L("已复制", "Copied") : L("复制链接", "Copy Link") }}
                 </UiButton>
               </div>
@@ -119,7 +130,7 @@ onBeforeUnmount(() => {
               <div class="min-w-0">
                 <div class="flex items-center justify-between gap-2">
                   <p class="flex items-center text-sm font-semibold text-ink">
-                    <PhChatCircleDots class="mr-2 shrink-0 text-success" size="18" weight="fill" />
+                    <IconPhChatCircleDotsFill class="mr-2 shrink-0 text-success" width="18" height="18" aria-hidden="true" />
                     {{ L("TG 群聊", "Telegram Group") }}
                   </p>
                   <UiBadge tone="info">@CFSTGUI</UiBadge>
@@ -129,12 +140,12 @@ onBeforeUnmount(() => {
               </div>
               <div class="flex flex-wrap gap-2">
                 <UiButton variant="primary" size="sm" @click="openExternalUrl(COMMUNITY_LINKS.telegramGroupUrl)">
-                  <PhArrowSquareOut size="15" />
+                  <IconPhArrowSquareOut width="15" height="15" aria-hidden="true" />
                   {{ L("加入群聊", "Join Group") }}
                 </UiButton>
                 <UiButton variant="ghost" size="sm" @click="copyContactLink('tg', COMMUNITY_LINKS.telegramGroupUrl)">
-                  <PhCheck v-if="copiedKey === 'tg'" size="15" />
-                  <PhCopy v-else size="15" />
+                  <IconPhCheck v-if="copiedKey === 'tg'" width="15" height="15" aria-hidden="true" />
+                  <IconPhCopy v-else width="15" height="15" aria-hidden="true" />
                   {{ copiedKey === "tg" ? L("已复制", "Copied") : L("复制链接", "Copy Link") }}
                 </UiButton>
               </div>
@@ -146,7 +157,7 @@ onBeforeUnmount(() => {
               <div class="min-w-0">
                 <div class="flex items-center justify-between gap-2">
                   <p class="flex items-center text-sm font-semibold text-ink">
-                    <PhScales class="mr-2 shrink-0 text-warning" size="18" weight="fill" />
+                    <IconPhScalesFill class="mr-2 shrink-0 text-warning" width="18" height="18" aria-hidden="true" />
                     {{ L("许可证", "License") }}
                   </p>
                   <UiBadge tone="info">{{ LICENSE_METADATA.spdxId }}</UiBadge>
@@ -157,7 +168,7 @@ onBeforeUnmount(() => {
               </div>
               <div>
                 <UiButton variant="ghost" size="sm" @click="openLegalDialog('license')">
-                  <PhFileText size="15" />
+                  <IconPhFileText width="15" height="15" aria-hidden="true" />
                   {{ L("查看许可证全文", "View License Text") }}
                 </UiButton>
               </div>
@@ -167,7 +178,7 @@ onBeforeUnmount(() => {
               <div class="min-w-0">
                 <div class="flex items-center justify-between gap-2">
                   <p class="flex items-center text-sm font-semibold text-ink">
-                    <PhFileText class="mr-2 shrink-0 text-ink-secondary" size="18" weight="fill" />
+                    <IconPhFileTextFill class="mr-2 shrink-0 text-ink-secondary" width="18" height="18" aria-hidden="true" />
                     {{ L("第三方许可证", "Third-Party Licenses") }}
                   </p>
                   <UiBadge tone="info">THIRD-PARTY-NOTICES.md</UiBadge>
@@ -176,7 +187,7 @@ onBeforeUnmount(() => {
               </div>
               <div>
                 <UiButton variant="ghost" size="sm" @click="openLegalDialog('notices')">
-                  <PhFileText size="15" />
+                  <IconPhFileText width="15" height="15" aria-hidden="true" />
                   {{ L("查看第三方许可证", "View Third-Party Notices") }}
                 </UiButton>
               </div>
@@ -187,7 +198,7 @@ onBeforeUnmount(() => {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="min-w-0">
                 <h4 class="flex items-center text-sm font-semibold text-ink">
-                  <PhStack class="mr-2 shrink-0 text-primary" size="18" weight="fill" />
+                  <IconPhStackFill class="mr-2 shrink-0 text-primary" width="18" height="18" aria-hidden="true" />
                   {{ L("当前版本所使用的技术栈", "Tech Stack (Current Version)") }}
                 </h4>
                 <p class="mt-1 text-xs text-ink-muted">
@@ -195,7 +206,7 @@ onBeforeUnmount(() => {
                 </p>
               </div>
               <UiButton variant="ghost" size="sm" @click="openExternalUrl(releasePageUrl)">
-                <PhArrowSquareOut size="15" />
+                <IconPhArrowSquareOut width="15" height="15" aria-hidden="true" />
                 {{ L("GitHub 发行页", "GitHub Releases") }}
               </UiButton>
             </div>

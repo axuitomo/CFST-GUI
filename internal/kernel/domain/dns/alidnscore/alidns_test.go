@@ -217,6 +217,52 @@ func TestListZonesReportsAuthError(t *testing.T) {
 	}
 }
 
+func TestPushPreservesNonDefaultLinesAndUsesRandomHexNonce(t *testing.T) {
+	records := []apiRecord{
+		{RecordID: "default-1", RR: "api", Type: "A", Value: "1.1.1.1", TTL: 600, DomainName: "example.com", Line: DefaultLine},
+		{RecordID: "split-1", RR: "api", Type: "A", Value: "8.8.8.8", TTL: 600, DomainName: "example.com", Line: "telecom"},
+	}
+	var nonces []string
+	var deletedIDs []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		nonces = append(nonces, q.Get("SignatureNonce"))
+		switch q.Get("Action") {
+		case "DescribeDomains":
+			writeJSON(t, w, map[string]any{"TotalCount": 1, "Domains": map[string]any{"Domain": []map[string]any{{"DomainName": "example.com"}}}})
+		case "DescribeDomainRecords":
+			writeJSON(t, w, map[string]any{"TotalCount": len(records), "DomainRecords": map[string]any{"Record": records}})
+		case "AddDomainRecord":
+			writeJSON(t, w, map[string]any{"RecordId": "new-1"})
+		case "DeleteDomainRecord":
+			deletedIDs = append(deletedIDs, q.Get("RecordId"))
+			writeJSON(t, w, map[string]any{})
+		default:
+			t.Fatalf("unexpected action %q", q.Get("Action"))
+		}
+	}))
+	defer server.Close()
+
+	client := NewClientWithOptions(ClientOptions{AccessKeyID: "ak", AccessKeySecret: "secret", BaseURL: server.URL})
+	res, err := Push(context.Background(), client, Config{RecordName: "api.example.com", TTL: 600}, "2.2.2.2")
+	if err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+	if res.Summary.Created != 1 || res.Summary.Deleted != 1 || !slices.Equal(deletedIDs, []string{"default-1"}) {
+		t.Fatalf("summary=%#v deletedIDs=%v", res.Summary, deletedIDs)
+	}
+	if len(nonces) < 2 || len(nonces[0]) != 32 || nonces[0] == nonces[1] {
+		t.Fatalf("expected distinct 32-char hex SignatureNonce values, got %v", nonces)
+	}
+}
+
+func TestParseFailurePreservesRawBodyForEmptyJSONError(t *testing.T) {
+	raw := []byte(`{"status":"failed"}`)
+	if got := parseFailure(raw).Error(); got != string(raw) {
+		t.Fatalf("parseFailure = %q, want %q", got, string(raw))
+	}
+}
+
 func writeJSON(t *testing.T, w http.ResponseWriter, payload map[string]any) {
 	t.Helper()
 	w.Header().Set("Content-Type", "application/json")

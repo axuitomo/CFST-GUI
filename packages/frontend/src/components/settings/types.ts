@@ -177,8 +177,6 @@ export function telegramRecipientModeText(mode: TelegramRecipientMode) {
   return labels[mode] || labels.chat;
 }
 
-export { isMaskedTokenValue as isMaskedSecretValue } from "../../lib/bridge";
-
 export function formatSettingsTimestamp(formatTimestamp: (value: string, options?: SettingsTimestampFormatOptions) => string, value: string, fallback = L("未记录时间", "Not recorded")) {
   return value.trim() ? formatTimestamp(value) : fallback;
 }

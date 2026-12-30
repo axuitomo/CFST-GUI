@@ -14,7 +14,7 @@ const MAX_LOG_ENTRIES = 160;
 const MAX_TRACE_ENTRIES = 80;
 const MAX_LOG_STRING_LENGTH = 4096;
 const MAX_LOG_SANITIZE_DEPTH = 3;
-const OMITTED_LOG_KEYS = new Set(["content", "content_base64", "contentBase64", "config_snapshot", "configSnapshot", "source_profiles", "sourceProfiles", "results", "rows", "csv"]);
+const OMITTED_LOG_KEYS = new Set(["content", "content_base64", "contentBase64", "config_snapshot", "configSnapshot", "source_profiles", "sourceProfiles", "results", "rows", "csv", "api_token", "api_key", "api_secret", "bot_token", "token", "password", "dingtalk_secret", "wecom_secret"]);
 const DOWNLOAD_SPEED_TRACE_PREFIX = "download-speed:";
 
 function sanitizeLogPayload(value: unknown, depth = 0): unknown {

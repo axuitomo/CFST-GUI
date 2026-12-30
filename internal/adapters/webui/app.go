@@ -11,14 +11,18 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
+const maxWebUIConcurrentRequests = 32
+
 type App struct {
-	host     *host.Host
-	eventHub *webUIEventHub
+	host       *host.Host
+	eventHub   *webUIEventHub
+	requestSem chan struct{}
 }
 
 func NewApp() *App {
 	app := &App{
-		eventHub: newWebUIEventHub(),
+		eventHub:   newWebUIEventHub(),
+		requestSem: make(chan struct{}, maxWebUIConcurrentRequests),
 	}
 	app.host = host.NewHost(host.Options{
 		DefaultExportDir: filepath.Join(host.StorageRoot(), "exports"),

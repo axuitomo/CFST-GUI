@@ -24,6 +24,7 @@ export interface FileExportDeps {
   refreshSchedulerStatus?: () => Promise<void>;
   markPersistedFromBackend?: () => void;
   onExportTargetSelected?: () => void | Promise<void>;
+  onSourceMutated?: (reason: string) => void;
   applyNavigation: (view: ViewName) => void;
   appendLog: (event: string, payload: unknown) => void;
   showToast: (message: string, tone?: ToastTone) => void;
@@ -151,12 +152,14 @@ export function useFileExport(deps: FileExportDeps) {
         source.status_text = data.deduplicated
           ? L("已复用并校验文件：{name}（SHA-256: {hash}）", "Reused and verified file: {name} (SHA-256: {hash})", { name: label, hash: shortHash })
           : L("已上传并校验文件：{name}（SHA-256: {hash}）", "Uploaded and verified file: {name} (SHA-256: {hash})", { name: label, hash: shortHash });
+        deps.onSourceMutated?.("select_source_file");
         showToast(data.deduplicated ? L("已复用并校验宿主机文件", "Host file reused and verified") : L("已上传并校验到宿主机磁盘", "Uploaded and verified on host disk"), "success");
         return;
       }
       if (displayName) {
         source.status_text = L("已选择文件：{name}", "Selected file: {name}", { name: displayName });
       }
+      deps.onSourceMutated?.("select_source_file");
       showToast(L("已选择输入源文件", "Source file selected"), "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : L("选择输入源文件失败", "Failed to select source file"), "error");

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { createVaporApp, nextTick, reactive, vaporInteropPlugin } from "vue";
+import { createVaporApp, nextTick, reactive } from "vue";
 import SettingsProbeDownloadURLs from "./SettingsProbeDownloadURLs.vue";
 import { createDefaultSettingsForm } from "../../lib/config/settingsForm";
 import { applyLanguagePreference, setSystemLocaleForTest } from "../../lib/i18n";
@@ -33,7 +33,7 @@ test("reorders keyed DOM elements cleanly without bouncing back across repeated 
   const onChange = vi.fn();
   host.addEventListener("change", onChange);
 
-  const app = createVaporApp(SettingsProbeDownloadURLs, { $: [() => props] }).use(vaporInteropPlugin);
+  const app = createVaporApp(SettingsProbeDownloadURLs, { $: [() => props] });
   app.mount(host);
   unmount = () => {
     host.removeEventListener("change", onChange);
@@ -78,7 +78,7 @@ test("renders floating drag ghost and dashed placeholder during pointer drag and
   const onChange = vi.fn();
   host.addEventListener("change", onChange);
 
-  const app = createVaporApp(SettingsProbeDownloadURLs, { $: [() => props] }).use(vaporInteropPlugin);
+  const app = createVaporApp(SettingsProbeDownloadURLs, { $: [() => props] });
   app.mount(host);
   unmount = () => {
     host.removeEventListener("change", onChange);
@@ -97,7 +97,7 @@ test("renders floating drag ghost and dashed placeholder during pointer drag and
   window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: startX, clientY: Math.max(0, firstRect.top - 4), pointerId: 1, pointerType: "mouse" }));
   await nextTick();
 
-  const ghost = host.querySelector('[aria-hidden="true"]');
+  const ghost = host.querySelector('div[aria-hidden="true"]');
   expect(ghost).not.toBeNull();
   expect(ghost?.textContent).toContain("https://st.net24.de5.net/512m");
   expect(host.querySelector("ul li.border-dashed")).not.toBeNull();
@@ -107,7 +107,7 @@ test("renders floating drag ghost and dashed placeholder during pointer drag and
   window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: startX, clientY: Math.max(0, firstRect.top - 4), pointerId: 1, pointerType: "mouse" }));
   await nextTick();
 
-  expect(host.querySelector('[aria-hidden="true"]')).toBeNull();
+  expect(host.querySelector('div[aria-hidden="true"]')).toBeNull();
   expect(settings.probeURL).toBe("https://st.net24.de5.net/512m");
   expect(settings.probeDownloadURLs[0]).toBe("https://st.net24.de5.net/512m");
   expect(onChange).toHaveBeenCalledTimes(1);
@@ -121,7 +121,7 @@ test("supports consecutive drag-and-drop #1 -> #4 then #4 -> #1 without hitting 
     settings,
   });
 
-  const app = createVaporApp(SettingsProbeDownloadURLs, { $: [() => props] }).use(vaporInteropPlugin);
+  const app = createVaporApp(SettingsProbeDownloadURLs, { $: [() => props] });
   app.mount(host);
   unmount = () => {
     app.unmount();
@@ -163,4 +163,41 @@ test("supports consecutive drag-and-drop #1 -> #4 then #4 -> #1 without hitting 
   await nextTick();
 
   expect(settings.probeDownloadURLs).toEqual(["https://speed.cloudflare.com/__down?bytes=99999999", "https://st.net24.de5.net/512m", "https://st.net64.loc.cc/512m", "https://third.example.com/512m"]);
+});
+
+test("unmounting mid-drag cancels without committing or dispatching change", async () => {
+  const settings = reactive(createDefaultSettingsForm());
+  const originalURLs = [...settings.probeDownloadURLs];
+  const originalPrimary = settings.probeURL;
+  const props = reactive({
+    isAndroidApp: false,
+    settings,
+  });
+  const onChange = vi.fn();
+  host.addEventListener("change", onChange);
+
+  const app = createVaporApp(SettingsProbeDownloadURLs, { $: [() => props] });
+  app.mount(host);
+  unmount = () => {
+    host.removeEventListener("change", onChange);
+  };
+
+  await nextTick();
+  const rows = Array.from(host.querySelectorAll("ul li"));
+  const firstRect = rows[0].getBoundingClientRect();
+  const secondHandle = rows[1].querySelector("button[aria-label*='拖动排序']") as HTMLElement;
+  const secondRect = secondHandle.getBoundingClientRect();
+
+  const startX = secondRect.left + secondRect.width / 2;
+  const startY = secondRect.top + secondRect.height / 2;
+  secondHandle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: startX, clientY: startY, pointerId: 1, pointerType: "mouse" }));
+  window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: startX, clientY: Math.max(0, firstRect.top - 4), pointerId: 1, pointerType: "mouse" }));
+  await nextTick();
+
+  app.unmount();
+  await nextTick();
+
+  expect(settings.probeURL).toBe(originalPrimary);
+  expect(settings.probeDownloadURLs).toEqual(originalURLs);
+  expect(onChange).not.toHaveBeenCalled();
 });

@@ -308,28 +308,35 @@ func (s *Service) PublishProbeEvent(ctx context.Context, event ProbeEvent) error
 		ctx = context.Background()
 	}
 	s.publishMu.Lock()
-	defer s.publishMu.Unlock()
 	// 合并窗口到期的 403 / 1034 明细先下发，界面看到的顺序才和产生顺序一致；
 	// 终态事件前强制收尾，否则最后一批明细会被终态事件挡在门外，永远发不出去。
 	s.flushEdgeRejectionsLocked(ctx, isSharedProbeTerminalEvent(event.Event))
-	return s.publishProbeEventLocked(ctx, event)
+	prepared, err := s.publishProbeEventLocked(ctx, event)
+	s.publishMu.Unlock()
+	if prepared != nil && prepared.Event == "probe.failed" {
+		notifyCtx := ctx
+		var cancel context.CancelFunc
+		if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+			notifyCtx, cancel = context.WithTimeout(ctx, 25*time.Second)
+			defer cancel()
+		}
+		s.recordTaskFailureNotification(notifyCtx, prepared.TaskID, prepared.Payload)
+	}
+	return err
 }
 
 // publishProbeEventLocked 是发布单条事件的实现，调用方必须持有 publishMu。
-func (s *Service) publishProbeEventLocked(ctx context.Context, event ProbeEvent) error {
+func (s *Service) publishProbeEventLocked(ctx context.Context, event ProbeEvent) (*ProbeEvent, error) {
 	if event.Payload == nil {
 		event.Payload = map[string]any{}
 	}
 	event, sink, ok := s.prepareProbeEvent(event)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	err := s.RecordProbeEvent(event.TaskID, event.Event, event.Payload)
-	if event.Event == "probe.failed" {
-		s.recordTaskFailureNotification(ctx, event.TaskID, event.Payload)
-	}
 	emitPreparedProbeEvent(ctx, sink, event)
-	return err
+	return &event, err
 }
 
 // flushEdgeRejectionsLocked 把已满窗口的淘汰明细按任务合并成单条 probe.edge_rejected。
@@ -343,7 +350,7 @@ func (s *Service) flushEdgeRejectionsLocked(ctx context.Context, force bool) {
 		for ; groupEnd < len(entries) && entries[groupEnd].TaskID == taskID; groupEnd++ {
 			items = append(items, entries[groupEnd].Payload)
 		}
-		_ = s.publishProbeEventLocked(ctx, edgeRejectedBatchEvent(taskID, items))
+		_, _ = s.publishProbeEventLocked(ctx, edgeRejectedBatchEvent(taskID, items))
 		entries = entries[groupEnd:]
 	}
 }

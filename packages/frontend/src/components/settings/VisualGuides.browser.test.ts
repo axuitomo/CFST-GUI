@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
-import { createVaporApp, nextTick, ref, vaporInteropPlugin } from "vue";
+import { createVaporApp, nextTick, ref } from "vue";
 import Stage3SpeedAxis from "./Stage3SpeedAxis.vue";
 import VisualGuidesPrompt from "./VisualGuidesPrompt.vue";
 import { VISUAL_GUIDES_STORAGE_KEY, syncVisualGuidesFromStorage, visualGuidesEnabled, visualGuidesPrompted } from "../../composables/useVisualGuides";
@@ -35,12 +35,12 @@ test("shows one-time prompt with live interactive sample and enables guides perm
 
   const primary = ref(15);
   const fallback = ref(0);
-  const promptApp = createVaporApp(VisualGuidesPrompt).use(vaporInteropPlugin);
+  const promptApp = createVaporApp(VisualGuidesPrompt);
   const realApp = createVaporApp(Stage3SpeedAxis, {
     fallbackMbs: fallback,
     primaryMbs: primary,
     successLimit: 3,
-  }).use(vaporInteropPlugin);
+  });
   promptApp.mount(promptHost);
   realApp.mount(realHost);
   unmount = () => {
@@ -63,7 +63,7 @@ test("shows one-time prompt with live interactive sample and enables guides perm
 });
 
 test("dismisses one-time prompt permanently while keeping compact inputs", async () => {
-  const app = createVaporApp(VisualGuidesPrompt).use(vaporInteropPlugin);
+  const app = createVaporApp(VisualGuidesPrompt);
   app.mount(host);
   unmount = () => app.unmount();
 

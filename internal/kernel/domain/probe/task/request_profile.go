@@ -1,8 +1,6 @@
 package task
 
 import (
-	"context"
-	"net"
 	"net/url"
 	"strings"
 
@@ -86,11 +84,4 @@ func requestURLIdentity(rawURL string) (scheme, host, port string, ok bool) {
 		}
 	}
 	return scheme, host, port, true
-}
-
-func (e *Engine) getDialContext(ip *net.IPAddr, profile httpcfg.Profile) func(ctx context.Context, network, address string) (net.Conn, error) {
-	dialAddress := profile.DialAddress(ip, e.config.TCPPort)
-	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, network, dialAddress)
-	}
 }

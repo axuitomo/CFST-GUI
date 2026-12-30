@@ -190,3 +190,16 @@ func TestSourceRequiresColo(t *testing.T) {
 		t.Fatal("allow source without resolved COLO should not require COLO")
 	}
 }
+
+func TestHasConfiguredColoFilterChecksTraceCFColos(t *testing.T) {
+	config := DefaultConfig()
+	config.TraceCFColo = ""
+	config.TraceCFColos = []string{"HKG"}
+	engine := NewEngine(config, Hooks{})
+	if !engine.hasConfiguredColoFilter() {
+		t.Fatal("hasConfiguredColoFilter() = false, want true when TraceCFColos is non-empty")
+	}
+	if engine.traceSoftPassAllowedFor(traceProbeResult{reason: traceFailureRead}) {
+		t.Fatal("traceSoftPassAllowedFor() = true, want false when TraceCFColos filter is active")
+	}
+}

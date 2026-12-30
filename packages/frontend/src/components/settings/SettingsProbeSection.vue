@@ -1,9 +1,11 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhCaretDown, PhGauge } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhGaugeFill from "~icons/ph/gauge-fill";
 import type { AppInfo } from "../../lib/bridge";
 import { maxLossRateToPercent, parseClampedInt, parseLossPercentToRate, PROBE_CONCURRENCY_STAGE1_PRESETS, PROBE_SOURCE_POOL_LIMIT_MAX, PROBE_SOURCE_POOL_LIMIT_MIN, PROBE_STAGE1_THREADS_MAX, PROBE_STAGE1_THREADS_MIN, PROBE_TCP_PORT_MAX, PROBE_TCP_PORT_MIN } from "../../lib/config/probeFieldLimits";
 import type { SettingsForm } from "../../lib/config/settingsForm";
+import { readNumberInput } from "../../lib/app/valueCoerce";
 import { currentLocale, L } from "../../lib/i18n";
 import type { SettingsSectionController } from "./types";
 import SettingsProbeDownloadURLs from "./SettingsProbeDownloadURLs.vue";
@@ -83,6 +85,13 @@ function onLossPercentInput(event: Event) {
   if (next !== null) props.settings.maxLossRate = next;
 }
 
+function onTcpJitterBlur(event: Event) {
+  const clamped = Math.max(1, Math.round(Number.isFinite(props.settings.probeTcpJitterThresholdMs) ? props.settings.probeTcpJitterThresholdMs : 1));
+  props.settings.probeTcpJitterThresholdMs = clamped;
+  const target = event.currentTarget as HTMLInputElement | null;
+  if (target && target.value !== String(clamped)) target.value = String(clamped);
+}
+
 const probeMcisAutoBudget = computed(() => props.settings.probeSourcePoolLimit * 3);
 const probeMcisAutoConcurrency = computed(() => props.settings.probeConcurrencyStage1);
 const formatProbeNumber = (value: number) => value.toLocaleString(currentLocale.value);
@@ -108,15 +117,15 @@ const probeMcisSummary = computed(() => {
 </script>
 
 <template>
-  <details :open="sections.isOpen('probe')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('probe', $event)">
+  <details id="settings-section-probe" :open="sections.isOpen('probe')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('probe', $event)">
     <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
       <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-        <PhGauge class="mr-2 shrink-0 text-primary" size="20" weight="fill" />
+        <IconPhGaugeFill class="mr-2 shrink-0 text-primary" width="20" height="20" aria-hidden="true" />
         {{ L("探测策略", "Probe Strategy") }}
       </h3>
       <div class="flex shrink-0 items-center gap-3">
         <UiBadge tone="info">{{ settings.probeStrategy === "full" ? L("完整模式", "Full Mode") : L("极速模式", "Fast Mode") }}</UiBadge>
-        <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('probe') ? 'rotate-180' : ''" size="18" />
+        <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('probe') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
       </div>
     </summary>
     <div v-if="sections.isMounted('probe')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -132,14 +141,14 @@ const probeMcisSummary = computed(() => {
         <details class="probe-stage border-b border-line last:border-b-0">
           <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
             <span class="min-w-0">
-              <span class="block text-sm font-semibold text-ink">{{ L("MICS 抽样 · 仅 MICS 来源", "MICS Sampling · MICS Sources Only") }}</span>
+              <span class="block text-sm font-semibold text-ink">{{ L("MICS 抽样 · 仅 MICS 来源", "MCIS Sampling · MCIS Sources Only") }}</span>
               <span class="mt-0.5 block truncate text-xs text-ink-muted">{{ probeMcisSummary }}</span>
             </span>
-            <PhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" size="16" />
+            <IconPhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" width="16" height="16" aria-hidden="true" />
           </summary>
           <div class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
             <p class="text-xs text-ink-muted">
-              {{ L("输入源的 IP 模式在「输入源」页按输入组统一设置。复用抽样得到的延迟与 COLO、跳过重复 TCP 测速；所有 MICS 来源共享下面的资源上限。", "Source IP mode is unified at the source group level on the Sources page. Reuses sampled latency and COLO to skip duplicate TCP probes across MICS sources.") }}
+              {{ L("输入源的 IP 模式在「输入源」页按输入组统一设置。复用抽样得到的延迟与 COLO、跳过重复 TCP 测速；所有 MICS 来源共享下面的资源上限。", "Source IP mode is unified at the source group level on the Sources page. Reuses sampled latency and COLO to skip duplicate TCP probes across MCIS sources.") }}
             </p>
             <div class="grid gap-4 md:grid-cols-2">
               <div class="min-w-0">
@@ -147,7 +156,7 @@ const probeMcisSummary = computed(() => {
                 <div class="flex flex-wrap items-center gap-2.5">
                   <UiSegmented :model-value="settings.probeMCISBudget === 0 ? 'auto' : 'manual'" :options="autoManualOptions" :aria-label="L('抽样预算', 'Sampling Budget')" size="sm" @update:model-value="$event === 'auto' ? setProbeMcisBudgetAuto() : setProbeMcisBudgetManual()" />
                   <p v-show="settings.probeMCISBudget === 0" class="ui-field min-w-40 flex-1 bg-surface-soft text-ink-secondary">{{ L("自动计算：{count}", "Auto: {count}", { count: formatProbeNumber(probeMcisAutoBudget) }) }}</p>
-                  <input v-show="settings.probeMCISBudget > 0" v-model.number="settings.probeMCISBudget" min="1" type="number" class="ui-field min-w-40 flex-1" />
+                  <input v-show="settings.probeMCISBudget > 0" :value="settings.probeMCISBudget" min="1" type="number" class="ui-field min-w-40 flex-1" @input="settings.probeMCISBudget = readNumberInput($event, settings.probeMCISBudget)" />
                 </div>
                 <p class="mt-2 text-xs text-ink-muted">{{ L("自动：第一阶段候选池上限 ×3（当前 {limit}）；手动值不设固定上限，候选空间不足时自动收敛。", "Auto: 3x Stage 1 pool limit (currently {limit}). Manual values have no fixed cap.", { limit: formatProbeNumber(settings.probeSourcePoolLimit) }) }}</p>
               </div>
@@ -156,7 +165,7 @@ const probeMcisSummary = computed(() => {
                 <div class="flex flex-wrap items-center gap-2.5">
                   <UiSegmented :model-value="settings.probeMCISConcurrency === 0 ? 'auto' : 'manual'" :options="autoManualOptions" :aria-label="L('抽样并发线程', 'Sampling Threads')" size="sm" @update:model-value="$event === 'auto' ? setProbeMcisConcurrencyAuto() : setProbeMcisConcurrencyManual()" />
                   <p v-show="settings.probeMCISConcurrency === 0" class="ui-field min-w-40 flex-1 bg-surface-soft text-ink-secondary">{{ L("自动同步：{count} 线程", "Auto: {count} threads", { count: probeMcisAutoConcurrency }) }}</p>
-                  <input v-show="settings.probeMCISConcurrency > 0" v-model.number="settings.probeMCISConcurrency" min="1" type="number" class="ui-field min-w-40 flex-1" />
+                  <input v-show="settings.probeMCISConcurrency > 0" :value="settings.probeMCISConcurrency" min="1" type="number" class="ui-field min-w-40 flex-1" @input="settings.probeMCISConcurrency = readNumberInput($event, settings.probeMCISConcurrency)" />
                 </div>
                 <p class="mt-2 text-xs text-ink-muted">{{ L("自动：与第一阶段的 TCP 并发线程数同步；手动设置不受影响。", "Auto: syncs with Stage 1 TCP threads; manual values remain fixed.") }}</p>
               </div>
@@ -179,7 +188,7 @@ const probeMcisSummary = computed(() => {
                 })
               }}</span>
             </span>
-            <PhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" size="16" />
+            <IconPhCaretDown class="probe-stage-caret shrink-0 text-ink-faint" width="16" height="16" aria-hidden="true" />
           </summary>
           <div class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
             <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -238,7 +247,7 @@ const probeMcisSummary = computed(() => {
                     </p>
                   </details></span
                 >
-                <input v-model.number="settings.probePingTimes" min="2" type="number" class="ui-field" />
+                <input :value="settings.probePingTimes" min="2" type="number" class="ui-field" @input="settings.probePingTimes = readNumberInput($event, settings.probePingTimes)" />
                 <p class="mt-1 text-xs text-ink-muted">{{ L("共发 {sent} 包 / {effective} 个有效样本（丢弃首包）", "{sent} pings sent / {effective} valid samples (first dropped)", { sent: settings.probePingTimes + 1, effective: settings.probePingTimes }) }}</p>
               </div>
 
@@ -257,7 +266,7 @@ const probeMcisSummary = computed(() => {
                     </p>
                   </details></span
                 >
-                <UiInput :model-value="settings.probeTcpJitterThresholdMs" min="1" step="1" type="number" unit="ms" @update:model-value="settings.probeTcpJitterThresholdMs = Number($event)" />
+                <UiInput :model-value="settings.probeTcpJitterThresholdMs" min="1" step="1" type="number" unit="ms" @input="settings.probeTcpJitterThresholdMs = readNumberInput($event, settings.probeTcpJitterThresholdMs)" @blur="onTcpJitterBlur" />
               </div>
 
               <label class="min-w-0">

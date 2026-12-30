@@ -25,9 +25,12 @@ const (
 )
 
 // bridgeTraceMu serializes append + rotation across all Service instances in the
-// process. Trace volume is low (one entry per bridge call / probe event), so a
-// single process-wide mutex is simpler than per-Service state.
-var bridgeTraceMu sync.Mutex
+// process. bridgeTraceCompressMu serializes gzip compression and archive pruning
+// outside bridgeTraceMu so trace writers never block on compression I/O.
+var (
+	bridgeTraceMu         sync.Mutex
+	bridgeTraceCompressMu sync.Mutex
+)
 
 // trace records one JSONL bridge-trace entry to <runtimeDir>/logs/bridge-debug.log.
 //
@@ -79,27 +82,31 @@ func (s *Service) trace(event string, fields map[string]any) {
 	}
 	line := utils.RedactSensitiveText(string(raw))
 
+	var archiveToCompress string
 	bridgeTraceMu.Lock()
-	defer bridgeTraceMu.Unlock()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		bridgeTraceMu.Unlock()
 		return
 	}
 	if info, statErr := os.Stat(path); statErr == nil && info.Size() >= bridgeTraceMaxFileSize {
 		archive := fmt.Sprintf("%s.%s-%d.log", strings.TrimSuffix(path, filepath.Ext(path)), time.Now().Format("20060102-150405"), time.Now().UnixNano())
 		if os.Rename(path, archive) == nil {
-			utils.CompressRotatedLog(archive)
-			cleanupBridgeTraceArchives(filepath.Dir(path), "bridge-debug")
+			archiveToCompress = archive
 		}
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		return
+	if err == nil {
+		_, _ = file.Write(append([]byte(line), '\n'))
+		_ = file.Close()
 	}
-	defer file.Close()
-	if _, err := file.Write(append([]byte(line), '\n')); err != nil {
-		return
+	bridgeTraceMu.Unlock()
+
+	if archiveToCompress != "" {
+		bridgeTraceCompressMu.Lock()
+		utils.CompressRotatedLog(archiveToCompress)
+		cleanupBridgeTraceArchives(filepath.Dir(path), "bridge-debug")
+		bridgeTraceCompressMu.Unlock()
 	}
-	_ = file.Sync()
 }
 
 // recordBridgeTrace is the "bridge.trace" command handler. It lets the Kotlin

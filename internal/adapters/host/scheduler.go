@@ -10,7 +10,10 @@ import (
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 )
 
-var schedulerStopTimeout = 15 * time.Second
+var (
+	schedulerStopTimeout    = 15 * time.Second
+	schedulerSkippedBackoff = 5 * time.Second
+)
 
 // The host adapter only wakes the shared scheduler. Workflow state and execution
 // remain owned by appcore.Service.
@@ -292,6 +295,19 @@ func (h *Host) schedulerLoop(stopCh, wakeCh chan struct{}, runCtx context.Contex
 				}
 			}
 			result := h.runScheduledProbe(runCtx)
+			if result.Code == "SCHEDULER_RUN_SKIPPED" {
+				backoffTimer := time.NewTimer(schedulerSkippedBackoff)
+				select {
+				case <-stopCh:
+					drainTimer(backoffTimer)
+					h.exitSchedulerLoop(stopCh)
+					return
+				case <-wakeCh:
+					drainTimer(backoffTimer)
+				case <-backoffTimer.C:
+				}
+				continue
+			}
 			if st, ok := result.Data.(appcore.SchedulerStatus); ok && result.Code == "SCHEDULER_RUN_FAILED" && st.WorkflowStage == "load_config_failed" {
 				h.schedulerMu.Lock()
 				unchanged := h.schedulerGen == gen

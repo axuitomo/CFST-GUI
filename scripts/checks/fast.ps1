@@ -84,13 +84,13 @@ function Wait-FastNode([object[]]$Jobs, [string]$TimingName) {
 }
 
 function Invoke-FastFrontend([string[]]$FrontendChangedFiles, [bool]$RunGate, [bool]$RunTests) {
-    if (-not (Test-Path -LiteralPath (Join-Path $script:CfstFrontend "node_modules/vue-tsc"))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $script:CfstFrontend "node_modules/@vue/content-mapper"))) {
         throw "packages/frontend/node_modules missing: run pnpm install --frozen-lockfile from repo root first"
     }
     $jobs = @()
     if ($RunGate) {
         $jobs += Start-FastNode "oxlint" @("node_modules/oxlint/bin/oxlint", "--deny-warnings", "src", "vite.config.ts", "capacitor.config.ts", "vitest.config.ts", "vitest.browser.config.ts") $script:CfstFrontend
-        $jobs += Start-FastNode "vue-tsc" @("node_modules/vue-tsc/bin/vue-tsc.js", "--noEmit") $script:CfstFrontend
+        $jobs += Start-FastNode "tsc" @("node_modules/typescript/bin/tsc", "--runExternalCode", "--noEmit") $script:CfstFrontend
     }
     if ($RunTests) {
         $configChanged = @($FrontendChangedFiles | Where-Object {

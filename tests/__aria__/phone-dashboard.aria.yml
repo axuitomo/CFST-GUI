@@ -44,23 +44,12 @@
     - strong: "-"
     - paragraph: 平均速率
     - strong: "-"
-  - img
   - text: 实时测试进程
   - button "清空"
   - text: 等待任务启动...
-- navigation:
-  - button "看板":
-    - img
-    - text: 看板
-  - button "结果":
-    - img
-    - text: 结果
-  - button "来源":
-    - img
-    - text: 来源
-  - button "配置":
-    - img
-    - text: 配置
-  - button "DNS":
-    - img
-    - text: DNS
+- navigation "底部导航":
+  - button "看板"
+  - button "结果"
+  - button "来源"
+  - button "配置"
+  - button "DNS"

@@ -126,6 +126,32 @@ describe("useTaskSync", () => {
     expect(deps.resultsLoading.value).toBe(false);
   });
 
+  it("bails out without applying stale snapshot/results when superseded by a newer taskId", async () => {
+    const deps = makeDeps();
+    deps.task.taskId = "task-1";
+    const sync = useTaskSync(deps);
+    let releaseSnapshot!: (value: unknown) => void;
+    let releaseResults!: (value: unknown) => void;
+
+    getTaskSnapshot.mockImplementationOnce(() => new Promise((resolve) => (releaseSnapshot = resolve)));
+    const first = sync.refreshTaskData("task-1");
+    deps.task.taskId = "task-2";
+    releaseSnapshot({ ok: true, data: snapshot({ task_id: "task-1" }) });
+    await first;
+    expect(deps.taskSnapshot.value).toBeNull();
+    expect(deps.applyCurrentTaskResultWorkspace).not.toHaveBeenCalled();
+
+    deps.task.taskId = "task-2";
+    getTaskSnapshot.mockResolvedValueOnce({ ok: true, data: snapshot({ task_id: "task-2" }) });
+    listTaskResults.mockImplementationOnce(() => new Promise((resolve) => (releaseResults = resolve)));
+    const second = sync.refreshTaskData("task-2");
+    await vi.waitFor(() => expect(listTaskResults).toHaveBeenCalledTimes(1));
+    deps.task.taskId = "task-3";
+    releaseResults({ ok: true, data: { results: [{ address: "2.2.2.2" }], total_count: 1 } });
+    await second;
+    expect(deps.applyCurrentTaskResultWorkspace).not.toHaveBeenCalled();
+  });
+
   it("clears a different result workspace before reconciling", async () => {
     const deps = makeDeps();
     const sync = useTaskSync(deps);

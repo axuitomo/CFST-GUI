@@ -1,6 +1,6 @@
 // 结果导出域编排：状态与返回值在这里装配，CSV/GitHub/DNS 推送实现见 lib/resultExport/*。
 import { computed, ref } from "vue";
-import { openPath, testTelegramNotification } from "../lib/bridge";
+import { testTelegramNotification } from "../lib/bridge";
 import { dnsProviderPlatformLabel } from "../lib/dns/providerForm";
 import { L } from "../lib/i18n";
 import type { HistoryEntry } from "../lib/app/types";
@@ -42,6 +42,9 @@ export function useResultExport(deps: ResultExportDeps) {
   }
 
   async function testTelegramNotificationSettings() {
+    if (telegramTesting.value) {
+      return;
+    }
     telegramTesting.value = true;
     try {
       const result = await testTelegramNotification({ config: buildConfigSnapshot() });
@@ -86,14 +89,6 @@ export function useResultExport(deps: ResultExportDeps) {
     task,
   };
 
-  async function openHistoryTarget(targetPath: string) {
-    if (!targetPath) {
-      return;
-    }
-
-    await openPath(targetPath);
-  }
-
   return {
     exportHistory,
     resultGitHubTopN,
@@ -105,12 +100,7 @@ export function useResultExport(deps: ResultExportDeps) {
     telegramTesting,
     dnsPushTargets,
     updateHistory,
-    applyResultCloudflarePushSettings: pushSettings.applyResultCloudflarePushSettings,
-    loadResultCloudflarePushSettings: pushSettings.loadResultCloudflarePushSettings,
-    saveResultCloudflarePushSettings: pushSettings.saveResultCloudflarePushSettings,
     updateResultCloudflarePushSettings: pushSettings.updateResultCloudflarePushSettings,
-    loadResultGitHubTopN: pushSettings.loadResultGitHubTopN,
-    saveResultGitHubTopN: pushSettings.saveResultGitHubTopN,
     updateResultGitHubTopN: pushSettings.updateResultGitHubTopN,
     limitRowsForQuickPush,
     defaultResultsCSVFileName: () => defaultResultsCSVFileNameImpl(csvOptions),
@@ -120,7 +110,6 @@ export function useResultExport(deps: ResultExportDeps) {
     resultPushTargetProvider: () => resultPushTargetProviderImpl(cloudflareOptions),
     pushCurrentResultsToCloudflare: (runOptions?: CloudflarePushRunOptions) => pushCurrentResultsToCloudflareImpl(cloudflareOptions, runOptions),
     exportCurrentResultsCSV: () => exportCurrentResultsCSVImpl(csvOptions),
-    openHistoryTarget,
     hydrateResultPushSettings: pushSettings.hydrateResultPushSettings,
   };
 }

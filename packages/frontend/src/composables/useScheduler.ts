@@ -13,6 +13,7 @@ export interface UseSchedulerDeps {
   pushActivity: (title: string, detail: string) => void;
   flushDraftSave: () => Promise<void>;
   persistCurrentConfig: (options?: PersistConfigOptions) => Promise<boolean>;
+  onTaskAccepted?: (taskId: string) => void;
 }
 export function useScheduler(deps: UseSchedulerDeps) {
   const { settings, appendLog, showToast, pushActivity, flushDraftSave, persistCurrentConfig } = deps;
@@ -97,6 +98,12 @@ export function useScheduler(deps: UseSchedulerDeps) {
         return;
       }
       submittedAsync = result.code === "PROBE_ACCEPTED";
+      if (submittedAsync) {
+        const acceptedTaskId = (result.task_id || "").trim();
+        if (acceptedTaskId) {
+          deps.onTaskAccepted?.(acceptedTaskId);
+        }
+      }
       showToast(result.message || L("试跑已完成。", "Run completed."));
     } catch (error) {
       appendLog("bridge.run_scheduler.failed", error instanceof Error ? error.message : String(error));

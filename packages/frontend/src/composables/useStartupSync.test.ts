@@ -2,13 +2,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computed, reactive, ref } from "vue";
 import { useStartupSync, type StartupSyncDeps } from "./useStartupSync";
 
-const { getAndroidRuntimeStatus, loadConfig, listenToProbeEvents, readDashboardCache, writeDashboardCache } = vi.hoisted(() => ({
+const { getAndroidRuntimeStatus, loadConfig, listenToProbeEvents, readDashboardCache, writeDashboardCache, lifecycle } = vi.hoisted(() => ({
   getAndroidRuntimeStatus: vi.fn(async (): Promise<{ ok: boolean; data?: unknown }> => ({ ok: false })),
   loadConfig: vi.fn(),
   listenToProbeEvents: vi.fn(async () => () => {}),
   readDashboardCache: vi.fn((): unknown => null),
   writeDashboardCache: vi.fn(),
+  lifecycle: { capture: false, mounted: [] as Array<() => unknown>, unmounted: [] as Array<() => unknown> },
 }));
+
+vi.mock("vue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue")>();
+  return {
+    ...actual,
+    onMounted: (fn: () => unknown) => {
+      if (lifecycle.capture) lifecycle.mounted.push(fn);
+      else actual.onMounted(fn);
+    },
+    onBeforeUnmount: (fn: () => unknown) => {
+      if (lifecycle.capture) lifecycle.unmounted.push(fn);
+      else actual.onBeforeUnmount(fn);
+    },
+  };
+});
 
 vi.mock("../lib/bridge", () => ({
   getAndroidRuntimeStatus,
@@ -205,5 +221,35 @@ describe("useStartupSync", () => {
 
     expect(getAndroidRuntimeStatus).not.toHaveBeenCalled();
     expect(deps.task.active).toBe(true);
+  });
+
+  it("disposes probe listener immediately if unmounted while listenToProbeEvents is pending", async () => {
+    const dispose = vi.fn();
+    let resolveListen!: (fn: () => void) => void;
+    listenToProbeEvents.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveListen = resolve;
+        }),
+    );
+    vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    lifecycle.capture = true;
+    lifecycle.mounted = [];
+    lifecycle.unmounted = [];
+    try {
+      useStartupSync(makeDeps());
+      expect(lifecycle.mounted).toHaveLength(1);
+      expect(lifecycle.unmounted).toHaveLength(1);
+      const mountedTask = lifecycle.mounted[0]();
+      await vi.waitFor(() => expect(listenToProbeEvents).toHaveBeenCalledTimes(1));
+      lifecycle.unmounted[0]();
+      resolveListen(dispose);
+      await mountedTask;
+      expect(dispose).toHaveBeenCalledTimes(1);
+    } finally {
+      lifecycle.capture = false;
+      lifecycle.mounted = [];
+      lifecycle.unmounted = [];
+    }
   });
 });

@@ -619,6 +619,133 @@ func TestWebUIProbeEventsOmitsIDForEmptyTaskID(t *testing.T) {
 	}
 }
 
+func TestWebUIRuntimeStatusRejectsProxyHeadersOnLoopback(t *testing.T) {
+	t.Setenv("CFST_RUNTIME_DIAGNOSTICS", "1")
+	t.Setenv("CFST_RUNTIME_DIAGNOSTICS_REMOTE", "")
+	t.Setenv("CFST_WEBUI_TOKEN", "")
+	app := NewApp()
+	for _, tc := range []struct {
+		header string
+		value  string
+	}{
+		{header: "Forwarded", value: "for=203.0.113.10"},
+		{header: "X-Forwarded-For", value: "203.0.113.10"},
+		{header: "X-Real-IP", value: "203.0.113.10"},
+	} {
+		t.Run(tc.header, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/command/runtime.status", strings.NewReader(`{}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set(tc.header, tc.value)
+			req.RemoteAddr = "127.0.0.1:12345"
+			rec := httptest.NewRecorder()
+			app.handleWebUICommand(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status with %s = %d, want 403", tc.header, rec.Code)
+			}
+		})
+	}
+}
+
+func TestWebUISecurityHeaders(t *testing.T) {
+	handler := withWebUISecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q", got)
+	}
+	if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
+		t.Fatalf("X-Frame-Options = %q", got)
+	}
+	csp := rec.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "default-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {
+		t.Fatalf("unexpected CSP = %q", csp)
+	}
+}
+
+func TestWebUIFileDownloadBlocksSensitiveConfigsAndBackups(t *testing.T) {
+	portableRoot := t.TempDir()
+	t.Setenv("CFST_GUI_PORTABLE_ROOT", portableRoot)
+	t.Setenv("CFST_WEBUI_ALLOWED_ROOTS", "")
+	app := NewApp()
+	storageRoot := app.Host().Core.StorageLayout().Root
+
+	blocked := []string{
+		"desktop-config.json",
+		"mobile-config.json",
+		"config.json",
+		"desktop-draft.json",
+		"config-draft.json",
+		"source-profiles.json",
+		"storage.json",
+		"portable.json",
+		filepath.Join("config", "desktop-config.json"),
+		filepath.Join("backups", "config-backup.zip"),
+	}
+	for _, rel := range blocked {
+		full := filepath.Join(storageRoot, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("secret"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		app.handleWebUIFileDownload(rec, httptest.NewRequest(http.MethodGet, "/api/files/download?path="+url.QueryEscape(full), nil))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("download %s status = %d, want 403 (body=%s)", rel, rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), "禁止直接下载敏感配置或备份文件") {
+			t.Fatalf("download %s was not blocked by sensitive file check: %s", rel, rec.Body.String())
+		}
+	}
+
+	allowed := []string{
+		filepath.Join("exports", "result.csv"),
+		filepath.Join("logs", "cfip-log.txt"),
+	}
+	for _, rel := range allowed {
+		full := filepath.Join(storageRoot, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("ok-content"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		app.handleWebUIFileDownload(rec, httptest.NewRequest(http.MethodGet, "/api/files/download?path="+url.QueryEscape(full), nil))
+		if rec.Code != http.StatusOK || rec.Body.String() != "ok-content" {
+			t.Fatalf("download %s = %d %q, want 200 ok-content", rel, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestWebUIConcurrencyAndSSECap(t *testing.T) {
+	app := NewApp()
+	app.eventHub.maxSubscribers = 1
+	_, _, unsub, ok := app.eventHub.trySubscribeAfter("")
+	if !ok {
+		t.Fatal("first SSE subscription should succeed")
+	}
+	defer unsub()
+	sseRec := httptest.NewRecorder()
+	app.handleWebUIProbeEvents(sseRec, httptest.NewRequest(http.MethodGet, "/api/events/probe", nil))
+	if sseRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("saturated SSE status = %d, want 503", sseRec.Code)
+	}
+
+	app.requestSem = make(chan struct{}, 1)
+	app.requestSem <- struct{}{}
+	cmdReq := httptest.NewRequest(http.MethodPost, "/api/command/task.list", strings.NewReader(`{}`))
+	cmdReq.Header.Set("Content-Type", "application/json")
+	cmdRec := httptest.NewRecorder()
+	app.handleWebUICommand(cmdRec, cmdReq)
+	if cmdRec.Code != http.StatusTooManyRequests {
+		t.Fatalf("saturated command status = %d, want 429", cmdRec.Code)
+	}
+}
+
 func jsonString(value string) string {
 	raw, _ := json.Marshal(value)
 	return string(raw)

@@ -547,3 +547,24 @@ func TestDefaultClientDoesNotFollowSystemProxy(t *testing.T) {
 		t.Fatal("Proxy is set, want a direct client for the Cloudflare push")
 	}
 }
+
+func TestRejectsDotPathSegmentsAndMatchesCanonicalRecord(t *testing.T) {
+	for _, zoneID := range []string{".", "..", "zone/sub"} {
+		payload := cloudflareCorePayload("", 300)
+		payload["config"].(map[string]any)["cloudflare"].(map[string]any)["zone_id"] = zoneID
+		if _, _, err := ParseConfigFromPayload(payload); err == nil {
+			t.Fatalf("expected ZoneID %q to be rejected", zoneID)
+		}
+	}
+	client := NewClient("token")
+	cfg := Config{ZoneID: "zone-123"}
+	if err := client.DeleteRecord(context.Background(), cfg, ".."); err == nil {
+		t.Fatal("expected recordID '..' to be rejected")
+	}
+	if !sameManagedRecord(
+		Record{Name: "EDGE.example.com.", Type: "aaaa", Content: "2606:4700:4700:0000:0000:0000:0000:1111", TTL: 300},
+		Record{Name: "edge.example.com", Type: "AAAA", Content: "2606:4700:4700::1111", TTL: 300},
+	) {
+		t.Fatal("sameManagedRecord failed to match canonical IPv6 and case-insensitive name")
+	}
+}

@@ -457,3 +457,16 @@ func TestNormalizeProbeConfigDownloadURLsAndRotation(t *testing.T) {
 		t.Fatalf("warnings = %#v, want invalid backup URL warning", warnings)
 	}
 }
+
+func TestNormalizeProbeConfigClampsWarmupBelowDownloadTime(t *testing.T) {
+	cfg := DefaultProbeConfig()
+	cfg.DownloadTimeSeconds = 3
+	cfg.DownloadWarmupSeconds = 5
+	normalized, warnings := NormalizeProbeConfig(cfg, ProbeConfigNormalizeOptions{})
+	if normalized.DownloadWarmupSeconds != 2 {
+		t.Fatalf("DownloadWarmupSeconds = %d, want 2", normalized.DownloadWarmupSeconds)
+	}
+	if !probeConfigWarningsContain(warnings, "下载预热时间必须小于下载测速时间") {
+		t.Fatalf("warnings = %#v, want warmup clamp warning", warnings)
+	}
+}

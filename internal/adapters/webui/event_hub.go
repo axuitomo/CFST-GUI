@@ -13,19 +13,22 @@ import (
 const (
 	webUIEventHistoryLimit     = 512
 	webUIEventHistoryTaskLimit = 16
+	maxWebUIEventSubscribers   = 64
 )
 
 type webUIEventHub struct {
-	mu           sync.Mutex
-	subscribers  map[chan appcore.ProbeEvent]struct{}
-	history      map[string][]appcore.ProbeEvent
-	historyTasks []string
+	mu             sync.Mutex
+	maxSubscribers int
+	subscribers    map[chan appcore.ProbeEvent]struct{}
+	history        map[string][]appcore.ProbeEvent
+	historyTasks   []string
 }
 
 func newWebUIEventHub() *webUIEventHub {
 	return &webUIEventHub{
-		history:     make(map[string][]appcore.ProbeEvent),
-		subscribers: make(map[chan appcore.ProbeEvent]struct{}),
+		history:        make(map[string][]appcore.ProbeEvent),
+		maxSubscribers: maxWebUIEventSubscribers,
+		subscribers:    make(map[chan appcore.ProbeEvent]struct{}),
 	}
 }
 
@@ -116,11 +119,25 @@ drained:
 }
 
 func (h *webUIEventHub) subscribeAfter(lastEventID string) (<-chan appcore.ProbeEvent, []appcore.ProbeEvent, func()) {
+	ch, replay, unsubscribe, _ := h.trySubscribeAfter(lastEventID)
+	return ch, replay, unsubscribe
+}
+
+func (h *webUIEventHub) trySubscribeAfter(lastEventID string) (<-chan appcore.ProbeEvent, []appcore.ProbeEvent, func(), bool) {
 	ch := make(chan appcore.ProbeEvent, 256)
 	if h == nil {
-		return ch, nil, func() { close(ch) }
+		return ch, nil, func() { close(ch) }, true
 	}
 	h.mu.Lock()
+	limit := h.maxSubscribers
+	if limit <= 0 {
+		limit = maxWebUIEventSubscribers
+	}
+	if len(h.subscribers) >= limit {
+		h.mu.Unlock()
+		close(ch)
+		return nil, nil, func() {}, false
+	}
 	replay := h.eventsAfterLocked(lastEventID)
 	h.subscribers[ch] = struct{}{}
 	h.mu.Unlock()
@@ -132,7 +149,7 @@ func (h *webUIEventHub) subscribeAfter(lastEventID string) (<-chan appcore.Probe
 			close(ch)
 		}
 		h.mu.Unlock()
-	}
+	}, true
 }
 
 func (h *webUIEventHub) eventsAfterLocked(lastEventID string) []appcore.ProbeEvent {

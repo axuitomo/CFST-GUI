@@ -545,14 +545,3 @@ func stringPtr(value string) *string {
 	}
 	return &value
 }
-
-func decodeProbeControlRequest(raw []byte) (ProbeControlRequest, error) {
-	var request ProbeControlRequest
-	if len(raw) == 0 {
-		raw = []byte("{}")
-	}
-	if err := json.Unmarshal(raw, &request); err != nil {
-		return ProbeControlRequest{}, err
-	}
-	return request, nil
-}

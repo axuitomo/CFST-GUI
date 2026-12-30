@@ -157,7 +157,7 @@ export function formatAddressWithPort(address: string, port?: number | null): st
     return trimmed;
   }
   if (trimmed.startsWith("[")) {
-    return trimmed.includes("]") ? `${trimmed}:${normalizedPort}` : `[${trimmed}]:${normalizedPort}`;
+    return trimmed.includes("]") ? `${trimmed}:${normalizedPort}` : `${trimmed}]:${normalizedPort}`;
   }
   if (trimmed.includes(":")) {
     return `[${trimmed}]:${normalizedPort}`;

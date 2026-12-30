@@ -343,3 +343,11 @@ func TestDownloadFallbackBackfillAndUnlimitedDisable(t *testing.T) {
 		t.Fatalf("early reject reasons = %#v, want download_speed_below_min=1", earlyReasons)
 	}
 }
+
+func TestNormalizeConfigPreservesPort65535(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.TCPPort = 65535
+	if got := normalizeConfig(cfg).TCPPort; got != 65535 {
+		t.Fatalf("TCPPort = %d, want 65535", got)
+	}
+}

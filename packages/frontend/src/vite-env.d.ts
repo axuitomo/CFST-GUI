@@ -23,7 +23,7 @@ interface AppTechStackInfo {
   typescript: string;
   vite: string;
   vue: string;
-  vueTsc: string;
+  vueContentMapper: string;
   wails: string;
 }
 

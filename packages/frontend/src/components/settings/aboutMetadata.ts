@@ -45,7 +45,7 @@ const EMPTY_TECH_STACK = {
   typescript: "",
   vite: "",
   vue: "",
-  vueTsc: "",
+  vueContentMapper: "",
   wails: "",
 };
 
@@ -100,12 +100,12 @@ export function buildTechStackGroups(): TechStackGroup[] {
         },
         {
           detail: L("全前端静态类型检查", "Static type checking for Vue & TypeScript"),
-          name: "TypeScript / vue-tsc",
-          version: [stack.typescript, stack.vueTsc].filter(Boolean).join(" / ") || "-",
+          name: "TypeScript / @vue/content-mapper",
+          version: [stack.typescript, stack.vueContentMapper].filter(Boolean).join(" / ") || "-",
         },
         {
-          detail: L("界面矢量图标库", "Vector icon library"),
-          name: "Phosphor Icons",
+          detail: L("编译期生成的原生 Vapor 矢量图标", "Compile-time native Vapor vector icons"),
+          name: "Phosphor Icons (Iconify)",
           version: stack.phosphorIcons || "-",
         },
       ],

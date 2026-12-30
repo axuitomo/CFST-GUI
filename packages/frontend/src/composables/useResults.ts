@@ -60,6 +60,10 @@ export function useResults(deps: ResultsDeps) {
     recordHistory(normalizedTaskId, rows);
   }
 
+  function rowIdentityKey(row: ProbeResult): string {
+    return `${(row.address || "").trim()}|${row.source_port ?? ""}|${row.test_port ?? ""}`;
+  }
+
   // 结果落地即写进后端历史:同批次按行合并,分页与筛选只会补充子集;仍用快照时间,避免旧结果被当成新测速。
   // 历史写入失败不能影响结果页本身,所以是 fire-and-forget,只留一条日志。
   function recordHistory(batchId: string, rows: ProbeResult[]) {
@@ -67,7 +71,10 @@ export function useResults(deps: ResultsDeps) {
       return;
     }
     const batchTime = Date.parse(deps.taskSnapshot.value?.updated_at || "");
-    void mergeResultHistoryBatch(batchId, rows, Number.isFinite(batchTime) ? batchTime : Date.now())
+    if (!Number.isFinite(batchTime)) {
+      return;
+    }
+    void mergeResultHistoryBatch(batchId, rows, batchTime)
       .then((result) => {
         deps.appendLog("bridge.result_history.merge", result);
         if (result.ok) {
@@ -148,9 +155,18 @@ export function useResults(deps: ResultsDeps) {
         return;
       }
       const nextRows = Array.isArray(result.data.results) ? result.data.results : [];
+      const seen = new Set(resultRows.value.map(rowIdentityKey));
+      const uniqueNextRows = nextRows.filter((row) => {
+        const key = rowIdentityKey(row);
+        if (seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+        return true;
+      });
       resultWorkspaceTaskId.value = normalizedTaskId;
-      resultRows.value = [...resultRows.value, ...nextRows];
-      recordHistory(normalizedTaskId, nextRows);
+      resultRows.value = [...resultRows.value, ...uniqueNextRows];
+      recordHistory(normalizedTaskId, uniqueNextRows);
       resultsTotalCount.value = asCount(result.data.total_count, resultRows.value.length);
     } finally {
       if (epoch === resultsEpoch) {

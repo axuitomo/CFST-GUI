@@ -28,10 +28,11 @@ import (
 var APIBaseURL = "https://dnspod.tencentcloudapi.com/"
 
 const (
-	RecordTypeA    = "A"
-	RecordTypeAAAA = "AAAA"
-	DefaultTTL     = 600
-	DefaultLine    = "默认"
+	RecordTypeA         = "A"
+	RecordTypeAAAA      = "AAAA"
+	DefaultTTL          = 600
+	DefaultLine         = "默认"
+	maxAPIResponseBytes = 4 << 20
 
 	apiVersion  = "2021-03-23"
 	service     = "dnspod"
@@ -347,6 +348,9 @@ func (b *pushBackend) ListRecords(ctx context.Context) ([]dnspush.Record, error)
 		if normalizeDomain(record.Name) != name {
 			continue
 		}
+		if line := strings.TrimSpace(record.Attrs["line"]); line != "" && line != DefaultLine && !strings.EqualFold(line, "default") {
+			continue
+		}
 		converted = append(converted, record)
 	}
 	return converted, nil
@@ -472,7 +476,7 @@ func (c *Client) call(ctx context.Context, action string, payload any, target an
 	}
 	request.Header.Set("Authorization", Authorization(c.secretID, c.secretKey, c.host, string(body), timestamp))
 	request.Header.Set("Content-Type", contentTyp)
-	request.Header.Set("Host", c.host)
+	request.Host = c.host
 	request.Header.Set("X-TC-Action", action)
 	request.Header.Set("X-TC-Timestamp", strconv.FormatInt(timestamp, 10))
 	request.Header.Set("X-TC-Version", apiVersion)
@@ -482,9 +486,12 @@ func (c *Client) call(ctx context.Context, action string, payload any, target an
 		return err
 	}
 	defer response.Body.Close()
-	raw, err := io.ReadAll(response.Body)
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maxAPIResponseBytes+1))
 	if err != nil {
 		return err
+	}
+	if len(raw) > maxAPIResponseBytes {
+		return errors.New(i18n.Textf("DNSPod API 响应超过 %d MiB 上限", "DNSPod API response exceeded %d MiB limit", maxAPIResponseBytes>>20))
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return fmt.Errorf("%s: %w", i18n.Textf("DNSPod API 返回状态 %s", "DNSPod API returned status %s", response.Status), parseFailure(raw))

@@ -315,3 +315,34 @@ func TestDNSProvidersFromSnapshotAllowCNAMEDefaultsOff(t *testing.T) {
 		t.Fatalf("legacy cloudflare provider = %#v, want allow_cname=true", legacy)
 	}
 }
+
+func TestDNSProviderSnapshotClonesUploadMapConcurrently(t *testing.T) {
+	originalUploadCF := map[string]any{"top_n": 99}
+	snapshot := map[string]any{
+		"upload": map[string]any{
+			"cloudflare": originalUploadCF,
+			"marker":     "keep",
+		},
+	}
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			cloned := dnsProviderSnapshot(snapshot, DNSProviderConfig{
+				ID:     fmt.Sprintf("p-%d", idx),
+				TopN:   idx + 1,
+				ZoneID: "z",
+			})
+			upload := mapValue(cloned["upload"])
+			uploadCF := mapValue(upload["cloudflare"])
+			if uploadCF["top_n"] != idx+1 {
+				t.Errorf("provider %d top_n = %#v, want %d", idx, uploadCF["top_n"], idx+1)
+			}
+		}(i)
+	}
+	wg.Wait()
+	if got := mapValue(mapValue(snapshot["upload"])["cloudflare"])["top_n"]; got != 99 {
+		t.Fatalf("caller snapshot upload.cloudflare.top_n mutated to %#v, want 99", got)
+	}
+}

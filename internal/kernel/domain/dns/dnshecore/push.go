@@ -70,12 +70,16 @@ func pushResolvedWithGroups(ctx context.Context, client *Client, cfg Config, sub
 	result.HasInputIPs = ipGroups.HasIPs()
 	backend := &pushBackend{client: client, cfg: cfg, subdomain: subdomain}
 	desired := make([]dnspush.Record, 0, len(ipGroups.A)+len(ipGroups.AAAA))
+	ttl := cfg.TTL
+	if ttl <= 0 {
+		ttl = DefaultTTL
+	}
 	for _, recordType := range []string{RecordTypeA, RecordTypeAAAA} {
 		for _, content := range ipGroups.ForType(recordType) {
 			desired = append(desired, dnspush.Record{
 				Content: content,
 				Name:    cfg.RecordName,
-				TTL:     cfg.TTL,
+				TTL:     ttl,
 				Type:    recordType,
 			})
 		}
@@ -144,7 +148,7 @@ func (b *pushBackend) ListRecords(ctx context.Context) ([]dnspush.Record, error)
 	name := normalizeDomain(b.cfg.RecordName)
 	converted := make([]dnspush.Record, 0, len(records))
 	for _, record := range records {
-		full := recordFullName(b.subdomain.FullDomain, record.Name)
+		full := dnspush.AbsoluteName(b.subdomain.FullDomain, record.Name)
 		if full != name {
 			continue
 		}
@@ -220,21 +224,6 @@ func relativeRecordName(subdomainFullDomain, recordName string) string {
 		}
 	}
 	return "@"
-}
-
-// recordFullName expands the record name DNSHE returns ("@", a bare label or a
-// full domain) into the absolute record name.
-func recordFullName(subdomainFullDomain, name string) string {
-	subdomainFullDomain = normalizeDomain(subdomainFullDomain)
-	normalized := normalizeDomain(name)
-	switch {
-	case normalized == "" || normalized == "@":
-		return subdomainFullDomain
-	case !strings.Contains(normalized, "."):
-		return normalized + "." + subdomainFullDomain
-	default:
-		return normalized
-	}
 }
 
 func normalizeDomain(value string) string {

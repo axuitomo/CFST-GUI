@@ -57,7 +57,7 @@ function changeColoFilter(value: string) {
         <label for="source-group-colo-filter" class="ui-label mb-0">{{ L("节点筛选（可选）", "Colo Filter (Optional)") }}</label>
         <UiSegmented :model-value="coloFilterMode" :options="coloModeOptions" :aria-label="L('节点筛选模式', 'Colo filter mode')" size="sm" @update:model-value="changeColoMode" />
       </div>
-      <RegionTokenInput input-id="source-group-colo-filter" :model-value="coloFilter" placeholder="JP,HKG,NRT,US,UK" @update:model-value="changeColoFilter" />
+      <RegionTokenInput input-id="source-group-colo-filter" tags-class="min-h-11" :model-value="coloFilter" placeholder="JP,HKG,NRT,US,UK" @update:model-value="changeColoFilter" />
       <p v-if="!coloFilterMode" class="text-xs text-warning" role="status">{{ L("旧组含有来源级筛选；选择模式后会统一为输入组设置。", "Legacy group has per-source filters; choosing a mode unifies them at the group level.") }}</p>
       <p v-else class="text-xs text-ink-muted">{{ L("空列表不限制；国家码遵循 ISO 3166-1 alpha-2，UK 兼容为 GB。", "Empty means no restriction; country codes follow ISO 3166-1 alpha-2 (UK maps to GB).") }}</p>
     </div>

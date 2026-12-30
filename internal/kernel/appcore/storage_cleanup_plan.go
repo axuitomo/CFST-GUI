@@ -23,8 +23,9 @@ const (
 )
 
 type reclaimableFile struct {
-	path string
-	size int64
+	path    string
+	size    int64
+	modTime time.Time
 }
 
 type storageCleanupPlan struct {
@@ -47,11 +48,15 @@ type compactConfigAction struct {
 	savedAt      time.Time
 	snapshot     map[string]any
 	reclaimBytes int64
+	size         int64
+	modTime      time.Time
 }
 
 type compactProfilesAction struct {
 	store        contracts.SourceProfileStore
 	reclaimBytes int64
+	size         int64
+	modTime      time.Time
 }
 
 func sumReclaimable(files []reclaimableFile) int64 {
@@ -170,6 +175,8 @@ func (s *Service) planStorageCleanup(policy CleanupPolicy, now time.Time) (stora
 						savedAt:      savedAt,
 						snapshot:     loaded.Snapshot,
 						reclaimBytes: info.Size() - int64(len(candidate)),
+						size:         info.Size(),
+						modTime:      info.ModTime(),
 					}
 				}
 			}
@@ -180,7 +187,7 @@ func (s *Service) planStorageCleanup(policy CleanupPolicy, now time.Time) (stora
 		draftStatus := s.draftStatusWithConfig(loaded, true)
 		if draftStatus.Exists && draftStatus.Error == "" && !draftStatus.IsNewerThanSaved {
 			if info, statErr := os.Stat(layout.DraftPath()); statErr == nil {
-				plan.staleDraft = &reclaimableFile{path: layout.DraftPath(), size: info.Size()}
+				plan.staleDraft = &reclaimableFile{path: layout.DraftPath(), size: info.Size(), modTime: info.ModTime()}
 			}
 		}
 		if v1 := planLegacyV1Backup(layout.DraftPath(), false); v1 != nil {
@@ -205,6 +212,8 @@ func (s *Service) planStorageCleanup(policy CleanupPolicy, now time.Time) (stora
 				plan.compactProfiles = &compactProfilesAction{
 					store:        store,
 					reclaimBytes: info.Size() - int64(len(candidate)),
+					size:         info.Size(),
+					modTime:      info.ModTime(),
 				}
 			}
 		}

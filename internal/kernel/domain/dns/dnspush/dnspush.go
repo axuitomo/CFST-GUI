@@ -164,6 +164,30 @@ func normalizeName(value string) string {
 	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(value), "."))
 }
 
+// CanonicalIP returns the canonical textual form of an IP address (for example
+// compressing expanded IPv6 forms) and falls back to the trimmed input for
+// non-IP values such as CNAME targets.
+func CanonicalIP(value string) string {
+	trimmed := strings.TrimSpace(value)
+	if ip := net.ParseIP(trimmed); ip != nil {
+		return ip.String()
+	}
+	return trimmed
+}
+
+func sameRecordIdentity(left, right Record) bool {
+	if !strings.EqualFold(strings.TrimSpace(left.Type), strings.TrimSpace(right.Type)) {
+		return false
+	}
+	if normalizeName(left.Name) != normalizeName(right.Name) {
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(left.Type), RecordTypeCNAME) {
+		return normalizeName(left.Content) == normalizeName(right.Content)
+	}
+	return CanonicalIP(left.Content) == CanonicalIP(right.Content)
+}
+
 type OperationError struct {
 	Operation string
 	Err       error
@@ -235,7 +259,7 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 				for _, record := range current {
 					wasPresent := slices.ContainsFunc(existing, func(old Record) bool { return old.ID == record.ID })
 					isDesired := slices.ContainsFunc(desired, func(want Record) bool {
-						return want.Type == record.Type && want.Content == record.Content && normalizeName(want.Name) == normalizeName(record.Name)
+						return sameRecordIdentity(want, record)
 					})
 					if !wasPresent && isDesired {
 						created = append(created, record)
@@ -243,7 +267,7 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 				}
 				for _, record := range blocking {
 					if !slices.ContainsFunc(current, func(now Record) bool {
-						return now.Type == record.Type && now.Content == record.Content && normalizeName(now.Name) == normalizeName(record.Name)
+						return sameRecordIdentity(now, record)
 					}) {
 						deleted = append(deleted, record)
 					}
@@ -297,10 +321,12 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 		existingOfType := recordsByType(existing, recordType)
 		byContent := make(map[string][]Record, len(existingOfType))
 		for _, record := range existingOfType {
-			byContent[record.Content] = append(byContent[record.Content], record)
+			key := CanonicalIP(record.Content)
+			byContent[key] = append(byContent[key], record)
 		}
 		for _, record := range recordsByType(desired, recordType) {
-			matches := byContent[record.Content]
+			key := CanonicalIP(record.Content)
+			matches := byContent[key]
 			if len(matches) == 0 {
 				mutations = append(mutations, reconcileMutation{operation: OperationCreate, record: record})
 				continue
@@ -310,7 +336,7 @@ func ReconcileWithOptions(ctx context.Context, backend Backend, desired []Record
 				mutations = append(mutations, reconcileMutation{operation: OperationUpdate, record: mergeRecord(keep, record)})
 			}
 			obsolete = append(obsolete, matches[1:]...)
-			delete(byContent, record.Content)
+			delete(byContent, key)
 		}
 		for _, matches := range byContent {
 			obsolete = append(obsolete, matches...)

@@ -6,11 +6,11 @@ package task
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"net"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -130,24 +130,16 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 	}
 	if len(ipSet) <= 0 { // IP 数组长度(IP数量) 大于 0 时才会继续下载测速
 		e.setDownloadStageSummary(DownloadStageSummary{})
-		utils.Yellow.Println(i18n.Text("[信息] 延迟测速结果 IP 数量为 0，跳过下载测速。", "[Info] Latency test yielded 0 IPs; skipping download speed test."))
+		fmt.Println(i18n.Text("[信息] 延迟测速结果 IP 数量为 0，跳过下载测速。", "[Info] Latency test yielded 0 IPs; skipping download speed test."))
 		return
 	}
 	testNum := len(ipSet)
 	fallbackActive := downloadFallbackActive(config.MinSpeed, config.FallbackMinSpeed, config.DownloadSuccessLimit)
 	if fallbackActive {
-		utils.Cyan.Printf(i18n.Text("开始下载测速（主下限：%.2f MB/s, 补足下限：%.2f MB/s, 目标：%d, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (primary min: %.2f MB/s, fallback min: %.2f MB/s, target: %d, total: %d, threads: %d)\n"), config.MinSpeed, config.FallbackMinSpeed, config.DownloadSuccessLimit, testNum, config.DownloadRoutines)
+		fmt.Printf(i18n.Text("开始下载测速（主下限：%.2f MB/s, 补足下限：%.2f MB/s, 目标：%d, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (primary min: %.2f MB/s, fallback min: %.2f MB/s, target: %d, total: %d, threads: %d)\n"), config.MinSpeed, config.FallbackMinSpeed, config.DownloadSuccessLimit, testNum, config.DownloadRoutines)
 	} else {
-		utils.Cyan.Printf(i18n.Text("开始下载测速（下限：%.2f MB/s, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (min: %.2f MB/s, total: %d, threads: %d)\n"), config.MinSpeed, testNum, config.DownloadRoutines)
+		fmt.Printf(i18n.Text("开始下载测速（下限：%.2f MB/s, 数量：全部 %d, 并发线程：%d）\n", "Starting download speed test (min: %.2f MB/s, total: %d, threads: %d)\n"), config.MinSpeed, testNum, config.DownloadRoutines)
 	}
-	// 控制 下载测速进度条 与 延迟测速进度条 长度一致（强迫症）
-	bar_a := len(strconv.Itoa(len(ipSet)))
-	var bar_b strings.Builder
-	bar_b.WriteString("     ")
-	for i := 0; i < bar_a; i++ {
-		bar_b.WriteString(" ")
-	}
-	bar := utils.NewBar(testNum, bar_b.String(), "")
 	results := make([]utils.CloudflareIPData, testNum)
 	qualified := make([]bool, testNum)
 	fallbackEligible := make([]bool, testNum)
@@ -184,7 +176,6 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 					e.noteStageReject("stage3_get", "download_worker_panic")
 					processed := processedCount.Add(1)
 					currentQualified := qualifiedCount.Load()
-					bar.Grow(1, strconv.Itoa(int(currentQualified)))
 					if e.hooks.DownloadProgress != nil {
 						e.hooks.DownloadProgress(int(processed), int(currentQualified), testNum)
 					}
@@ -260,14 +251,12 @@ func (e *Engine) TestDownloadSpeed(ipSet utils.PingDelaySet) (speedSet utils.Dow
 			}
 			processed := processedCount.Add(1)
 			currentQualified := qualifiedCount.Load()
-			bar.Grow(1, strconv.Itoa(int(currentQualified)))
 			if e.hooks.DownloadProgress != nil {
 				e.hooks.DownloadProgress(int(processed), int(currentQualified), testNum)
 			}
 		}(i)
 	}
 	wg.Wait()
-	bar.Done()
 	var candidates utils.DownloadSpeedSet
 	for index, item := range results {
 		if qualified[index] || fallbackEligible[index] {

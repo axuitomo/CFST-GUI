@@ -145,6 +145,7 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 	summarySkipped := 0
 	hasGroupProcessed := false
 	debugLogPath := lifecycle.DebugLogPath
+	var traceDiagnostics map[string]any
 
 	for _, group := range groups {
 		groupReq := WorkflowGroupRequest{
@@ -158,6 +159,7 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 		}
 		groupResult, err := adapter.RunGroup(groupReq)
 		warnings = append(warnings, groupResult.Warnings...)
+		traceDiagnostics = mergeTraceDiagnostics(traceDiagnostics, groupResult.TraceDiagnostics)
 		if groupResult.DebugLogPath != "" {
 			debugLogPath = groupResult.DebugLogPath
 		}
@@ -207,22 +209,24 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 						}
 					}
 					return WorkflowRunResult{
-						DebugLogPath: debugLogPath,
-						DurationMS:   now().Sub(lifecycle.StartedAt).Milliseconds(),
-						FailureStage: StageDownload,
-						OutputFile:   outputFile,
-						RawResults:   append([]utils.CloudflareIPData(nil), selectedRaw...),
-						Results:      selectedRows,
-						Source:       req.Source.Summary,
-						StartedAt:    lifecycle.StartedAt.Format(time.RFC3339),
-						Summary:      summary,
-						TaskContext:  taskContext,
-						Warnings:     DedupeStrings(append(warnings, req.Source.Warnings...)),
+						DebugLogPath:     debugLogPath,
+						DurationMS:       now().Sub(lifecycle.StartedAt).Milliseconds(),
+						FailureStage:     StageDownload,
+						OutputFile:       outputFile,
+						RawResults:       append([]utils.CloudflareIPData(nil), selectedRaw...),
+						Results:          selectedRows,
+						Source:           req.Source.Summary,
+						StartedAt:        lifecycle.StartedAt.Format(time.RFC3339),
+						Summary:          summary,
+						TaskContext:      taskContext,
+						TraceDiagnostics: traceDiagnostics,
+						Warnings:         DedupeStrings(append(warnings, req.Source.Warnings...)),
 					}, err
 				}
 			}
 			failed := workflowResultFromGroup(req, groupReq, groupResult)
 			failed.DebugLogPath = debugLogPath
+			failed.TraceDiagnostics = traceDiagnostics
 			failed.Warnings = DedupeStrings(warnings)
 			return failed, err
 		}
@@ -281,17 +285,56 @@ func runMultiGroupWorkflow(req WorkflowRunRequest, groups []PortGroup, adapter W
 	taskContext.CurrentTestPort = 0
 
 	return WorkflowRunResult{
-		DebugLogPath: debugLogPath,
-		DurationMS:   now().Sub(lifecycle.StartedAt).Milliseconds(),
-		OutputFile:   outputFile,
-		RawResults:   append([]utils.CloudflareIPData(nil), selectedRaw...),
-		Results:      selectedRows,
-		Source:       req.Source.Summary,
-		StartedAt:    lifecycle.StartedAt.Format(time.RFC3339),
-		Summary:      summary,
-		TaskContext:  taskContext,
-		Warnings:     DedupeStrings(append(warnings, req.Source.Warnings...)),
+		DebugLogPath:     debugLogPath,
+		DurationMS:       now().Sub(lifecycle.StartedAt).Milliseconds(),
+		OutputFile:       outputFile,
+		RawResults:       append([]utils.CloudflareIPData(nil), selectedRaw...),
+		Results:          selectedRows,
+		Source:           req.Source.Summary,
+		StartedAt:        lifecycle.StartedAt.Format(time.RFC3339),
+		Summary:          summary,
+		TaskContext:      taskContext,
+		TraceDiagnostics: traceDiagnostics,
+		Warnings:         DedupeStrings(append(warnings, req.Source.Warnings...)),
 	}, nil
+}
+
+func mergeTraceDiagnostics(dst, src map[string]any) map[string]any {
+	if len(src) == 0 {
+		return dst
+	}
+	if dst == nil {
+		dst = make(map[string]any, len(src))
+	}
+	for key, value := range src {
+		switch key {
+		case "reason_counts", "status_counts":
+			if incoming, ok := value.(map[string]int); ok {
+				merged, ok := dst[key].(map[string]int)
+				if !ok || merged == nil {
+					merged = make(map[string]int, len(incoming))
+				}
+				for k, v := range incoming {
+					merged[k] += v
+				}
+				dst[key] = merged
+				continue
+			}
+		case "samples":
+			if incoming, ok := value.([]map[string]any); ok {
+				existing, _ := dst[key].([]map[string]any)
+				merged := make([]map[string]any, 0, len(existing)+len(incoming))
+				merged = append(merged, existing...)
+				merged = append(merged, incoming...)
+				dst[key] = merged
+				continue
+			}
+		}
+		if _, exists := dst[key]; !exists {
+			dst[key] = value
+		}
+	}
+	return dst
 }
 
 func normalizedWorkflowGroups(req WorkflowRunRequest) []PortGroup {

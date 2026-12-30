@@ -55,7 +55,7 @@ if ((tests_only || skip_build)); then
     (cd "$FRONTEND_DIR" && pnpm run typecheck)
   fi
 else
-  # pnpm build already executes vue-tsc --noEmit && vite build; avoid duplicate typecheck pass.
+  # pnpm build already executes tsc --runExternalCode --noEmit && vite build; avoid duplicate typecheck pass.
   cfst_log "Running frontend typecheck and production build"
   (cd "$FRONTEND_DIR" && pnpm run build)
 fi

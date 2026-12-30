@@ -89,3 +89,14 @@ func TestTaskSnapshotUpdatesProgressFromStageSummaryAndCompleted(t *testing.T) {
 		t.Fatalf("afterCompleted.Progress = %#v", afterCompleted.Progress)
 	}
 }
+
+func TestSplitTaskExportPathBareFilename(t *testing.T) {
+	fileName, targetDir := splitTaskExportPath("result.csv")
+	if fileName != "result.csv" || targetDir != "" {
+		t.Fatalf("got (%q, %q), want (%q, %q)", fileName, targetDir, "result.csv", "")
+	}
+	fileName, targetDir = splitTaskExportPath(`C:\exports\result.csv`)
+	if fileName != "result.csv" || targetDir != `C:\exports` {
+		t.Fatalf("got (%q, %q), want (%q, %q)", fileName, targetDir, "result.csv", `C:\exports`)
+	}
+}

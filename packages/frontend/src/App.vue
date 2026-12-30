@@ -1,5 +1,5 @@
 <script setup vapor lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { computed, defineVaporAsyncComponent, onBeforeUnmount, reactive, ref, watch } from "vue";
 
 import { applyProbeEventFrom, type ProbeEventApplyDeps } from "./lib/probe/eventApply";
 import { createPartialCancelPushHandler } from "./lib/probe/partialCancelPrompt";
@@ -55,10 +55,10 @@ const dnsViewImport = () => import("./views/DnsView.vue");
 const resultsViewImport = () => import("./views/ResultsView.vue");
 const settingsViewImport = () => import("./views/SettingsView.vue");
 const sourcesViewImport = () => import("./views/SourcesView.vue");
-const DnsView = defineAsyncComponent({ delay: 0, loader: dnsViewImport, loadingComponent: ViewLoadingPlaceholder });
-const ResultsView = defineAsyncComponent({ delay: 0, loader: resultsViewImport, loadingComponent: ViewLoadingPlaceholder });
-const SettingsView = defineAsyncComponent({ delay: 0, loader: settingsViewImport, loadingComponent: ViewLoadingPlaceholder });
-const SourcesView = defineAsyncComponent({ delay: 0, loader: sourcesViewImport, loadingComponent: ViewLoadingPlaceholder });
+const DnsView = defineVaporAsyncComponent({ delay: 0, loader: dnsViewImport, loadingComponent: ViewLoadingPlaceholder });
+const ResultsView = defineVaporAsyncComponent({ delay: 0, loader: resultsViewImport, loadingComponent: ViewLoadingPlaceholder });
+const SettingsView = defineVaporAsyncComponent({ delay: 0, loader: settingsViewImport, loadingComponent: ViewLoadingPlaceholder });
+const SourcesView = defineVaporAsyncComponent({ delay: 0, loader: sourcesViewImport, loadingComponent: ViewLoadingPlaceholder });
 
 type AsyncViewWrapper = { __asyncLoader?: () => Promise<unknown> };
 function preloadAsyncView(view: AsyncViewWrapper, fallbackImport: () => Promise<unknown>) {
@@ -94,7 +94,12 @@ const { appendLog, clearDownloadSpeedTraceEntries, clearProcessTrace, commandDia
   isIOSApp: () => isIOSApp.value,
 });
 
-const showToken = ref(false);
+// 辅助操作（DNS 读取/自检、导出、词典、存储健康）在任务运行期间不覆盖主状态横幅，反馈仍走 toast / 动态。
+const setAuxiliaryStatus: typeof setStatus = (next) => {
+  if (!task.active) {
+    setStatus(next);
+  }
+};
 // The two shells are CSS-hidden duplicates; mounting only the active one keeps
 // every view (and its DOM) from existing twice.
 const {
@@ -147,7 +152,7 @@ const {
   applySourceStatuses: (value) => applySourceStatuses(value),
 });
 
-const { dismissToast, showToast, toasts } = useToasts();
+const { clearToastTimers, dismissToast, showToast, toasts } = useToasts();
 setWebUITokenPromptHandler(() =>
   requestPrompt({
     cancelText: L("取消", "Cancel"),
@@ -184,9 +189,22 @@ const { applyNavigation, changeSingleView, navigateTo } = useNavigation({
   sourcePageHasUnsavedChanges: () => sourcePageHasUnsavedChanges(),
 });
 const visibleViews = computed(() => (settings.hideDnsView ? views.value.filter((view) => view.id !== "dns") : views.value));
-const dnsRecordsApi = useDnsRecords({ settings, buildConfigSnapshot, appendLog, showToast, setStatus, pushActivity, navigateTo, selectedView: () => selectedView.value });
+const dnsRecordsApi = useDnsRecords({ settings, buildConfigSnapshot, appendLog, showToast, setStatus: setAuxiliaryStatus, pushActivity, navigateTo, selectedView: () => selectedView.value });
 const { dnsReadName, dnsReadProviderId, dnsReadScope, dnsRecordType, dnsRecords, dnsSubdomainErrors, dnsSubdomainsByProvider, dnsSubdomainsLoading, isLoadingDns, dnsReadProviders, dnsReadZoneName, dnsProviderTargetLabel, dnsProviderResolvedRecordName, fetchDnsRecords, loadDnsProviderSubdomains } = dnsRecordsApi;
-const dnsSelfTestApi = useDnsSelfTest({ settings, buildConfigSnapshot, enabledDNSProviders, targetLabel: dnsProviderTargetLabel, resolvedRecordName: dnsProviderResolvedRecordName, zoneName: dnsRecordsApi.dnsProviderZoneName, probeWarnings, pushWarningTrace, appendLog, showToast, setStatus, pushActivity });
+const dnsSelfTestApi = useDnsSelfTest({
+  settings,
+  buildConfigSnapshot,
+  enabledDNSProviders,
+  targetLabel: dnsProviderTargetLabel,
+  resolvedRecordName: dnsProviderResolvedRecordName,
+  zoneName: dnsRecordsApi.dnsProviderZoneName,
+  probeWarnings,
+  pushWarningTrace,
+  appendLog,
+  showToast,
+  setStatus: setAuxiliaryStatus,
+  pushActivity,
+});
 const { dnsSelfTesting, dnsSelfTestResult, dohTesting, dohTestResult, dnsSelfTestProviders, runDNSSelfTest, testDohConnection } = dnsSelfTestApi;
 const resultsApi = useResults({
   task,
@@ -264,13 +282,12 @@ const resultExportApi = useResultExport({
   navigateTo,
   appendLog,
   showToast,
-  setStatus,
+  setStatus: setAuxiliaryStatus,
   pushActivity,
   isConfigClean: () => currentSnapshotSignature() === lastSavedSnapshotSignature(),
   syncSavedSnapshotSignature: () => setLastSavedSnapshotSignature(currentSnapshotSignature()),
 });
 const {
-  resultGitHubTopN,
   resultCloudflarePushSettings,
   csvExporting,
   cloudflarePushing,
@@ -279,8 +296,6 @@ const {
   telegramTesting,
   dnsPushTargets,
   updateHistory,
-  updateResultCloudflarePushSettings,
-  updateResultGitHubTopN,
   testGitHubExportSettings,
   testTelegramNotificationSettings,
   exportCurrentResultsToGitHub,
@@ -426,7 +441,7 @@ const sourceAutoSaveApi = useSourceAutoSave({
   },
 });
 const { autoSaveSourcePage, cancelScheduledSourceAutoSave, saveSourcePageBeforeLeave, scheduleSourceAutoSave } = sourceAutoSaveApi;
-const storageHealthApi = useStorageHealth({ appendLog, showToast, setStatus, commandDiagnosticPayload });
+const storageHealthApi = useStorageHealth({ appendLog, showToast, setStatus: setAuxiliaryStatus, commandDiagnosticPayload });
 const { storageStatus, cleaningStorage, checkingStorageHealth, applyStorageStatus, statusDetailWithStorage, checkCurrentStorageHealth, cleanupStorageNow, openStorageDirectory } = storageHealthApi;
 function currentStoragePolicy() {
   return {
@@ -442,9 +457,26 @@ async function handleCheckStorageHealth() {
 async function cleanupConfigPackageData() {
   await cleanupStorageNow(currentStoragePolicy());
 }
-const coloDictionaryApi = useColoDictionary({ appendLog, showToast, setStatus });
+const coloDictionaryApi = useColoDictionary({ appendLog, showToast, setStatus: setAuxiliaryStatus });
 const { coloDictionaryStatus, coloDictionaryProcessing, coloDictionaryUpdating, refreshColoDictionaryStatus, refreshColoDictionary, processLocalColoDictionary } = coloDictionaryApi;
-const schedulerApi = useScheduler({ settings, appendLog, showToast, pushActivity, flushDraftSave: () => configPersistenceApi.flushDraftSave(), persistCurrentConfig: (options) => configPersistenceApi.persistCurrentConfig(options) });
+const schedulerApi = useScheduler({
+  settings,
+  appendLog,
+  showToast,
+  pushActivity,
+  flushDraftSave: () => configPersistenceApi.flushDraftSave(),
+  persistCurrentConfig: (options) => configPersistenceApi.persistCurrentConfig(options),
+  onTaskAccepted: (taskId) => {
+    if (!task.active && taskId !== task.taskId) {
+      task.taskId = taskId;
+      task.lastSeq = 0;
+      task.completedAt = "";
+      task.exportPath = "";
+      task.stage = "accepted";
+    }
+    void reconcileTaskData(taskId);
+  },
+});
 const { schedulerStatus, runningCanaryLevel, refreshSchedulerStatus, handleSchedulerDailyTimesBlur, runCanaryLevel } = schedulerApi;
 const configPersistenceApi = useConfigPersistence({
   settings,
@@ -507,10 +539,11 @@ const fileExportApi = useFileExport({
   onExportTargetSelected: () => {
     void autoSaveSettings("export_target");
   },
+  onSourceMutated: (reason) => scheduleSourceAutoSave(reason, SOURCE_INTERACTION_AUTO_SAVE_DELAY_MS),
   applyNavigation,
   appendLog,
   showToast,
-  setStatus,
+  setStatus: setAuxiliaryStatus,
 });
 const { selectSourceFile, selectExportTarget, importConfigFromFile, exportCurrentDebugLog, exportCurrentDiagnosticPackage, openCurrentLogDirectory, exportConfigToFile } = fileExportApi;
 const webdavApi = useWebDAV({
@@ -846,6 +879,8 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  cancelScheduledSourceAutoSave();
+  clearToastTimers();
   setWebUITokenPromptHandler(null);
   uninstallDesktopSelectTracking();
   uninstallAndroidBackBridge?.();
@@ -964,7 +999,7 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :download-speed-enabled="activeDownloadEnabled"
       :download-speed-rows="downloadSpeedRows"
       :download-speed-state="downloadSpeedState"
-      :active-download-url="activeDownloadURL"
+      :activeDownloadURL="activeDownloadURL"
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
       :startup-timed-out="startupTimedOut"
@@ -1006,6 +1041,7 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :result-ip-filter-options="resultIpFilterOptions"
       :result-order="resultOrder"
       :result-rows="resultDisplay.rows"
+      :loaded-results-count="resultRows.length"
       :results-total-count="resultViewTotalCount"
       :result-sort-by="resultSortBy"
       :result-sort-options="resultSortOptions"
@@ -1017,24 +1053,19 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :csv-exporting="csvExporting"
       :cloudflare-pushing="cloudflarePushing"
       :github-exporting="githubExporting"
-      :github-top-n="resultGitHubTopN"
       :cloudflare-push-settings="resultCloudflarePushSettings"
       :dns-push-targets="dnsPushTargets"
       :cloudflare-routing-active="cloudflareRoutingPushActive"
-      :cloudflare-routing-rule-count="activeCloudflareRoutingRuleCount"
       :summary="summary"
       :task="task"
       :task-snapshot="taskSnapshot"
       @copy-address="copyAddress"
       @export-current-results-csv="exportCurrentResultsCSV"
       @go-sources="navigateTo('sources')"
-      @export-github="exportCurrentResultsToGitHub"
       @push-cloudflare="pushCurrentResultsToCloudflare"
       @load-more-results="loadMoreResults"
       @refresh-results="refreshCurrentTaskData"
       @rerun-address="rerunSingleAddress"
-      @update-cloudflare-push-settings="updateResultCloudflarePushSettings"
-      @update-github-top-n="updateResultGitHubTopN"
       @update-ip-filter="updateResultIpFilter"
       @update-order="updateResultOrder"
       @update-sort="updateResultSort"
@@ -1103,7 +1134,6 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :dns-subdomain-errors="dnsSubdomainErrors"
       :dns-subdomains="dnsSubdomainsByProvider"
       :dns-subdomains-loading="dnsSubdomainsLoading"
-      :show-token="showToken"
       :github-testing="githubTesting"
       :telegram-testing="telegramTesting"
       :doh-testing="dohTesting"
@@ -1148,7 +1178,6 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       @test-telegram-notification="testTelegramNotificationSettings"
       @test-doh="testDohConnection"
       @test-webdav="testWebDAVSettings"
-      @toggle-token="showToken = !showToken"
     />
 
     <DnsView
@@ -1184,7 +1213,7 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :download-speed-enabled="activeDownloadEnabled"
       :download-speed-rows="downloadSpeedRows"
       :download-speed-state="downloadSpeedState"
-      :active-download-url="activeDownloadURL"
+      :activeDownloadURL="activeDownloadURL"
       :format-timestamp="formatAppTimestamp"
       :has-active-task="hasActiveTask"
       :startup-timed-out="startupTimedOut"
@@ -1226,6 +1255,7 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :result-ip-filter-options="resultIpFilterOptions"
       :result-order="resultOrder"
       :result-rows="resultDisplay.rows"
+      :loaded-results-count="resultRows.length"
       :results-total-count="resultViewTotalCount"
       :result-sort-by="resultSortBy"
       :result-sort-options="resultSortOptions"
@@ -1237,24 +1267,19 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :csv-exporting="csvExporting"
       :cloudflare-pushing="cloudflarePushing"
       :github-exporting="githubExporting"
-      :github-top-n="resultGitHubTopN"
       :cloudflare-push-settings="resultCloudflarePushSettings"
       :dns-push-targets="dnsPushTargets"
       :cloudflare-routing-active="cloudflareRoutingPushActive"
-      :cloudflare-routing-rule-count="activeCloudflareRoutingRuleCount"
       :summary="summary"
       :task="task"
       :task-snapshot="taskSnapshot"
       @copy-address="copyAddress"
       @export-current-results-csv="exportCurrentResultsCSV"
       @go-sources="navigateTo('sources')"
-      @export-github="exportCurrentResultsToGitHub"
       @push-cloudflare="pushCurrentResultsToCloudflare"
       @load-more-results="loadMoreResults"
       @refresh-results="refreshCurrentTaskData"
       @rerun-address="rerunSingleAddress"
-      @update-cloudflare-push-settings="updateResultCloudflarePushSettings"
-      @update-github-top-n="updateResultGitHubTopN"
       @update-ip-filter="updateResultIpFilter"
       @update-order="updateResultOrder"
       @update-sort="updateResultSort"
@@ -1323,7 +1348,6 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       :dns-subdomain-errors="dnsSubdomainErrors"
       :dns-subdomains="dnsSubdomainsByProvider"
       :dns-subdomains-loading="dnsSubdomainsLoading"
-      :show-token="showToken"
       :github-testing="githubTesting"
       :telegram-testing="telegramTesting"
       :doh-testing="dohTesting"
@@ -1368,7 +1392,6 @@ const { cachedSourceProfileChips, startupTimedOut, retryStartupSync } = useStart
       @test-telegram-notification="testTelegramNotificationSettings"
       @test-doh="testDohConnection"
       @test-webdav="testWebDAVSettings"
-      @toggle-token="showToken = !showToken"
     />
 
     <DnsView

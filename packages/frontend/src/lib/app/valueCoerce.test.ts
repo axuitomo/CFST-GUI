@@ -18,6 +18,7 @@ import {
   optionalNumberForPayload,
   parseClockMinutes,
   positiveCount,
+  readNumberInput,
   schedulerDailyTimesFromText,
 } from "./valueCoerce";
 
@@ -71,6 +72,17 @@ describe("基础 coercion", () => {
     expect(asNumber(2)).toBe(2);
     expect(asNumber("abc", 9)).toBe(9);
     expect(asNumber(null, 9)).toBe(9);
+  });
+
+  it("readNumberInput 解析有限数值并在空串/非法时保留回退", () => {
+    const makeEvent = (value: string) => ({ currentTarget: { value } }) as unknown as Event;
+    expect(readNumberInput(makeEvent("42"), 7)).toBe(42);
+    expect(readNumberInput(makeEvent("1.5"), 7)).toBe(1.5);
+    expect(readNumberInput(makeEvent("0"), 7)).toBe(0);
+    expect(readNumberInput(makeEvent(""), 7)).toBe(7);
+    expect(readNumberInput(makeEvent("   "), 7)).toBe(7);
+    expect(readNumberInput(makeEvent("abc"), 7)).toBe(7);
+    expect(readNumberInput({ currentTarget: null } as Event, 7)).toBe(7);
   });
 });
 

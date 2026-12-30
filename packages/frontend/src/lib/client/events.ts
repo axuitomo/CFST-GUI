@@ -1,4 +1,4 @@
-import { getPlatformAdapter, onPlatformSessionRefresh } from "../adapters/registry";
+import { currentBridgeMode, loadPlatformAdapter, onPlatformSessionRefresh } from "../adapters/registry";
 import type { BridgeMode } from "../adapters/types";
 import type { ProbeEventEnvelope } from "../bridge/types";
 
@@ -47,18 +47,14 @@ function scheduleWebUIReconnect() {
   webUIReconnectAttempt += 1;
   webUIReconnectTimer = globalThis.setTimeout(() => {
     webUIReconnectTimer = null;
-    if (probeListeners.size === 0 || getPlatformAdapter().mode !== "webui") {
+    if (probeListeners.size === 0 || currentBridgeMode() !== "webui") {
       return;
     }
-    void bindRuntimeProbeListener(true)
-      .then(() => {
-        emitTransportRecovery();
-      })
-      .catch(() => {
-        if (probeListeners.size > 0 && getPlatformAdapter().mode === "webui") {
-          scheduleWebUIReconnect();
-        }
-      });
+    void bindRuntimeProbeListener(true).catch(() => {
+      if (probeListeners.size > 0 && currentBridgeMode() === "webui") {
+        scheduleWebUIReconnect();
+      }
+    });
   }, delay);
 }
 
@@ -97,7 +93,7 @@ function bindRuntimeProbeListener(force = false): Promise<void> {
     return runtimeProbeBindPromise.then(() => bindRuntimeProbeListener(force));
   }
   runtimeProbeBindPromise = (async () => {
-    const adapter = getPlatformAdapter();
+    const adapter = await loadPlatformAdapter();
     const mode = adapter.mode;
     const subscriptionKey = adapter.getEventSubscriptionKey ? await adapter.getEventSubscriptionKey() : "";
     if (probeListeners.size === 0) {
@@ -133,17 +129,13 @@ function bindRuntimeProbeListener(force = false): Promise<void> {
         }
       },
       onTransportDrift: (info) => {
-        if (getPlatformAdapter().mode !== mode) {
+        if (currentBridgeMode() !== mode) {
           void bindRuntimeProbeListener();
           return;
         }
         if (mode === "webui" && info?.closed) {
-          const firstDrift = !webUINeedsReconcileOnOpen;
           webUINeedsReconcileOnOpen = true;
           scheduleWebUIReconnect();
-          if (firstDrift) {
-            emitTransportRecovery();
-          }
         }
       },
     });

@@ -667,12 +667,26 @@ func TestVerifySHA256(t *testing.T) {
 }
 
 func TestBuildInstallScripts(t *testing.T) {
-	if got := powerShellSingleQuote(`C:\Temp\O'Hara\cfst.exe`); got != `'C:\Temp\O''Hara\cfst.exe'` {
-		t.Fatalf("powerShellSingleQuote returned %s", got)
+	curlyPath := "C:\\Temp\\O\u2019Hara\\cfst.exe"
+	cmd := buildWindowsInstallerCommand(curlyPath, 1234)
+	script := cmd.Args[len(cmd.Args)-1]
+	if !strings.Contains(script, "Start-Process") || !strings.Contains(script, "Remove-Item") || !strings.Contains(script, "$env:CFST_UPDATE_PATH") || !strings.Contains(script, "$env:CFST_OWNER_PID") {
+		t.Fatalf("unexpected windows cleanup script: %s", script)
 	}
-	windowsCommand := buildWindowsInstallerCleanupCommand(`C:\Temp\O'Hara\cfst.exe`, 1234)
-	if !strings.Contains(windowsCommand, "Start-Process") || !strings.Contains(windowsCommand, "Remove-Item") || !strings.Contains(windowsCommand, "Wait-Process -Id 1234") {
-		t.Fatalf("unexpected windows cleanup command: %s", windowsCommand)
+	if strings.Contains(script, "O\u2019Hara") || strings.Contains(script, "1234") {
+		t.Fatalf("windows cleanup script must not interpolate path or PID: %s", script)
+	}
+	var gotPath, gotPID string
+	for _, entry := range cmd.Env {
+		if value, ok := strings.CutPrefix(entry, "CFST_UPDATE_PATH="); ok {
+			gotPath = value
+		}
+		if value, ok := strings.CutPrefix(entry, "CFST_OWNER_PID="); ok {
+			gotPID = value
+		}
+	}
+	if gotPath != curlyPath || gotPID != "1234" {
+		t.Fatalf("cmd.Env values = (%q, %q), want (%q, %q)", gotPath, gotPID, curlyPath, "1234")
 	}
 	unixScript := buildUnixReplaceScript("/opt/cfst-gui/cfst-gui", "/tmp/cfst-gui", "/tmp/cfst-gui-linux-amd64.tar.gz", 1234)
 	if !strings.Contains(unixScript, "chmod +x") || !strings.Contains(unixScript, "mv -f") || !strings.Contains(unixScript, "rm -f '/tmp/cfst-gui-linux-amd64.tar.gz'") || !strings.Contains(unixScript, "owner_pid=1234") || !strings.Contains(unixScript, `kill -0 "$owner_pid"`) || !strings.Contains(unixScript, `mv -f "$backup" "$current_exe"`) {
@@ -994,6 +1008,170 @@ func TestCleanupStaleUpdateFilesRemovesExpiredArtifactsAndKeepsFreshOnes(t *test
 			t.Fatalf("expected %s to be kept, stat err=%v", kept, err)
 		}
 	}
+}
+
+func TestDownloadFileRejectsOversizedBodyAndDoesNotOverwriteSymlink(t *testing.T) {
+	oldClient := httpClientForUpdates
+	oldMax := maxUpdateDownloadBytes
+	maxUpdateDownloadBytes = 8
+	defer func() {
+		httpClientForUpdates = oldClient
+		maxUpdateDownloadBytes = oldMax
+	}()
+
+	oversized := []byte("0123456789abcdef")
+	sum := sha256.Sum256(oversized)
+	httpClientForUpdates = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode:    http.StatusOK,
+				Status:        "200 OK",
+				ContentLength: -1,
+				Body:          io.NopCloser(bytes.NewReader(oversized)),
+				Header:        make(http.Header),
+			}, nil
+		}),
+	}
+	dir := t.TempDir()
+	target := filepath.Join(dir, "asset.bin")
+	if err := downloadFile(t.Context(), "https://github.com/axuitomo/CFST-GUI/releases/download/v1.7.1/asset.bin", target, hex.EncodeToString(sum[:])); err == nil {
+		t.Fatal("expected oversized download to fail")
+	}
+	assertNoUpdatePartFiles(t, dir)
+
+	maxUpdateDownloadBytes = 64
+	small := []byte("ok")
+	smallSum := sha256.Sum256(small)
+	httpClientForUpdates = &http.Client{
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Body:       io.NopCloser(bytes.NewReader(small)),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+	victim := filepath.Join(t.TempDir(), "victim.txt")
+	if err := os.WriteFile(victim, []byte("untouched"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	linkPath := target + ".0.part"
+	if err := os.Symlink(victim, linkPath); err == nil {
+		if err := downloadFile(t.Context(), "https://github.com/axuitomo/CFST-GUI/releases/download/v1.7.1/asset.bin", target, hex.EncodeToString(smallSum[:])); err != nil {
+			t.Fatalf("downloadFile failed: %v", err)
+		}
+		gotVictim, _ := os.ReadFile(victim)
+		if string(gotVictim) != "untouched" {
+			t.Fatalf("symlink victim was modified: %q", string(gotVictim))
+		}
+	}
+}
+
+func TestExtractLinuxBinaryPrefersExactName(t *testing.T) {
+	dir := t.TempDir()
+	tarGzPath := filepath.Join(dir, "linux.tar.gz")
+	var buffer bytes.Buffer
+	gzipWriter := gzip.NewWriter(&buffer)
+	tarWriter := tar.NewWriter(gzipWriter)
+	for _, name := range []string{"aaa-cfst-gui", "cfst-gui"} {
+		body := []byte(name)
+		if err := tarWriter.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tarWriter.Write(body); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tarWriter.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gzipWriter.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tarGzPath, buffer.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	extracted, cleanup, err := extractLinuxBinary(tarGzPath)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(extracted) != "cfst-gui" {
+		t.Fatalf("extracted binary = %s, want cfst-gui", extracted)
+	}
+}
+
+func TestUnzipValidatesSymlinkTargets(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		linkTarget string
+	}{
+		{name: "absolute", linkTarget: "/etc/passwd"},
+		{name: "escape", linkTarget: "../../outside"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			zipPath := filepath.Join(dir, "bad-link.zip")
+			var buffer bytes.Buffer
+			writer := zip.NewWriter(&buffer)
+			hdr := &zip.FileHeader{Name: "app/link", Method: zip.Store}
+			hdr.SetMode(os.ModeSymlink | 0o777)
+			entry, err := writer.CreateHeader(hdr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := entry.Write([]byte(tc.linkTarget)); err != nil {
+				t.Fatal(err)
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(zipPath, buffer.Bytes(), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := unzip(zipPath, filepath.Join(dir, "out")); err == nil {
+				t.Fatalf("expected symlink target %q to be rejected", tc.linkTarget)
+			}
+		})
+	}
+	t.Run("safe relative symlink", func(t *testing.T) {
+		dir := t.TempDir()
+		zipPath := filepath.Join(dir, "ok-link.zip")
+		var buffer bytes.Buffer
+		writer := zip.NewWriter(&buffer)
+		entry, err := writer.Create("app/target.txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = entry.Write([]byte("hello"))
+		hdr := &zip.FileHeader{Name: "app/link.txt", Method: zip.Store}
+		hdr.SetMode(os.ModeSymlink | 0o777)
+		linkEntry, err := writer.CreateHeader(hdr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = linkEntry.Write([]byte("target.txt"))
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(zipPath, buffer.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		outDir := filepath.Join(dir, "out")
+		if err := unzip(zipPath, outDir); err != nil {
+			if runtime.GOOS == "windows" {
+				t.Skipf("symlink creation unavailable on Windows: %v", err)
+			}
+			t.Fatal(err)
+		}
+		got, err := os.Readlink(filepath.Join(outDir, "app", "link.txt"))
+		if err != nil || got != "target.txt" {
+			t.Fatalf("symlink target = %q, err = %v", got, err)
+		}
+	})
 }
 
 type roundTripFunc func(req *http.Request) (*http.Response, error)

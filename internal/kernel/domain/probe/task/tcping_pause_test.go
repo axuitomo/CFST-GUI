@@ -39,7 +39,6 @@ func TestPingRunStopsImmediatelyAfterPauseCancel(t *testing.T) {
 		ips:     []*net.IPAddr{ip},
 		csv:     make(utils.PingDelaySet, 0),
 		control: make(chan bool, 1),
-		bar:     utils.NewBar(1, "可用:", ""),
 		total:   1,
 		tcpProbe: func(_ *net.IPAddr) (bool, time.Duration) {
 			probes.Add(1)

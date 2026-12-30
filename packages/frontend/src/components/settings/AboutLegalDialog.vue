@@ -1,6 +1,9 @@
 <script setup vapor lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { PhCheck, PhCopy, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue";
+import IconPhCheck from "~icons/ph/check";
+import IconPhCopy from "~icons/ph/copy";
+import IconPhMagnifyingGlass from "~icons/ph/magnifying-glass";
+import IconPhX from "~icons/ph/x";
 import { registerAndroidGlobalLayer } from "../../composables/useAndroidBackHandler";
 import { copyTextToClipboard } from "../../lib/app/clipboard";
 import { isImeComposing } from "../../lib/app/ime";
@@ -18,6 +21,7 @@ const emit = defineEmits<{
   (event: "close"): void;
 }>();
 
+const overlayRef = ref<HTMLElement | null>(null);
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const closeBtnRef = ref<UiButtonInstance | null>(null);
 const searchQuery = ref("");
@@ -123,6 +127,32 @@ watch(
   },
 );
 
+function trapTabKey(event: KeyboardEvent) {
+  const dialogEl = overlayRef.value?.querySelector<HTMLElement>('[role="dialog"]');
+  if (!dialogEl) return;
+  const candidates = dialogEl.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+  const focusables = Array.from(candidates).filter((el) => el.offsetParent !== null || el === document.activeElement);
+  if (focusables.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement as HTMLElement | null;
+  if (!active || !dialogEl.contains(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 function handleKeydown(event: KeyboardEvent) {
   if (!props.open || isImeComposing(event)) {
     return;
@@ -131,6 +161,10 @@ function handleKeydown(event: KeyboardEvent) {
     event.preventDefault();
     event.stopPropagation();
     emit("close");
+    return;
+  }
+  if (event.key === "Tab") {
+    trapTabKey(event);
   }
 }
 
@@ -151,7 +185,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="safe-overlay-pad fixed inset-0 z-[100] flex items-center justify-center bg-scrim backdrop-blur-[1px]" role="presentation" @pointerdown.self="$emit('close')">
+    <div v-if="open" ref="overlayRef" class="safe-overlay-pad fixed inset-0 z-[100] flex items-center justify-center bg-scrim backdrop-blur-[1px]" role="presentation" @pointerdown.self="$emit('close')">
       <UiCard as="section" padding="none" class="shadow-panel flex max-h-full w-full max-w-3xl flex-col overflow-hidden" role="dialog" aria-modal="true" :aria-label="documentTitle">
         <header class="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
           <div class="min-w-0">
@@ -160,12 +194,12 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex shrink-0 items-center gap-2">
             <UiButton variant="ghost" size="sm" :disabled="loading || !rawText" @click="copyCurrentDocument">
-              <PhCheck v-if="copied" size="15" />
-              <PhCopy v-else size="15" />
+              <IconPhCheck v-if="copied" width="15" height="15" aria-hidden="true" />
+              <IconPhCopy v-else width="15" height="15" aria-hidden="true" />
               {{ copied ? L("已复制", "Copied") : L("复制全文", "Copy All") }}
             </UiButton>
             <UiButton ref="closeBtnRef" variant="ghost" size="sm" :aria-label="L('关闭', 'Close')" @click="$emit('close')">
-              <PhX size="16" />
+              <IconPhX width="16" height="16" aria-hidden="true" />
               {{ L("关闭", "Close") }}
             </UiButton>
           </div>
@@ -173,7 +207,7 @@ onBeforeUnmount(() => {
 
         <div v-if="kind === 'notices' && rawText" class="border-b border-line-subtle px-4 py-2.5 sm:px-5">
           <div class="relative flex items-center">
-            <PhMagnifyingGlass class="pointer-events-none absolute left-3 text-ink-faint" size="15" />
+            <IconPhMagnifyingGlass class="pointer-events-none absolute left-3 text-ink-faint" width="15" height="15" aria-hidden="true" />
             <input ref="searchInputRef" v-model="searchQuery" type="search" class="ui-field pl-9" :placeholder="L('按包名、模块名或协议关键字筛选（如 vue / go / MIT）...', 'Filter by package, module, or license...')" />
           </div>
           <p v-if="filtered.matchCount !== null" class="mt-1.5 text-xs text-ink-muted">

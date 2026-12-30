@@ -26,6 +26,9 @@ export interface GithubExportOptions {
 
 export async function testGitHubExportSettings(options: GithubExportOptions) {
   const { buildConfigSnapshot, appendLog, showToast, pushActivity, githubTesting } = options;
+  if (githubTesting.value) {
+    return;
+  }
   githubTesting.value = true;
   try {
     const result = await testGitHubExport({ config: buildConfigSnapshot() });
@@ -49,6 +52,9 @@ export interface GithubExportRunOptions {
 
 export async function exportCurrentResultsToGitHub(options: GithubExportOptions, runOptions?: GithubExportRunOptions) {
   const { settings, task, buildConfigSnapshot, currentVisibleResultRows, navigateTo, appendLog, showToast, setStatus, pushActivity, resultGitHubTopN, githubExporting } = options;
+  if (githubExporting.value) {
+    return;
+  }
   const useSettingsConfig = Boolean(runOptions?.useSettingsConfig);
   const visibleRows = currentVisibleResultRows();
   if (visibleRows.length === 0) {

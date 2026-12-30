@@ -1,6 +1,9 @@
 <script setup vapor lang="ts">
 import { computed, ref } from "vue";
-import { PhPause, PhPlay, PhPlayCircle, PhStopCircle } from "@phosphor-icons/vue";
+import IconPhPauseFill from "~icons/ph/pause-fill";
+import IconPhPlayCircleFill from "~icons/ph/play-circle-fill";
+import IconPhPlayFill from "~icons/ph/play-fill";
+import IconPhStopCircleFill from "~icons/ph/stop-circle-fill";
 import { taskActionLabels } from "../lib/app/labels";
 import { L } from "../lib/i18n";
 import type { SourceProfileStore, TaskSnapshot, TaskTone } from "../lib/bridge";
@@ -328,40 +331,40 @@ function normalizedPositivePort(value: number | null | undefined) {
 
             <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
               <UiButton v-if="noSources && !hasActiveTask" variant="primary" @click="emit('go-sources')">
-                <PhPlay size="12" weight="fill" aria-hidden="true" />
+                <IconPhPlayFill width="12" height="12" aria-hidden="true" />
                 {{ L("去添加输入源", "Add Input Source") }}
               </UiButton>
               <template v-else-if="!hasActiveTask">
                 <UiButton :variant="!loading && canStartTask ? 'primary' : 'ghost'" :disabled="loading || !canStartTask" @click="emit('start')">
-                  <PhPlay size="12" weight="fill" aria-hidden="true" />
+                  <IconPhPlayFill width="12" height="12" aria-hidden="true" />
                   {{ taskActionLabels.start.button }}
                 </UiButton>
                 <UiButton v-if="canResumeTask" :variant="!loading && canResumeTask ? 'success' : 'ghost'" :disabled="loading || !canResumeTask" @click="emit('resume')">
-                  <PhPlayCircle size="14" weight="fill" aria-hidden="true" />
+                  <IconPhPlayCircleFill width="14" height="14" aria-hidden="true" />
                   {{ taskActionLabels.resume.button }}
                 </UiButton>
               </template>
               <template v-else-if="canResumeTask">
                 <UiButton :variant="!loading && canResumeTask ? 'success' : 'ghost'" :disabled="loading || !canResumeTask" @click="emit('resume')">
-                  <PhPlayCircle size="14" weight="fill" aria-hidden="true" />
+                  <IconPhPlayCircleFill width="14" height="14" aria-hidden="true" />
                   {{ taskActionLabels.resume.button }}
                 </UiButton>
                 <UiButton :variant="canCancelTask ? 'danger' : 'ghost'" :disabled="!canCancelTask" @click="emit('cancel')">
-                  <PhStopCircle size="14" weight="fill" aria-hidden="true" />
+                  <IconPhStopCircleFill width="14" height="14" aria-hidden="true" />
                   {{ taskActionLabels.cancel.button }}
                 </UiButton>
                 <UiButton v-if="canStartTask" variant="ghost" :disabled="loading || !canStartTask" @click="emit('start')">
-                  <PhPlay size="12" weight="fill" aria-hidden="true" />
+                  <IconPhPlayFill width="12" height="12" aria-hidden="true" />
                   {{ taskActionLabels.start.verb }}
                 </UiButton>
               </template>
               <template v-else>
                 <UiButton :variant="canPauseTask ? 'warning' : 'ghost'" :disabled="!canPauseTask" @click="emit('pause')">
-                  <PhPause size="14" weight="fill" aria-hidden="true" />
+                  <IconPhPauseFill width="14" height="14" aria-hidden="true" />
                   {{ taskActionLabels.pause.button }}
                 </UiButton>
                 <UiButton :variant="canCancelTask ? 'danger' : 'ghost'" :disabled="!canCancelTask" @click="emit('cancel')">
-                  <PhStopCircle size="14" weight="fill" aria-hidden="true" />
+                  <IconPhStopCircleFill width="14" height="14" aria-hidden="true" />
                   {{ taskActionLabels.cancel.button }}
                 </UiButton>
               </template>
@@ -464,7 +467,7 @@ function normalizedPositivePort(value: number | null | undefined) {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
+              <tr v-for="row in downloadSpeedRows" :key="`${row.ip}:${row.port ?? ''}`" class="align-top">
                 <td class="truncate py-1 pr-3 font-mono text-xs text-ink-secondary" :title="row.ip">{{ row.ip }}</td>
                 <td class="truncate py-1 pr-3 text-xs text-ink-secondary">{{ row.colo || "-" }}</td>
                 <td class="whitespace-nowrap py-1 pr-3 text-xs font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>
@@ -546,36 +549,36 @@ function normalizedPositivePort(value: number | null | undefined) {
 
         <div class="flex gap-2 border-t border-line p-3">
           <UiButton v-if="noSources && !hasActiveTask" variant="primary" size="lg" block @click="emit('go-sources')">
-            <PhPlay class="shrink-0" size="14" weight="fill" aria-hidden="true" />
+            <IconPhPlayFill class="shrink-0" width="14" height="14" aria-hidden="true" />
             {{ L("去添加输入源", "Add Input Source") }}
           </UiButton>
           <template v-else-if="!hasActiveTask">
             <UiButton :variant="!loading && canStartTask ? 'primary' : 'ghost'" size="lg" class="flex-1" :disabled="loading || !canStartTask" @click="emit('start')">
-              <PhPlay class="shrink-0" size="14" weight="fill" aria-hidden="true" />
+              <IconPhPlayFill class="shrink-0" width="14" height="14" aria-hidden="true" />
               {{ taskActionLabels.start.verb }}
             </UiButton>
             <UiButton v-if="canResumeTask" :variant="!loading && canResumeTask ? 'success' : 'ghost'" size="lg" class="flex-1" :disabled="loading || !canResumeTask" @click="emit('resume')">
-              <PhPlayCircle class="shrink-0" size="15" weight="fill" aria-hidden="true" />
+              <IconPhPlayCircleFill class="shrink-0" width="15" height="15" aria-hidden="true" />
               {{ taskActionLabels.resume.verb }}
             </UiButton>
           </template>
           <template v-else-if="canResumeTask">
             <UiButton :variant="!loading && canResumeTask ? 'success' : 'ghost'" size="lg" class="flex-1" :disabled="loading || !canResumeTask" @click="emit('resume')">
-              <PhPlayCircle class="shrink-0" size="15" weight="fill" aria-hidden="true" />
+              <IconPhPlayCircleFill class="shrink-0" width="15" height="15" aria-hidden="true" />
               {{ taskActionLabels.resume.verb }}
             </UiButton>
             <UiButton :variant="canCancelTask ? 'danger' : 'ghost'" size="lg" class="flex-1" :disabled="!canCancelTask" @click="emit('cancel')">
-              <PhStopCircle class="shrink-0" size="15" weight="fill" aria-hidden="true" />
+              <IconPhStopCircleFill class="shrink-0" width="15" height="15" aria-hidden="true" />
               {{ taskActionLabels.cancel.verb }}
             </UiButton>
           </template>
           <template v-else>
             <UiButton :variant="canPauseTask ? 'warning' : 'ghost'" size="lg" class="flex-1" :disabled="!canPauseTask" @click="emit('pause')">
-              <PhPause class="shrink-0" size="15" weight="fill" aria-hidden="true" />
+              <IconPhPauseFill class="shrink-0" width="15" height="15" aria-hidden="true" />
               {{ taskActionLabels.pause.verb }}
             </UiButton>
             <UiButton :variant="canCancelTask ? 'danger' : 'ghost'" size="lg" class="flex-1" :disabled="!canCancelTask" @click="emit('cancel')">
-              <PhStopCircle class="shrink-0" size="15" weight="fill" aria-hidden="true" />
+              <IconPhStopCircleFill class="shrink-0" width="15" height="15" aria-hidden="true" />
               {{ taskActionLabels.cancel.verb }}
             </UiButton>
           </template>
@@ -659,7 +662,7 @@ function normalizedPositivePort(value: number | null | undefined) {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in downloadSpeedRows" :key="row.ip" class="align-top">
+              <tr v-for="row in downloadSpeedRows" :key="`${row.ip}:${row.port ?? ''}`" class="align-top">
                 <td class="truncate py-1 pr-1.5 font-mono text-xs text-ink-secondary" :title="row.ip">{{ row.ip }}</td>
                 <td class="truncate py-1 pr-1.5 text-xs text-ink-secondary">{{ row.colo || "-" }}</td>
                 <td class="whitespace-nowrap py-1 pr-1.5 text-[11px] font-semibold tabular-nums text-primary">{{ formatSpeed(row.currentSpeedMbS) }}</td>

@@ -103,7 +103,9 @@ func hasControlOrWhitespace(value string) bool {
 	return false
 }
 
-func blockDisallowedEndpointControl(_ string, address string, _ syscall.RawConn) error {
+// BlockDisallowedEndpointControl is a net.Dialer.Control hook that rejects
+// connections to restricted or link-local endpoint IP addresses.
+func BlockDisallowedEndpointControl(_ string, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
 		host = address

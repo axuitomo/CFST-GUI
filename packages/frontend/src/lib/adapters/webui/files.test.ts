@@ -456,4 +456,94 @@ describe("webui files", () => {
     const result = await pending;
     expect(result.data?.canceled).toBe(true);
   });
+
+  it("openWebUIPath keeps window.open for external URLs and uses Authorization header + Blob download for /api/files/download", async () => {
+    vi.resetModules();
+    const { openWebUIPath: openFresh } = await import("./files");
+    const windowOpen = vi.fn();
+    const createObjectURL = vi.fn(() => "blob:dl");
+    const revokeObjectURL = vi.fn();
+    const link = { href: "", download: "", click: vi.fn(), remove: vi.fn() };
+    vi.stubGlobal("window", { open: windowOpen });
+    vi.stubGlobal("localStorage", { getItem: () => "secret-tok", setItem: vi.fn(), removeItem: vi.fn() });
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+    vi.stubGlobal("document", { createElement: vi.fn(() => link), body: { appendChild: vi.fn(() => link) } });
+
+    await openFresh("https://example.com/release");
+    expect(windowOpen).toHaveBeenCalledWith("https://example.com/release", "_blank", "noopener,noreferrer");
+    windowOpen.mockClear();
+
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/health") {
+        return new Response(JSON.stringify({ service: "cfst-webui", auth_required: true }), { headers: { "content-type": "application/json" } });
+      }
+      if (url.startsWith("/api/files/list")) {
+        return new Response(JSON.stringify({ ok: false, message: "not a directory" }), { status: 400, headers: { "content-type": "application/json" } });
+      }
+      if (url.startsWith("/api/files/download")) {
+        expect(url).not.toContain("token=");
+        expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer secret-tok");
+        return new Response("csv-body", { headers: { "content-disposition": 'attachment; filename="out.csv"' } });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await openFresh("/data/out.csv");
+    expect(windowOpen).not.toHaveBeenCalled();
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(link.download).toBe("out.csv");
+    expect(link.click).toHaveBeenCalledTimes(1);
+  });
+
+  it("browseWebUIPath preserves Windows drive root on fallback and drops stale render responses", async () => {
+    const body = makeMockElement("body");
+    vi.stubGlobal("document", { body, createElement: vi.fn((tag: string) => makeMockElement(tag)) });
+    let resolveSlow!: (value: Response) => void;
+    const fetchMock = vi.fn((url: string) => {
+      if (url === "/api/health") {
+        return Promise.resolve(new Response(JSON.stringify({ service: "cfst-webui", auth_required: false }), { headers: { "content-type": "application/json" } }));
+      }
+      if (url.includes("path=C%3A%5Cfoo")) {
+        return Promise.resolve(new Response(JSON.stringify({ ok: false, message: "missing" }), { status: 400, headers: { "content-type": "application/json" } }));
+      }
+      if (url.includes("path=C%3A%5C")) {
+        return Promise.resolve(new Response(JSON.stringify({ path: "C:\\", roots: ["C:\\"], entries: [] }), { headers: { "content-type": "application/json" } }));
+      }
+      if (url.includes("path=%2Fslow")) {
+        return new Promise<Response>((resolve) => {
+          resolveSlow = resolve;
+        });
+      }
+      if (url.includes("path=%2Ffast")) {
+        return Promise.resolve(new Response(JSON.stringify({ path: "/fast", roots: ["/"], entries: [{ is_dir: false, name: "new.txt", path: "/fast/new.txt", size: 1 }] }), { headers: { "content-type": "application/json" } }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ path: "/", roots: ["/"], entries: [] }), { headers: { "content-type": "application/json" } }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = selectWebUIPath({ mode: "source_file", current_path: "C:\\foo" });
+    await flushAsync();
+    const overlay = body.children[0];
+    const input = findButtonByClass(overlay, "cfst-dir-picker__input")!;
+    expect(input.value).toBe("C:\\");
+
+    const goBtn = findButtonByClass(overlay, "cfst-dir-picker__go")!;
+    input.value = "/slow";
+    goBtn.onclick?.();
+    input.value = "/fast";
+    goBtn.onclick?.();
+    await flushAsync();
+    expect(input.value).toBe("/fast");
+
+    resolveSlow(new Response(JSON.stringify({ path: "/slow", roots: ["/"], entries: [{ is_dir: false, name: "stale.txt", path: "/slow/stale.txt", size: 1 }] }), { headers: { "content-type": "application/json" } }));
+    await flushAsync();
+    expect(input.value).toBe("/fast");
+    expect(findButtonByClass(overlay, "cfst-dir-picker__entry--file")?.textContent).toContain("new.txt");
+
+    const actionRow = findButtonByClass(overlay, "cfst-dir-picker__actions");
+    const cancelBtn = actionRow?.children.filter((el) => el.className.includes("cfst-dir-picker__secondary"))[1];
+    cancelBtn?.onclick?.();
+    await pending;
+  });
 });

@@ -474,7 +474,13 @@ func newH2Transport(opts Options) *schemeGuardTransport {
 				}
 				handshakeCtx, cancel := context.WithTimeout(ctx, tlsHandshakeTimeout)
 				defer cancel()
-				tlsConn := tls.Client(conn, tlsConfig)
+				tlsConf := tlsConfig.Clone()
+				if tlsConf.ServerName == "" {
+					if origHost, _, splitErr := net.SplitHostPort(address); splitErr == nil {
+						tlsConf.ServerName = origHost
+					}
+				}
+				tlsConn := tls.Client(conn, tlsConf)
 				if err := tlsConn.HandshakeContext(handshakeCtx); err != nil {
 					_ = conn.Close()
 					return nil, err
@@ -615,7 +621,7 @@ func dialContextForOptions(opts Options) func(ctx context.Context, network, addr
 			KeepAlive: 30 * time.Second,
 		}
 		if opts.BlockLinkLocal {
-			dialer.Control = blockDisallowedEndpointControl
+			dialer.Control = BlockDisallowedEndpointControl
 		}
 		dialContext = dialer.DialContext
 	}

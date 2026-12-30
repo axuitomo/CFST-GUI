@@ -20,6 +20,7 @@ function datePartsLocal(ts: string) {
     return null;
   }
   return {
+    date: parsed,
     year: parsed.getFullYear(),
     month: parsed.getMonth() + 1,
     day: parsed.getDate(),
@@ -45,7 +46,7 @@ export function formatTimestampLocal(ts: string, options: TimestampFormatOptions
 
   const dateText = `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
   const timeText = includeSeconds ? `${pad2(parts.hours)}:${pad2(parts.minutes)}:${pad2(parts.seconds)}` : `${pad2(parts.hours)}:${pad2(parts.minutes)}`;
-  const offsetText = includeOffset ? ` ${formatLocalTimeZoneLabel()}` : "";
+  const offsetText = includeOffset ? ` ${formatLocalTimeZoneLabel(parts.date)}` : "";
   return `${includeDate ? `${dateText} ` : ""}${timeText}${offsetText}`.trim();
 }
 

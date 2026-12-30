@@ -100,7 +100,7 @@ func (store *FileHotStore) ListTaskSnapshots(status string, includeArchived bool
 	}
 	result := make([]TaskSnapshot, 0)
 	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" || strings.HasSuffix(entry.Name(), "-results.json") {
 			continue
 		}
 		raw, readErr := os.ReadFile(filepath.Join(store.root, entry.Name()))

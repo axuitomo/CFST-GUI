@@ -355,6 +355,7 @@ func (logger *DebugLogger) rotateLocked() (string, error) {
 	}
 	logger.file = nil
 	logger.buffer = nil
+	logger.output = io.Discard
 	archive := fmt.Sprintf("%s.%s-%d.txt", strings.TrimSuffix(oldPath, filepath.Ext(oldPath)), time.Now().Format("20060102-150405"), time.Now().UnixNano())
 	if err := os.Rename(oldPath, archive); err != nil {
 		// Keep accepting events on the old path if rotation fails.

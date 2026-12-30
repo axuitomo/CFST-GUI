@@ -465,3 +465,14 @@ func TestParseRecordsSourceDomainsOnlyForResolvedDomains(t *testing.T) {
 		t.Fatalf("literal IP 1.1.1.1 must not have SourceDomains entry: %#v", mixed.SourceDomains)
 	}
 }
+
+func TestParseSingleLineMultipleIPsRespectsLimit(t *testing.T) {
+	result := Parse("1.1.1.1 1.0.0.1 8.8.8.8", Options{Limit: 2})
+	want := []string{"1.1.1.1", "1.0.0.1"}
+	if !slices.Equal(result.Valid, want) {
+		t.Fatalf("Valid = %#v, want %#v", result.Valid, want)
+	}
+	if !result.Truncated {
+		t.Fatal("Truncated = false, want true")
+	}
+}

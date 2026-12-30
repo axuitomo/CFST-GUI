@@ -12,12 +12,14 @@ const props = withDefaults(
     modelValue: string;
     placeholder?: string;
     showPresets?: boolean;
+    tagsClass?: string;
   }>(),
   {
     ariaLabel: "",
     inputId: undefined,
     placeholder: "",
     showPresets: true,
+    tagsClass: "",
   },
 );
 
@@ -70,7 +72,7 @@ function applyPreset(codes: readonly string[]) {
 
 <template>
   <div class="space-y-2">
-    <div class="ui-tags">
+    <div class="ui-tags" :class="tagsClass">
       <span v-for="code in tokens" :key="code" class="ui-tag">
         {{ code }}
         <button type="button" :aria-label="L('移除 {code}', 'Remove {code}', { code })" @click="removeToken(code)">×</button>

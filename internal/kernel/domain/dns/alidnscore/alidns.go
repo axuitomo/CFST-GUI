@@ -6,8 +6,10 @@ package alidnscore
 import (
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha1"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,9 +31,11 @@ import (
 var APIBaseURL = "https://alidns.aliyuncs.com/"
 
 const (
-	RecordTypeA    = "A"
-	RecordTypeAAAA = "AAAA"
-	DefaultTTL     = 600
+	RecordTypeA         = "A"
+	RecordTypeAAAA      = "AAAA"
+	DefaultTTL          = 600
+	DefaultLine         = "default"
+	maxAPIResponseBytes = 4 << 20
 
 	apiVersion        = "2015-01-09"
 	dateLayout        = "2006-01-02T15:04:05Z"
@@ -325,6 +329,9 @@ func (b *pushBackend) ListRecords(ctx context.Context) ([]dnspush.Record, error)
 		if normalizeDomain(record.Name) != name {
 			continue
 		}
+		if line := strings.TrimSpace(record.Attrs["line"]); line != "" && !strings.EqualFold(line, DefaultLine) {
+			continue
+		}
 		converted = append(converted, record)
 	}
 	return converted, nil
@@ -435,7 +442,11 @@ func (c *Client) do(ctx context.Context, action string, params map[string]string
 	query["Format"] = "JSON"
 	query["SignatureMethod"] = signatureMethod
 	now := c.now().UTC()
-	query["SignatureNonce"] = strconv.FormatInt(now.UnixNano(), 10)
+	var nonceBytes [16]byte
+	if _, err := rand.Read(nonceBytes[:]); err != nil {
+		return err
+	}
+	query["SignatureNonce"] = hex.EncodeToString(nonceBytes[:])
 	query["SignatureVersion"] = signatureVersion
 	query["Timestamp"] = now.Format(dateLayout)
 	query["Version"] = apiVersion
@@ -462,9 +473,12 @@ func (c *Client) do(ctx context.Context, action string, params map[string]string
 		return err
 	}
 	defer response.Body.Close()
-	raw, err := io.ReadAll(response.Body)
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maxAPIResponseBytes+1))
 	if err != nil {
 		return err
+	}
+	if len(raw) > maxAPIResponseBytes {
+		return errors.New(i18n.Textf("阿里云 DNS API 响应超过 %d MiB 上限", "Aliyun DNS API response exceeded %d MiB limit", maxAPIResponseBytes>>20))
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return fmt.Errorf("%s: %w", i18n.Textf("阿里云 DNS API 返回状态 %s", "Aliyun DNS API returned status %s", response.Status), parseFailure(raw))
@@ -480,7 +494,7 @@ func (c *Client) do(ctx context.Context, action string, params map[string]string
 
 func parseFailure(raw []byte) error {
 	failure := &apiError{}
-	if err := json.Unmarshal(raw, failure); err == nil && failure.Error() != "" {
+	if err := json.Unmarshal(raw, failure); err == nil && (strings.TrimSpace(failure.Message) != "" || strings.TrimSpace(failure.Code) != "") {
 		return failure
 	}
 	return errors.New(strings.TrimSpace(string(raw)))

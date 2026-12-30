@@ -9,12 +9,14 @@ vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform: () => harness.platform },
   registerPlugin: () => ({ Init: harness.init, Invoke: harness.invoke, addListener: vi.fn() }),
 }));
-vi.mock("./adapters/desktop/runtime", () => ({
-  EventsOn: () => () => {},
-  desktopWindowControls: {},
+vi.mock("./adapters/desktop/detect", () => ({
   isWailsDesktopHost: () => false,
   isWailsRuntimeAvailable: () => false,
   waitForWailsRuntime: async () => false,
+}));
+vi.mock("./adapters/desktop/runtime", () => ({
+  EventsOn: () => () => {},
+  desktopWindowControls: {},
 }));
 
 const emptyPage = { ok: true, code: "RESULT_FILE_LISTED", data: { count: 0, results: [], total_count: 0 } };
@@ -22,13 +24,18 @@ const cleanups: Array<() => void> = [];
 
 async function loadBridge() {
   vi.resetModules();
-  return import("./bridge");
+  const bridge = await import("./bridge");
+  await bridge.resolveBridgeMode(10);
+  return bridge;
 }
 
 beforeEach(() => {
   harness.platform = "android";
   harness.init.mockReset().mockResolvedValue({ ok: true });
   harness.invoke.mockReset().mockResolvedValue(emptyPage);
+  vi.stubGlobal("window", {
+    Capacitor: { getPlatform: () => harness.platform },
+  });
 });
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup());
@@ -133,7 +140,10 @@ function setupWebUI() {
     setItem: (key: string, value: string) => tokens.set(key, value),
     removeItem: (key: string) => tokens.delete(key),
   });
-  vi.stubGlobal("window", { prompt });
+  vi.stubGlobal("window", {
+    prompt,
+    Capacitor: { getPlatform: () => harness.platform },
+  });
   vi.stubGlobal("EventSource", FakeEventSource);
   const fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     if (path === "/api/health") {

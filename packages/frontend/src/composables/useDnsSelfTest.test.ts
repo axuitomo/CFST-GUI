@@ -76,8 +76,18 @@ describe("useDnsSelfTest", () => {
     const { deps } = makeDeps();
     const api = useDnsSelfTest(deps);
     await api.runDNSSelfTest({ providerId: "cf-1", testName: "basic" });
+    expect(api.dnsSelfTestResult.value).toBeNull();
     expect(deps.setStatus).toHaveBeenCalledWith(expect.objectContaining({ title: "Cloudflare 自检失败", tone: "failed" }));
     expect(deps.showToast).toHaveBeenCalledWith("Cloudflare 自检失败", "error");
+  });
+
+  it("自检结果缺少 cleanup_ok / wrote_records 时默认 false，不伪造成功", async () => {
+    runDnsSelfTest.mockResolvedValue({ ok: false, message: "失败", warnings: [], data: { passed: 0, failed: 1, skipped: 0, stages: [] } });
+    const { deps } = makeDeps();
+    const api = useDnsSelfTest(deps);
+    await api.runDNSSelfTest({ providerId: "cf-1", testName: "basic" });
+    expect(api.dnsSelfTestResult.value?.cleanup_ok).toBe(false);
+    expect(api.dnsSelfTestResult.value?.wrote_records).toBe(false);
   });
 
   it("DoH 测试失败：结果与 toast 同步", async () => {

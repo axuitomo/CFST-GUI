@@ -46,6 +46,9 @@ export function resultPushTargetProvider(options: CloudflarePushOptions) {
 
 export async function pushCurrentResultsToCloudflare(options: CloudflarePushOptions, runOptions?: CloudflarePushRunOptions) {
   const { task, buildConfigSnapshot, currentVisibleResultRows, navigateTo, appendLog, showToast, setStatus, pushActivity, probeWarnings, pushWarningTrace, resultCloudflarePushSettings, saveResultCloudflarePushSettings, cloudflarePushing } = options;
+  if (cloudflarePushing.value) {
+    return;
+  }
   const useSettingsConfig = Boolean(runOptions?.useSettingsConfig);
   const visibleRows = currentVisibleResultRows();
   if (visibleRows.length === 0) {

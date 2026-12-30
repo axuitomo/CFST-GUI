@@ -41,34 +41,44 @@ func NormalizePortPolicy(value string) string {
 }
 
 func TaskContextForPorts(globalPort int, sourcePorts map[string]int, portPolicy string) (TaskContext, []string) {
+	return TaskContextForPortsWithEntries(nil, globalPort, sourcePorts, portPolicy)
+}
+
+func TaskContextForPortsWithEntries(entries []string, globalPort int, sourcePorts map[string]int, portPolicy string) (TaskContext, []string) {
 	globalPort = normalizeGlobalPort(globalPort)
 	portPolicy = NormalizePortPolicy(portPolicy)
 	values := UniquePortValues(sourcePorts)
+	if len(entries) > 0 {
+		values = SourcePortValuesForEntries(entries, sourcePorts)
+	}
 	currentPort := globalPort
 	groupedPorts := []int{globalPort}
 	warnings := make([]string, 0)
 	if portPolicy == PortPolicySourceOverrideGlobal {
+		hasUnspecified := hasUnspecifiedSourcePortForEntries(entries, sourcePorts)
 		if len(values) == 0 {
 			groupedPorts = []int{globalPort}
 		} else if len(values) == 1 {
-			currentPort = values[0]
-			if hasUnspecifiedSourcePort(sourcePorts) {
+			if hasUnspecified && values[0] != globalPort {
 				currentPort = 0
 				groupedPorts = []int{globalPort, values[0]}
+				slices.Sort(groupedPorts)
 				warnings = append(warnings, i18n.Textf(
 					"输入源同时包含未声明端口和显式端口 %v，将按端口分组执行；未声明端口的候选使用全局测速端口 %d。",
 					"Sources contain both unspecified ports and explicit port(s) %v; running in port groups, using global test port %d for unspecified candidates.",
 					values, globalPort,
 				))
 			} else {
+				currentPort = values[0]
 				groupedPorts = []int{values[0]}
 			}
 		} else {
 			currentPort = 0
 			groupedPorts = slices.Clone(values)
-			if hasUnspecifiedSourcePort(sourcePorts) {
-				groupedPorts = append([]int{globalPort}, groupedPorts...)
+			if hasUnspecified && !slices.Contains(groupedPorts, globalPort) {
+				groupedPorts = append(groupedPorts, globalPort)
 			}
+			slices.Sort(groupedPorts)
 			warnings = append(warnings, i18n.Textf(
 				"输入源包含多个端口 %v，将按端口分组执行；未声明端口的候选使用全局测速端口 %d。",
 				"Sources contain multiple ports %v; running in port groups, using global test port %d for unspecified candidates.",
@@ -154,6 +164,22 @@ func EffectivePortForSourcePorts(sourcePorts map[string]int, globalPort int, por
 		return values[0]
 	}
 	return normalizeGlobalPort(globalPort)
+}
+
+func hasUnspecifiedSourcePortForEntries(entries []string, sourcePorts map[string]int) bool {
+	if len(entries) == 0 {
+		return hasUnspecifiedSourcePort(sourcePorts)
+	}
+	for _, entry := range entries {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		if sourcePorts[entry] <= 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func hasUnspecifiedSourcePort(sourcePorts map[string]int) bool {

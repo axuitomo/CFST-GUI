@@ -1,10 +1,8 @@
 - banner: 当前测速结果
 - main:
   - article:
-    - img
     - heading "当前测速结果" [level=3]
-    - button "切换国家/地区显示格式（当前：国家名称）":
-      - img
+    - button "切换国家/地区显示格式（当前：国家名称）"
     - paragraph: 结果
     - strong: "0"
     - paragraph: 通过
@@ -12,8 +10,7 @@
     - paragraph: 失败
     - strong: "0"
   - article:
-    - button "刷新结果列表":
-      - img
+    - button "刷新结果列表"
     - combobox "时间范围":
       - option "本次结果" [selected]
       - option "近 1 天"
@@ -34,16 +31,9 @@
       - option "追踪延迟"
       - option "平均速率" [selected]
       - option "最高速率"
-    - button "降序（点击切到升序）":
-      - img
-    - img
-    - button "列表显示":
-      - img
-      - text: 列表显示 8/9
-      - img
-    - button "导出 CSV" [disabled]:
-      - img
-      - text: ""
+    - button "降序（点击切到升序）"
+    - button "列表显示": 列表显示 8/9
+    - button "导出 CSV" [disabled]
     - combobox "复制数量":
       - option "不限" [selected]
       - option "Top 5"
@@ -51,26 +41,13 @@
       - option /Top \d+/
       - option "自定义"
     - button "复制 IP (0)" [disabled]
-    - button "复制选项":
-      - img
-      - text: 复制选项 1
-      - img
+    - button "复制选项": 复制选项 1
   - paragraph: 还没有测速结果。
   - paragraph: 先添加输入源，再回到任务看板点击“启动”。
   - button "去添加输入源"
-- navigation:
-  - button "看板":
-    - img
-    - text: ""
-  - button "结果":
-    - img
-    - text: ""
-  - button "来源":
-    - img
-    - text: ""
-  - button "配置":
-    - img
-    - text: ""
-  - button "DNS":
-    - img
-    - text: ""
+- navigation "底部导航":
+  - button "看板"
+  - button "结果"
+  - button "来源"
+  - button "配置"
+  - button "DNS"

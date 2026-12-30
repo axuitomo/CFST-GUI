@@ -90,7 +90,7 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     const snapshot = normalizeConfigSnapshot({ sources: active?.sources || [], source_ip_mode: active?.ip_mode });
     return snapshotSignature({
       ip_mode: snapshot.source_ip_mode,
-      colo_filter: active?.colo_filter || "",
+      colo_filter: (active?.colo_filter || "").trim(),
       colo_filter_mode: active?.colo_filter_mode || "",
       sources: snapshot.sources.map((source) => ({ ...source, status_text: source.status_text.trim() })),
     });
@@ -230,7 +230,8 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
     );
   }
 
-  async function updateActiveSourceProfile() {
+  async function runUpdateActiveSourceProfile(options: { silent?: boolean } = {}) {
+    const silent = options.silent === true;
     return enqueueProfileMutation(async () => {
       const requestEpoch = profileEpoch;
       try {
@@ -246,7 +247,11 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         });
         appendLog("bridge.update_current_source_profile", result);
         if (!result.ok) {
-          showToast(result.message || L("更新输入组失败", "Failed to update source group"), "error");
+          if (silent) {
+            appendLog("source.profile_quiet_save.failed", result.message || L("更新输入组失败", "Failed to update source group"));
+          } else {
+            showToast(result.message || L("更新输入组失败", "Failed to update source group"), "error");
+          }
           return false;
         }
         if (profileEpoch !== requestEpoch) {
@@ -271,62 +276,27 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
           deps.syncSavedSnapshotSignature?.();
         }
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-        showToast(L("输入组已更新并保存", "Source group updated and saved"), "success");
+        if (!silent) {
+          showToast(L("输入组已更新并保存", "Source group updated and saved"), "success");
+        }
         return true;
       } catch (error) {
-        showToast(error instanceof Error ? error.message : L("更新输入组失败", "Failed to update source group"), "error");
+        if (silent) {
+          appendLog("source.profile_quiet_save.failed", error instanceof Error ? error.message : String(error));
+        } else {
+          showToast(error instanceof Error ? error.message : L("更新输入组失败", "Failed to update source group"), "error");
+        }
         return false;
       }
     });
   }
 
-  async function updateActiveSourceProfileQuietly() {
-    return enqueueProfileMutation(async () => {
-      const requestEpoch = profileEpoch;
-      try {
-        const active = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id);
-        const submittedSignature = currentSourceSignature();
-        const result = await updateCurrentSourceProfile({
-          name: active?.name || L("当前输入源", "Current Sources"),
-          profile_id: active?.id || "",
-          ip_mode: sourceGroupIPMode.value,
-          colo_filter: sourceGroupColoFilter.value.trim(),
-          colo_filter_mode: sourceGroupColoFilterMode.value,
-          sources: deps.sourcePayloads(),
-        });
-        appendLog("bridge.update_current_source_profile", result);
-        if (!result.ok) {
-          appendLog("source.profile_quiet_save.failed", result.message || L("更新输入组失败", "Failed to update source group"));
-          return false;
-        }
-        if (profileEpoch !== requestEpoch) {
-          return true;
-        }
-        const changedDuringSave = currentSourceSignature() !== submittedSignature;
-        const latestColoFilter = sourceGroupColoFilter.value;
-        const latestColoFilterMode = sourceGroupColoFilterMode.value;
-        const hasProfileStore = Boolean(result.data?.source_profiles?.active_profile_id || (result.data?.source_profiles?.items?.length ?? 0) > 0);
-        if (hasProfileStore) {
-          applySourceProfileStore(result.data?.source_profiles);
-        }
-        if (changedDuringSave) {
-          sourceGroupColoFilter.value = latestColoFilter;
-          sourceGroupColoFilterMode.value = latestColoFilterMode;
-        } else {
-          const unpersistedDrafts = deps.isUnpersistedEmptySource ? sources.value.filter((item) => deps.isUnpersistedEmptySource?.(item)) : [];
-          const nextSources = result.data?.sources?.length || deps.sourcePayloads().length === 0 ? result.data?.sources : deps.sourcePayloads();
-          const hydrated = sourceDraftsFromProfileSources(nextSources || deps.sourcePayloads());
-          sources.value = [...hydrated, ...unpersistedDrafts.filter((draft) => !hydrated.some((item) => item.id === draft.id))];
-          deps.markSourceSaveBaselines?.();
-          deps.syncSavedSnapshotSignature?.();
-        }
-        deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());
-        return true;
-      } catch (error) {
-        appendLog("source.profile_quiet_save.failed", error instanceof Error ? error.message : String(error));
-        return false;
-      }
-    });
+  function updateActiveSourceProfile() {
+    return runUpdateActiveSourceProfile({ silent: false });
+  }
+
+  function updateActiveSourceProfileQuietly() {
+    return runUpdateActiveSourceProfile({ silent: true });
   }
 
   async function switchToSourceProfile(profileId: string) {
@@ -353,8 +323,9 @@ export function useSourceProfiles(deps: SourceProfilesDeps) {
         }
         deps.clearPendingEmptySources?.();
         applySourceProfileStore(data.source_profiles || data.sourceProfiles);
-        const nextSources = Array.isArray(data.sources) ? data.sources : [];
-        sourceGroupIPMode.value = resolveSourceGroupIPMode(sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id)?.ip_mode, sourceDraftsFromProfileSources(nextSources));
+        const activeProfile = sourceProfiles.value.items.find((profile) => profile.id === sourceProfiles.value.active_profile_id) || null;
+        const nextSources = Array.isArray(data.sources) ? data.sources : activeProfile?.sources || [];
+        sourceGroupIPMode.value = resolveSourceGroupIPMode(activeProfile?.ip_mode, sourceDraftsFromProfileSources(nextSources));
         sources.value = sourceDraftsFromProfileSources(nextSources);
         deps.markSourceSaveBaselines?.();
         deps.setLastSavedSourceProfileSignature(currentSourceProfileSignature());

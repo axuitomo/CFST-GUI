@@ -10,7 +10,7 @@ test("applies the DNS scope card from any blank area click", async ({ page }) =>
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "DNS 读取", exact: true }).click();
 
-  const cards = page.locator("div.flex.flex-col.rounded-xl.border");
+  const cards = page.locator("div.flex.flex-col.rounded-card.border.text-left");
   await expect(cards).toHaveCount(3);
   const [zoneCard, configuredCard, customCard] = [cards.nth(0), cards.nth(1), cards.nth(2)];
 
@@ -187,7 +187,7 @@ test("renders Canary Ops panel on supported runtime and persists 3-tier settings
   const peakCheckbox = advancedSection.getByRole("checkbox", { name: /晚高峰暂停全量补货/ });
   await expect(peakCheckbox).toBeVisible();
   await expect(peakCheckbox).not.toBeChecked();
-  await expect(advancedSection.getByText("19:30–01:00")).toBeVisible();
+  await expect(advancedSection.getByText("19:30–01:00", { exact: true })).toBeVisible();
 
   // 在「域名解析平台配置」启用 Cloudflare 并开启允许修改 CNAME，验证托管平台卡片与未勾选提示
   const providersSection = page.locator("details").filter({

@@ -85,9 +85,9 @@ launch_bg() {
 
 bg_start=$(date +%s%N)
 if ((has_frontend)); then
-  [[ -d "$FRONTEND_DIR/node_modules/vue-tsc" ]] || { printf 'packages/frontend/node_modules missing\n' >&2; exit 1; }
+  [[ -d "$FRONTEND_DIR/node_modules/@vue/content-mapper" ]] || { printf 'packages/frontend/node_modules missing\n' >&2; exit 1; }
   launch_bg "oxlint" "$FRONTEND_DIR" node node_modules/oxlint/bin/oxlint --deny-warnings src vite.config.ts capacitor.config.ts vitest.config.ts vitest.browser.config.ts
-  launch_bg "vue-tsc" "$FRONTEND_DIR" node node_modules/vue-tsc/bin/vue-tsc.js --noEmit
+  launch_bg "tsc" "$FRONTEND_DIR" node node_modules/typescript/bin/tsc --runExternalCode --noEmit
   launch_bg "vapor-mode" "$ROOT_DIR" node scripts/checks/vapor-mode.mjs
   launch_bg "ui-consistency" "$ROOT_DIR" node scripts/checks/ui-consistency.mjs
 fi

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { createVaporApp, nextTick, reactive, vaporInteropPlugin } from "vue";
+import { createVaporApp, nextTick, reactive } from "vue";
 import SettingsDnsProvidersSection from "./SettingsDnsProvidersSection.vue";
 import type { SettingsSectionController } from "./types";
 import { createDefaultSettingsForm } from "../../lib/config/settingsForm";
@@ -62,7 +62,7 @@ function mountSection() {
   const onChange = vi.fn();
   host.addEventListener("change", onChange);
 
-  const app = createVaporApp(SettingsDnsProvidersSection, { $: [() => props] }).use(vaporInteropPlugin);
+  const app = createVaporApp(SettingsDnsProvidersSection, { $: [() => props] });
   app.mount(host);
   unmount = () => {
     host.removeEventListener("change", onChange);
@@ -134,4 +134,31 @@ test("DNSHE 子域名浮层支持键盘上下键选择与 Escape 关闭", async 
   await nextTick();
   expect(dnshe.subdomain).toBe("alpha");
   expect(document.querySelector('[role="listbox"]')).toBeNull();
+});
+
+test("删除 DNS 平台需经危险确认弹窗，取消不删除也不触发保存，确认后才移除并触发 change", async () => {
+  const { onChange, settings } = mountSection();
+  await nextTick();
+
+  await page.getByRole("button", { name: "删除" }).click();
+  await nextTick();
+
+  const dialog = page.getByRole("dialog", { name: "删除 DNS 平台" });
+  await expect.element(dialog).toBeVisible();
+  expect(settings.dnsProviders).toHaveLength(1);
+  expect(onChange).not.toHaveBeenCalled();
+
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await nextTick();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(settings.dnsProviders).toHaveLength(1);
+  expect(onChange).not.toHaveBeenCalled();
+
+  await page.getByRole("button", { name: "删除" }).click();
+  await nextTick();
+  await page.getByRole("dialog", { name: "删除 DNS 平台" }).getByRole("button", { name: "删除" }).click();
+  await nextTick();
+
+  expect(settings.dnsProviders).toHaveLength(0);
+  expect(onChange).toHaveBeenCalledTimes(1);
 });

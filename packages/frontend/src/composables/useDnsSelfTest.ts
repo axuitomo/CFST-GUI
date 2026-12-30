@@ -52,7 +52,7 @@ export function useDnsSelfTest(deps: DnsSelfTestDeps) {
     return {
       alt_ttl: asCount(data.alt_ttl),
       base_ttl: asCount(data.base_ttl),
-      cleanup_ok: asBoolean(data.cleanup_ok, true),
+      cleanup_ok: asBoolean(data.cleanup_ok, false),
       failed: asCount(data.failed),
       passed: asCount(data.passed),
       provider: asString(data.provider),
@@ -62,7 +62,7 @@ export function useDnsSelfTest(deps: DnsSelfTestDeps) {
       stages,
       test_name: asString(data.test_name),
       warnings: Array.isArray(data.warnings) ? data.warnings.map((warning) => asString(warning)).filter(Boolean) : [],
-      wrote_records: asBoolean(data.wrote_records, true),
+      wrote_records: asBoolean(data.wrote_records, false),
     };
   }
 
@@ -86,7 +86,8 @@ export function useDnsSelfTest(deps: DnsSelfTestDeps) {
         test_name: payload.testName,
       });
       appendLog("bridge.dns_selftest", result);
-      const normalized = normalizeDnsSelfTestResult(asRecord(result.data));
+      const rawData = asRecord(result.data);
+      const normalized = Object.keys(rawData).length > 0 ? normalizeDnsSelfTestResult(rawData) : null;
       dnsSelfTestResult.value = normalized;
       probeWarnings.value = result.warnings || [];
       pushWarningTrace(probeWarnings.value);
@@ -104,13 +105,14 @@ export function useDnsSelfTest(deps: DnsSelfTestDeps) {
       }
 
       const detail = result.message || L("{platform} 自检通过。", "{platform} self-test passed.", { platform: platformLabel });
+      const isPartial = Boolean(normalized && normalized.skipped > 0);
       setStatus({
         detail,
-        title: normalized.skipped > 0 ? L("{platform} 自检部分通过", "{platform} Self-Test Partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} Self-Test Passed", { platform: platformLabel }),
+        title: isPartial ? L("{platform} 自检部分通过", "{platform} Self-Test Partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} Self-Test Passed", { platform: platformLabel }),
         tone: "completed",
       });
-      pushActivity(normalized.skipped > 0 ? L("{platform} 自检部分通过", "{platform} Self-Test Partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} Self-Test Passed", { platform: platformLabel }), detail);
-      showToast(normalized.skipped > 0 ? L("{platform} 自检部分通过", "{platform} self-test partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} self-test passed", { platform: platformLabel }), "success");
+      pushActivity(isPartial ? L("{platform} 自检部分通过", "{platform} Self-Test Partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} Self-Test Passed", { platform: platformLabel }), detail);
+      showToast(isPartial ? L("{platform} 自检部分通过", "{platform} self-test partial", { platform: platformLabel }) : L("{platform} 自检通过", "{platform} self-test passed", { platform: platformLabel }), "success");
     } catch (error) {
       const message = error instanceof Error ? error.message : L("DNS 自检失败", "DNS self-test failed");
       setStatus({ detail: message, title: L("{platform} 自检失败", "{platform} Self-Test Failed", { platform: platformLabel }), tone: "failed" });

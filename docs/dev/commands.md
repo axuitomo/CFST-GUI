@@ -30,7 +30,7 @@ pnpm --dir packages/frontend dev
 
 ## 前端与验证
 
-前端命令可在仓库根目录通过 pnpm 脚本执行。当前前端工具链基线为 Node.js 26.15.1、pnpm 12.30.1、Vite 8.4、Tailwind CSS 4.3、TypeScript 6 API 和 `vue-tsc` 3；独立 `pnpm tsc:ts7` 使用 TypeScript 7.1.2 的 `tsc`。Tailwind 由 `@tailwindcss/vite` 接入，生产构建会刷新 `packages/frontend/dist` 中的 hashed assets。
+前端命令可在仓库根目录通过 pnpm 脚本执行。当前前端工具链基线为 Node.js 26.15.1、pnpm 12.30.1、Vite 8.4、Tailwind CSS 4.3、TypeScript 7.1.2 与 `@vue/content-mapper`（通过 `tsc --runExternalCode --noEmit` 直接检查 `.ts` 与 `.vue` SFC）。Tailwind 由 `@tailwindcss/vite` 接入，生产构建会刷新 `packages/frontend/dist` 中的 hashed assets。
 
 在仓库根目录运行 pnpm 脚本（`gate` / `check:gate` / `check:fast` / `check:tests` 由 `scripts/run-script.mjs` 跨平台分发：Windows 调用 PowerShell `.ps1`，macOS/Linux 调用同名 `.sh`）：
 

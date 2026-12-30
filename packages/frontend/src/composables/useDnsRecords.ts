@@ -2,7 +2,7 @@
 // 从 App.vue 原样迁出；跨域回调经 deps 注入。
 import { computed, ref, watch } from "vue";
 import { listDnsRecords, listDnsSubdomains, normalizeDnsRecords, type DnsRecordSnapshot, type DNSSubdomainSnapshot, type DnsReadProviderOption, type TaskTone } from "../lib/bridge";
-import { dnsProviderFormComplete, dnsProviderPlatformLabel } from "../lib/dns/providerForm";
+import { dnsProviderFormComplete, dnsProviderPlatformLabel, resolveDnsProviderRecordName } from "../lib/dns/providerForm";
 import type { DnsProviderForm, SettingsForm } from "../lib/config/settingsForm";
 import { asCount, asRecord, asString } from "../lib/app/valueCoerce";
 import { L } from "../lib/i18n";
@@ -38,22 +38,7 @@ export function useDnsRecords(deps: DnsRecordsDeps) {
   const activeSubdomainTokenByProvider = new Map<string, number>();
 
   function dnsProviderResolvedRecordName(entry: DnsProviderForm) {
-    const recordName = entry.recordName.trim().replace(/\.$/, "");
-    const subdomain = entry.subdomain.trim();
-    if (entry.provider !== "dnshe" || subdomain === "" || subdomain.includes(".")) {
-      return recordName || subdomain;
-    }
-    const known = dnsSubdomainsByProvider.value[entry.id] ?? [];
-    if (known.some((item) => item.subdomain.toLowerCase() === subdomain.toLowerCase() || item.full_domain.toLowerCase() === subdomain.toLowerCase())) {
-      return recordName || subdomain;
-    }
-    if (!recordName) {
-      return subdomain;
-    }
-    if (recordName.toLowerCase().startsWith(`${subdomain.toLowerCase()}.`)) {
-      return recordName;
-    }
-    return `${subdomain}.${recordName}`;
+    return resolveDnsProviderRecordName(entry, dnsSubdomainsByProvider.value[entry.id] ?? []);
   }
 
   function dnsProviderZoneName(entry: DnsProviderForm) {

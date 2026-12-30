@@ -106,11 +106,11 @@ $stringCodeNeeded = $fullScope -or $frontendChanged -or $goNeeded -or ($scriptCh
 
 $jobs = @()
 if ($frontendChanged) {
-    if (-not (Test-Path -LiteralPath (Join-Path $script:CfstFrontend "node_modules/vue-tsc"))) {
+    if (-not (Test-Path -LiteralPath (Join-Path $script:CfstFrontend "node_modules/@vue/content-mapper"))) {
         throw "packages/frontend/node_modules missing: run pnpm install --frozen-lockfile from repo root first"
     }
     $jobs += Start-GateNode "oxlint" @("node_modules/oxlint/bin/oxlint", "--deny-warnings", "src", "vite.config.ts", "capacitor.config.ts", "vitest.config.ts", "vitest.browser.config.ts") $script:CfstFrontend
-    $jobs += Start-GateNode "vue-tsc" @("node_modules/vue-tsc/bin/vue-tsc.js", "--noEmit") $script:CfstFrontend
+    $jobs += Start-GateNode "tsc" @("node_modules/typescript/bin/tsc", "--runExternalCode", "--noEmit") $script:CfstFrontend
     $jobs += Start-GateNode "vapor-mode" @("scripts/checks/vapor-mode.mjs") $script:CfstRoot
     $jobs += Start-GateNode "ui-consistency" @("scripts/checks/ui-consistency.mjs") $script:CfstRoot
 }

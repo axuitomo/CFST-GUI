@@ -37,5 +37,12 @@ export function useToasts() {
     return nextId;
   }
 
-  return { dismissToast, showToast, toasts };
+  function clearToastTimers() {
+    for (const timer of timers.values()) {
+      clearTimeout(timer);
+    }
+    timers.clear();
+  }
+
+  return { clearToastTimers, dismissToast, showToast, toasts };
 }

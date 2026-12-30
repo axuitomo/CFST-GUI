@@ -176,3 +176,23 @@ func TestReconcileWithOptionsReplacesCNAMEWhenAllowed(t *testing.T) {
 		t.Fatalf("records = %#v, want only the A record", backend.records)
 	}
 }
+
+func TestReconcileMatchesCanonicalIPv6AndCaseInsensitiveIdentity(t *testing.T) {
+	backend := &recordingBackend{records: []Record{
+		{ID: "v6-1", Type: "aaaa", Name: "EDGE.example.com.", Content: "2606:4700:4700:0000:0000:0000:0000:1111", TTL: 300},
+	}}
+	desired := []Record{{Type: RecordTypeAAAA, Name: "edge.example.com", Content: "2606:4700:4700::1111", TTL: 300}}
+	res, err := ReconcileWithOptions(context.Background(), backend, desired, ReconcileOptions{})
+	if err != nil {
+		t.Fatalf("ReconcileWithOptions error: %v", err)
+	}
+	if res.Summary.Created != 0 || res.Summary.Deleted != 0 {
+		t.Fatalf("expected canonical IPv6 match without create/delete, got %#v", res.Summary)
+	}
+	if !sameRecordIdentity(
+		Record{Type: "aaaa", Name: "Edge.Example.COM.", Content: "2606:4700:4700:0:0:0:0:1111"},
+		Record{Type: "AAAA", Name: "edge.example.com", Content: "2606:4700:4700::1111"},
+	) {
+		t.Fatal("sameRecordIdentity failed to match equivalent IPv6 records")
+	}
+}

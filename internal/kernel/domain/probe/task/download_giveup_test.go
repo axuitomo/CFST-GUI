@@ -1,10 +1,14 @@
 package task
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -107,5 +111,44 @@ func TestDownloadIntegritySkipsHashesOnPartialContentAndDedupesHeaders(t *testin
 	partial := newDownloadIntegrity(&http.Response{StatusCode: http.StatusPartialContent, Header: header, ContentLength: 4}, 4)
 	if len(partial.hashes) != 0 {
 		t.Fatalf("partial.hashes len = %d, want 0 on 206 Partial Content", len(partial.hashes))
+	}
+}
+
+type taskRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f taskRoundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+func TestRunDownloadRangeWorkersStopsOnZeroProgressReconnect(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Timeout = 2 * time.Second
+	cfg.DownloadGetConcurrency = 1
+	engine := NewEngine(cfg, Hooks{})
+	ip := &net.IPAddr{IP: net.ParseIP("1.1.1.1")}
+	measurement := engine.newDownloadMeasurement(ip, 1)
+
+	var attempts atomic.Int32
+	client := &http.Client{Transport: taskRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		n := attempts.Add(1)
+		if n == 1 {
+			return &http.Response{
+				StatusCode: http.StatusPartialContent,
+				Header:     http.Header{"Content-Range": []string{"bytes 0-1023/1024"}},
+				Body:       io.NopCloser(bytes.NewReader(make([]byte, 16))),
+			}, nil
+		}
+		return &http.Response{
+			StatusCode: http.StatusPartialContent,
+			Header:     http.Header{"Content-Range": []string{"bytes 16-1023/1024"}},
+			Body:       io.NopCloser(bytes.NewReader(nil)),
+		}, nil
+	})}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	engine.runDownloadRangeWorkers(ctx, client, engine.downloadRequestProfileForURL("https://example.com/file"), "https://example.com/file", ip, measurement, downloadRangeProbe{supported: true, totalSize: 1024}, func() {})
+	if got := attempts.Load(); got != 2 {
+		t.Fatalf("range worker attempts = %d, want 2 (stop on zero progress)", got)
 	}
 }

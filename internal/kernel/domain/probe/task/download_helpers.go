@@ -265,16 +265,6 @@ func (e *Engine) logDownloadReconnect(ip *net.IPAddr, targetURL string, segment 
 	})
 }
 
-func captureDialContext(dialContext func(ctx context.Context, network, address string) (net.Conn, error), captured *net.Conn) func(ctx context.Context, network, address string) (net.Conn, error) {
-	return func(ctx context.Context, network, address string) (net.Conn, error) {
-		conn, err := dialContext(ctx, network, address)
-		if err == nil && captured != nil {
-			*captured = conn
-		}
-		return conn, err
-	}
-}
-
 func isNetTimeout(err error) bool {
 	var netErr net.Error
 	return errors.As(err, &netErr) && netErr.Timeout()

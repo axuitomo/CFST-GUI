@@ -242,6 +242,7 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 		warn("TCP 发包次数必须至少为 %d，已改为 %d。", "TCP ping count must be at least %d; changed to %d.", task.MinPingTimes, task.MinPingTimes)
 		cfg.PingTimes = task.MinPingTimes
 	}
+	// Keep zero-value ProbeConfig{} defaulted to true (UI has no toggle and tests expect it).
 	if !cfg.SkipFirstLatency {
 		cfg.SkipFirstLatency = def.SkipFirstLatency
 	}
@@ -312,6 +313,11 @@ func NormalizeProbeConfig(cfg ProbeConfig, options ProbeConfigNormalizeOptions) 
 	if cfg.DownloadWarmupSeconds < 0 {
 		warn("下载预热时间不能为负数，已改为 %d 秒。", "Download warmup duration cannot be negative; changed to %ds.", def.DownloadWarmupSeconds)
 		cfg.DownloadWarmupSeconds = def.DownloadWarmupSeconds
+	}
+	if cfg.DownloadWarmupSeconds >= cfg.DownloadTimeSeconds {
+		clamped := max(0, cfg.DownloadTimeSeconds-1)
+		warn("下载预热时间必须小于下载测速时间（%d 秒），已改为 %d 秒。", "Download warmup duration must be less than download test duration (%ds); changed to %ds.", cfg.DownloadTimeSeconds, clamped)
+		cfg.DownloadWarmupSeconds = clamped
 	}
 	if cfg.TCPPort <= 0 || cfg.TCPPort > 65535 {
 		warn("测速端口必须在 1-65535 之间，已改为 %d。", "Test port must be between 1 and 65535; changed to %d.", def.TCPPort)

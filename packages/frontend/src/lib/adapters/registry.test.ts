@@ -8,6 +8,12 @@ const harness = vi.hoisted(() => ({
   eventsOnCalls: [] as string[],
 }));
 
+vi.mock("./desktop/detect", () => ({
+  isWailsDesktopHost: () => harness.desktopHost,
+  isWailsRuntimeAvailable: () => harness.ready,
+  waitForWailsRuntime: async () => harness.ready,
+}));
+
 vi.mock("./desktop/runtime", () => ({
   desktopWindowControls: { isAvailable: () => harness.ready },
   EventsOn: (name: string, cb: () => void) => {
@@ -21,9 +27,6 @@ vi.mock("./desktop/runtime", () => ({
       }
     };
   },
-  isWailsDesktopHost: () => harness.desktopHost,
-  isWailsRuntimeAvailable: () => harness.ready,
-  waitForWailsRuntime: async () => harness.ready,
 }));
 
 vi.mock("@capacitor/core", () => ({
@@ -46,6 +49,9 @@ beforeEach(() => {
   harness.ready = false;
   harness.droppedHandler = null;
   harness.eventsOnCalls = [];
+  vi.stubGlobal("window", {
+    Capacitor: { getPlatform: () => harness.platform },
+  });
 });
 
 afterEach(() => {
@@ -55,16 +61,17 @@ afterEach(() => {
 describe("platform adapter registry", () => {
   it("selects distinct adapters per host mode and exposes desktop window controls only on wails", async () => {
     const reg1 = await loadRegistry();
-    expect(reg1.getPlatformAdapter("webui").mode).toBe("webui");
+    expect((await reg1.loadPlatformAdapter("webui")).mode).toBe("webui");
     expect(reg1.getPlatformAdapter("webui").desktop?.windowControls).toBeUndefined();
-    expect(reg1.getPlatformAdapter("native").mode).toBe("native");
+    expect((await reg1.loadPlatformAdapter("native")).mode).toBe("native");
     expect(reg1.getPlatformAdapter("native").desktop?.windowControls).toBeUndefined();
-    expect(reg1.getPlatformAdapter("wails").mode).toBe("wails");
+    expect((await reg1.loadPlatformAdapter("wails")).mode).toBe("wails");
     expect(reg1.getPlatformAdapter("wails").desktop?.windowControls).toBeDefined();
 
     harness.desktopHost = true;
     harness.ready = true;
     const reg2 = await loadRegistry();
+    await reg2.resolveBridgeMode(10);
     expect(reg2.currentBridgeMode()).toBe("wails");
     expect(reg2.getDesktopWindowControls()?.isAvailable()).toBe(true);
 
@@ -72,6 +79,7 @@ describe("platform adapter registry", () => {
     harness.ready = false;
     harness.platform = "ios";
     const reg3 = await loadRegistry();
+    await reg3.resolveBridgeMode(10);
     expect(reg3.currentBridgeMode()).toBe("native");
     expect(reg3.getDesktopWindowControls()).toBeUndefined();
   });
@@ -90,6 +98,7 @@ describe("platform adapter registry", () => {
 
     harness.desktopHost = true;
     const reg = await loadRegistry();
+    await reg.resolveBridgeMode(10);
     const dropped = vi.fn();
     const offDropped = reg.subscribeDroppedSources(dropped);
     expect(harness.eventsOnCalls).toEqual(["sources:dropped"]);

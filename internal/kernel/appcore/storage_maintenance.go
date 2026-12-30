@@ -139,30 +139,28 @@ func (s *Service) runStorageCleanup(policy CleanupPolicy) CleanupResult {
 	removeList(plan.expiredLogs, &result.DeletedLogs)
 
 	if plan.compactConfig != nil {
-		if err := s.applyCompactConfig(layout.ConfigPath(), plan.compactConfig); err != nil {
+		applied, err := s.applyCompactConfig(layout.ConfigPath(), plan.compactConfig)
+		if err != nil {
 			result.Errors = append(result.Errors, err.Error())
-		} else {
+		} else if applied {
 			result.CompactedConfigFiles++
 			result.FreedBytes += plan.compactConfig.reclaimBytes
 		}
 	}
 	if plan.staleDraft != nil {
-		if err := os.Remove(plan.staleDraft.path); err != nil {
-			if !os.IsNotExist(err) {
-				result.Errors = append(result.Errors, err.Error())
-			}
-		} else {
+		removed, err := s.removeStaleDraft(plan.staleDraft)
+		if err != nil {
+			result.Errors = append(result.Errors, err.Error())
+		} else if removed {
 			result.CompactedConfigFiles++
 			result.FreedBytes += plan.staleDraft.size
 		}
 	}
 	if plan.compactProfiles != nil {
-		s.configMu.Lock()
-		_, err := sources.WriteCompactedSourceProfileStore(layout.SourceProfilesPath(), plan.compactProfiles.store, sources.DefaultSourceProfilesSchemaVersion)
-		s.configMu.Unlock()
+		applied, err := s.applyCompactProfiles(layout.SourceProfilesPath(), plan.compactProfiles)
 		if err != nil {
 			result.Errors = append(result.Errors, err.Error())
-		} else {
+		} else if applied {
 			result.CompactedConfigFiles++
 			result.FreedBytes += plan.compactProfiles.reclaimBytes
 		}
@@ -223,15 +221,77 @@ func (s *Service) cleanupBackupFilesWithLimits(now time.Time, protectPath string
 	return deleted, freed, errs
 }
 
-func (s *Service) applyCompactConfig(path string, action *compactConfigAction) error {
+func (s *Service) applyCompactConfig(path string, action *compactConfigAction) (bool, error) {
 	s.configMu.Lock()
 	defer s.configMu.Unlock()
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if info.Size() != action.size || !info.ModTime().Equal(action.modTime) {
+		return false, nil
+	}
 	s.mu.RLock()
 	policyCfg := s.options.ConfigPolicy
 	s.mu.RUnlock()
-	return writeConfigSnapshotAt(path, action.snapshot, contracts.ConfigSchemaVersion, func(value map[string]any) map[string]any {
+	if err := writeConfigSnapshotAt(path, action.snapshot, contracts.ConfigSchemaVersion, func(value map[string]any) map[string]any {
 		return sanitizeServiceConfig(value, policyCfg)
-	}, action.savedAt)
+	}, action.savedAt); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (s *Service) removeStaleDraft(draft *reclaimableFile) (bool, error) {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	info, err := os.Stat(draft.path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if info.Size() != draft.size || !info.ModTime().Equal(draft.modTime) {
+		return false, nil
+	}
+	loaded, err := s.LoadConfig()
+	if err != nil {
+		return false, err
+	}
+	draftStatus := s.draftStatusWithConfig(loaded, true)
+	if !draftStatus.Exists || draftStatus.Error != "" || draftStatus.IsNewerThanSaved {
+		return false, nil
+	}
+	if err := os.Remove(draft.path); err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+func (s *Service) applyCompactProfiles(path string, action *compactProfilesAction) (bool, error) {
+	s.configMu.Lock()
+	defer s.configMu.Unlock()
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if info.Size() != action.size || !info.ModTime().Equal(action.modTime) {
+		return false, nil
+	}
+	if _, err := sources.WriteCompactedSourceProfileStore(path, action.store, sources.DefaultSourceProfilesSchemaVersion); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (s *Service) StorageHealthReport(payload map[string]any) map[string]any {

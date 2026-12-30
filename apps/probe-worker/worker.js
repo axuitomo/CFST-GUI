@@ -72,43 +72,32 @@ export function probeData(request) {
 }
 
 export function renderTrace(data) {
+  const clean = (value) => String(value ?? "").replace(/[\r\n]+/g, "");
   const lines = [
-    `probe=${data.probe}`,
-    `version=${data.version}`,
-    `ip=${data.ip}`,
-    `ip_type=${data.ipType}`,
+    `probe=${clean(data.probe)}`,
+    `version=${clean(data.version)}`,
+    `ip=${clean(data.ip)}`,
+    `ip_type=${clean(data.ipType)}`,
   ];
-  if (data.colo) {
-    lines.push(`colo=${data.colo}`);
-  }
-  if (data.loc) {
-    lines.push(`loc=${data.loc}`);
-  }
-  if (data.country) {
-    lines.push(`country=${data.country}`);
-  }
-  if (data.region) {
-    lines.push(`region=${data.region}`);
-  }
-  if (data.city) {
-    lines.push(`city=${data.city}`);
-  }
-  if (data.continent) {
-    lines.push(`continent=${data.continent}`);
-  }
+  const pushOptional = (key, value) => {
+    const cleaned = clean(value);
+    if (cleaned) {
+      lines.push(`${key}=${cleaned}`);
+    }
+  };
+  pushOptional("colo", data.colo);
+  pushOptional("loc", data.loc);
+  pushOptional("country", data.country);
+  pushOptional("region", data.region);
+  pushOptional("city", data.city);
+  pushOptional("continent", data.continent);
   if (data.asn) {
-    lines.push(`asn=${data.asn}`);
+    pushOptional("asn", data.asn);
   }
-  if (data.asOrganization) {
-    lines.push(`as_org=${data.asOrganization}`);
-  }
-  if (data.httpProtocol) {
-    lines.push(`http=${data.httpProtocol}`);
-  }
-  if (data.tlsVersion) {
-    lines.push(`tls=${data.tlsVersion}`);
-  }
-  lines.push(`ts=${data.ts}`);
+  pushOptional("as_org", data.asOrganization);
+  pushOptional("http", data.httpProtocol);
+  pushOptional("tls", data.tlsVersion);
+  lines.push(`ts=${clean(data.ts)}`);
   return lines.join("\n") + "\n";
 }
 

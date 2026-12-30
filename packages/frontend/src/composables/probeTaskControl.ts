@@ -67,6 +67,11 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       });
       pushActivity(L("请求暂停", "Pause Requested"), result.message || L("已向桌面端发送暂停请求。", "Sent pause request to backend."));
       showToast(L("已请求暂停", "Pause requested"), "info");
+    } catch (error) {
+      finishTaskAction("pause");
+      const message = error instanceof Error ? error.message : L("暂停失败。", "Failed to pause.");
+      setStatus({ detail: message, title: L("暂停失败", "Pause Failed"), tone: "failed" });
+      showToast(message, "error");
     } finally {
       if (status.tone === "failed") {
         finishTaskAction("pause");
@@ -180,6 +185,12 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       });
       pushActivity(L("已终止暂停任务", "Paused Task Stopped"), result.message || reason);
       return true;
+    } catch (error) {
+      finishTaskAction("cancel");
+      const message = error instanceof Error ? error.message : L("终止暂停任务失败。", "Failed to stop paused task.");
+      setStatus({ detail: message, title: L("终止失败", "Cancel Failed"), tone: "failed" });
+      showToast(message, "error");
+      return false;
     } finally {
       loading.value = false;
     }
@@ -238,6 +249,11 @@ export function createProbeTaskControl(options: ProbeTaskControlOptions) {
       pushActivity(L("请求继续", "Resume Requested"), result.message || L("已向桌面端发送继续请求。", "Sent resume request to backend."));
       showToast(L("已请求继续", "Resume requested"), "info");
       await reconcileTaskData(task.taskId);
+    } catch (error) {
+      finishTaskAction("resume");
+      const message = error instanceof Error ? error.message : L("继续失败。", "Failed to resume.");
+      setStatus({ detail: message, title: L("继续失败", "Resume Failed"), tone: "failed" });
+      showToast(message, "error");
     } finally {
       if (status.tone === "failed") {
         finishTaskAction("resume");

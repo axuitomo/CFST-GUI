@@ -1,8 +1,15 @@
 <script setup vapor lang="ts">
 import { computed, ref, watch } from "vue";
-import { PhArrowsClockwise, PhCaretDown, PhDatabase, PhFileArrowUp, PhGlobeHemisphereWest, PhQuestion, PhShieldCheck } from "@phosphor-icons/vue";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhDatabaseFill from "~icons/ph/database-fill";
+import IconPhFileArrowUp from "~icons/ph/file-arrow-up";
+import IconPhGlobeHemisphereWestFill from "~icons/ph/globe-hemisphere-west-fill";
+import IconPhQuestion from "~icons/ph/question";
+import IconPhShieldCheckFill from "~icons/ph/shield-check-fill";
 import type { AppInfo, DNSSubdomainSnapshot, ProbeResult } from "../../lib/bridge";
 import { isGitHubConfigured, type SettingsForm } from "../../lib/config/settingsForm";
+import { readNumberInput } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import { dohPresets, dohPresetShortLabel, formatSettingsTimestamp, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
 import SettingsDnsProvidersSection from "./SettingsDnsProvidersSection.vue";
@@ -63,22 +70,22 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? L("配置
         <h3 class="settings-domain-title flex items-center">
           {{ L("网络与任务", "Network & Tasks") }}
           <button type="button" class="settings-help-btn" :aria-label="L('查看说明', 'Show description')" @click="sections.toggleHelp('network')">
-            <PhQuestion size="13" />
+            <IconPhQuestion width="13" height="13" aria-hidden="true" />
           </button>
         </h3>
         <p class="settings-domain-copy">{{ L("设置 DNS 解析与 ECH、输入源行为、测速参数、域名解析平台配置与 GitHub 结果导出。", "Configure DNS resolution & ECH, source behavior, probe parameters, DNS providers, and GitHub export.") }}</p>
       </div>
     </div>
     <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-      <details :open="sections.isOpen('dns')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('dns', $event)">
+      <details id="settings-section-dns" :open="sections.isOpen('dns')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('dns', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhGlobeHemisphereWest class="mr-2 shrink-0 text-info" size="20" weight="fill" />
+            <IconPhGlobeHemisphereWestFill class="mr-2 shrink-0 text-info" width="20" height="20" aria-hidden="true" />
             {{ L("DNS 与 ECH", "DNS & ECH") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ dohPresetLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('dns') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('dns') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('dns')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -119,22 +126,22 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? L("配置
               {{ L("测试会解析文件测速 URL 的主机，并按手填配置、来源主机、ECH 域名的顺序取 ECH 配置；端点故障不回退系统 DNS，因此能测出坏端点。", "Resolves the speedtest URL host and fetches ECH config without falling back to system DNS so broken endpoints fail visibly.") }}
             </p>
             <UiButton variant="cf" class="w-full shrink-0 sm:w-auto" :disabled="dohTesting" @click="$emit('test-doh')">
-              <PhArrowsClockwise size="16" />
+              <IconPhArrowsClockwise width="16" height="16" aria-hidden="true" />
               {{ dohTesting ? L("测试中", "Testing") : L("测试 DoH", "Test DoH") }}
             </UiButton>
           </div>
         </div>
       </details>
 
-      <details :open="sections.isOpen('tls')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('tls', $event)">
+      <details id="settings-section-tls" :open="sections.isOpen('tls')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('tls', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhShieldCheck class="mr-2 shrink-0 text-success" size="20" weight="fill" />
+            <IconPhShieldCheckFill class="mr-2 shrink-0 text-success" width="20" height="20" aria-hidden="true" />
             {{ L("TLS 证书校验", "TLS Verification") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ settings.probeVerifyTLSCertificate ? L("严格校验", "Strict") : L("默认跳过", "Skipped") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('tls') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('tls') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('tls')" class="border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -148,15 +155,15 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? L("配置
         </div>
       </details>
 
-      <details :open="sections.isOpen('sources')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('sources', $event)">
+      <details id="settings-section-sources" :open="sections.isOpen('sources')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('sources', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhDatabase class="mr-2 shrink-0 text-ink-secondary" size="20" weight="fill" />
+            <IconPhDatabaseFill class="mr-2 shrink-0 text-ink-secondary" width="20" height="20" aria-hidden="true" />
             {{ L("输入源行为", "Source Behavior") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ settings.sourceAutoDetectName ? L("自动识别", "Auto Name") : L("手动命名", "Manual Name") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('sources') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('sources') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('sources')" class="border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -174,15 +181,15 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? L("配置
 
       <SettingsDnsProvidersSection :dns-subdomain-errors="dnsSubdomainErrors" :dns-subdomains="dnsSubdomains" :dns-subdomains-loading="dnsSubdomainsLoading" :result-rows="resultRows" :sections="sections" :settings="settings" @load-dns-subdomains="$emit('load-dns-subdomains', $event)" />
 
-      <details :open="sections.isOpen('github')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('github', $event)">
+      <details id="settings-section-github" :open="sections.isOpen('github')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('github', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhFileArrowUp class="mr-2 shrink-0 text-ink-muted" size="20" />
+            <IconPhFileArrowUp class="mr-2 shrink-0 text-ink-muted" width="20" height="20" aria-hidden="true" />
             {{ L("GitHub 配置", "GitHub Export") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ githubConfigLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('github') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('github') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('github')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">
@@ -212,7 +219,7 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? L("配置
           </label>
           <label>
             <span class="ui-label">GitHub Top N</span>
-            <input v-model.number="settings.uploadGitHubTopN" min="0" type="number" class="ui-field" />
+            <input :value="settings.uploadGitHubTopN" min="0" type="number" class="ui-field" @input="settings.uploadGitHubTopN = readNumberInput($event, settings.uploadGitHubTopN)" />
             <p class="mt-2 text-xs text-ink-muted">{{ L("0 表示不限数量；仅导出阶段测试通过的结果。", "0 means unlimited; exports only stage-passed results.") }}</p>
           </label>
           <label>
@@ -260,7 +267,7 @@ const githubConfigLabel = computed(() => (githubConfigComplete.value ? L("配置
               {{ L("最近导出：{time}。推荐使用 fine-grained PAT，仅授予目标仓库 Contents Read and write。", "Last export: {time}. Recommended: fine-grained PAT with Contents Read & Write only.", { time: formatSettingsTimestamp(formatTimestamp, settings.githubLastExportAt, L("尚未导出", "Never")) }) }}
             </p>
             <UiButton variant="secondary" :disabled="loading || githubTesting" @click="$emit('test-github-export')">
-              <PhArrowsClockwise size="18" />
+              <IconPhArrowsClockwise width="18" height="18" aria-hidden="true" />
               {{ githubTesting ? L("测试中", "Testing") : L("测试 GitHub", "Test GitHub") }}
             </UiButton>
           </div>

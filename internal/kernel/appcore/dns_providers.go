@@ -202,7 +202,7 @@ func dnsProviderSnapshot(snapshot map[string]any, provider DNSProviderConfig) ma
 	}
 	cloudflare["routing_rules"] = rules
 	clone["cloudflare"] = cloudflare
-	upload := mapValue(clone["upload"])
+	upload := cloneAnyMap(mapValue(clone["upload"]))
 	uploadCloudflare := cloneAnyMap(mapValue(upload["cloudflare"]))
 	uploadCloudflare["routing_enabled"] = provider.Routing.Enabled
 	uploadCloudflare["routing_rules"] = rules

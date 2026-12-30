@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/httpclient"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/i18n"
 	"github.com/axuitomo/CFST-GUI/internal/kernel/infra/utils"
 )
@@ -147,9 +148,13 @@ func emailHeaderList(values []string) []string {
 }
 
 func sendEmailNotification(ctx context.Context, cfg EmailNotificationConfig, message []byte) error {
+	if httpclient.IsDisallowedEndpointHost(cfg.Host) {
+		return errors.New(i18n.Textf("SMTP 主机不允许访问受限或链路本地地址：%s", "SMTP host cannot access restricted or link-local address: %s", cfg.Host))
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)))
+	dialer := &net.Dialer{Control: httpclient.BlockDisallowedEndpointControl}
+	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)))
 	if err != nil {
 		return err
 	}

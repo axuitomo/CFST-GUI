@@ -95,7 +95,9 @@ export function createDashboardCacheSync(options: DashboardCacheSyncOptions) {
   function disposeDashboardCacheTimer() {
     if (dashboardCacheTimer !== undefined) {
       window.clearTimeout(dashboardCacheTimer);
+      dashboardCacheTimer = undefined;
     }
+    dashboardCachePending = false;
   }
 
   // 看板展示状态的回写：状态、统计、漏斗明细、任务身份与最近动态任一变化都会调度一次节流写入。

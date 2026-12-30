@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,6 +11,11 @@ import (
 	"github.com/go-ole/go-ole/oleutil"
 )
 
+const (
+	comSOk    = 0x00000000
+	comSFalse = 0x00000001
+)
+
 // createShortcut 用 WScript.Shell 创建 .lnk。
 // 走 IDispatch 而不是手写 IShellLink 虚表：少 200 行，行为完全一样。
 func createShortcut(lnk, target, icon string) error {
@@ -17,10 +23,14 @@ func createShortcut(lnk, target, icon string) error {
 	// WScript.Shell 的 CreateShortcut 偶发 “Exception occurred”（CI 上有复现）。
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	// CoInitializeEx 返回 S_FALSE 表示本线程已经初始化过 COM —— 那不是失败。
-	// 实测：把它当错误会让静默安装在建快捷方式这一步整体失败。
-	_ = ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED)
-	defer ole.CoUninitialize()
+	// CoInitializeEx returns S_OK or S_FALSE when COM is initialized on this thread
+	// and must only be paired with CoUninitialize in those cases (not RPC_E_CHANGED_MODE).
+	coInitErr := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED)
+	if coInitErr == nil {
+		defer ole.CoUninitialize()
+	} else if oleErr, ok := errors.AsType[*ole.OleError](coInitErr); ok && (oleErr.Code() == comSOk || oleErr.Code() == comSFalse) {
+		defer ole.CoUninitialize()
+	}
 
 	unknown, err := oleutil.CreateObject("WScript.Shell")
 	if err != nil {
@@ -39,6 +49,9 @@ func createShortcut(lnk, target, icon string) error {
 		return fmt.Errorf(it("创建快捷方式失败：%w", "Failed to create the shortcut: %w"), err)
 	}
 	disp := link.ToIDispatch()
+	if disp == nil {
+		return errors.New(it("获取快捷方式 IDispatch 接口失败", "Failed to obtain the shortcut IDispatch interface"))
+	}
 	defer disp.Release()
 
 	if _, err := oleutil.PutProperty(disp, "TargetPath", target); err != nil {

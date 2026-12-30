@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { createVaporApp, vaporInteropPlugin } from "vue";
+import { createVaporApp } from "vue";
 import AndroidSelectSheet from "../components/ui/AndroidSelectSheet.vue";
 import { useAndroidSelectPicker } from "./useAndroidSelectPicker";
 import "../styles.css";
@@ -90,7 +90,7 @@ test("挂载 AndroidSelectSheet 后真实点击 select 不会穿透触发遮罩�
     value: () => picker.androidSelectPicker.value,
     onChoose: () => picker.chooseAndroidSelectOption,
     onClose: () => picker.closeAndroidSelectPicker,
-  }).use(vaporInteropPlugin);
+  });
   app.mount(sheetHost);
   cleanup = () => {
     app.unmount();
@@ -142,7 +142,7 @@ test("过滤掉 disabled 且 value 为空的占位项，初始打开不高亮任
     value: () => picker.androidSelectPicker.value,
     onChoose: () => picker.chooseAndroidSelectOption,
     onClose: () => picker.closeAndroidSelectPicker,
-  }).use(vaporInteropPlugin);
+  });
   app.mount(sheetHost);
   cleanup = () => {
     app.unmount();

@@ -149,4 +149,21 @@ describe("source share token", () => {
     expect(decoded.groupName).toBe("大体积测试");
     expect(decoded.sources[0].content).toBe(bigIPs);
   });
+
+  it("拒绝解压后超过 4 MiB 的压缩炸弹口令", async () => {
+    const huge = new Uint8Array(4 * 1024 * 1024 + 1024);
+    huge.fill(65);
+    const stream = new CompressionStream("deflate-raw");
+    const bufferPromise = new Response(stream.readable).arrayBuffer();
+    const writer = stream.writable.getWriter();
+    await writer.write(huge);
+    await writer.close();
+    const compressed = new Uint8Array(await bufferPromise);
+    let binary = "";
+    for (let i = 0; i < compressed.length; i += 0x8000) {
+      binary += String.fromCharCode(...compressed.subarray(i, i + 0x8000));
+    }
+    const base64Url = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    await expect(decodeSourceShareToken(`CFST1:z${base64Url}`)).rejects.toThrow("4 MiB");
+  });
 });

@@ -1,9 +1,14 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhCaretDown, PhCloud, PhFileArrowUp, PhFolderOpen, PhQuestion } from "@phosphor-icons/vue";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhCloudFill from "~icons/ph/cloud-fill";
+import IconPhFileArrowUp from "~icons/ph/file-arrow-up";
+import IconPhFolderOpen from "~icons/ph/folder-open";
+import IconPhQuestion from "~icons/ph/question";
 import type { StorageStatus } from "../../lib/bridge";
 import type { SettingsForm } from "../../lib/config/settingsForm";
 import { formatByteSize, storageTierLabel } from "../../lib/app/labels";
+import { readNumberInput } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import { formatSettingsTimestamp, type SettingsSectionController, type SettingsTimestampFormatOptions } from "./types";
 import UiSwitch from "../ui/UiSwitch.vue";
@@ -67,22 +72,22 @@ const migrationErrors = computed(() => {
         <h3 class="settings-domain-title flex items-center">
           {{ L("数据与存储", "Data & Storage") }}
           <button type="button" class="settings-help-btn" :aria-label="L('查看说明', 'Show description')" @click="sections.toggleHelp('storage')">
-            <PhQuestion size="13" />
+            <IconPhQuestion width="13" height="13" aria-hidden="true" />
           </button>
         </h3>
         <p class="settings-domain-copy">{{ L("查看应用数据目录，管理配置导入导出和 WebDAV 手动备份。", "Inspect the app data directory, import/export config packages, and manage WebDAV backups.") }}</p>
       </div>
     </div>
     <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-      <details :open="sections.isOpen('storage')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('storage', $event)">
+      <details id="settings-section-storage" :open="sections.isOpen('storage')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('storage', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhFolderOpen class="mr-2 shrink-0 text-ink-secondary" size="20" />
+            <IconPhFolderOpen class="mr-2 shrink-0 text-ink-secondary" width="20" height="20" aria-hidden="true" />
             {{ L("应用数据目录", "App Data Directory") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ storageHealthLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('storage') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('storage') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('storage')" class="space-y-4 border-t border-line-subtle p-3 sm:p-4 lg:p-4">
@@ -124,22 +129,43 @@ const migrationErrors = computed(() => {
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="block">
               <span class="ui-label">{{ L("任务保留天数", "Task Retention (days)") }}</span>
-              <input v-model.number="settings.maintenanceCompletedTaskRetentionDays" min="0" type="number" class="ui-field" @blur="settings.maintenanceCompletedTaskRetentionDays = clampNonNegative(settings.maintenanceCompletedTaskRetentionDays, 7)" />
+              <input
+                :value="settings.maintenanceCompletedTaskRetentionDays"
+                min="0"
+                type="number"
+                class="ui-field"
+                @input="settings.maintenanceCompletedTaskRetentionDays = readNumberInput($event, settings.maintenanceCompletedTaskRetentionDays)"
+                @blur="settings.maintenanceCompletedTaskRetentionDays = clampNonNegative(settings.maintenanceCompletedTaskRetentionDays, 7)"
+              />
               <p class="mt-1 text-xs text-ink-muted">{{ L("自动清理超过保留天数的已完成终态任务（默认 7 天，填 0 表示不自动清理）。", "Automatically removes completed tasks older than this many days (default 7; 0 disables auto-prune).") }}</p>
             </label>
             <label class="block">
               <span class="ui-label">{{ L("备份保留天数", "Backup Retention (days)") }}</span>
-              <input v-model.number="settings.maintenanceBackupRetentionDays" min="1" type="number" class="ui-field" @blur="settings.maintenanceBackupRetentionDays = clampPositive(settings.maintenanceBackupRetentionDays, 30)" />
+              <input
+                :value="settings.maintenanceBackupRetentionDays"
+                min="1"
+                type="number"
+                class="ui-field"
+                @input="settings.maintenanceBackupRetentionDays = readNumberInput($event, settings.maintenanceBackupRetentionDays)"
+                @blur="settings.maintenanceBackupRetentionDays = clampPositive(settings.maintenanceBackupRetentionDays, 30)"
+              />
               <p class="mt-1 text-xs text-ink-muted">{{ L("自动清理超过保留天数的本地配置备份（默认 30 天）。", "Automatically removes local config backups older than this many days (default 30).") }}</p>
             </label>
             <label class="block">
               <span class="ui-label">{{ L("最多保留备份份数", "Max Backup Files") }}</span>
-              <input v-model.number="settings.maintenanceBackupMaxFiles" min="1" type="number" class="ui-field" @blur="settings.maintenanceBackupMaxFiles = clampPositive(settings.maintenanceBackupMaxFiles, 5)" />
+              <input :value="settings.maintenanceBackupMaxFiles" min="1" type="number" class="ui-field" @input="settings.maintenanceBackupMaxFiles = readNumberInput($event, settings.maintenanceBackupMaxFiles)" @blur="settings.maintenanceBackupMaxFiles = clampPositive(settings.maintenanceBackupMaxFiles, 5)" />
               <p class="mt-1 text-xs text-ink-muted">{{ L("超出份数时自动删除较旧备份（默认 5 份）。", "Prunes oldest backups when count exceeds this limit (default 5).") }}</p>
             </label>
             <label class="block">
               <span class="ui-label">{{ L("备份总量上限（MiB）", "Backup Size Cap (MiB)") }}</span>
-              <input v-model.number="settings.maintenanceBackupMaxTotalMB" min="1" type="number" class="ui-field" @blur="settings.maintenanceBackupMaxTotalMB = clampPositive(settings.maintenanceBackupMaxTotalMB, 16)" />
+              <input
+                :value="settings.maintenanceBackupMaxTotalMB"
+                min="1"
+                type="number"
+                class="ui-field"
+                @input="settings.maintenanceBackupMaxTotalMB = readNumberInput($event, settings.maintenanceBackupMaxTotalMB)"
+                @blur="settings.maintenanceBackupMaxTotalMB = clampPositive(settings.maintenanceBackupMaxTotalMB, 16)"
+              />
               <p class="mt-1 text-xs text-ink-muted">{{ L("至少保留最新 1 份未过期备份（默认 16 MiB）。", "Always keeps at least the newest non-expired backup (default 16 MiB).") }}</p>
             </label>
           </div>
@@ -154,25 +180,25 @@ const migrationErrors = computed(() => {
         </div>
       </details>
 
-      <details :open="sections.isOpen('backup')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('backup', $event)">
+      <details id="settings-section-backup" :open="sections.isOpen('backup')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('backup', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhCloud class="mr-2 shrink-0 text-cf" size="20" weight="fill" />
+            <IconPhCloudFill class="mr-2 shrink-0 text-cf" width="20" height="20" aria-hidden="true" />
             {{ L("配置备份与同步", "Backup & Sync") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">WebDAV {{ settings.webdavEnabled ? L("已启用", "Enabled") : L("未启用", "Disabled") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('backup') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('backup') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('backup')" class="grid gap-4 border-t border-line-subtle p-3 sm:p-4 md:grid-cols-2 lg:p-4">
           <div class="md:col-span-2 grid gap-2 sm:grid-cols-2">
             <UiButton variant="ghost" :disabled="loading" @click="$emit('export-config')">
-              <PhFileArrowUp size="18" />
+              <IconPhFileArrowUp width="18" height="18" aria-hidden="true" />
               {{ L("导出配置包", "Export Config") }}
             </UiButton>
             <UiButton variant="ghost" :disabled="loading" @click="$emit('import-config')">
-              <PhFileArrowUp size="18" />
+              <IconPhFileArrowUp width="18" height="18" aria-hidden="true" />
               {{ L("加载配置包", "Import Config") }}
             </UiButton>
           </div>
@@ -195,7 +221,7 @@ const migrationErrors = computed(() => {
           </label>
           <label>
             <span class="ui-label">{{ L("超时（秒）", "Timeout (s)") }}</span>
-            <input v-model.number="settings.webdavTimeoutSeconds" min="1" type="number" class="ui-field" />
+            <input :value="settings.webdavTimeoutSeconds" min="1" type="number" class="ui-field" @input="settings.webdavTimeoutSeconds = readNumberInput($event, settings.webdavTimeoutSeconds)" />
           </label>
 
           <div class="md:col-span-2 flex cursor-pointer items-center justify-between gap-4 rounded-card border border-line bg-surface-soft px-4 py-3 text-left" @click="settings.webdavEnabled = !settings.webdavEnabled">

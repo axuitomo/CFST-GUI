@@ -68,7 +68,7 @@ boundary_pid=""
 boundary_start=0
 
 start_frontend() {
-  if [[ ! -d "$FRONTEND_DIR/node_modules/vue-tsc" ]]; then
+  if [[ ! -d "$FRONTEND_DIR/node_modules/@vue/content-mapper" ]]; then
     printf 'packages/frontend/node_modules missing: run pnpm install --frozen-lockfile from repo root first\n' >&2
     exit 1
   fi
@@ -76,8 +76,8 @@ start_frontend() {
   if ((run_gate)); then
     (cd "$FRONTEND_DIR" && node node_modules/oxlint/bin/oxlint --deny-warnings src vite.config.ts capacitor.config.ts vitest.config.ts vitest.browser.config.ts >"$tmpdir/oxlint.out" 2>&1) &
     frontend_pids+=($!); frontend_names+=("oxlint")
-    (cd "$FRONTEND_DIR" && node node_modules/vue-tsc/bin/vue-tsc.js --noEmit >"$tmpdir/vue-tsc.out" 2>&1) &
-    frontend_pids+=($!); frontend_names+=("vue-tsc")
+    (cd "$FRONTEND_DIR" && node node_modules/typescript/bin/tsc --runExternalCode --noEmit >"$tmpdir/tsc.out" 2>&1) &
+    frontend_pids+=($!); frontend_names+=("tsc")
   fi
   if ((run_tests)); then
     local config_changed=0

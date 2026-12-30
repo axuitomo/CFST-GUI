@@ -1,5 +1,8 @@
 <script setup vapor lang="ts">
-import { PhArrowsClockwise, PhFunnel, PhGlobeHemisphereWest, PhMagnifyingGlass } from "@phosphor-icons/vue";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhFunnel from "~icons/ph/funnel";
+import IconPhGlobeHemisphereWest from "~icons/ph/globe-hemisphere-west";
+import IconPhMagnifyingGlass from "~icons/ph/magnifying-glass";
 import { computed, ref, watch } from "vue";
 import type { DnsReadProviderOption, DnsRecordSnapshot, DnsSelfTestProviderOption, DnsSelfTestResult, ProbeResult } from "../lib/bridge";
 import type { DnsProviderForm } from "../lib/config/settingsForm";
@@ -138,13 +141,13 @@ const providerName = computed(() => providerPlatformLabels.value[activeReadProvi
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0">
             <h3 class="flex items-center text-base font-semibold text-ink">
-              <PhGlobeHemisphereWest class="mr-2 text-primary" size="20" />
+              <IconPhGlobeHemisphereWest class="mr-2 text-primary" width="20" height="20" aria-hidden="true" />
               {{ L("DNS 记录读取", "Read DNS Records") }}
             </h3>
             <p class="mt-1 text-sm text-ink-muted">{{ L("读取所选平台当前域名或指定子域名的 DNS 记录。切换平台只影响读取，不会改动推送目标。", "Read DNS records for the selected provider's domain or a custom subdomain. Switching providers here only affects reading and never changes push targets.") }}</p>
           </div>
           <UiButton variant="primary" :disabled="readButtonDisabled" @click="emit('fetch')">
-            <PhArrowsClockwise size="16" />
+            <IconPhArrowsClockwise width="16" height="16" aria-hidden="true" />
             {{ isLoadingDns ? L("读取中", "Reading") : L("读取记录", "Read Records") }}
           </UiButton>
         </div>
@@ -164,7 +167,7 @@ const providerName = computed(() => providerPlatformLabels.value[activeReadProvi
           <div class="grid gap-3 md:grid-cols-3">
             <div v-for="option in scopeOptions" :key="option.value" class="flex flex-col rounded-card border text-left transition" :class="scopeCardActive(option.value) ? 'border-primary bg-info-surface text-ink' : 'border-line bg-surface text-ink-secondary hover:border-line-strong'" @click="selectScope(option.value)">
               <!-- 整张卡都要能点：容器统一处理点击，切换器自己停掉冒泡；按钮只是键盘语义。 -->
-              <button type="button" class="flex flex-1 flex-col items-start justify-start px-4 py-3 text-left">
+              <button type="button" class="flex flex-1 flex-col items-start justify-start px-4 py-3 text-left" :aria-pressed="scopeCardActive(option.value)" @click.stop="selectScope(option.value)">
                 <span class="block text-sm font-semibold">{{ option.label }}</span>
                 <span class="mt-1 block text-xs text-ink-muted">{{ option.value === "configured" ? configuredScopeCopy : option.copy }}</span>
               </button>
@@ -177,7 +180,7 @@ const providerName = computed(() => providerPlatformLabels.value[activeReadProvi
           <label v-if="dnsReadScope === 'custom'" class="block">
             <span class="ui-label">{{ L("指定子域名 / 记录名", "Subdomain / Record Name") }}</span>
             <div class="relative">
-              <PhMagnifyingGlass class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" size="16" />
+              <IconPhMagnifyingGlass class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" width="16" height="16" aria-hidden="true" />
               <input v-model="dnsReadName" type="text" class="ui-field pl-9 font-mono" placeholder="sub.example.com" />
             </div>
             <p class="mt-2 text-xs text-ink-muted">
@@ -189,7 +192,7 @@ const providerName = computed(() => providerPlatformLabels.value[activeReadProvi
 
         <UiCard tone="subtle" padding="md" class="p-4">
           <div class="mb-3 flex items-center gap-2 text-sm font-semibold text-ink-secondary">
-            <PhFunnel size="17" />
+            <IconPhFunnel width="17" height="17" aria-hidden="true" />
             {{ L("筛选", "Filter") }}
           </div>
           <label>
@@ -257,7 +260,7 @@ const providerName = computed(() => providerPlatformLabels.value[activeReadProvi
       <div class="mb-4 flex items-start justify-between gap-3">
         <div class="min-w-0">
           <h3 class="flex items-center text-sm font-semibold text-ink">
-            <PhGlobeHemisphereWest class="mr-2 text-primary" size="18" />
+            <IconPhGlobeHemisphereWest class="mr-2 text-primary" width="18" height="18" aria-hidden="true" />
             {{ L("DNS 记录读取", "Read DNS Records") }}
           </h3>
           <p class="mt-1 text-xs text-ink-muted">{{ L("读取所选平台当前域名或指定子域名的 DNS 记录。", "Read DNS records for the selected provider's domain or a custom subdomain.") }}</p>
@@ -277,7 +280,7 @@ const providerName = computed(() => providerPlatformLabels.value[activeReadProvi
         </label>
 
         <div v-for="option in scopeOptions" :key="option.value" class="flex flex-col rounded-card border text-left transition" :class="scopeCardActive(option.value) ? 'border-primary bg-info-surface text-ink' : 'border-line bg-surface text-ink-secondary'" @click="selectScope(option.value)">
-          <button type="button" class="flex flex-1 flex-col items-start justify-start px-3 py-2.5 text-left">
+          <button type="button" class="flex flex-1 flex-col items-start justify-start px-3 py-2.5 text-left" :aria-pressed="scopeCardActive(option.value)" @click.stop="selectScope(option.value)">
             <span class="block text-sm font-semibold">{{ option.label }}</span>
             <span class="mt-1 block text-xs text-ink-muted">{{ option.value === "configured" ? configuredScopeCopy : option.copy }}</span>
           </button>

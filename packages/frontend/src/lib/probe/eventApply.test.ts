@@ -76,6 +76,43 @@ describe("applyProbeEventFrom 特征测试", () => {
     expect(h.task.lastSeq).toBe(0);
   });
 
+  it("非活跃状态下收到新任务的 probe.preprocessed 会切换 taskId 并重置 lastSeq", () => {
+    const h = makeHarness();
+    h.task.active = false;
+    h.task.taskId = "task-old";
+    h.task.lastSeq = 12;
+    h.task.completedAt = "2026-11-20T00:00:00Z";
+    h.task.exportPath = "C:/old.csv";
+    applyProbeEventFrom({ ...mk("probe.preprocessed", { accepted: 5, filtered: 0, invalid: 0, total: 5 }, 1), task_id: "canary-2", ts: "2026-11-21T00:00:00Z" }, h.deps);
+    expect(h.task.taskId).toBe("canary-2");
+    expect(h.task.lastSeq).toBe(1);
+    expect(h.task.active).toBe(true);
+    expect(h.task.exportPath).toBe("");
+    expect(h.summary.accepted).toBe(5);
+  });
+
+  it("非活跃状态下早于 completedAt 的旧任务 start 事件仍会被忽略", () => {
+    const h = makeHarness();
+    h.task.active = false;
+    h.task.taskId = "task-new";
+    h.task.lastSeq = 4;
+    h.task.completedAt = "2026-11-21T01:00:00Z";
+    applyProbeEventFrom({ ...mk("probe.preprocessed", { accepted: 5, total: 5 }, 1), task_id: "task-stale", ts: "2026-11-21T00:00:00Z" }, h.deps);
+    expect(h.deps.appendLog).toHaveBeenCalledWith("probe.preprocessed.ignored", expect.anything());
+    expect(h.task.taskId).toBe("task-new");
+    expect(h.task.lastSeq).toBe(4);
+  });
+
+  it("probe.completed 的 result_count 作为权威结果数覆盖陈旧 summary.passed 与 resultRows", () => {
+    const h = makeHarness();
+    h.summary.passed = 25;
+    h.resultRows.value = [{ address: "1.1.1.1", export_status: "", stage_status: "passed" }];
+    applyProbeEventFrom(mk("probe.completed", { result_count: 0, passed: 25, exported: 0 }), h.deps);
+    expect(h.summary.passed).toBe(0);
+    expect(h.deps.updateHistory).toHaveBeenCalledWith(expect.objectContaining({ tone: "no_results" }));
+    expect(h.deps.showToast).toHaveBeenCalledWith("任务结束但没有可用结果", "info");
+  });
+
   it("重复序号：只记 duplicate 日志", () => {
     const h = makeHarness();
     h.task.lastSeq = 3;

@@ -1,7 +1,17 @@
 <script setup vapor lang="ts">
 import { computed } from "vue";
-import { PhArrowsClockwise, PhBroadcast, PhBuildings, PhCaretDown, PhChatCircleText, PhEnvelopeSimple, PhLink, PhQuestion, PhTelegramLogo } from "@phosphor-icons/vue";
+import IconPhArrowsClockwise from "~icons/ph/arrows-clockwise";
+import IconPhBroadcast from "~icons/ph/broadcast";
+import IconPhBroadcastFill from "~icons/ph/broadcast-fill";
+import IconPhBuildings from "~icons/ph/buildings";
+import IconPhCaretDown from "~icons/ph/caret-down";
+import IconPhChatCircleText from "~icons/ph/chat-circle-text";
+import IconPhEnvelopeSimple from "~icons/ph/envelope-simple";
+import IconPhLink from "~icons/ph/link";
+import IconPhQuestion from "~icons/ph/question";
+import IconPhTelegramLogoFill from "~icons/ph/telegram-logo-fill";
 import type { SettingsForm } from "../../lib/config/settingsForm";
+import { readNumberInput } from "../../lib/app/valueCoerce";
 import { L } from "../../lib/i18n";
 import { telegramRecipientModeText, type SettingsSectionController } from "./types";
 import UiBadge from "../ui/UiBadge.vue";
@@ -11,7 +21,6 @@ const props = defineProps<{
   loading: boolean;
   sections: SettingsSectionController;
   settings: SettingsForm;
-  showToken: boolean;
   telegramTesting: boolean;
 }>();
 
@@ -31,7 +40,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
         <h3 class="settings-domain-title flex items-center">
           {{ L("通知配置", "Notifications") }}
           <button type="button" class="settings-help-btn" :aria-label="L('查看说明', 'Show description')" @click="sections.toggleHelp('notify')">
-            <PhQuestion size="13" />
+            <IconPhQuestion width="13" height="13" aria-hidden="true" />
           </button>
         </h3>
         <p class="settings-domain-copy">
@@ -40,16 +49,16 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
       </div>
     </div>
     <div class="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
-      <details :open="sections.isOpen('telegram')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('telegram', $event)">
+      <details id="settings-section-telegram" :open="sections.isOpen('telegram')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('telegram', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhTelegramLogo class="mr-2 shrink-0 text-primary" size="20" weight="fill" />
+            <IconPhTelegramLogoFill class="mr-2 shrink-0 text-primary" width="20" height="20" aria-hidden="true" />
             Telegram
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ telegramChannelStatusLabel }}</UiBadge>
             <UiBadge tone="info">{{ telegramUploadRecipientModeLabel }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('telegram') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('telegram') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('telegram')" class="border-t border-line-subtle">
@@ -67,7 +76,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
                 <h4 class="text-sm font-semibold text-ink-secondary">{{ L("基础连接", "Connection") }}</h4>
                 <label class="block min-w-0">
                   <span class="ui-label">Bot Token</span>
-                  <input v-model="settings.telegramBotToken" :type="showToken ? 'text' : 'password'" class="ui-field font-mono" autocomplete="off" />
+                  <input v-model="settings.telegramBotToken" type="password" class="ui-field font-mono" autocomplete="off" />
                 </label>
                 <label class="block min-w-0">
                   <span class="ui-label">{{ L("API 地址（可选）", "API Base URL (Optional)") }}</span>
@@ -114,7 +123,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
                   <div v-if="settings.telegramIncludeTopN" class="grid gap-3 sm:grid-cols-2">
                     <label class="block min-w-0">
                       <span class="ui-label">{{ L("Top N 数量", "Top N Count") }}</span>
-                      <input v-model.number="settings.telegramTopN" min="1" max="50" type="number" class="ui-field" />
+                      <input :value="settings.telegramTopN" min="1" max="50" type="number" class="ui-field" @input="settings.telegramTopN = readNumberInput($event, settings.telegramTopN)" />
                     </label>
                     <label class="block min-w-0">
                       <span class="ui-label">{{ L("Top N 目标模式", "Top N Recipient Mode") }}</span>
@@ -133,7 +142,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
             <div class="flex flex-col gap-3 border-t border-line-subtle pt-4 sm:flex-row sm:items-center sm:justify-between">
               <p class="min-w-0 flex-1 text-xs text-ink-muted">{{ L("手动推送、测速后自动上传和定时任务自动上传共用此渠道。", "Shared across manual push, auto-push after probe, and scheduled runs.") }}</p>
               <UiButton variant="secondary" class="w-full shrink-0 sm:w-auto" :disabled="loading || telegramTesting" @click="$emit('test-telegram-notification')">
-                <PhArrowsClockwise size="18" />
+                <IconPhArrowsClockwise width="18" height="18" aria-hidden="true" />
                 {{ telegramTesting ? L("测试中", "Testing") : L("测试 Telegram", "Test Telegram") }}
               </UiButton>
             </div>
@@ -141,15 +150,15 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
         </div>
       </details>
 
-      <details :open="sections.isOpen('webhook')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('webhook', $event)">
+      <details id="settings-section-webhook" :open="sections.isOpen('webhook')" class="border-b border-line last:border-b-0" @toggle="sections.syncOpen('webhook', $event)">
         <summary class="settings-summary flex cursor-pointer items-center justify-between gap-3 bg-surface-soft px-4 py-2.5 transition hover:bg-surface-hover sm:px-5 sm:py-3 lg:px-5 lg:py-2.5">
           <h3 class="flex min-w-0 items-center text-sm font-semibold text-ink sm:text-lg">
-            <PhBroadcast class="mr-2 shrink-0 text-primary" size="20" weight="fill" />
+            <IconPhBroadcastFill class="mr-2 shrink-0 text-primary" width="20" height="20" aria-hidden="true" />
             {{ L("其他通知 Webhook", "Webhooks & Email") }}
           </h3>
           <div class="flex shrink-0 items-center gap-3">
             <UiBadge tone="info">{{ settings.webhookEnabled ? L("已启用", "Enabled") : L("未启用", "Disabled") }}</UiBadge>
-            <PhCaretDown class="text-ink-faint transition" :class="sections.isOpen('webhook') ? 'rotate-180' : ''" size="18" />
+            <IconPhCaretDown class="text-ink-faint transition" :class="sections.isOpen('webhook') ? 'rotate-180' : ''" width="18" height="18" aria-hidden="true" />
           </div>
         </summary>
         <div v-if="sections.isMounted('webhook')" class="border-t border-line-subtle">
@@ -164,7 +173,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
 
             <div class="rounded-card border border-line bg-surface p-4">
               <div class="mb-3 flex items-center gap-2">
-                <PhLink class="text-primary" size="18" />
+                <IconPhLink class="text-primary" width="18" height="18" aria-hidden="true" />
                 <h4 class="text-sm font-semibold text-ink-secondary">{{ L("通用 Webhook", "Custom Webhooks") }}</h4>
               </div>
               <div class="grid gap-4 lg:grid-cols-2">
@@ -184,7 +193,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
             <div class="grid gap-4 lg:grid-cols-2">
               <div class="rounded-card border border-line bg-surface p-4">
                 <div class="mb-3 flex items-center gap-2">
-                  <PhBroadcast class="text-info" size="18" />
+                  <IconPhBroadcast class="text-info" width="18" height="18" aria-hidden="true" />
                   <h4 class="text-sm font-semibold text-ink-secondary">{{ L("钉钉机器人", "DingTalk Bot") }}</h4>
                 </div>
                 <div class="space-y-3">
@@ -200,7 +209,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
               </div>
               <div class="flex flex-col rounded-card border border-line bg-surface p-4">
                 <div class="mb-3 flex items-center gap-2">
-                  <PhChatCircleText class="text-success" size="18" />
+                  <IconPhChatCircleText class="text-success" width="18" height="18" aria-hidden="true" />
                   <h4 class="text-sm font-semibold text-ink-secondary">{{ L("企业微信机器人", "WeCom Bot") }}</h4>
                 </div>
                 <label class="flex min-w-0 flex-1 flex-col">
@@ -213,7 +222,7 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
 
             <div class="rounded-card border border-line bg-surface p-4">
               <div class="mb-3 flex items-center gap-2">
-                <PhBuildings class="text-success" size="18" />
+                <IconPhBuildings class="text-success" width="18" height="18" aria-hidden="true" />
                 <h4 class="text-sm font-semibold text-ink-secondary">{{ L("企业微信应用消息", "WeCom App Message") }}</h4>
                 <span class="text-xs text-ink-muted">{{ L("手机号目标", "Mobile Targets") }}</span>
               </div>
@@ -227,13 +236,13 @@ const telegramTopNLabel = computed(() => (props.settings.telegramIncludeTopN ? L
 
             <div class="rounded-card border border-line bg-surface p-4">
               <div class="mb-3 flex items-center gap-2">
-                <PhEnvelopeSimple class="text-warning" size="18" />
+                <IconPhEnvelopeSimple class="text-warning" width="18" height="18" aria-hidden="true" />
                 <h4 class="text-sm font-semibold text-ink-secondary">{{ L("邮件通知", "Email Notifications") }}</h4>
               </div>
               <div class="grid gap-4 sm:grid-cols-2">
                 <label class="flex items-center gap-2 text-sm font-medium text-ink-secondary sm:col-span-2"><input v-model="settings.emailEnabled" type="checkbox" class="h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />{{ L("启用邮件通知", "Enable Email Notifications") }}</label>
                 <label class="block min-w-0"><span class="ui-label">{{ L("SMTP 主机", "SMTP Host") }}</span><input v-model="settings.emailHost" class="ui-field" /></label>
-                <label class="block min-w-0"><span class="ui-label">{{ L("端口", "Port") }}</span><input v-model.number="settings.emailPort" type="number" class="ui-field" /></label>
+                <label class="block min-w-0"><span class="ui-label">{{ L("端口", "Port") }}</span><input :value="settings.emailPort" type="number" class="ui-field" @input="settings.emailPort = readNumberInput($event, settings.emailPort)" /></label>
                 <label class="block min-w-0"><span class="ui-label">{{ L("用户名", "Username") }}</span><input v-model="settings.emailUsername" class="ui-field" /></label>
                 <label class="block min-w-0"><span class="ui-label">{{ L("密码", "Password") }}</span><input v-model="settings.emailPassword" type="password" class="ui-field" /></label>
                 <label class="block min-w-0"><span class="ui-label">{{ L("发件人", "From") }}</span><input v-model="settings.emailFrom" class="ui-field" /></label>

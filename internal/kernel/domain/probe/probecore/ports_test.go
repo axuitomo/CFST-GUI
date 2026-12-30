@@ -92,3 +92,21 @@ func summaryIntSlice(summary map[string]any, key string) []int {
 	}
 	return values
 }
+
+func TestTaskContextForPortsWithEntriesPreservesUnspecifiedGroupAndWarning(t *testing.T) {
+	ctx, warnings := TaskContextForPortsWithEntries(
+		[]string{"1.1.1.1", "8.8.8.8"},
+		443,
+		map[string]int{"1.1.1.1": 2053},
+		PortPolicySourceOverrideGlobal,
+	)
+	if ctx.CurrentTestPort != 0 {
+		t.Fatalf("CurrentTestPort = %d, want 0", ctx.CurrentTestPort)
+	}
+	if !slices.Equal(ctx.GroupedPorts, []int{443, 2053}) {
+		t.Fatalf("GroupedPorts = %#v, want [443 2053]", ctx.GroupedPorts)
+	}
+	if len(warnings) == 0 {
+		t.Fatal("expected mixed-port warning")
+	}
+}
