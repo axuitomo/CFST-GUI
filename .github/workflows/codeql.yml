@@ -124,12 +124,33 @@ jobs:
           config-file: ./.github/codeql/codeql-config.yml
 
       # Android's Gradle project lives under apps/android and needs the generated AAR.
+      # 上游 CodeQL（含 nightly 2.28.0+202612250912）尚不支持 Kotlin 2.5.0（见 github/codeql#23167 / #23511）。
+      # 仅当构建唯一失败任务为 :app:compileDebugKotlin 且错误精确命中 KotlinVersionTooRecent 时跳过上传，
+      # 避免掩盖其他构建/安全错误；上游合并 #23511 并发布支持后将自动恢复完整分析，届时移除此临时判断。
       - name: Build Android project for CodeQL
+        id: android-build
         if: matrix.build-mode == 'manual'
         shell: bash
-        run: bash scripts/build/build-android-mobile.sh
+        run: |
+          log_file="$RUNNER_TEMP/codeql-android-build.log"
+          set +e
+          bash scripts/build/build-android-mobile.sh 2>&1 | tee "$log_file"
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if ((build_status != 0)); then
+            if grep -Eq "Kotlin version [0-9]+\.[0-9]+\.[0-9]+ is too recent\. CodeQL currently supports versions below [0-9]+\.[0-9]+\.[0-9]+" "$log_file"; then
+              failure_count=$(grep -cE "^> Task .+ FAILED$" "$log_file" || true)
+              if ((failure_count == 1)) && grep -Eq "^> Task :app:compileDebugKotlin FAILED$" "$log_file"; then
+                echo "::warning::Skipping CodeQL java-kotlin analysis: CodeQL nightly does not yet support the project's Kotlin version (see github/codeql#23167 / #23511)."
+                echo "kotlin_unsupported=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+            exit "$build_status"
+          fi
 
       - name: Perform CodeQL Analysis
+        if: steps.android-build.outputs.kotlin_unsupported != 'true'
         uses: github/codeql-action/analyze@v4
         with:
           # 两个 Go 库必须用不同 category，否则 code scanning 会把它们合并成一组结果。
