@@ -18,13 +18,18 @@ Set-StrictMode -Version Latest
 $knownRuntimeBug = "exception dispatched below goroutine stack bottom"
 
 for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
-    $output = & go test @GoArgs 2>&1
+    # 流式逐行输出并缓存，避免全量缓冲导致运行期无日志、卡死时无法定位测试包或用例。
+    $lines = [System.Collections.Generic.List[string]]::new()
+    & go test @GoArgs 2>&1 | ForEach-Object {
+        $line = "$_"
+        Write-Host $line
+        $lines.Add($line)
+    }
     $code = $LASTEXITCODE
-    $output | ForEach-Object { Write-Host "$_" }
     if ($code -eq 0) {
         exit 0
     }
-    $isKnownBug = ($output -join "`n").Contains($knownRuntimeBug)
+    $isKnownBug = ($lines -join "`n").Contains($knownRuntimeBug)
     if (-not $isKnownBug -or $attempt -ge $MaxAttempts) {
         exit $code
     }

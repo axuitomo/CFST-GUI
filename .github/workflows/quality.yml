@@ -30,6 +30,8 @@ jobs:
   windows-compat:
     name: Windows compatibility
     runs-on: windows-latest
+    # 正常耗时约 6 分钟；显式设上限防止 Go 挂起或 runner 失联时默认挂满 6 小时。
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -109,9 +111,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # -shuffle=on 打乱同包内测试顺序，抓隐式顺序依赖；失败时会打印复现用的种子。
           # Windows 上 Go 1.27.5 有已知运行时缺陷（golang/go#81238），只对已知签名重试一次。
-          ./scripts/checks/windows-go-test.ps1 -GoArgs (@("-shuffle=on") + $goPackages)
+          ./scripts/checks/windows-go-test.ps1 -GoArgs (@("-shuffle=on", "-timeout", "5m") + $goPackages)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/checks/windows-go-test.ps1 -GoArgs @("./internal/adapters/...")
+          ./scripts/checks/windows-go-test.ps1 -GoArgs @("-timeout", "5m", "./internal/adapters/...")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # 只对并发密集的包跑 -race：worker 池、事件流、任务运行时都在这些包里，
@@ -119,7 +121,7 @@ jobs:
       - name: Run Go tests with race detector
         shell: pwsh
         run: |
-          ./scripts/checks/windows-go-test.ps1 -GoArgs @("-race", "-count=1", "./internal/kernel/domain/probe/task/", "./internal/kernel/appcore/", "./internal/kernel/domain/probe/probecore/", "./internal/adapters/...")
+          ./scripts/checks/windows-go-test.ps1 -GoArgs @("-race", "-count=1", "-timeout", "8m", "./internal/kernel/domain/probe/task/", "./internal/kernel/appcore/", "./internal/kernel/domain/probe/probecore/", "./internal/adapters/...")
 
   android:
     name: Android compatibility
