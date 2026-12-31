@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-31
+
+本版汇总 `v2.3.6-preview.1` 至 `v2.3.6-preview.5` 及后续修复，主要包含测速控制台与语义设计系统重构、纯 Vapor 模式与 TypeScript 7.1 工具链迁移、第二速度阈值与待自动补货调度、全端冷启动首帧优化、安全边界全面加固及 CI 门禁稳定性改进。
+
 ### 新增
 
 - **按宿主动态加载平台适配器并抽取纯 IP 校验工具**：新增 `packages/frontend/src/lib/adapters/desktop/detect.ts`（零 `@wailsio/runtime` 依赖的宿主检测），重构 `packages/frontend/src/lib/adapters/registry.ts`（附 `registry.test.ts`）改为按宿主动态加载平台适配器以减少跨端首屏副作用；新增 `packages/frontend/src/lib/app/ip.ts` 统一 IPv4/IPv6 字面量纯校验供 `packages/frontend/src/lib/sources/inlineInspect.ts` 与 `packages/frontend/src/lib/dns/pushPreview.ts` 复用；新增 `packages/frontend/src/lib/app/time.test.ts`、`internal/kernel/appcore/notify/notification_webhook_test.go` 与 `internal/kernel/appcore/scheduler/scheduler_test.go` 补充回归测试。

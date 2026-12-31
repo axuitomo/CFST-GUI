@@ -29,7 +29,7 @@ README 是项目快速入口；本文档索引 `docs/` 下的深入说明。除�
 | Telegram 集成 | [Telegram Bot 通知教程](./integration/telegram-bot.md) | Bot Token、Chat ID、代理规则与常见报错 |
 | Android 架构 | [Android Mobile Architecture](./mobile/android-mobile.md) | Capacitor + gomobile 架构、SAF、在线更新、16KB 对齐与桥接机制 |
 | Android 调试 | [Android Debug 使用与日志读取](./mobile/android-debug.md) | 真机 Debug 包安装、CDP relay、Logcat 与诊断包取证 |
-| 版本发布说明 | [发布说明索引](./release-notes/README.md) | 全部正式版本发布说明（当前最新：[v2.3.5](./release-notes/v2.3.5.md)） |
+| 版本发布说明 | [发布说明索引](./release-notes/README.md) | 全部正式版本发布说明（当前最新：[v2.4.0](./release-notes/v2.4.0.md)） |
 
 ## 最短启动
 

@@ -29,7 +29,7 @@ The README is the quick entry point; this index lists the in-depth documents und
 | Telegram integration | [Telegram Bot Notifications](./integration/telegram-bot.md) | Bot Token, Chat ID, proxy rules, and errors |
 | Android architecture | [Android Mobile Architecture](./mobile/android-mobile.md) | Capacitor + gomobile, SAF, online updates, 16KB alignment, and bridge design |
 | Android debugging | [Android Debug & Log Reading](./mobile/android-debug.md) | Device debug install, CDP relay, Logcat, and diagnostic bundle capture |
-| Release notes | [Release Notes Index](./release-notes/README.md) | All formal release notes (latest: [v2.3.5](./release-notes/v2.3.5.md)) |
+| Release notes | [Release Notes Index](./release-notes/README.md) | All formal release notes (latest: [v2.4.0](./release-notes/v2.4.0.md)) |
 
 ## Minimal Startup
 

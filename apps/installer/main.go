@@ -22,7 +22,7 @@ import (
 )
 
 // version 由构建注入：go build -ldflags "-X main.version=1.9.8"。
-var version = "2.3.5"
+var version = "2.4.0"
 
 var errNoPayload = errors.New(
 	it(
