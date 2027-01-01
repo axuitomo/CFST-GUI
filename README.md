@@ -12,8 +12,8 @@
 
 同一套 Vue 前端与 Go 共享内核（`internal/kernel/appcore`、`internal/kernel/domain/...`、`internal/kernel/infra/...`）通过多端适配器统一驱动桌面端、WebUI 与 Android / iOS。
 
-<img width="640" height="360" alt="桌面" src="https://github.com/user-attachments/assets/07745332-578d-4df6-b72c-dfe715d0f5dc" />
-<img width="360" height="640" alt="photo_2026-11-28_15-20-18" src="https://github.com/user-attachments/assets/a9823272-4d80-46b3-bdad-55f93da1025f" />
+<img width="640" height="380" alt="CFST-GUI 桌面端任务看板" src="docs/assets/readme-desktop.jpg" />
+<img width="300" height="649" alt="CFST-GUI 移动端任务看板" src="docs/assets/readme-mobile.png" />
 
 ## 新手教程
 

@@ -12,7 +12,8 @@
 
 One Vue frontend and one Go shared kernel (`internal/kernel/appcore`, `internal/kernel/domain/...`, `internal/kernel/infra/...`) serve desktop, WebUI, Android, and iOS via unified adapters.
 
-<img width="2560" height="1599" alt="CFST-GUI main window" src="https://github.com/user-attachments/assets/64bfa564-391a-47de-aca8-62d3afa57e3e" />
+<img width="640" height="380" alt="CFST-GUI desktop task board" src="docs/assets/readme-desktop.jpg" />
+<img width="300" height="649" alt="CFST-GUI mobile task board" src="docs/assets/readme-mobile.png" />
 
 ## Beginner Guide
 
